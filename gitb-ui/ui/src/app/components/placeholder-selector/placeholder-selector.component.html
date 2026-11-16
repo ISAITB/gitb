@@ -3,7 +3,7 @@
         <div class="buttonContainer">
             <div class="button">
                 <div class="btn-group" ngbDropdown>
-                    <button id="button-placeholder" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-placeholder"><span class="me-2">Copy placeholder text</span></button>
+                    <button id="button-placeholder" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-placeholder"><span class="me-2">{{ 'placeholders.copyPlaceholderText' | t }}</span></button>
                     <div id="dropdown-placeholder" ngbDropdownMenu aria-labelledby="button-placeholder">
                         @for (placeholder of placeholders; track placeholder.key) {
                             <button ngbDropdownItem type="button" (click)="selectedPlaceholder(placeholder)"><b>{{placeholder.key}}{{placeholder.value != ''?':':''}}</b> {{placeholder.value}}</button>
@@ -30,7 +30,7 @@
                 </div>
             </div>
             <div class="help">
-                <div app-tooltip class="col-auto d-inline-flex" tbTooltip="Placeholders are predefined types of values that will be automatically replaced in the resulting content." [inline]="true"></div>
+                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.helpTooltip' | t" [inline]="true"></div>
             </div>
         </div>
     }
@@ -40,7 +40,7 @@
                 <app-multi-select-filter [config]="communityResourceConfig" (apply)="resourceSelected($event)"></app-multi-select-filter>
             </div>
             <div class="help">
-                <div app-tooltip class="col-auto d-inline-flex" tbTooltip="Resources defined for the community that can be referenced in the content (for example as image sources)." [inline]="true"></div>
+                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.communityResourcesTooltip' | t" [inline]="true"></div>
             </div>
         </div>
     }
@@ -50,7 +50,7 @@
                 <app-multi-select-filter [config]="systemResourceConfig" (apply)="systemResourceSelected($event)"></app-multi-select-filter>
             </div>
             <div class="help">
-                <div app-tooltip class="col-auto d-inline-flex" tbTooltip="System-wide resources that can be referenced in the content (for example as image sources)." [inline]="true"></div>
+                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.systemResourcesTooltip' | t" [inline]="true"></div>
             </div>
         </div>
     }

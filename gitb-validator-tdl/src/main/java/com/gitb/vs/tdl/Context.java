@@ -15,6 +15,7 @@
 
 package com.gitb.vs.tdl;
 
+import com.gitb.XmlSchemaVersion;
 import com.gitb.core.Actor;
 import com.gitb.core.Documentation;
 import com.gitb.core.TestRole;
@@ -22,7 +23,9 @@ import com.gitb.tdl.Scriptlet;
 import com.gitb.tdl.TestCase;
 import com.gitb.tdl.TestCaseEntry;
 import com.gitb.tdl.TestSuite;
+import com.gitb.utils.XMLUtils;
 import com.gitb.vs.tdl.util.ResourceResolver;
+import com.gitb.vs.tdl.util.TranslationDeclarations;
 import com.gitb.vs.tdl.util.Utils;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -30,13 +33,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import org.xml.sax.SAXException;
 
-import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
-import javax.xml.validation.SchemaFactory;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,6 +62,7 @@ public class Context {
     private Map<String, List<Path>> testSuitePaths;
     private Map<String, List<Path>> testCasePaths;
     private Map<Path, Scriptlet> scriptletPaths;
+    private Map<Path, String> scriptletIds;
     private Integer testSuiteCount;
     private Integer testCaseCount;
     private Map<String, TestCase> testCases;
@@ -81,6 +82,25 @@ public class Context {
     private final Set<String> customActorParametersUsed = new TreeSet<>();
     private final Set<String> validTestCaseIds = new HashSet<>();
     private final Set<String> validScriptletIds = new HashSet<>();
+    private final Set<String> localisedDocumentationImports = new TreeSet<>();
+    private TranslationDeclarations translationDeclarations;
+
+    /**
+     * Access to the translation bundles declared in the test suite.
+     */
+    public TranslationDeclarations getTranslationDeclarations() {
+        if (translationDeclarations == null) {
+            translationDeclarations = new TranslationDeclarations(this);
+        }
+        return translationDeclarations;
+    }
+
+    /**
+     * The (local) paths of documentation imports that are marked as localised and that were encountered so far.
+     */
+    public Set<String> getLocalisedDocumentationImports() {
+        return localisedDocumentationImports;
+    }
 
     public void addValidTestCaseId(String identifier) {
         validTestCaseIds.add(identifier);
@@ -163,7 +183,7 @@ public class Context {
             if (getTestSuiteCount() == 1) {
                 testSuiteDefinitionPath = getTestSuitePaths().values().iterator().next().getFirst();
                 try (InputStream in = Files.newInputStream(testSuiteDefinitionPath)) {
-                    testSuite = Utils.unmarshal(in, TestSuite.class, getJAXBContext(), null, null).getValue();
+                    testSuite = XMLUtils.unmarshal(TestSuite.class, new StreamSource(in), getJAXBContext());
                 } catch (Exception e) {
                     // Ignore parsing errors.
                 }
@@ -196,7 +216,7 @@ public class Context {
                 if (referencedTestCaseIds.contains(entry.getKey())) {
                     for (Path testCasePath: entry.getValue()) {
                         try (InputStream in = Files.newInputStream(testCasePath)) {
-                            addTestCaseInternal(Utils.unmarshal(in, TestCase.class, getJAXBContext(), null, null).getValue());
+                            addTestCaseInternal(XMLUtils.unmarshal(TestCase.class, new StreamSource(in), getJAXBContext()));
                         } catch (Exception e) {
                             // Ignore parsing errors.
                         }
@@ -271,7 +291,18 @@ public class Context {
         testCasePaths = new HashMap<>();
         resourcePaths = new HashSet<>();
         scriptletPaths = new HashMap<>();
+        scriptletIds = new HashMap<>();
         scanFiles(testSuiteRootPath.toFile());
+    }
+
+    /**
+     * The identifiers (read from the root element) of the scriptlet files, by path.
+     */
+    public Map<Path, String> getScriptletIds() {
+        if (scriptletIds == null) {
+            scanFiles();
+        }
+        return scriptletIds;
     }
 
     private boolean matchesQName(Element element, QName qName) {
@@ -296,8 +327,8 @@ public class Context {
                     scanFiles(file);
                 } else {
                     Document document;
-                    try {
-                        document = Utils.readAsXML(Files.newInputStream(file.toPath()));
+                    try (InputStream in = Files.newInputStream(file.toPath())) {
+                        document = Utils.readAsXML(in);
                     } catch (IOException e) {
                         throw new IllegalStateException(e);
                     }
@@ -326,8 +357,9 @@ public class Context {
                             documentIsOtherResource = false;
                         } else if (matchesQName(document.getDocumentElement(), QNAME_SCRIPTLET)) {
                             // Scriptlet.
-                            try {
-                                scriptletPaths.put(file.toPath(), Utils.unmarshal(Files.newInputStream(file.toPath()), Scriptlet.class, getJAXBContext(), null, null).getValue());
+                            scriptletIds.put(file.toPath(), StringUtils.defaultString(getDocumentId(document.getDocumentElement())));
+                            try (InputStream in = Files.newInputStream(file.toPath())) {
+                                scriptletPaths.put(file.toPath(), XMLUtils.unmarshal(Scriptlet.class, new StreamSource(in), getJAXBContext()));
                             } catch (Exception e) {
                                 // Record path but not object.
                                 scriptletPaths.put(file.toPath(), null);
@@ -356,11 +388,10 @@ public class Context {
 
     public Schema getTDLSchema() {
         if (tdlSchema == null) {
-            SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-            factory.setResourceResolver(new ResourceResolver());
-            try {
-                tdlSchema = factory.newSchema(new StreamSource(Thread.currentThread().getContextClassLoader().getResourceAsStream("schema/gitb_tdl.xsd")));
-            } catch (SAXException e) {
+            // The TDL schema is fixed and is held only for the duration of this validation (nothing is cached globally).
+            try (InputStream schemaStream = Thread.currentThread().getContextClassLoader().getResourceAsStream("schema/gitb_tdl.xsd")) {
+                tdlSchema = XMLUtils.newSchema(new StreamSource(schemaStream), null, new ResourceResolver(), XmlSchemaVersion.VERSION_1_0, null);
+            } catch (IOException e) {
                 throw new IllegalStateException(e);
             }
         }
@@ -436,6 +467,9 @@ public class Context {
             } else if (hasDocumentationReference) {
                 if (StringUtils.isBlank(documentation.getFrom()) || documentation.getFrom().equals(getTestSuite().getId())) {
                     // Local documentation lookup.
+                    if (documentation.isLocalised()) {
+                        localisedDocumentationImports.add(documentation.getImport());
+                    }
                     Path resolvedPath = resolveTestSuiteResourceIfValid(documentation.getImport());
                     if (resolvedPath == null) {
                         resourceNotFoundFunction.accept(documentation.getImport());

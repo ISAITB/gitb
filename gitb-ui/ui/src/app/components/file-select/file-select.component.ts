@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
+import { I18nService } from 'src/app/services/i18n.service';
 import { ReplaySubject, Subscription } from 'rxjs';
 import { Constants } from 'src/app/common/constants';
 import { DataService } from 'src/app/services/data.service';
@@ -59,6 +60,7 @@ export class FileSelectComponent implements OnInit, OnDestroy {
   @ViewChild('fileInput') fileInput?: ElementRef
 
   Constants = Constants
+  private readonly i18n = inject(I18nService)
 
   maxSizeKbs?: number
   acceptString?: string
@@ -119,7 +121,7 @@ export class FileSelectComponent implements OnInit, OnDestroy {
   private selectFile(file: File) {
     if (file != undefined && file.size > 0) {
       if (this.maxSize > 0 && file.size >= this.maxSize) {
-        this.popupService.warning('The maximum allowed size for files is '+this.maxSizeKbs+' KBs.')
+        this.popupService.warning(this.i18n.t('common.fileSelect.maxSize', {size: this.maxSizeKbs}))
         if (this.fileInput) {
           this.fileInput.nativeElement.value = null
         }
@@ -172,7 +174,7 @@ export class FileSelectComponent implements OnInit, OnDestroy {
               this.selectFile(file)
             }
           } else {
-            this.popupService.warning("Only a single file can be selected.")
+            this.popupService.warning(this.i18n.t('common.fileSelect.singleFileOnly'))
           }
         }
       }

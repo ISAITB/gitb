@@ -73,7 +73,7 @@ export class TriggerFireExpressionModalComponent extends BaseComponent implement
     this.validation.clearErrors()
     const valid = this.isValidRegularExpression(this.fireExpressionToEdit.expression)
     if (!valid) {
-      this.validation.invalid('expressionContent', 'The provided value is not a valid regular expression.')
+      this.validation.invalid('expressionContent', this.i18n.t('admin.triggers.invalidRegularExpression'))
     }
     return valid
   }

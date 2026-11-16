@@ -81,13 +81,13 @@ export class EndpointDetailsComponent extends BaseTabbedComponent implements OnI
   }
 
 	delete() {
-		this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.dataService.labelEndpointLower()+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+		this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.domain.endpointDeleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.endpointService.deleteEndPoint(this.endpointId)
       .subscribe(() => {
         this.back()
-        this.popupService.success(this.dataService.labelEndpoint()+' deleted.')
+        this.popupService.success(this.i18n.t('admin.domain.endpointDeleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -99,7 +99,7 @@ export class EndpointDetailsComponent extends BaseTabbedComponent implements OnI
       this.savePending = true
       this.endpointService.updateEndPoint(this.endpointId, this.endpoint.name!, this.endpoint.description, this.actorId)
         .subscribe(() => {
-          this.popupService.success(this.dataService.labelEndpoint()+' updated.')
+          this.popupService.success(this.i18n.t('admin.domain.endpointUpdated'))
           this.dataService.breadcrumbUpdate({id: this.endpointId, type: BreadcrumbType.endpoint, label: this.endpoint.name!})
         }).add(() => {
         this.savePending = false

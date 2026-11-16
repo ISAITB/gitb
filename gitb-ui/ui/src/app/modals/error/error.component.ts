@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {Constants} from 'src/app/common/constants';
 import {ErrorData} from 'src/app/types/error-data.type';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
@@ -27,7 +28,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export class ErrorComponent implements OnInit {
 
-  title = 'Unexpected Error'
+  private readonly i18n = inject(I18nService)
+  title = this.i18n.t('dialog.unexpectedError')
   error?: ErrorData
   errorMessage = '-'
   messageToShow?: string
@@ -41,8 +43,9 @@ export class ErrorComponent implements OnInit {
       this.title = this.error.statusText
     }
     if (this.error) {
-      if (this.error.error && this.error.error.error_description) {
-        this.errorMessage = this.error.error.error_description
+      const errorText = this.i18n.errorText(this.error.error)
+      if (errorText) {
+        this.errorMessage = errorText
       }
       let errorContent = this.error.template!.split(Constants.PLACEHOLDER__ERROR_DESCRIPTION).join(this.errorMessage)
       if (this.error.error && this.error.error.error_id) {

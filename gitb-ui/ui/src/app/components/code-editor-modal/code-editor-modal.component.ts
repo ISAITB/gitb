@@ -97,13 +97,13 @@ export class CodeEditorModalComponent extends BaseCodeEditorModalComponent imple
       }
       if (this.prettyValue == undefined) {
         this.isPrettyPrintVisible = false
-        this.addAlertWarning('The content could not be formatted.')
+        this.addAlertWarning(this.i18n.t('common.contentNotFormatted'))
         return
       }
       this.codeEditor.setValue(this.prettyValue)
       this.prettyPrinted = true
       if (this.indicators != undefined && this.indicators.length > 0) {
-        this.indicatorsAlert = {type: 'info', msg: 'Line indicators are not displayed with pretty-printing enabled.'}
+        this.indicatorsAlert = {type: 'info', msg: this.i18n.t('common.lineIndicatorsNotDisplayed')}
         this.addAlert(this.indicatorsAlert)
       }
     }

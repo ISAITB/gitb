@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="val-i18n-xsd-nil" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>XmlValidator XSD violation with xsi:nil on a non-nillable element (cvc-elt.3.1)</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <assign to="xmlDoc" type="object"><![CDATA['<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"><a>x</a></root>']]></assign>
+        <assign to="xsdContent" type="schema"><![CDATA['<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType></xs:element></xs:schema>']]></assign>
+        <verify handler="XmlValidator" desc="xsi:nil on a non-nillable element">
+            <input name="xml">$xmlDoc</input>
+            <input name="xsd">$xsdContent</input>
+        </verify>
+    </steps>
+</testcase>

@@ -16,10 +16,11 @@
 package controllers
 
 import config.Configurations
+import managers.translations.Translations.FieldTranslations
 import controllers.util._
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, ServerEventManager, StartupWizardManager, SystemConfigurationManager}
-import models.Constants
+import managers.{AuthorizationManager, DataTranslationManager, DataTranslationRegistry, I18nManager, ServerEventManager, StartupWizardManager, SystemConfigurationManager}
+import models.{Constants, I18nMessage, WelcomeTexts}
 import org.apache.commons.io.FileUtils
 import play.api.libs.json.{JsBoolean, Json}
 import play.api.mvc._
@@ -35,8 +36,36 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
                                            startupWizardManager: StartupWizardManager,
                                            environment: play.api.Environment,
                                            authorizationManager: AuthorizationManager,
-                                           serverEventManager: ServerEventManager)
+                                           serverEventManager: ServerEventManager,
+                                           dataTranslationManager: DataTranslationManager,
+                                           i18nManager: I18nManager)
                                           (implicit ec: ExecutionContext) extends AbstractController(cc) {
+
+  /**
+   * The translations of the welcome page content, for editing (field to language to text), for the available languages
+   * other than the default. Where nothing was recorded for a language and the default-language content is not
+   * customised, the built-in default of the language is offered (as this is what the welcome page presents).
+   */
+  def getWelcomeTranslations(): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canViewSystemConfigurationValues(request).flatMap { _ =>
+      val settings = Configurations.LANGUAGE_SETTINGS
+      val languages = settings.availableLanguages.filter(_ != settings.defaultLanguage)
+      val textOf = (language: String, key: String) => i18nManager.text(language, key)
+      dataTranslationManager.getAll(DataTranslationManager.EntityWelcomePage, DataTranslationManager.WelcomePageId).map { stored =>
+        val texts = Configurations.WELCOME_TEXTS
+        val builtIn: FieldTranslations = WelcomeTexts.DefaultKeys.map { case (field, key) =>
+          val customised = texts.valueOf(field) != I18nMessage(key).textInDefaultLanguage
+          field -> (if (customised) Map.empty[String, String] else languages.map(language => language -> textOf(language, key)).toMap)
+        } + (DataTranslationManager.FieldWelcomeMessage -> (
+          if (Configurations.welcomeMessageCustomised) Map.empty[String, String]
+          else languages.map(language => language -> Configurations.welcomeMessageBuiltIn(language, textOf)).toMap
+        ))
+        val fields = builtIn.keySet ++ stored.keySet
+        val result = fields.map { field => field -> (builtIn.getOrElse(field, Map.empty[String, String]) ++ stored.getOrElse(field, Map.empty[String, String])) }.toMap
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsDataTranslations(result).toString())
+      }
+    }
+  }
 
   def testEmailSettings(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.checkTestBedAdmin(request).flatMap { _ =>
@@ -79,9 +108,28 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         }
       }
       if (proceed) {
-        systemConfigurationManager.updateSystemParameters(configsToUse).map { resultToReport =>
-          serverEventManager.publishConfiguration()
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemConfigurations(resultToReport).toString)
+        // Translations of the welcome page content (field to language to text), if provided.
+        val translationsToUse: Either[String, Option[FieldTranslations]] = ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS) match {
+          case Some(json) => DataTranslationRegistry.prepare(DataTranslationManager.EntityWelcomePage, JsonUtil.parseJsDataTranslations(json)).map(Some(_))
+          case None => Right(None)
+        }
+        translationsToUse match {
+          case Left(error) =>
+            Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+          case Right(translations) =>
+            systemConfigurationManager.updateSystemParameters(configsToUse).flatMap { resultToReport =>
+              // Resetting the welcome page content also removes its translations.
+              val welcomeReset = configsToUse.exists(config => config.name == Constants.WelcomeTexts && config.parameter.isEmpty)
+              val translationsUpdate = if (welcomeReset) {
+                dataTranslationManager.deleteFor(DataTranslationManager.EntityWelcomePage, DataTranslationManager.WelcomePageId)
+              } else {
+                translations.map(values => dataTranslationManager.replace(DataTranslationManager.EntityWelcomePage, DataTranslationManager.WelcomePageId, values)).getOrElse(Future.successful(()))
+              }
+              translationsUpdate.map { _ =>
+                serverEventManager.publishConfiguration()
+                ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemConfigurations(resultToReport).toString)
+              }
+            }
         }
       } else {
         Future.successful {
@@ -207,7 +255,7 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         systemConfigurationManager.themeExists(themeData._1.get.key, None).flatMap { exists =>
           if (exists) {
             Future.successful {
-              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A theme with this key already exists.", Some("key"))
+              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.theme.keyExists"), Some("key"))
             }
           } else {
             val referenceThemeId = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.REFERENCE).toLong
@@ -218,7 +266,7 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         }
       } else {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Missing expected information.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.request.missingInformation"))
         }
       }
     }.andThen { _ =>
@@ -246,7 +294,7 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         systemConfigurationManager.themeExists(themeData._1.get.key, Some(themeId)).flatMap { exists =>
           if (exists) {
             Future.successful {
-              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A theme with this key already exists.", Some("key"))
+              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.theme.keyExists"), Some("key"))
             }
           } else {
             systemConfigurationManager.updateTheme(themeData._1.get, themeData._2.get).map { _ =>
@@ -256,7 +304,7 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         }
       } else {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Missing expected information.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.request.missingInformation"))
         }
       }
     }.andThen { _ =>
@@ -270,7 +318,7 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
         if (deleted) {
           ResponseConstructor.constructEmptyResponse
         } else {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "The selected theme cannot be deleted.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.theme.cannotDelete"))
         }
       }
     }

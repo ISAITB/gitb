@@ -53,7 +53,7 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
   selectedDomain?: Domain
   selectedGroup?: SpecificationGroup
   selectedSpecification?: Specification
-  noGroupEntry: Partial<SpecificationGroup> = { id: -1, fname: "None" }
+  noGroupEntry: Partial<SpecificationGroup> = { id: -1, fname: this.i18n.t('common.term.none') }
 
   allDomains?: Domain[]
   communityDomainId?: number
@@ -75,6 +75,8 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
 
   currentMessageKey?: ConformanceOverviewMessage
   currentMessageContent?: string
+  // The translations of the message being edited (language to text).
+  currentMessageTranslations: Record<string, string> = {}
 
   domainSelectionConfig: MultiSelectConfig<Domain> = {
     name: "domainMessage",
@@ -126,9 +128,10 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
   }
 
   prepareSettingsForUse(): ConformanceOverviewCertificateSettings {
-    this.applyMessage(this.currentMessageKey, this.currentMessageContent)
+    this.applyMessage(this.currentMessageKey, this.currentMessageContent, this.currentMessageTranslations)
     const settingsToUse: ConformanceOverviewCertificateSettings = {
       title: this.settings!.title,
+      translations: this.settings!.translations,
       includeTitle: this.settings!.includeTitle == true,
       includeDetails: this.settings!.includeDetails == true,
       includeMessage: this.settings!.includeMessage == true,
@@ -149,33 +152,33 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
       settingsToUse.messages = []
       // Aggregate level
       if (this.settings?.enableAllLevel && this.textProvided(this.aggregateMessage?.message)) {
-        settingsToUse.messages.push({ id: this.aggregateMessage?.id, level: "all", message: this.aggregateMessage?.message })
+        settingsToUse.messages.push({ id: this.aggregateMessage?.id, level: "all", message: this.aggregateMessage?.message, translations: this.aggregateMessage?.translations })
       }
       // Domain level
       if (this.settings?.enableDomainLevel) {
         if (this.textProvided(this.defaultDomainMessage?.message)) {
-          settingsToUse.messages.push({ id: this.defaultDomainMessage?.id, level: "domain", message: this.defaultDomainMessage?.message })
+          settingsToUse.messages.push({ id: this.defaultDomainMessage?.id, level: "domain", message: this.defaultDomainMessage?.message, translations: this.defaultDomainMessage?.translations })
         }
         for (let entry of this.specificDomainMessages.entries()) {
-          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "domain", identifier: entry[0], message: entry[1].message })
+          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "domain", identifier: entry[0], message: entry[1].message, translations: entry[1].translations })
         }
       }
       // Group level
       if (this.settings?.enableGroupLevel) {
         if (this.textProvided(this.defaultGroupMessage?.message)) {
-          settingsToUse.messages.push({ id: this.defaultGroupMessage?.id, level: "group", message: this.defaultGroupMessage?.message })
+          settingsToUse.messages.push({ id: this.defaultGroupMessage?.id, level: "group", message: this.defaultGroupMessage?.message, translations: this.defaultGroupMessage?.translations })
         }
         for (let entry of this.specificGroupMessages.entries()) {
-          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "group", identifier: entry[0], message: entry[1].message })
+          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "group", identifier: entry[0], message: entry[1].message, translations: entry[1].translations })
         }
       }
       // Specification level
       if (this.settings?.enableSpecificationLevel) {
         if (this.textProvided(this.defaultSpecificationMessage?.message)) {
-          settingsToUse.messages.push({ id: this.defaultSpecificationMessage?.id, level: "specification", message: this.defaultSpecificationMessage?.message })
+          settingsToUse.messages.push({ id: this.defaultSpecificationMessage?.id, level: "specification", message: this.defaultSpecificationMessage?.message, translations: this.defaultSpecificationMessage?.translations })
         }
         for (let entry of this.specificSpecificationMessages.entries()) {
-          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "specification", identifier: entry[0], message: entry[1].message })
+          if (this.textProvided(entry[1].message)) settingsToUse.messages.push({ id: entry[1].id, level: "specification", identifier: entry[0], message: entry[1].message, translations: entry[1].translations })
         }
       }
     }
@@ -196,41 +199,41 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
 
   private placeholderForDomain(indexed?: boolean) {
     if (indexed == true) {
-      return { key: Constants.PLACEHOLDER__DOMAIN+'{index}', value: 'The name of the ' + this.dataService.labelDomainLower() + ' at the specific order index.', select: () => Constants.PLACEHOLDER__DOMAIN+'{0}' }
+      return { key: Constants.PLACEHOLDER__DOMAIN+'{index}', value: this.i18n.t('placeholders.domainNameIndexed'), select: () => Constants.PLACEHOLDER__DOMAIN+'{0}' }
     } else {
-      return { key: Constants.PLACEHOLDER__DOMAIN, value: 'The name of the ' + this.dataService.labelDomainLower() + '.' }
+      return { key: Constants.PLACEHOLDER__DOMAIN, value: this.i18n.t('placeholders.domainName') }
     }
   }
 
   private placeholderForSpecificationGroup(indexed?: boolean) {
     if (indexed == true) {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP+'{index}', value: 'The name of the ' + this.dataService.labelSpecificationGroupLower() + ' at the specific order index.', select: () => Constants.PLACEHOLDER__SPECIFICATION_GROUP+'{0}' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP+'{index}', value: this.i18n.t('placeholders.specificationGroupNameIndexed'), select: () => Constants.PLACEHOLDER__SPECIFICATION_GROUP+'{0}' }
     } else {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP, value: 'The name of the ' + this.dataService.labelSpecificationGroupLower() + '.' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP, value: this.i18n.t('placeholders.specificationGroupName') }
     }
   }
 
   private placeholderForSpecification(indexed?: boolean) {
     if (indexed == true) {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION+'{index}', value: 'The name of the ' + this.dataService.labelSpecificationLower() + ' at the specific order index.', select: () => Constants.PLACEHOLDER__SPECIFICATION+'{0}' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION+'{index}', value: this.i18n.t('placeholders.specificationNameIndexed'), select: () => Constants.PLACEHOLDER__SPECIFICATION+'{0}' }
     } else {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION, value: 'The name of the ' + this.dataService.labelSpecificationLower() + '.' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION, value: this.i18n.t('placeholders.specificationName') }
     }
   }
 
   private placeholderForSpecificationGroupOption(indexed?: boolean) {
     if (indexed == true) {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION+'{index}', value: 'The name of the ' + this.dataService.labelSpecificationInGroupLower() + ' at the specific order index.', select: () => Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION+'{0}' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION+'{index}', value: this.i18n.t('placeholders.specificationInGroupNameIndexed'), select: () => Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION+'{0}' }
     } else {
-      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION, value: 'The name of the ' + this.dataService.labelSpecificationInGroupLower() + '.' }
+      return { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION, value: this.i18n.t('placeholders.specificationInGroupName') }
     }
   }
 
   private placeholderForActor(indexed?: boolean) {
     if (indexed == true) {
-      return { key: Constants.PLACEHOLDER__ACTOR+'{index}', value: 'The name of the ' + this.dataService.labelActorLower() + ' at the specific order index.', select: () => Constants.PLACEHOLDER__ACTOR+'{0}' }
+      return { key: Constants.PLACEHOLDER__ACTOR+'{index}', value: this.i18n.t('placeholders.actorNameIndexed'), select: () => Constants.PLACEHOLDER__ACTOR+'{0}' }
     } else {
-      return { key: Constants.PLACEHOLDER__ACTOR, value: 'The name of the ' + this.dataService.labelActorLower() + '.' }
+      return { key: Constants.PLACEHOLDER__ACTOR, value: this.i18n.t('placeholders.actorName') }
     }
   }
 
@@ -272,16 +275,16 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
       }
     }
     placeholders.push(this.placeholderForActor(true))
-    placeholders.push({ key: Constants.PLACEHOLDER__ORGANISATION, value: 'The name of the ' + this.dataService.labelOrganisationLower() + ' to be granted the certificate.' })
-    placeholders.push({ key: Constants.PLACEHOLDER__SYSTEM, value: 'The name of the ' + this.dataService.labelSystemLower() + ' that was used in the tests.' })
-    placeholders.push({ key: Constants.PLACEHOLDER__SNAPSHOT, value: 'The public name of the relevant conformance snapshot.' })
-    placeholders.push({ key: Constants.PLACEHOLDER__BADGE+'{index}', value: 'The conformance badge image of the statement at the specific order index (original image size).', select: () => Constants.PLACEHOLDER__BADGE+'{0}'})
-    placeholders.push({ key: Constants.PLACEHOLDER__BADGE+'{index|width}', value: 'The conformance badge image of the statement at the specific order index (with fixed width in pixels).', select: () => Constants.PLACEHOLDER__BADGE+'{0|100}'})
-    placeholders.push({ key: Constants.PLACEHOLDER__BADGES+'{layout}', value: 'The list of all conformance badges using a horizontal (the default) or vertical layout.', select: () => Constants.PLACEHOLDER__BADGES+'{horizontal}'})
-    placeholders.push({ key: Constants.PLACEHOLDER__BADGES+'{layout|width}', value: 'The list of all conformance badges (with fixed width in pixels) using a \'horizontal\' (the default) or \'vertical\' layout.', select: () => Constants.PLACEHOLDER__BADGES+'{horizontal|100}'})
-    placeholders.push({ key: Constants.PLACEHOLDER__REPORT_DATE+'{format}', value: 'The report generation date (with date format).', select: () => Constants.PLACEHOLDER__REPORT_DATE+'{dd/MM/yyyy}' })
-    placeholders.push({ key: Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{format}', value: 'The conformance last update time (with date format).', select: () => Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{dd/MM/yyyy}' })
-    placeholders.push({ key: Constants.PLACEHOLDER__PAGE_BREAK, value: 'A page break that can be used to force a new page at the specific location.' })
+    placeholders.push({ key: Constants.PLACEHOLDER__ORGANISATION, value: this.i18n.t('placeholders.organisationName') })
+    placeholders.push({ key: Constants.PLACEHOLDER__SYSTEM, value: this.i18n.t('placeholders.systemName') })
+    placeholders.push({ key: Constants.PLACEHOLDER__SNAPSHOT, value: this.i18n.t('placeholders.snapshot') })
+    placeholders.push({ key: Constants.PLACEHOLDER__BADGE+'{index}', value: this.i18n.t('placeholders.badgeIndexed'), select: () => Constants.PLACEHOLDER__BADGE+'{0}'})
+    placeholders.push({ key: Constants.PLACEHOLDER__BADGE+'{index|width}', value: this.i18n.t('placeholders.badgeIndexedWidth'), select: () => Constants.PLACEHOLDER__BADGE+'{0|100}'})
+    placeholders.push({ key: Constants.PLACEHOLDER__BADGES+'{layout}', value: this.i18n.t('placeholders.badgesLayout'), select: () => Constants.PLACEHOLDER__BADGES+'{horizontal}'})
+    placeholders.push({ key: Constants.PLACEHOLDER__BADGES+'{layout|width}', value: this.i18n.t('placeholders.badgesLayoutWidth'), select: () => Constants.PLACEHOLDER__BADGES+'{horizontal|100}'})
+    placeholders.push({ key: Constants.PLACEHOLDER__REPORT_DATE+'{format}', value: this.i18n.t('placeholders.reportDate'), select: () => Constants.PLACEHOLDER__REPORT_DATE+'{dd/MM/yyyy}' })
+    placeholders.push({ key: Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{format}', value: this.i18n.t('placeholders.lastUpdateDate'), select: () => Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{dd/MM/yyyy}' })
+    placeholders.push({ key: Constants.PLACEHOLDER__PAGE_BREAK, value: this.i18n.t('placeholders.pageBreak') })
     return placeholders
   }
 
@@ -313,7 +316,7 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
   private cacheMessages() {
     if (this.settings?.messages) {
       for (let messageDefinition of this.settings.messages) {
-        this.applyMessage(messageDefinition, messageDefinition.message)
+        this.applyMessage(messageDefinition, messageDefinition.message, messageDefinition.translations?.['message'] ?? {})
       }
     }
   }
@@ -473,12 +476,12 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
       if (this.selectedGroup.id == this.noGroupEntry.id) {
         if (this.selectedDomain != undefined) {
           this.specifications = this.specsPerDomain.get(this.selectedDomain.id)
-          this.specificationSelectLabel = this.dataService.labelSpecification()+":"
+          this.specificationSelectLabel = this.i18n.t('admin.reports.specificationLabel')
         }
       } else {
         if (this.specsPerGroup.has(this.selectedGroup.id)) {
           this.specifications = this.specsPerGroup.get(this.selectedGroup.id)
-          this.specificationSelectLabel = this.dataService.labelSpecificationInGroup()+":"
+          this.specificationSelectLabel = this.i18n.t('admin.reports.specificationInGroupLabel')
         }
       }
       if (this.specifications && this.specifications.length > 0) {
@@ -499,10 +502,32 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
 
   clearCurrentMessage() {
     this.currentMessageContent = undefined
-    this.applyMessage(this.currentMessageKey, this.currentMessageContent)
+    this.currentMessageTranslations = {}
+    this.applyMessage(this.currentMessageKey, this.currentMessageContent, this.currentMessageTranslations)
   }
 
-  applyMessage(messageInfo: ConformanceOverviewMessage|undefined, messageContent: string|undefined) {
+  /** The message recorded for a message definition (by level and identifier), if any. */
+  private storedMessage(messageInfo: ConformanceOverviewMessage|undefined): ConformanceOverviewMessage|undefined {
+    if (messageInfo) {
+      if (messageInfo.level == "all") return this.aggregateMessage
+      if (messageInfo.level == "domain") return messageInfo.identifier == undefined ? this.defaultDomainMessage : this.specificDomainMessages.get(messageInfo.identifier)
+      if (messageInfo.level == "group") return messageInfo.identifier == undefined ? this.defaultGroupMessage : this.specificGroupMessages.get(messageInfo.identifier)
+      return messageInfo.identifier == undefined ? this.defaultSpecificationMessage : this.specificSpecificationMessages.get(messageInfo.identifier)
+    }
+    return undefined
+  }
+
+  applyMessage(messageInfo: ConformanceOverviewMessage|undefined, messageContent: string|undefined, translations?: Record<string, string>) {
+    this.applyMessageContent(messageInfo, messageContent)
+    if (translations != undefined) {
+      const stored = this.storedMessage(messageInfo)
+      if (stored) {
+        stored.translations = { message: translations }
+      }
+    }
+  }
+
+  private applyMessageContent(messageInfo: ConformanceOverviewMessage|undefined, messageContent: string|undefined) {
     if (messageInfo) {
       if (messageInfo.level == "all") {
         if (this.aggregateMessage) {
@@ -552,7 +577,7 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
 
   prepareMessage() {
     this.placeholders = this.getPlaceholders()
-    this.applyMessage(this.currentMessageKey, this.currentMessageContent)
+    this.applyMessage(this.currentMessageKey, this.currentMessageContent, this.currentMessageTranslations)
     if (this.messageLevel == "all") {
       this.currentMessageContent = this.aggregateMessage?.message
       this.currentMessageKey = { level: "all" }
@@ -578,6 +603,7 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
       this.currentMessageKey = undefined
       this.currentMessageContent = undefined
     }
+    this.currentMessageTranslations = this.storedMessage(this.currentMessageKey)?.translations?.['message'] ?? {}
   }
 
   getReportType(): number {

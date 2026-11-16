@@ -16,6 +16,7 @@
 package managers
 
 import exceptions.UnauthorizedAccessException
+import managers.translations.Translations.EntityTranslations
 import models.Enums.UserRole
 import models.{CommunityLabels, TestFlags, UserTrackingInfo}
 import org.apache.pekko.{Done, NotUsed}
@@ -89,6 +90,14 @@ object ServerEventManager {
     data.linesIterator.foreach(line => builder.append("data: ").append(line).append('\n'))
     builder.append('\n')
     builder.toString()
+  }
+
+  /**
+   * The complete stream content for a client whose session is no longer valid: a single 'closed' event, after which the
+   * client stops trying to reconnect.
+   */
+  def expiredSessionStream(): String = {
+    formatEvent(None, EVENT_CLOSED, Json.obj("reason" -> CLOSE_REASON_EXPIRED).toString())
   }
 
   // The heartbeat is a proper event (not a comment) so that clients can detect a silently dropped connection. It carries
@@ -430,9 +439,10 @@ class ServerEventManager @Inject() (actorSystem: ActorSystem,
    * community member gets the effective (public-or-fallback) one. Called after any change to a community's test
    * flags (see TestFlagService), with the flags reloaded as their ordering depends on the database.
    */
-  def publishCommunityTestFlags(communityId: Long, flags: List[TestFlags]): Unit = {
-    val adminJson = Json.obj("communityId" -> communityId, "testFlags" -> JsonUtil.jsTestFlagsForUser(flags, isAdmin = true)).toString()
-    val publicJson = Json.obj("communityId" -> communityId, "testFlags" -> JsonUtil.jsTestFlagsForUser(flags, isAdmin = false)).toString()
+  def publishCommunityTestFlags(communityId: Long, flags: List[TestFlags], translations: EntityTranslations[Long] = Map.empty): Unit = {
+    // The translations of all languages are sent (the clients present the one of their language, see DataTranslationManager).
+    val adminJson = Json.obj("communityId" -> communityId, "testFlags" -> JsonUtil.jsTestFlagsForUser(flags, isAdmin = true, translations)).toString()
+    val publicJson = Json.obj("communityId" -> communityId, "testFlags" -> JsonUtil.jsTestFlagsForUser(flags, isAdmin = false, translations)).toString()
     sendToCommunity(communityId, EVENT_TEST_FLAGS, adminJson, roles = Set(UserRole.CommunityAdmin.id.toShort))
     sendToTestBedAdministrators(EVENT_TEST_FLAGS, adminJson)
     sendToCommunity(communityId, EVENT_TEST_FLAGS, publicJson, roles = Set(UserRole.VendorAdmin.id.toShort, UserRole.VendorUser.id.toShort, UserRole.DomainUser.id.toShort))

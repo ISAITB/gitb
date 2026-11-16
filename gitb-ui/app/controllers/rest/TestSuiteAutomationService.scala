@@ -17,10 +17,10 @@ package controllers.rest
 
 import config.Configurations
 import controllers.rest.BaseAutomationService.{EndpointSignature, PostEndpoint}
-import controllers.util.{AuthorizedAction, ParameterExtractor, RequestWithAttributes, ResponseConstructor}
+import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
 import exceptions.ErrorCodes
 import managers.ratelimit.RateLimitManager
-import managers.{AuthorizationManager, RemoteArchiveFetcher, SpecificationManager, TestSuiteManager}
+import managers.{AuthorizationManager, I18nManager, RemoteArchiveFetcher, SpecificationManager, TestSuiteManager}
 import models.TestCaseDeploymentAction
 import models.automation.{Base64ArchiveSource, TestSuiteArchiveSource, TestSuiteDeployRequest, UriArchiveSource}
 import org.apache.commons.io.FileUtils
@@ -44,8 +44,17 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
                                             specificationManager: SpecificationManager,
                                             rateLimitManager: RateLimitManager,
                                             testSuiteManager: TestSuiteManager,
-                                            remoteArchiveFetcher: RemoteArchiveFetcher)
+                                            remoteArchiveFetcher: RemoteArchiveFetcher,
+                                            i18nManager: I18nManager)
                                            (implicit ec: ExecutionContext) extends BaseAutomationService(cc, rateLimitManager) {
+
+  /**
+   * The language in which to report the validation findings, as requested through the optional 'locale' query
+   * parameter (the default language otherwise).
+   */
+  private def validationLanguage(request: Request[AnyContent]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))
+  }
 
   /**
    * Scan the given archive for viruses if virus scanning is enabled.
@@ -81,7 +90,7 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
         scanForVirus(testSuiteArchive) match {
           case Some(virusResponse) => Future.successful(virusResponse)
           case None =>
-            testSuiteManager.deployTestSuiteFromApi(ids.get._1, ids.get._2, input, testSuiteArchive).map { result =>
+            testSuiteManager.deployTestSuiteFromApi(ids.get._1, ids.get._2, input, testSuiteArchive, validationLanguage(request)).map { result =>
               ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteDeployInfo(result, input.showIdentifiers).toString)
             }
         }
@@ -91,11 +100,11 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def validateInternal(testSuiteArchive: File): Future[Result] = {
+  private def validateInternal(testSuiteArchive: File, request: Request[AnyContent]): Future[Result] = {
     scanForVirus(testSuiteArchive) match {
       case Some(virusResponse) => Future.successful(virusResponse)
       case None =>
-        testSuiteManager.validateTestSuiteArchive(testSuiteArchive).map { report =>
+        testSuiteManager.validateTestSuiteArchive(testSuiteArchive, validationLanguage(request)).map { report =>
           ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteValidationInfo(report).toString)
         }
     }
@@ -218,7 +227,7 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
           case None =>
             val uploadedFile = request.body.asMultipartFormData.get.file("testSuite")
             if (uploadedFile.isDefined) {
-              validateInternal(uploadedFile.get.ref)
+              validateInternal(uploadedFile.get.ref, request)
             } else {
               Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Test suite archive was not provided. Expected a file part named 'testSuite'."))
             }
@@ -246,12 +255,12 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
           )
           testSuiteFile.toFile.getParentFile.mkdirs()
           Files.write(testSuiteFile, Base64.getDecoder.decode(base64))
-          validateInternal(testSuiteFile.toFile).andThen { _ =>
+          validateInternal(testSuiteFile.toFile, request).andThen { _ =>
             FileUtils.deleteQuietly(testSuiteFile.toFile.getParentFile)
           }
         case UriArchiveSource(uri) =>
           remoteArchiveFetcher.fetchToTempFile(uri).flatMap { tempFile =>
-            validateInternal(tempFile).andThen { _ =>
+            validateInternal(tempFile, request).andThen { _ =>
               FileUtils.deleteQuietly(tempFile.getParentFile)
             }
           }

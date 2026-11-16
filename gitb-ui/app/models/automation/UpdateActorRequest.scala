@@ -15,6 +15,8 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
+
 case class UpdateActorRequest(actorApiKey: String,
                               identifier: Option[String],
                               name: Option[String],
@@ -23,5 +25,6 @@ case class UpdateActorRequest(actorApiKey: String,
                               default: Option[Option[Boolean]],
                               hidden: Option[Boolean],
                               displayOrder: Option[Option[Short]],
-                              communityApiKey: String) {
+                              communityApiKey: String,
+                              translations: FieldTranslations = Map.empty) {
  }

@@ -84,13 +84,15 @@ public class SessionManager {
             logger.warn("Ignoring requested session ID [{}] as it already exists. Using [{}] instead.", sessionIdToAssign, sessionId);
 		}
 		//Load the tdl:TestCase definition
-        TestCase testCase = TestCaseManager.getTestCaseDescription(testCaseId);
+        var testCaseDefinition = TestCaseManager.getTestCaseDescription(testCaseId);
+        TestCase testCase = testCaseDefinition.testCase();
 		// We need to maintain the TDL identifier as this is sent to remote services as metadata
 		var testCaseIdentifier = testCase.getId();
         // Ensure we replace the text ID with the internal fully unique ID
 		testCase.setId(testCaseId);
         //Create the test case context
 		TestCaseContext testCaseContext = new TestCaseContext(testCase, testCaseIdentifier, sessionId);
+		testCaseContext.setSuiteTranslations(testCaseDefinition.suiteTranslations());
         //Put the context into the map
 		contexts.put(sessionId, testCaseContext);
         //Return the session id

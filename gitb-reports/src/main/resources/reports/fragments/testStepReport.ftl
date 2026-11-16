@@ -55,22 +55,22 @@
                 <@common.subTitle subTitle subTitleLink />
             </#if>
             <div class="section-title">
-                <div>Overview</div>
+                <div>${t('report.common.overview')}</div>
             </div>
             <div class="section-content">
                 <table>
                     <tr>
-                        <td class="cell-label">Date:</td>
+                        <td class="cell-label">${t('report.step.date')}</td>
                         <td class="cell-value">${report.reportDate}</td>
                     </tr>
                     <tr>
-                        <td class="cell-label">Result:</td>
+                        <td class="cell-label">${t('report.common.result')}</td>
                         <td class="cell-value"><div class="value-inline result background-${report.reportResult}">${printResult(report.reportResult)}</div></td>
                     </tr>
                     <#if (report.errorCount?? && report.errorCount > 0) || (report.warningCount?? && report.warningCount > 0) || (report.messageCount?? && report.messageCount > 0)>
                         <tr>
-                            <td class="cell-label">Findings:</td>
-                            <td class="cell-value"><#if report.errorCount??>${report.errorCount}<#else>0</#if> error(s), <#if report.warningCount??>${report.warningCount}<#else>0</#if> warning(s), <#if report.messageCount??>${report.messageCount}<#else>0</#if> message(s)</td>
+                            <td class="cell-label">${t('report.step.findings')}</td>
+                            <td class="cell-value">${t('report.step.findingsSummary', 'errors', report.errorCount!0, 'warnings', report.warningCount!0, 'messages', report.messageCount!0)}</td>
                         </tr>
                     </#if>
                 </table>
@@ -79,7 +79,7 @@
         <#if report.reportItems??>
             <div class="section details">
                 <div class="section-title">
-                    <div>Report details</div>
+                    <div>${t('report.step.details')}</div>
                 </div>
                 <div class="section-content">
                     <#list report.reportItems as item>
@@ -93,13 +93,13 @@
                                     <div class="metadata">
                                         <#if item.location??>
                                             <div class="row">
-                                                <div class="label">Location:</div>
+                                                <div class="label">${t('report.step.location')}</div>
                                                 <div class="value-inline">${escape(item.location)}</div>
                                             </div>
                                         </#if>
                                         <#if item.test??>
                                             <div class="row">
-                                                <div class="label">Test:</div>
+                                                <div class="label">${t('report.step.test')}</div>
                                                 <div class="value-inline">${escape(item.test)}</div>
                                             </div>
                                         </#if>
@@ -114,7 +114,7 @@
         <#if report.contextItems??>
             <div class="section context">
                 <div class="section-title">
-                    <div>Report data</div>
+                    <div>${t('report.step.data')}</div>
                 </div>
                 <div class="section-content">
                     <#list report.contextItems as contextItem>

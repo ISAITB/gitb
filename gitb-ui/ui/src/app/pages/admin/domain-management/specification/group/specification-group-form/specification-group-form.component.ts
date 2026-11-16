@@ -30,4 +30,28 @@ export class SpecificationGroupFormComponent {
 
   constructor(public readonly dataService: DataService) { }
 
+  get shortNameTranslations(): Record<string, string> {
+    return this.group.translations?.['shortName'] ?? {}
+  }
+
+  set shortNameTranslations(translations: Record<string, string>) {
+    this.group.translations = { ...(this.group.translations ?? {}), shortName: translations }
+  }
+
+  get fullNameTranslations(): Record<string, string> {
+    return this.group.translations?.['fullName'] ?? {}
+  }
+
+  set fullNameTranslations(translations: Record<string, string>) {
+    this.group.translations = { ...(this.group.translations ?? {}), fullName: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.group.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.group.translations = { ...(this.group.translations ?? {}), description: translations }
+  }
+
 }

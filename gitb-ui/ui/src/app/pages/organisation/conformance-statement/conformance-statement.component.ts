@@ -131,7 +131,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
     singleSelectionClearable: true,
     singleSelectionPersistent: false,
     textField: "sname",
-    filterLabel: "Show test suite...",
+    filterLabel: this.i18n.t('statements.detail.showTestSuite'),
     filterLabelIcon: Constants.BUTTON_ICON.FILTER,
     loader: () => this.loadStatementTestSuites()
   }
@@ -162,9 +162,9 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
   executionModeSequential = "backgroundSequential"
   executionModeParallel = "backgroundParallel"
   executionModeInteractive = "interactive"
-  executionModeLabelSequential = "Sequential background execution"
-  executionModeLabelParallel = "Parallel background execution"
-  executionModeLabelInteractive = "Interactive execution"
+  executionModeLabelSequential = this.i18n.t('statements.detail.executionSequential')
+  executionModeLabelParallel = this.i18n.t('statements.detail.executionParallel')
+  executionModeLabelInteractive = this.i18n.t('statements.detail.executionInteractive')
 
   executionMode = this.executionModeInteractive
   executionModeButton = this.executionModeLabelInteractive
@@ -639,7 +639,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
     property.showAsInvalid = invalid
     this.propertyValidation.update(propertyType+property.id, {
       invalid: invalid,
-      feedback: (property.kind == "BINARY")?"Required file missing.":"Required value missing."
+      feedback: (property.kind == "BINARY")?this.i18n.t('statements.detail.requiredFileMissing'):this.i18n.t('statements.detail.requiredValueMissing')
     })
   }
 
@@ -656,11 +656,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
       if (this.isShutdownPreparationError(result)) {
         this.dataService.togglePrepareForShutdown(true)
       } else {
-        if (testCaseIds.length == 1) {
-          this.popupService.success('Started test session.')
-        } else {
-          this.popupService.success('Started '+testCaseIds.length+' test sessions.')
-        }
+        this.popupService.success(this.i18n.t('statements.detail.testSessionsStarted', {count: testCaseIds.length}))
       }
     })
   }
@@ -785,7 +781,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
     this.conformanceService.updateStatementConfiguration(this.systemId, this.actorId, orgParams, sysParams, stmParams)
     .subscribe((error) => {
       if (!error) {
-        this.popupService.success('Configuration updated.')
+        this.popupService.success(this.i18n.t('statements.detail.configurationUpdated'))
       }
     }).add(() => {
       this.organisationProperties.forEach(p => this.updatePropertyConfiguredStatus(p))
@@ -801,13 +797,13 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
   }
 
   deleteConformanceStatement() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this conformance statement?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('statements.detail.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.systemService.deleteConformanceStatement(this.systemId, [this.actorId])
       .subscribe(() => {
         this.back()
-        this.popupService.success('Conformance statement deleted.')
+        this.popupService.success(this.i18n.t('statements.detail.deleted'))
       }).add(() => {
         this.deletePending = false
       })

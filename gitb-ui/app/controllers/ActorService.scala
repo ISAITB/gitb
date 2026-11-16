@@ -16,11 +16,13 @@
 package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
-import managers.{ActorManager, AuthorizationManager, CommunityLabelManager}
-import models.BadgeInfo
+import exceptions.ErrorCodes
+import managers.{ActorManager, AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager}
+import models.{BadgeInfo, I18nMessage}
 import models.Enums.{LabelType, TestResultStatus}
+import play.api.libs.json.{JsNull, JsString, JsValue, Json}
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
-import utils.{HtmlUtil, RepositoryUtils}
+import utils.{HtmlUtil, JsonUtil, RepositoryUtils}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
@@ -30,7 +32,9 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
                               repositoryUtils: RepositoryUtils,
                               actorManager: ActorManager,
                               authorizationManager: AuthorizationManager,
-                              communityLabelManager: CommunityLabelManager)
+                              communityLabelManager: CommunityLabelManager,
+                              dataTranslationManager: DataTranslationManager,
+                              i18nManager: I18nManager)
                              (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteActor(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -49,7 +53,10 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
       actorManager.checkActorExistsInSpecification(actor.actorId, specificationId, Some(actorId)).flatMap { actorExists =>
         if (actorExists) {
           communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request)).map { labels =>
-            ResponseConstructor.constructBadRequestResponse(500, communityLabelManager.getLabel(labels, LabelType.Actor) + " with this ID already exists in the " + communityLabelManager.getLabel(labels, LabelType.Specification, single = true, lowercase = true)+".")
+            ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.actor.idAlreadyExists",
+              "actor" -> communityLabelManager.getLabel(labels, LabelType.Actor),
+              "specificationLower" -> communityLabelManager.getLabel(labels, LabelType.Specification, single = true, lowercase = true)
+            ))
           }
         } else {
           val badgeInfo = ParameterExtractor.extractBadges(request, paramMap, forReport = false)
@@ -61,8 +68,12 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
               Future.successful(badgeInfoForReport._2.get)
             } else {
               val documentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeEditorContent)
-              actorManager.updateActorWrapper(actorId, actor.actorId, actor.name, actor.description, actor.reportMetadata, actor.default, actor.hidden, actor.displayOrder, specificationId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get)).map { _ =>
-                ResponseConstructor.constructEmptyResponse
+              ParameterExtractor.extractTranslations(DataTranslationManager.EntityActor, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+                case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+                case Right(translations) =>
+                  actorManager.updateActorWrapper(actorId, actor.actorId, actor.name, actor.description, actor.reportMetadata, actor.default, actor.hidden, actor.displayOrder, specificationId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                    ResponseConstructor.constructEmptyResponse
+                  }
               }
             }
           }
@@ -71,9 +82,12 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  /**
+   * The documentation of the properties of an actor, for presentation: in the language of the request.
+   */
   def getPropertyDocumentation(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewEndpoints(request, actorId).flatMap { _ =>
-      actorManager.getActorPropertyDocumentation(actorId).map { documentation =>
+      actorManager.getActorPropertyDocumentationForLanguage(actorId, i18nManager.resolveLanguage(request)).map { documentation =>
         if (documentation.isDefined) {
           ResponseConstructor.constructStringResponse(documentation.get)
         } else {
@@ -83,12 +97,35 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  /**
+   * The documentation of the properties of an actor, for editing: as recorded (not translated) with its translations.
+   */
+  def getPropertyDocumentationForEdit(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canUpdateActor(request, actorId).flatMap { _ =>
+      for {
+        documentation <- actorManager.getActorPropertyDocumentation(actorId)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityActor, actorId.toString)
+      } yield {
+        val documentationJson: JsValue = documentation.map(JsString.apply).getOrElse(JsNull)
+        val json = Json.obj(
+          "documentation" -> documentationJson,
+          "translations" -> JsonUtil.jsDataTranslations(translations.view.filterKeys(_ == DataTranslationManager.FieldPropertyDocumentation).toMap)
+        )
+        ResponseConstructor.constructJsonResponse(json.toString())
+      }
+    }
+  }
+
   def updatePropertyDocumentation(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canUpdateActor(request, actorId).flatMap { _ =>
       val paramMap = ParameterExtractor.paramMap(request)
       val documentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeMinimalEditorContent)
-      actorManager.updateActorPropertyDocumentationWrapper(actorId, documentation).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityActor, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          actorManager.updateActorPropertyDocumentationWrapper(actorId, documentation, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }

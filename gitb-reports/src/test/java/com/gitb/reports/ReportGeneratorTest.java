@@ -38,11 +38,13 @@ import org.slf4j.LoggerFactory;
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.UUID;
 
 public class ReportGeneratorTest {
@@ -57,6 +59,34 @@ public class ReportGeneratorTest {
     @TempDir()
     Path tempDirectory;
 //        Path tempDirectory = Path.of("/tmp/gitb_pdf_tests/");
+
+    private static final Properties UI_TEXTS = loadUiTexts();
+
+    /**
+     * The report texts are keys of the UI bundle of gitb-ui, which in the application are resolved by its I18nManager.
+     */
+    private static Properties loadUiTexts() {
+        var texts = new Properties();
+        try (var reader = Files.newBufferedReader(Path.of("..", "gitb-ui", "conf", "i18n", "ui_en.properties"), StandardCharsets.UTF_8)) {
+            texts.load(reader);
+        } catch (IOException e) {
+            throw new IllegalStateException("Unable to load the UI texts", e);
+        }
+        return texts;
+    }
+
+    private ReportSpecs newSpecs() {
+        return ReportSpecs.build().withTranslator((key, params) -> {
+            var text = UI_TEXTS.getProperty(key);
+            if (text == null) {
+                throw new IllegalStateException("Missing report text [%s]".formatted(key));
+            }
+            for (var param : params.entrySet()) {
+                text = text.replace("{%s}".formatted(param.getKey()), String.valueOf(param.getValue()));
+            }
+            return text;
+        });
+    }
 
     @BeforeEach
     void setup() throws IOException {
@@ -256,7 +286,7 @@ public class ReportGeneratorTest {
 
     @Test
     void testTestCaseOverview() throws IOException, DatatypeConfigurationException {
-        var specs = ReportSpecs.build()
+        var specs = newSpecs()
                 .withContextItemTruncateLimit(1000)
                 .withContextItems(true)
                 .withTestSteps(true)
@@ -277,14 +307,14 @@ public class ReportGeneratorTest {
     void testTestStepReport() throws IOException, DatatypeConfigurationException {
         try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "TAR.pdf"))) {
             generator.writeTestStepReport(getTAR(), "Validation report", outputStream,
-                    ReportSpecs.build().withContextItems(true)
+                    newSpecs().withContextItems(true)
             );
         }
     }
 
     @Test
     void testConformanceOverview() throws IOException, DatatypeConfigurationException {
-        var specs = ReportSpecs.build()
+        var specs = newSpecs()
                 .withResourceResolver((uri) -> Objects.requireNonNull(Thread.currentThread().getContextClassLoader().getResource(uri)).toString());
         ConformanceOverview data = new ConformanceOverview();
 
@@ -381,7 +411,7 @@ public class ReportGeneratorTest {
 
     @Test
     void testConformanceStatementOverview() throws IOException, DatatypeConfigurationException {
-        var specs = ReportSpecs.build()
+        var specs = newSpecs()
                 .withContextItemTruncateLimit(1000)
                 .withContextItems(true)
                 .withTestSteps(true)
@@ -497,7 +527,7 @@ public class ReportGeneratorTest {
         data.setTestSuites(List.of(testSuite1, testSuite2, testSuite3));
 
         try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "ConformanceStatementDocumentation.pdf"))) {
-            generator.writeConformanceStatementDocumentationReport(data, outputStream, ReportSpecs.build());
+            generator.writeConformanceStatementDocumentationReport(data, outputStream, newSpecs());
         }
     }
 

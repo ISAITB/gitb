@@ -29,6 +29,7 @@ import {DataService} from './data.service';
 import {Constants} from '../common/constants';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from '../common/utils';
+import {currentLanguage} from './i18n.service';
 
 @Injectable({
   providedIn: 'root'
@@ -81,7 +82,7 @@ export class ReportSupportService {
     } else {
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
         const $reportSettings = this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE)
-        const $certificateSettings = this.conformanceService.getConformanceCertificateSettings(communityId)
+        const $certificateSettings = this.conformanceService.getConformanceCertificateSettings(communityId, false, currentLanguage())
         return forkJoin([$reportSettings, $certificateSettings]).pipe(
           mergeMap((data) => {
             let certificateSettingsToUse = data[1]
@@ -125,7 +126,7 @@ export class ReportSupportService {
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
         // Get the overview certificate settings for the admin to verify before producing a certificate (if that choice is selected)
         const $reportSettings = this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE)
-        const $certificateSettings = this.conformanceService.getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId, reportLevel, identifier, snapshotId)
+        const $certificateSettings = this.conformanceService.getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId, reportLevel, identifier, snapshotId, currentLanguage())
         return forkJoin([$reportSettings, $certificateSettings])
           .pipe(
             mergeMap((data) => {

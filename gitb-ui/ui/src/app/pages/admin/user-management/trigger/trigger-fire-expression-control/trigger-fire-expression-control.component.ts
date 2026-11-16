@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, inject, Input, OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from '../../../../../services/i18n.service';
 import {TriggerFireExpression} from '../../../../../types/trigger-fire-expression';
 import {DataService} from '../../../../../services/data.service';
 import {Constants} from '../../../../../common/constants';
@@ -26,6 +27,8 @@ import {Constants} from '../../../../../common/constants';
     standalone: false
 })
 export class TriggerFireExpressionControlComponent implements OnInit {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() fireExpression!: TriggerFireExpression;
   @Input() updateEmitter!: EventEmitter<void>;
@@ -46,11 +49,7 @@ export class TriggerFireExpressionControlComponent implements OnInit {
   }
 
   private updateDescription(): void {
-    let matchType = 'matches'
-    if (this.fireExpression.notMatch) {
-      matchType = 'does not match'
-    }
-    this.expressionDescription = `${this.dataService.triggerExpressionTypeLabel(this.fireExpression.expressionType)} ${matchType}`
+    this.expressionDescription = this.i18n.t(this.fireExpression.notMatch ? 'admin.triggers.expressionNotMatching' : 'admin.triggers.expressionMatching', {expressionType: this.dataService.triggerExpressionTypeLabel(this.fireExpression.expressionType)})
   }
 
   doEdit() {

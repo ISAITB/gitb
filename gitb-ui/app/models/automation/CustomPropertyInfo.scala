@@ -15,6 +15,8 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
+
 case class CustomPropertyInfo(key: String,
                               name: Option[String],
                               description: Option[Option[String]],
@@ -29,5 +31,7 @@ case class CustomPropertyInfo(key: String,
                               dependsOn: Option[Option[String]],
                               dependsOnValue: Option[Option[String]],
                               defaultValue: Option[Option[String]],
-                              kind: Option[String]
+                              kind: Option[String],
+                              // Translations as edit fields: "name", "description" and "allowedValue:<value>" (see AllowedValueTranslations).
+                              translations: FieldTranslations = Map.empty
                              )

@@ -14,7 +14,8 @@
  */
 
 import {CdkDragDrop} from '@angular/cdk/drag-drop';
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {Constants} from 'src/app/common/constants';
 import {Utils} from 'src/app/common/utils';
 import {DataService} from 'src/app/services/data.service';
@@ -39,11 +40,13 @@ export class ParameterFormComponent implements OnInit {
   @Input() hideInRegistration!: boolean
   @Input() existingValues!: ParameterReference[]
   @Input() validation!: ValidationState
+  /** Whether the name, description and labels of allowed values can be provided in other languages. */
+  @Input() translatable = false
 
   Constants = Constants
   Utils = Utils
   defaultValues: string[] = []
-  readonly defaultValueTooltip = 'The default value to assign for this property for new instances if no value is provided.'
+  private readonly i18n = inject(I18nService)
 
   dependsOnTargets: ParameterReference[] = []
   dependsOnTargetsMap: {[key: string]: ParameterReference} = {}
@@ -78,11 +81,11 @@ export class ParameterFormComponent implements OnInit {
 
   presetValuesTooltip(): string {
     if (this.parameter.kind == 'RADIO_BUTTON') {
-      return 'The values to select from. The configured values will be displayed in the defined order as radio buttons.'
+      return this.i18n.t('parameters.presetValuesTooltipRadioButton')
     } else if (this.parameter.kind == 'CHECKBOX') {
-      return 'Check this to define a set of values to select from. The configured values will be displayed in the defined order as checkboxes and one or more may be selected. If no values are defined the property is a single checkbox that is true if checked and false otherwise.'
+      return this.i18n.t('parameters.presetValuesTooltipCheckbox')
     } else {
-      return 'Check this to define a set of allowed values for this property. The configured values will be displayed in the defined order as a single-selection dropdown list.'
+      return this.i18n.t('parameters.presetValuesTooltip')
     }
   }
 
@@ -103,9 +106,9 @@ export class ParameterFormComponent implements OnInit {
 
   get defaultValueTooltipText(): string {
     if (this.parameter.kind == 'CHECKBOX' && this.parameter.hasPresetValues) {
-      return this.defaultValueTooltip + ' Use Ctrl (or Cmd) and click to select several values or to clear the selection.'
+      return this.i18n.t('parameters.defaultValueTooltipCheckbox')
     }
-    return this.defaultValueTooltip
+    return this.i18n.t('parameters.defaultValueTooltip')
   }
 
   checkboxDefaultsChanged(values: string[]) {
@@ -120,8 +123,24 @@ export class ParameterFormComponent implements OnInit {
     return target.kind == 'CHECKBOX' && !target.hasPresetValues
   }
 
+  get nameTranslations(): Record<string, string> {
+    return this.parameter.translations?.['name'] ?? {}
+  }
+
+  set nameTranslations(translations: Record<string, string>) {
+    this.parameter.translations = { ...(this.parameter.translations ?? {}), name: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.parameter.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.parameter.translations = { ...(this.parameter.translations ?? {}), description: translations }
+  }
+
   addPresetValue() {
-    this.parameter.presetValues!.push({value: '', label:''})
+    this.parameter.presetValues!.push({value: '', label:'', translations: {}})
     this.dataService.focus('presetValue-'+(this.parameter.presetValues!.length - 1))
   }
 

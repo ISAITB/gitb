@@ -23,5 +23,6 @@ export interface UserPreferences {
   allSessions: string;
   statementsListView: boolean;
   messagesSplitView: boolean;
+  language?: string;
 
 }

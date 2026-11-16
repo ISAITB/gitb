@@ -15,4 +15,7 @@
 
 package models
 
-case class CommunityInfoForLogin(community: Community, labels: List[CommunityLabels], statementDocumentationReportEnabled: Boolean, testFlags: List[TestFlags], isAdmin: Boolean)
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
+
+case class CommunityInfoForLogin(community: Community, labels: List[CommunityLabels], statementDocumentationReportEnabled: Boolean, testFlags: List[TestFlags], isAdmin: Boolean,
+                                 translations: FieldTranslations = Map.empty, testFlagTranslations: EntityTranslations[Long] = Map.empty)

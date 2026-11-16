@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {ActivatedRoute} from '@angular/router';
 import {Constants} from 'src/app/common/constants';
 import {CreateParameterModalComponent} from 'src/app/components/parameters/create-parameter-modal/create-parameter-modal.component';
@@ -22,6 +23,7 @@ import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {CustomProperty} from 'src/app/types/custom-property.type';
 import {OrganisationParameter} from 'src/app/types/organisation-parameter';
+import {DataTranslations} from 'src/app/types/data-translations';
 import {Parameter} from 'src/app/types/parameter';
 import {ParameterPresetValue} from 'src/app/types/parameter-preset-value';
 import {ParameterReference} from 'src/app/types/parameter-reference';
@@ -67,8 +69,11 @@ export class CommunityPropertiesComponent implements OnInit {
   propertiesRequiredInRegistration: boolean|undefined = undefined
   organisationPropertyDocumentation?: string
   systemPropertyDocumentation?: string
+  organisationPropertyDocumentationTranslations: Record<string, string> = {}
+  systemPropertyDocumentationTranslations: Record<string, string> = {}
 
   Constants = Constants
+  private readonly i18n = inject(I18nService)
 
   organisationPropertyMethods: ActionMethods = {
     create: this.communityService.createOrganisationParameter.bind(this.communityService),
@@ -101,35 +106,50 @@ export class CommunityPropertiesComponent implements OnInit {
   }
 
   loadPropertyDocumentation() {
-    this.communityService.getPropertyDocumentation(this.communityId).subscribe((data) => {
-      this.organisationPropertyDocumentation = data.organisation
-      this.systemPropertyDocumentation = data.system
+    // The documentation is loaded as recorded (not translated) with its translations.
+    this.communityService.getPropertyDocumentationForEdit(this.communityId, 'organisation').subscribe((data) => {
+      this.organisationPropertyDocumentation = data.documentation ? data.documentation : undefined
+      this.organisationPropertyDocumentationTranslations = data.translations?.['organisationPropertyDocumentation'] ?? {}
+    })
+    this.communityService.getPropertyDocumentationForEdit(this.communityId, 'system').subscribe((data) => {
+      this.systemPropertyDocumentation = data.documentation ? data.documentation : undefined
+      this.systemPropertyDocumentationTranslations = data.translations?.['systemPropertyDocumentation'] ?? {}
     })
   }
 
-  private manageDocumentation(documentation: string|undefined, propertyType: 'organisation'|'system', onUpdate: (documentation?: string) => void) {
+  private manageDocumentation(documentation: string|undefined, translations: Record<string, string>, propertyType: 'organisation'|'system', onUpdate: (documentation?: string) => void, onTranslationsUpdate: (translations: Record<string, string>) => void) {
+    const translatable = this.dataService.dataTranslationsSupported
     const modal = this.modalService.open(ConfigurationDocumentationModalComponent,{ modalDialogClass: 'modal-lg' })
     const modalInstance = modal.componentInstance as ConfigurationDocumentationModalComponent
     modalInstance.documentation = documentation
-    modalInstance.saveFn = (newDocumentation: string) => this.communityService.updatePropertyDocumentation(this.communityId, propertyType, newDocumentation)
-    modalInstance.deleteFn = () => this.communityService.updatePropertyDocumentation(this.communityId, propertyType, undefined)
+    modalInstance.translatable = translatable
+    modalInstance.translations = { ...translations }
+    modalInstance.saveFn = (newDocumentation: string, newTranslations: Record<string, string>) => this.communityService.updatePropertyDocumentation(this.communityId, propertyType, newDocumentation, translatable ? newTranslations : undefined)
+    modalInstance.deleteFn = () => this.communityService.updatePropertyDocumentation(this.communityId, propertyType, undefined, translatable ? {} : undefined)
     modalInstance.documentationUpdate.subscribe((newDocumentation?: string) => {
       onUpdate(newDocumentation)
+    })
+    modalInstance.translationsUpdate.subscribe((newTranslations: Record<string, string>) => {
+      onTranslationsUpdate(newTranslations)
     })
   }
 
   manageOrganisationDocumentation() {
-    this.manageDocumentation(this.organisationPropertyDocumentation, 'organisation', (doc) => this.organisationPropertyDocumentation = doc)
+    this.manageDocumentation(this.organisationPropertyDocumentation, this.organisationPropertyDocumentationTranslations, 'organisation',
+      (doc) => this.organisationPropertyDocumentation = doc,
+      (translations) => this.organisationPropertyDocumentationTranslations = translations)
   }
 
   manageSystemDocumentation() {
-    this.manageDocumentation(this.systemPropertyDocumentation, 'system', (doc) => this.systemPropertyDocumentation = doc)
+    this.manageDocumentation(this.systemPropertyDocumentation, this.systemPropertyDocumentationTranslations, 'system',
+      (doc) => this.systemPropertyDocumentation = doc,
+      (translations) => this.systemPropertyDocumentationTranslations = translations)
   }
 
   loadOrganisationParameters() {
     this.organisationParameters = []
     this.organisationParameterStatus.status = Constants.STATUS.PENDING
-    this.communityService.getOrganisationParameters(this.communityId)
+    this.communityService.getOrganisationParameters(this.communityId, undefined, undefined, true)
     .subscribe((data) => {
       this.organisationParameters = data
       this.organisationParameterValues = this.extractParameterReferences(data)
@@ -141,7 +161,7 @@ export class CommunityPropertiesComponent implements OnInit {
   loadSystemParameters() {
     this.systemParameters = []
     this.systemParameterStatus.status = Constants.STATUS.PENDING
-    this.communityService.getSystemParameters(this.communityId)
+    this.communityService.getSystemParameters(this.communityId, undefined, undefined, true)
     .subscribe((data) => {
       this.systemParameters = data
       this.systemParameterValues = this.extractParameterReferences(data)
@@ -186,17 +206,17 @@ export class CommunityPropertiesComponent implements OnInit {
       this.previewOrganisationParametersPending = true
       this.communityService.getCommunityById(this.communityId, false, false).subscribe((data) => {
         this.propertiesRequiredInRegistration = data.selfRegForceRequiredProperties
-        this.previewParameters(this.dataService.labelOrganisation()+" property form preview", this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
+        this.previewParameters(this.i18n.t('admin.properties.organisationPreviewTitle'), this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
       }).add(() => {
         this.previewOrganisationParametersPending = false
       })
     } else {
-      this.previewParameters(this.dataService.labelOrganisation()+" property form preview", this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
+      this.previewParameters(this.i18n.t('admin.properties.organisationPreviewTitle'), this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
     }
   }
 
   previewSystemParameters() {
-    this.previewParameters(this.dataService.labelSystem()+" property form preview", this.systemParameters, false, 'system', this.systemPropertyDocumentation)
+    this.previewParameters(this.i18n.t('admin.properties.systemPreviewTitle'), this.systemParameters, false, 'system', this.systemPropertyDocumentation)
   }
 
   orderOrganisationParameters() {
@@ -207,7 +227,7 @@ export class CommunityPropertiesComponent implements OnInit {
     this.orderOrganisationParametersPending = true
     this.communityService.orderOrganisationParameters(this.communityId, ids)
     .subscribe(() => {
-      this.popupService.success('Property ordering saved.')
+      this.popupService.success(this.i18n.t('admin.properties.orderSaved'))
     }).add(() => {
       this.orderOrganisationParametersDisabled = true
       this.orderOrganisationParametersPending = false
@@ -222,24 +242,25 @@ export class CommunityPropertiesComponent implements OnInit {
     this.orderSystemParametersPending = true
     this.communityService.orderSystemParameters(this.communityId, ids)
     .subscribe(() => {
-      this.popupService.success('Property ordering saved.')
+      this.popupService.success(this.i18n.t('admin.properties.orderSaved'))
     }).add(() => {
       this.orderSystemParametersDisabled = true
       this.orderSystemParametersPending = false
     })
   }
 
-  addParameter(modalTitle: string, existingValues: ParameterReference[], reservedKeys: string[], methods: ActionMethods, propertyLabel: string, hideInRegistration: boolean) {
+  addParameter(modalTitle: string, existingValues: ParameterReference[], reservedKeys: string[], methods: ActionMethods, propertyType: 'organisation'|'system', hideInRegistration: boolean) {
     const modalRef = this.modalService.open(CreateParameterModalComponent, { size: 'lg' })
     const modalInstance = modalRef.componentInstance as CreateParameterModalComponent
     modalInstance.options = {
-      nameLabel: 'Label',
+      nameLabel: this.i18n.t('common.term.label'),
       notForTests: true,
       adminOnly: false,
       hasKey: true,
       hideInRegistration: hideInRegistration,
+      translatable: true,
       modalTitle: modalTitle,
-      confirmMessage: 'Are you sure you want to delete this property?',
+      confirmMessage: this.i18n.t('admin.properties.deleteConfirmMessage'),
       existingValues: existingValues,
       reservedKeys: reservedKeys
     }
@@ -247,13 +268,20 @@ export class CommunityPropertiesComponent implements OnInit {
       this.preparePresetValues(parameter)
       methods.create(parameter, this.communityId).subscribe(() => {
         methods.reload()
-        this.popupService.success(propertyLabel + ' property created.')
+        this.popupService.success(this.i18n.t(propertyType == 'organisation' ? 'admin.properties.organisationCreated' : 'admin.properties.systemCreated'))
       })
     })
   }
 
   preparePresetValues(parameter: Parameter) {
     parameter.allowedValues = undefined
+    // The translations of the labels of allowed values are provided by value (replacing those loaded).
+    const translations: DataTranslations = {}
+    for (const field of Object.keys(parameter.translations ?? {})) {
+      if (!field.startsWith(Constants.ALLOWED_VALUE_TRANSLATION_PREFIX)) {
+        translations[field] = parameter.translations![field]
+      }
+    }
     if (Utils.isSimpleLikeKind(parameter.kind) && parameter.hasPresetValues) {
       const checkedValues: ParameterPresetValue[] = []
       if (parameter.presetValues != undefined) {
@@ -261,6 +289,7 @@ export class CommunityPropertiesComponent implements OnInit {
           const existingValue = checkedValues.find((v) => v.value == value.value)
           if (existingValue == undefined) {
             checkedValues.push({value: value.value, label: value.label})
+            translations[Constants.ALLOWED_VALUE_TRANSLATION_PREFIX + value.value] = value.translations ?? {}
           }
         }
       }
@@ -273,27 +302,29 @@ export class CommunityPropertiesComponent implements OnInit {
         }
       }
     }
+    parameter.translations = translations
   }
 
   addOrganisationParameter() {
-    this.addParameter('Create '+this.dataService.labelOrganisationLower()+' property', this.organisationParameterValues, this.organisationReservedKeys, this.organisationPropertyMethods, this.dataService.labelOrganisation(), false)
+    this.addParameter(this.i18n.t('admin.properties.createOrganisationTitle'), this.organisationParameterValues, this.organisationReservedKeys, this.organisationPropertyMethods, 'organisation', false)
   }
 
   addSystemParameter() {
-    this.addParameter('Create '+this.dataService.labelSystemLower()+' property', this.systemParameterValues, this.systemReservedKeys, this.systemPropertyMethods, this.dataService.labelSystem(), true)
+    this.addParameter(this.i18n.t('admin.properties.createSystemTitle'), this.systemParameterValues, this.systemReservedKeys, this.systemPropertyMethods, 'system', true)
   }
 
-  onParameterSelect(parameter: Parameter, existingValues: ParameterReference[], reservedKeys: string[], methods: ActionMethods, propertyLabel: string, hideInRegistration: boolean) {
+  onParameterSelect(parameter: Parameter, existingValues: ParameterReference[], reservedKeys: string[], methods: ActionMethods, propertyType: 'organisation'|'system', hideInRegistration: boolean) {
     const parameterId = parameter.id
     const modalRef = this.modalService.open(ParameterDetailsModalComponent, { size: 'lg' })
     const modalInstance = modalRef.componentInstance as ParameterDetailsModalComponent
     modalInstance.parameter = parameter
     modalInstance.options = {
-      nameLabel: 'Label',
+      nameLabel: this.i18n.t('common.term.label'),
       hasKey: true,
       hideInRegistration: hideInRegistration,
-      modalTitle: propertyLabel + ' property details',
-      confirmMessage: 'Are you sure you want to delete this property?',
+      translatable: true,
+      modalTitle: this.i18n.t(propertyType == 'organisation' ? 'admin.properties.organisationDetailsTitle' : 'admin.properties.systemDetailsTitle'),
+      confirmMessage: this.i18n.t('admin.properties.deleteConfirmMessage'),
       existingValues: existingValues,
       reservedKeys: reservedKeys
     }
@@ -303,24 +334,24 @@ export class CommunityPropertiesComponent implements OnInit {
         this.preparePresetValues(parameter)
         methods.update(parameter, this.communityId).subscribe(() => {
           methods.reload()
-          this.popupService.success(propertyLabel + ' property updated.')
+          this.popupService.success(this.i18n.t(propertyType == 'organisation' ? 'admin.properties.organisationUpdated' : 'admin.properties.systemUpdated'))
         })
       } else {
         // Delete
         methods.delete(parameterId).subscribe(() => {
           methods.reload()
-          this.popupService.success(propertyLabel + ' property deleted.')
+          this.popupService.success(this.i18n.t(propertyType == 'organisation' ? 'admin.properties.organisationDeleted' : 'admin.properties.systemDeleted'))
         })
       }
     })
   }
 
   onOrganisationParameterSelect(parameter: OrganisationParameter) {
-    this.onParameterSelect(parameter, this.organisationParameterValues, this.organisationReservedKeys, this.organisationPropertyMethods, this.dataService.labelOrganisation(), false)
+    this.onParameterSelect(parameter, this.organisationParameterValues, this.organisationReservedKeys, this.organisationPropertyMethods, 'organisation', false)
   }
 
   onSystemParameterSelect(parameter: SystemParameter)  {
-    this.onParameterSelect(parameter, this.systemParameterValues, this.systemReservedKeys, this.systemPropertyMethods, this.dataService.labelSystem(), true)
+    this.onParameterSelect(parameter, this.systemParameterValues, this.systemReservedKeys, this.systemPropertyMethods, 'system', true)
   }
 
   cancel() {

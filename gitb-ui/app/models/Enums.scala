@@ -101,7 +101,7 @@ object Enums {
     Organisation, OrganisationUser, OrganisationPropertyValue, System, SystemPropertyValue,
     Statement, StatementConfiguration, Trigger, CommunityResource, SpecificationGroup, Settings, Theme,
     DefaultLandingPage, DefaultLegalNotice, DefaultErrorTemplate, SystemAdministrator, SystemConfiguration, SystemResource,
-    TestService, TestFlag = Value
+    TestService, TestFlag, TranslationOverride = Value
   }
 
   object ImportItemMatch extends Enumeration(1) {

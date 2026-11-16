@@ -23,10 +23,13 @@ import {
   TemplateRef,
   ViewChild,
   ViewContainerRef,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  inject
 } from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {Constants} from '../../common/constants';
-import {NgbDate, NgbDateParserFormatter, NgbDateStruct, NgbInputDatepicker} from '@ng-bootstrap/ng-bootstrap';
+import {NgbDate, NgbDateParserFormatter, NgbDatepickerI18n, NgbDateStruct, NgbInputDatepicker} from '@ng-bootstrap/ng-bootstrap';
+import {CustomDatepickerI18n} from 'src/app/services/custom-datepicker-i18n.service';
 import {CustomDateParserFormatter} from '../../services/custom-date-parser-formatter.service';
 import {ControlValueAccessor, NG_VALUE_ACCESSOR} from '@angular/forms';
 import {DateRange} from './date-range';
@@ -39,6 +42,7 @@ import {DateRange} from './date-range';
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     { provide: NgbDateParserFormatter, useClass: CustomDateParserFormatter },
+    { provide: NgbDatepickerI18n, useClass: CustomDatepickerI18n },
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DateRangeComponent), multi: true }
   ]
 })
@@ -52,6 +56,7 @@ export class DateRangeComponent implements ControlValueAccessor {
   // Matches the gap other filter popups (e.g. the multi-select filter's .filterForm) leave below their control.
   private static readonly POPUP_GAP = 2;
 
+  private readonly i18n = inject(I18nService)
   private onChange: (value: DateRange) => void = () => {};
   private onTouched: () => void = () => {};
 
@@ -105,11 +110,11 @@ export class DateRangeComponent implements ControlValueAccessor {
   private updateDisplayValue() {
     let newValue: string
     if (this.beginDate && this.endDate) {
-      newValue = `${this.dateFormatter.format(this.beginDate)} to ${this.dateFormatter.format(this.endDate)}`
+      newValue = this.i18n.t('date.displayPeriod', {begin: this.dateFormatter.format(this.beginDate), end: this.dateFormatter.format(this.endDate)})
     } else if (this.beginDate) {
-      newValue = `As of ${this.dateFormatter.format(this.beginDate)}`
+      newValue = this.i18n.t('date.displayFrom', {begin: this.dateFormatter.format(this.beginDate)})
     } else if (this.endDate) {
-      newValue = `Up to ${this.dateFormatter.format(this.endDate)}`
+      newValue = this.i18n.t('date.displayUntil', {end: this.dateFormatter.format(this.endDate)})
     } else {
       newValue = ''
     }

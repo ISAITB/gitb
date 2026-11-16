@@ -17,6 +17,7 @@ package modules
 
 import authentication.builtin.BasicAuthorizer
 import authentication.ecas.ExtendedCasConfiguration
+import authentication.{LocaleCasRedirectionActionBuilder, LocaleOidcRedirectionActionBuilder}
 import authentication.{BaseProfileResolver, CustomCallbackLogic, CustomPlayEhCacheSessionStore, ProfileResolver}
 import com.google.inject.{AbstractModule, Provides}
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod
@@ -91,6 +92,8 @@ class SecurityModule extends AbstractModule {
     }
     val casClient = new CasClient(casConfiguration)
     casClient.setName(CLIENT_NAME)
+    // Send the user's language to EU Login.
+    casClient.setRedirectionActionBuilder(new LocaleCasRedirectionActionBuilder(casConfiguration, casClient))
     casClient.setMultiProfile(true)
     casClient.setAjaxRequestResolver(new DefaultAjaxRequestResolver)
     casClient
@@ -122,6 +125,8 @@ class SecurityModule extends AbstractModule {
     Configurations.AUTHENTICATION_SSO_RESPONSE_MODE.foreach(oidcConfiguration.setResponseMode)
     val oidcClient = new OidcClient(oidcConfiguration)
     oidcClient.setName(CLIENT_NAME)
+    // Send the user's language to the identity provider.
+    oidcClient.setRedirectionActionBuilder(new LocaleOidcRedirectionActionBuilder(oidcClient))
     oidcClient.setAjaxRequestResolver(new DefaultAjaxRequestResolver)
     oidcClient
   }

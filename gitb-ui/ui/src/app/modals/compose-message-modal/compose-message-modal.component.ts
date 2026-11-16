@@ -13,8 +13,9 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
+import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+import { compareText } from 'src/app/services/i18n.service';
 import { map } from 'rxjs/operators';
 import { Constants } from '../../common/constants';
 import { BaseComponent } from '../../pages/base-component.component';
@@ -91,17 +92,17 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
 
   private setupOrganisationUserPicker() {
     const options: RecipientOption[] = [
-      { id: -1, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
-      { id: -2, fname: 'My '+this.dataService.labelOrganisationLower(), targetType: Constants.MESSAGE_TARGET_TYPE.OWN_ORGANISATION }
+      { id: -1, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
+      { id: -2, fname: this.i18n.t('messages.compose.myOrganisation'), targetType: Constants.MESSAGE_TARGET_TYPE.OWN_ORGANISATION }
     ]
     this.recipientConfig = {
       name: 'recipients',
       textField: 'fname',
       showAsFormControl: true,
-      countLabel: 'recipients',
-      filterLabel: 'Select recipients...',
+      countLabel: this.i18n.t('messages.compose.recipients'),
+      filterLabel: this.i18n.t('messages.compose.selectRecipients'),
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'No recipients available.',
+      noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
       searchPlaceholder: 'Search...',
       replaceItems: new EventEmitter(),
       replaceSelectedItems: new EventEmitter()
@@ -125,21 +126,21 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       name: 'recipients',
       textField: 'fname',
       showAsFormControl: true,
-      countLabel: 'recipients',
-      filterLabel: 'Select recipients...',
+      countLabel: this.i18n.t('messages.compose.recipients'),
+      filterLabel: this.i18n.t('messages.compose.selectRecipients'),
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'No recipients available.',
-      searchPlaceholder: 'Search recipients...',
+      noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
+      searchPlaceholder: this.i18n.t('messages.compose.searchRecipients'),
       loader: () => this.organisationService.getOrganisationsByCommunity(communityId).pipe(
         map(orgs => {
           const groupOptions: RecipientOption[] = [
-            { id: -1, fname: 'Test Bed administrator', targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
-            { id: -2, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
-            { id: -3, fname: 'All '+organisationsLabel, targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS }
+            { id: -1, fname: this.i18n.t('common.role.testBedAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
+            { id: -2, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
+            { id: -3, fname: this.i18n.t('messages.compose.allOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS }
           ]
           const orgOptions: RecipientOption[] = orgs
             .filter(o => !o.adminOrganization)
-            .sort((a, b) => a.fname.localeCompare(b.fname))
+            .sort((a, b) => compareText(a.fname, b.fname))
             .map(o => ({ id: o.id, fname: o.fname, targetType: Constants.MESSAGE_TARGET_TYPE.ORGANISATION, organisationId: o.id }))
           return groupOptions.concat(orgOptions)
         })
@@ -152,10 +153,10 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
   private setupTestBedAdminPicker() {
     const organisationsLabel = this.dataService.labelOrganisationsLower()
     const allOptions: RecipientOption[] = [
-      { id: -1, fname: 'Test Bed administrator', targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
-      { id: -2, fname: 'All community administrators', targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_ADMINS },
-      { id: -3, fname: 'All '+organisationsLabel, targetType: Constants.MESSAGE_TARGET_TYPE.ALL_ORGANISATIONS },
-      { id: -4, fname: 'All users', targetType: Constants.MESSAGE_TARGET_TYPE.ALL_USERS }
+      { id: -1, fname: this.i18n.t('common.role.testBedAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
+      { id: -2, fname: this.i18n.t('messages.compose.allCommunityAdministrators'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_ADMINS },
+      { id: -3, fname: this.i18n.t('messages.compose.allOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_ORGANISATIONS },
+      { id: -4, fname: this.i18n.t('messages.compose.allUsers'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_USERS }
     ]
     this.communityPickerConfig = {
       name: 'communityPicker',
@@ -163,15 +164,15 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: 'Select recipients...',
+      filterLabel: this.i18n.t('messages.compose.selectRecipients'),
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'No recipients available.',
-      searchPlaceholder: 'Search recipients...',
+      noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
+      searchPlaceholder: this.i18n.t('messages.compose.searchRecipients'),
       loader: () => this.communityService.getCommunities(undefined, true).pipe(
         map(communities => {
           const communityOptions: RecipientOption[] = communities
             .slice()
-            .sort((a, b) => a.fname.localeCompare(b.fname))
+            .sort((a, b) => compareText(a.fname, b.fname))
             .map(c => ({ id: c.id, fname: c.fname }))
           return allOptions.concat(communityOptions)
         })
@@ -193,11 +194,11 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       name: 'stage2',
       textField: 'fname',
       showAsFormControl: true,
-      countLabel: 'recipients',
-      filterLabel: 'Select recipients...',
+      countLabel: this.i18n.t('messages.compose.recipients'),
+      filterLabel: this.i18n.t('messages.compose.selectRecipients'),
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'No recipients available.',
-      searchPlaceholder: 'Search recipients...',
+      noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
+      searchPlaceholder: this.i18n.t('messages.compose.searchRecipients'),
       replaceItems: new EventEmitter(),
       replaceSelectedItems: new EventEmitter(),
       placeholderItemIds: new Set([-2])
@@ -206,12 +207,12 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
     this.organisationService.getOrganisationsByCommunity(communityId).pipe(
       map(orgs => {
         const groupOptions: RecipientOption[] = [
-          { id: -1, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId },
-          { id: -2, fname: 'All community '+organisationsLabel, targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS, communityId: communityId }
+          { id: -1, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId },
+          { id: -2, fname: this.i18n.t('messages.compose.allCommunityOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS, communityId: communityId }
         ]
         const orgOptions: RecipientOption[] = orgs
           .filter(o => !o.adminOrganization)
-          .sort((a, b) => a.fname.localeCompare(b.fname))
+          .sort((a, b) => compareText(a.fname, b.fname))
           .map(o => ({ id: o.id, fname: o.fname, targetType: Constants.MESSAGE_TARGET_TYPE.ORGANISATION, communityId: communityId, organisationId: o.id }))
         return groupOptions.concat(orgOptions)
       })
@@ -271,15 +272,15 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
     const hasSubject = this.textProvided(this.draft.subject)
     const hasBody = this.visibleHtmlProvided(this.draft.body)
     if (!hasSubject || !hasBody) {
-      let missing: string
+      let messageKey: string
       if (!hasSubject && !hasBody) {
-        missing = 'a subject or any content'
+        messageKey = 'messages.compose.sendConfirmMessageBoth'
       } else if (!hasSubject) {
-        missing = 'a subject'
+        messageKey = 'messages.compose.sendConfirmMessageSubject'
       } else {
-        missing = 'any content'
+        messageKey = 'messages.compose.sendConfirmMessageContent'
       }
-      this.confirmationDialogService.confirmed('Send message', `This message doesn't have ${missing}. Send it anyway?`, 'Send', 'Cancel', Constants.BUTTON_ICON.SEND).subscribe(() => {
+      this.confirmationDialogService.confirmed(this.i18n.t('messages.compose.sendConfirmTitle'), this.i18n.t(messageKey), this.i18n.t('common.button.send'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SEND).subscribe(() => {
         this.doSend()
       })
     } else {
@@ -291,7 +292,7 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
     this.sendPending = true
     const subjectToSave = this.trimString(this.draft.subject)
     this.messageService.createMessage(subjectToSave, this.draft.body, this.draft.important, this.draft.recipients, this.draft.parentMessageId).subscribe(() => {
-      this.popupService.success('Message sent.')
+      this.popupService.success(this.i18n.t('messages.compose.sent'))
       this.sent.emit()
       this.modalInstance.close()
     }).add(() => {
@@ -306,7 +307,7 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
 
   cancel() {
     if (this.messageComposeService.hasNonDefaultState()) {
-      this.confirmationDialogService.confirmedDangerous('Discard draft message', 'Are you sure you want to discard the current draft?', 'Discard', 'Cancel', Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('messages.compose.discardTitle'), this.i18n.t('messages.compose.discardMessage'), this.i18n.t('common.button.discard'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
         this.cancelled.emit()
         this.modalInstance.dismiss()
       })

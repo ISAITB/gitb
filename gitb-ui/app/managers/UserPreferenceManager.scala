@@ -106,6 +106,11 @@ class UserPreferenceManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
     DB.run(dbAction.transactionally).map(_ => ())
   }
 
+  def updatePreferenceForLanguage(userId: Long, value: Option[String]): Future[Unit] = {
+    val dbAction = PersistenceSchema.userPreferences.filter(_.user === userId).map(_.language).update(value)
+    DB.run(dbAction.transactionally).map(_ => ())
+  }
+
   def updatePreferenceForPageSize(userId: Long, value: Short): Future[Unit] = {
     val dbAction = PersistenceSchema.userPreferences.filter(_.user === userId).map(_.pageSize).update(value)
     DB.run(dbAction.transactionally).map(_ => ())

@@ -20,6 +20,7 @@ import controllers.util._
 import exceptions.{ErrorCodes, InvalidRequestException}
 import managers._
 import models.Enums.UserRole
+import models.I18nMessage
 import org.apache.commons.io.FileUtils
 import org.apache.tika.Tika
 import org.slf4j.{Logger, LoggerFactory}
@@ -39,6 +40,7 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
                                 customContentManager: CustomContentManager,
                                 organisationManager: OrganizationManager,
                                 userPreferenceManager: UserPreferenceManager,
+                                i18nManager: I18nManager,
                                 authorizationManager: AuthorizationManager)
                                (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -51,7 +53,7 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
   def getVendorProfile(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOwnOrganisation(request).flatMap { _ =>
       val userId = ParameterExtractor.extractUserId(request)
-      accountManager.getVendorProfile(userId).map { organization =>
+      accountManager.getVendorProfile(userId, Some(i18nManager.resolveLanguage(request))).map { organization =>
         val json:String = JsonUtil.serializeOrganization(organization)
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -95,7 +97,7 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
         }
         if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
           }
         } else {
           organisationManager.updateOwnOrganization(adminId, shortName, fullName, values, Some(files), landingPageIdToUse).map { _ =>
@@ -166,13 +168,13 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
       val preferences = ParameterExtractor.extractUserPreferences(request)
       if (passwd.isDefined && !CryptoUtil.isAcceptedPassword(passwd.get)) {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "The provided password does not match minimum complexity requirements.", Some("new"))
+          ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.passwordComplexity"), Some("new"))
         }
       } else {
         accountManager.updateUserProfile(userId, name, passwd, oldPasswd, Some(preferences)).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }.recover {
-          case _: InvalidRequestException => ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "Incorrect password.", Some("current"))
+          case _: InvalidRequestException => ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.incorrectPassword"), Some("current"))
         }
       }
     }
@@ -213,6 +215,20 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
       val userId = ParameterExtractor.extractUserId(request)
       val setting = ParameterExtractor.requiredBodyParameter(request, ParameterNames.VALUE).toBoolean
       userPreferenceManager.updatePreferenceForMessagesSplitView(userId, setting).map { _ =>
+        ResponseConstructor.constructEmptyResponse
+      }
+    }
+  }
+
+  def updatePreferenceForLanguage(): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canUpdateOwnProfile(request).flatMap { _ =>
+      val userId = ParameterExtractor.extractUserId(request)
+      // An empty value means that the instance's default language is to be used.
+      val language = ParameterExtractor.optionalBodyParameter(request, ParameterNames.VALUE).map(_.trim.toLowerCase).filter(_.nonEmpty)
+      if (language.exists(x => !Configurations.LANGUAGE_SETTINGS.availableLanguages.contains(x))) {
+        throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.language.notAvailable", "language" -> language.get))
+      }
+      userPreferenceManager.updatePreferenceForLanguage(userId, language).map { _ =>
         ResponseConstructor.constructEmptyResponse
       }
     }
@@ -270,15 +286,15 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
           // Validate attachments
           if (attachments.size > Configurations.EMAIL_ATTACHMENTS_MAX_COUNT) {
             // Count.
-            response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_COUNT_EXCEEDED, s"A maximum of ${Configurations.EMAIL_ATTACHMENTS_MAX_COUNT} attachments can be provided", Some("files")))
+            response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_COUNT_EXCEEDED, I18nMessage.of("error.email.attachmentCountExceeded", "max" -> Configurations.EMAIL_ATTACHMENTS_MAX_COUNT), Some("files")))
           } else if (totalAttachmentSize > (Configurations.EMAIL_ATTACHMENTS_MAX_SIZE * 1024 * 1024)) {
             // Size.
-            response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_COUNT_EXCEEDED, s"The total size of attachments cannot exceed ${Configurations.EMAIL_ATTACHMENTS_MAX_SIZE} MBs.", Some("files")))
+            response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_COUNT_EXCEEDED, I18nMessage.of("error.email.attachmentSizeExceeded", "max" -> Configurations.EMAIL_ATTACHMENTS_MAX_SIZE), Some("files")))
           } else {
             if (response == null) {
               // Check for viruses.
               if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(attachments.map(_._2.getContent))) {
-                response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Attachments failed virus scan."))
+                response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.email.virusFound")))
               } else {
                 // Check (and set) mime types.
                 val invalidAttachmentKeys = ListBuffer[String]()
@@ -292,7 +308,7 @@ class AccountService @Inject() (authorizedAction: AuthorizedAction,
                   }
                 }
                 if (invalidAttachmentKeys.nonEmpty) {
-                  response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_TYPE_NOT_ALLOWED, "Allowed attachment types are images, text files and PDFs.", Some(invalidAttachmentKeys.mkString(","))))
+                  response = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_ATTACHMENT_TYPE_NOT_ALLOWED, I18nMessage("error.email.attachmentTypeNotAllowed"), Some(invalidAttachmentKeys.mkString(","))))
                 }
               }
             }

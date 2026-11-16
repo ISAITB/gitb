@@ -15,6 +15,8 @@
 
 import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 import {Constants} from '../../common/constants';
+import {currentLanguage} from '../../services/i18n.service';
+import {upperCase} from '../../common/languages';
 
 export type ValuePillVariant = 'neutral'|'info'|'success'|'warning'|'danger'
 
@@ -36,5 +38,10 @@ export class ValuePillComponent {
   @Input() tooltip?: string
 
   protected readonly Constants = Constants
+
+  /** The text in capitals (done here rather than with CSS, which does not follow the Greek rules for accents). */
+  get capitalised(): string {
+    return upperCase(this.text ?? '', currentLanguage())
+  }
 
 }

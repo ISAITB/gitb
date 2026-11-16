@@ -47,8 +47,8 @@ export class UserManagementComponent extends BaseComponent implements OnInit, Af
 
   communityStatus = {status: Constants.STATUS.PENDING}
   communityColumns: TableColumnDefinition[] = [
-    { field: 'sname', title: 'Short name' },
-    { field: 'fname', title: 'Full name' },
+    { field: 'sname', title: this.i18n.t('common.term.shortName') },
+    { field: 'fname', title: this.i18n.t('common.term.fullName') },
     { field: 'tags', title: '', tagData: true, headerClass: 'th-min', cellClass: 'td-min centered' }
   ]
   communities: CommunityLimited[] = []

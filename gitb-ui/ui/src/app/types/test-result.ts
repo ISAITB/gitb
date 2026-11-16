@@ -25,6 +25,7 @@ export interface TestResult extends TestResultMinimal{
     endTime?: string,
     tpl?: string,
     obsolete: boolean,
-    flagId?: number
+    flagId?: number,
+    locale?: string
 
 }

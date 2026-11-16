@@ -17,6 +17,7 @@ package com.gitb.vs.tdl;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,6 +33,18 @@ public class ExternalConfiguration {
     private Set<String> containedDataTypes = new HashSet<>();
     private Set<String> acceptedMimeTypes = new HashSet<>();
     private boolean checkExternalReferences = true;
+    private Locale locale = Locale.ENGLISH;
+
+    /**
+     * The language in which to report findings (English by default).
+     */
+    public Locale getLocale() {
+        return locale;
+    }
+
+    public void setLocale(Locale locale) {
+        this.locale = (locale == null) ? Locale.ENGLISH : locale;
+    }
 
     public Map<String, MessagingHandlerConfiguration> getEmbeddedMessagingHandlers() {
         return embeddedMessagingHandlers;

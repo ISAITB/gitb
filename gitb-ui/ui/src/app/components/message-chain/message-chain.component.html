@@ -6,9 +6,9 @@
         <div>
             <button class="btn btn-sm btn-secondary" (click)="toggleChain()">
                 @if (chainExpanded) {
-                    <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.COLLAPSE_CIRCLE"></i></span>Hide earlier messages
+                    <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.COLLAPSE_CIRCLE"></i></span>{{ 'messages.hideEarlier' | t }}
                 } @else {
-                    <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.EXPAND_CIRCLE"></i></span>Show earlier messages
+                    <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.EXPAND_CIRCLE"></i></span>{{ 'messages.showEarlier' | t }}
                 }
             </button>
         </div>

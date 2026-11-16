@@ -9,16 +9,17 @@
             [hasKey]="hasKey"
             [hideInExport]="hideInExport"
             [hideInRegistration]="hideInRegistration"
+            [translatable]="translatable"
             [existingValues]="existingValues"
             [validation]="validation"></app-parameter-form>
     </div>
     <div class="modal-footer button-container">
         <div class="btn-toolbar btn-toolbar-delete">
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-outline-danger" (click)="deleteParameter()">Delete</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-outline-danger" (click)="deleteParameter()">{{ 'common.button.delete' | t }}</button>
         </div>
         <div class="btn-toolbar">
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancel()">Cancel</button>
-            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="saveDisabled()">Save</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="saveDisabled()">{{ 'common.button.save' | t }}</button>
         </div>
     </div>
 </form>

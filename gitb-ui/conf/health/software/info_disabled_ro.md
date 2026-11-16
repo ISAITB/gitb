@@ -1,0 +1,1 @@
+Pentru a activa verificarea, accesați [ecranul de administrare a sistemului](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) și verificați setările de verificare a actualizărilor software.

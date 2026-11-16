@@ -20,7 +20,7 @@
                                 <div class="btn input-switch">
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" role="switch" [id]="'logTail'+instanceId" [ngModel]="tail" (ngModelChange)="tailUpdated($event)" [name]="'logTail'+instanceId">
-                                        <label class="form-check-label" [for]="'logTail'+instanceId">Follow latest</label>
+                                        <label class="form-check-label" [for]="'logTail'+instanceId">{{ 'sessionLog.followLatest' | t }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -28,16 +28,16 @@
                     } @else {
                         <div class="col-auto view-options">
                             <div class="col-auto">
-                                <span class="fw-bold mx-3">Follow latest</span>
+                                <span class="fw-bold mx-3">{{ 'sessionLog.followLatest' | t }}</span>
                             </div>
                             <div class="col-auto">
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" [ngModel]="tail" (ngModelChange)="tailUpdated($event)" [name]="'displayType'+instanceId" [id]="'displayTypeTail'+instanceId" [value]="true">
-                                    <label class="form-check-label" [for]="'displayTypeTail'+instanceId">Yes</label>
+                                    <label class="form-check-label" [for]="'displayTypeTail'+instanceId">{{ 'common.term.yes' | t }}</label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" [ngModel]="tail" (ngModelChange)="tailUpdated($event)" [name]="'displayType'+instanceId" [id]="'displayTypeNoTail'+instanceId" [value]="false">
-                                    <label class="form-check-label" [for]="'displayTypeNoTail'+instanceId">No</label>
+                                    <label class="form-check-label" [for]="'displayTypeNoTail'+instanceId">{{ 'common.term.no' | t }}</label>
                                 </div>
                             </div>
                         </div>
@@ -45,10 +45,10 @@
                 }
                 <div class="bar-section">
                     <div class="col-auto view-options">
-                        <div class="btn-group" role="group" aria-label="Log level">
-                            @for (option of [{label: 'Debug', level: LogLevel.DEBUG, icon: Constants.BUTTON_ICON.SEVERITY_DEBUG}, {label: 'Info', level: LogLevel.INFO, icon: Constants.BUTTON_ICON.SEVERITY_INFO}, {label: 'Warning', level: LogLevel.WARN, icon: Constants.BUTTON_ICON.SEVERITY_WARNING}, {label: 'Error', level: LogLevel.ERROR, icon: Constants.BUTTON_ICON.SEVERITY_ERROR}]; track option.level) {
-                                <input type="radio" class="btn-check" [(ngModel)]="minimumLogLevel" [name]="'logLevel'+instanceId" [id]="'logLevel'+option.label+instanceId" [value]="option.level" (change)="applyMinimumLogLevel()">
-                                <label class="btn" [ngClass]="{ 'btn-outline-primary': option.level == minimumLogLevel, 'btn-outline-secondary': option.level != minimumLogLevel }" [for]="'logLevel'+option.label+instanceId">
+                        <div class="btn-group" role="group" [attr.aria-label]="'sessionLog.logLevel' | t">
+                            @for (option of logLevelOptions; track option.level) {
+                                <input type="radio" class="btn-check" [(ngModel)]="minimumLogLevel" [name]="'logLevel'+instanceId" [id]="'logLevel'+option.id+instanceId" [value]="option.level" (change)="applyMinimumLogLevel()">
+                                <label class="btn" [ngClass]="{ 'btn-outline-primary': option.level == minimumLogLevel, 'btn-outline-secondary': option.level != minimumLogLevel }" [for]="'logLevel'+option.id+instanceId">
                                     <span class="mini-tab"><i [class]="option.icon"></i></span>
                                     {{option.label}}
                                 </label>
@@ -59,9 +59,9 @@
                 @if (layout == 'panel') {
                     <div class="bar-section">
                         <div class="panel-actions btn-toolbar">
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">Copy to clipboard</button>
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">Download</button>
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="closed.emit()">Close</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">{{ 'common.button.copyToClipboard' | t }}</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">{{ 'common.button.download' | t }}</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="closed.emit()">{{ 'common.button.close' | t }}</button>
                         </div>
                     </div>
                 }

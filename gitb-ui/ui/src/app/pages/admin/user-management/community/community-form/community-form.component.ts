@@ -56,8 +56,8 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
   allSessionsValid = true
   selfRegDefaultOrganisationSelectionConfig!: MultiSelectConfig<Organisation>
 
-  protected readonly OWN_SESSIONS_TOOLTIP = 'The columns to display in tables listing your own test sessions. These columns are in addition to the session time and result. Note that these can also be adapted directly from test session tables.'
-  protected readonly ALL_SESSIONS_TOOLTIP = 'The columns to display in tables listing test sessions in the session dashboard and the community test session screen (if enabled). These columns are in addition to the session time and result. Note that these can also be adapted directly from test session tables.'
+  protected readonly OWN_SESSIONS_TOOLTIP = this.i18n.t('admin.community.sessionColumnsOwnTooltip')
+  protected readonly ALL_SESSIONS_TOOLTIP = this.i18n.t('admin.community.sessionColumnsDashboardTooltip')
 
   domainSelectionConfig: MultiSelectConfig<Domain> = {
     name: "domainChoice",
@@ -66,7 +66,7 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
     singleSelectionPersistent: true,
     showAsFormControl: true,
     textField: "fname",
-    filterLabel: "-- Optional --",
+    filterLabel: this.i18n.t('common.placeholder.optional'),
     loader: () => of((this.domains as Domain[]))
   }
 
@@ -110,7 +110,7 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelOrganisationLower()}...`,
+      filterLabel: this.i18n.t('admin.community.selectOrganisationPlaceholder'),
       replaceSelectedItems: new EventEmitter(),
       loader: () => this.organisationService.getOrganisationsByCommunity(this.community.id!)
     }
@@ -122,6 +122,14 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
         this.selfRegDefaultOrganisationSelectionConfig.replaceSelectedItems!.emit([this.community.selfRegDefaultOrganisation!])
       })
     }
+  }
+
+  translationsOf(field: string): Record<string, string> {
+    return this.community.translations?.[field] ?? {}
+  }
+
+  setTranslations(field: string, translations: Record<string, string>) {
+    this.community.translations = { ...(this.community.translations ?? {}), [field]: translations }
   }
 
   selfRegEnabledChanged() {
@@ -215,7 +223,7 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
   }
 
   updateSelfRegistrationToken() {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the community self-registration token?", "Update", "Cancel", Constants.BUTTON_ICON.RESET).subscribe(() => {
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.community.selfRegTokenUpdateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET).subscribe(() => {
       this.community.selfRegToken = this.dataService.generateApiKeyValue()
     })
   }

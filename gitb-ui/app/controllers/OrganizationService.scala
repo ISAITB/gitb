@@ -18,7 +18,8 @@ package controllers
 import config.Configurations
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, MergeManager, OrganizationManager, TestResultManager, UserManager}
+import managers.{AuthorizationManager, DataTranslationManager, I18nManager, MergeManager, OrganizationManager, TestResultManager, UserManager}
+import models.I18nMessage
 import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.io.FileUtils
 import play.api.libs.json.Json
@@ -38,6 +39,8 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
                                      mergeManager: MergeManager,
                                      userManager: UserManager,
                                      authorizationManager: AuthorizationManager,
+                                     dataTranslationManager: DataTranslationManager,
+                                     i18nManager: I18nManager,
                                      testResultManager: TestResultManager)
                                     (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -58,10 +61,15 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
    */
   def getOrganizationById(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOrganisation(request, orgId).flatMap { _ =>
-      organizationManager.getOrganizationById(orgId).map { organization =>
-        val json: String = JsonUtil.jsOrganization(organization).toString
-        ResponseConstructor.constructJsonResponse(json)
-      }
+      (for {
+        organization <- organizationManager.getOrganizationById(orgId)
+        // Only templates have a translated text (the name of the template).
+        translations <- if (organization.template) dataTranslationManager.getAll(DataTranslationManager.EntityOrganisationTemplate, orgId.toString) else Future.successful(Map.empty[String, Map[String, String]])
+      } yield {
+        var json = JsonUtil.jsOrganization(organization)
+        if (translations.nonEmpty) json = json + ("translations" -> JsonUtil.jsDataTranslations(translations))
+        ResponseConstructor.constructJsonResponse(json.toString)
+      })
     }
   }
 
@@ -138,7 +146,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
       }
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         for {
@@ -148,7 +156,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
                 if (isUnique) {
                   None
                 } else {
-                  Some(ResponseConstructor.constructErrorResponse(ErrorCodes.DUPLICATE_ORGANISATION_TEMPLATE, "The provided template name is already in use.", Some("template")))
+                  Some(ResponseConstructor.constructErrorResponse(ErrorCodes.DUPLICATE_ORGANISATION_TEMPLATE, I18nMessage("error.organisation.templateNameInUse"), Some("template")))
                 }
               }
             } else {
@@ -157,8 +165,12 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
           }
           result <- {
             if (error.isEmpty) {
-              organizationManager.createOrganization(organization, otherOrganisation, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters).map { _ =>
-                ResponseConstructor.constructEmptyResponse
+              ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationTemplate, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+                case Left(translationError) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(translationError)))
+                case Right(translations) =>
+                  organizationManager.createOrganization(organization, otherOrganisation, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters, translations).map { _ =>
+                    ResponseConstructor.constructEmptyResponse
+                  }
               }
             } else {
               Future.successful(error.get)
@@ -192,7 +204,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
       }
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         for {
@@ -212,7 +224,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
                   if (isUnique) {
                     None
                   } else {
-                    Some(ResponseConstructor.constructErrorResponse(ErrorCodes.DUPLICATE_ORGANISATION_TEMPLATE, "The provided template name is already in use.", Some("template")))
+                    Some(ResponseConstructor.constructErrorResponse(ErrorCodes.DUPLICATE_ORGANISATION_TEMPLATE, I18nMessage("error.organisation.templateNameInUse"), Some("template")))
                   }
                 }
               }
@@ -222,8 +234,12 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
           }
           result <- {
             if (error.isEmpty) {
-              organizationManager.updateOrganization(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, templateInfo._1, templateInfo._2, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters).map { _ =>
-                ResponseConstructor.constructEmptyResponse
+              ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationTemplate, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+                case Left(translationError) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(translationError)))
+                case Right(translations) =>
+                  organizationManager.updateOrganization(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, templateInfo._1, templateInfo._2, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters, translations).map { _ =>
+                    ResponseConstructor.constructEmptyResponse
+                  }
               }
             } else {
               Future.successful(error.get)
@@ -262,7 +278,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
   def getOwnOrganisationParameterValues(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOwnOrganisation(request).flatMap { _ =>
       userManager.getById(ParameterExtractor.extractUserId(request)).flatMap { user =>
-        organizationManager.getOrganisationParameterValues(user.organization).map { values =>
+        organizationManager.getOrganisationParameterValues(user.organization, language = Some(i18nManager.resolveLanguage(request))).map { values =>
           val json: String = JsonUtil.jsOrganisationParametersWithValues(values, includeValues = true).toString
           ResponseConstructor.constructJsonResponse(json)
         }
@@ -273,7 +289,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
   def getOrganisationParameterValues(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOrganisation(request, orgId).flatMap { _ =>
       val onlySimple = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SIMPLE)
-      organizationManager.getOrganisationParameterValues(orgId, onlySimple).map { values =>
+      organizationManager.getOrganisationParameterValues(orgId, onlySimple, language = Some(i18nManager.resolveLanguage(request))).map { values =>
         val json: String = JsonUtil.jsOrganisationParametersWithValues(values, includeValues = true).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -282,7 +298,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
 
   def checkOrganisationParameterValues(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOrganisation(request, orgId).flatMap { _ =>
-      organizationManager.getOrganisationParameterValues(orgId).map { values =>
+      organizationManager.getOrganisationParameterValues(orgId, language = Some(i18nManager.resolveLanguage(request))).map { values =>
         val valuesWithValidPrerequisites = PrerequisiteUtil.withValidPrerequisites(values)
         val json: String = JsonUtil.jsOrganisationParametersWithValues(valuesWithValidPrerequisites, includeValues = false).toString
         ResponseConstructor.constructJsonResponse(json)
@@ -302,7 +318,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
         }
         if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
           }
         } else {
           organizationManager.saveOrganisationParameterValuesWrapper(userId, orgId, values.get, files).map { _ =>
@@ -325,7 +341,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
           inline = false
         )
       } else {
-        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "Property was not found")
+        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.common.propertyNotFound"))
       }
     }
   }

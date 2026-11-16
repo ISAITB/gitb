@@ -1,0 +1,1 @@
+Lai iespējotu pārbaudi, atveriet [sistēmas administrēšanas ekrānu](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) un pārbaudiet programmatūras atjauninājumu pārbaudes iestatījumus.

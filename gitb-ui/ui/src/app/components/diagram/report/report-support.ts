@@ -101,7 +101,7 @@ export abstract class ReportSupport extends BaseComponent {
         valueToUse = this.dataService.dataUrlFromBase64(value.value, value.mimeType);
       }
       this.htmlService.showHtml(
-        name == undefined ? 'Image preview' : name,
+        name == undefined ? this.i18n.t('diagram.content.imagePreview') : name,
         '<div class=\'report-image-container\'><img src=\'' + valueToUse + '\'></div>',
         'modal-lg'
       );

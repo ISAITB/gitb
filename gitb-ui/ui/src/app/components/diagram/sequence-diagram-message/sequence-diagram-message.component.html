@@ -10,7 +10,7 @@
                 <div class="btn-group iterations" ngbDropdown>
                     <button id="button-iterations" ngbDropdownToggle type="button"
                             class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-iterations">
-                        Iteration {{ (currentIterationIndex === -1)?1:(currentIterationIndex + 1) }} of {{ message.sequences.length }}
+                        {{ 'diagram.iterationOf' | t:{current: (currentIterationIndex === -1)?1:(currentIterationIndex + 1), total: message.sequences.length} }}
                     </button>
                     <div id="dropdown-iterations" ngbDropdownMenu aria-labelledby="button-iterations">
                         @for (iteration of message.sequences; track iteration.id; let i = $index) {
@@ -21,7 +21,7 @@
                                 'error': iteration.status == TEST_STATUS.ERROR,
                                 'warning': iteration.status == TEST_STATUS.WARNING,
                                 'completed': iteration.status == TEST_STATUS.COMPLETED}"
-                               (click)="showLoopIteration(i)">Iteration {{ i + 1 }}</button>
+                               (click)="showLoopIteration(i)">{{ 'diagram.iteration' | t:{number: i + 1} }}</button>
                         }
                     </div>
                 </div>

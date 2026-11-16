@@ -1,7 +1,7 @@
 <div class="page">
     <div class="card">
         <div class="card-header">
-            <div class="card-title">Report settings</div>
+            <div class="card-title">{{ 'admin.reports.title' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <div class="configsContainer">
@@ -9,8 +9,8 @@
                 <!-- Conformance statement certificate -->
                 <app-configuration-entry
                     #conformanceStatementCertificateEntry
-                    configTitle="Conformance statement certificate"
-                    configDescription="Certificate produced for a specific conformance statement that is successfully completed."
+                    [configTitle]="'admin.reports.conformanceStatementCertificateTitle' | t"
+                    [configDescription]="'admin.reports.conformanceStatementCertificateDescription' | t"
                     [(status)]="conformanceStatementCertificateSettings.status"
                     (beforeExpand)="conformanceStatementCertificateSettings.setExpanding()"
                     (afterExpand)="conformanceStatementCertificateSettings.setExpanded()">
@@ -26,8 +26,8 @@
                 <!-- Conformance overview certificate -->
                 <app-configuration-entry
                     #conformanceOverviewEntry
-                    configTitle="Conformance overview certificate"
-                    configDescription="Certificate produced for multiple conformance statements once all have successfully completed."
+                    [configTitle]="'admin.reports.conformanceOverviewCertificateTitle' | t"
+                    [configDescription]="'admin.reports.conformanceOverviewCertificateDescription' | t"
                     [(status)]="conformanceOverviewCertificateSettings.status"
                     (beforeExpand)="conformanceOverviewCertificateSettings.setExpanding()"
                     (afterExpand)="conformanceOverviewCertificateSettings.setExpanded()">
@@ -43,8 +43,8 @@
                 <!-- Conformance statement report -->
                 <app-configuration-entry
                     #conformanceStatementReportEntry
-                    configTitle="Conformance statement report"
-                    configDescription="Report summarising the status of a specific conformance statement."
+                    [configTitle]="'admin.reports.conformanceStatementReportTitle' | t"
+                    [configDescription]="'admin.reports.conformanceStatementReportDescription' | t"
                     [(status)]="conformanceStatementReportSettings.status"
                     (beforeExpand)="conformanceStatementReportSettings.setExpanding()"
                     (afterExpand)="conformanceStatementReportSettings.setExpanded()">
@@ -60,8 +60,8 @@
                 <!-- Conformance overview report -->
                 <app-configuration-entry
                     #conformanceOverviewReportEntry
-                    configTitle="Conformance overview report"
-                    configDescription="Report summarising the status of multiple conformance statements."
+                    [configTitle]="'admin.reports.conformanceOverviewReportTitle' | t"
+                    [configDescription]="'admin.reports.conformanceOverviewReportDescription' | t"
                     [(status)]="conformanceOverviewReportSettings.status"
                     (beforeExpand)="conformanceOverviewReportSettings.setExpanding()"
                     (afterExpand)="conformanceOverviewReportSettings.setExpanded()">
@@ -77,8 +77,8 @@
                 <!-- Conformance statement documentation report -->
                 <app-configuration-entry
                     #conformanceStatementDocumentationReportEntry
-                    configTitle="Conformance statement documentation"
-                    configDescription="Report summarising all documentation linked to a specific conformance statement."
+                    [configTitle]="'admin.reports.conformanceStatementDocumentationTitle' | t"
+                    [configDescription]="'admin.reports.conformanceStatementDocumentationDescription' | t"
                     [(status)]="conformanceStatementDocumentationReportSettings.status"
                     (beforeExpand)="conformanceStatementDocumentationReportSettings.setExpanding()"
                     (afterExpand)="conformanceStatementDocumentationReportSettings.setExpanded()">
@@ -94,8 +94,8 @@
                 <!-- Test suite documentation report -->
                 <app-configuration-entry
                     #testSuiteDocumentationReportEntry
-                    configTitle="Test suite documentation"
-                    configDescription="Report including the documentation related to a specific test suite."
+                    [configTitle]="'admin.reports.testSuiteDocumentationTitle' | t"
+                    [configDescription]="'admin.reports.testSuiteDocumentationDescription' | t"
                     [(status)]="testSuiteDocumentationReportSettings.status"
                     (beforeExpand)="testSuiteDocumentationReportSettings.setExpanding()"
                     (afterExpand)="testSuiteDocumentationReportSettings.setExpanded()">
@@ -111,8 +111,8 @@
                 <!-- Test case documentation report -->
                 <app-configuration-entry
                     #testCaseDocumentationReportEntry
-                    configTitle="Test case documentation"
-                    configDescription="Report including the documentation related to a specific test case."
+                    [configTitle]="'admin.reports.testCaseDocumentationTitle' | t"
+                    [configDescription]="'admin.reports.testCaseDocumentationDescription' | t"
                     [(status)]="testCaseDocumentationReportSettings.status"
                     (beforeExpand)="testCaseDocumentationReportSettings.setExpanding()"
                     (afterExpand)="testCaseDocumentationReportSettings.setExpanded()">
@@ -128,8 +128,8 @@
                 <!-- Test case report -->
                 <app-configuration-entry
                     #testCaseReportEntry
-                    configTitle="Test case report"
-                    configDescription="Report providing details on the result of a test session execution."
+                    [configTitle]="'admin.reports.testCaseReportTitle' | t"
+                    [configDescription]="'admin.reports.testCaseReportDescription' | t"
                     [(status)]="testCaseReportSettings.status"
                     (beforeExpand)="testCaseReportSettings.setExpanding()"
                     (afterExpand)="testCaseReportSettings.setExpanded()">
@@ -145,8 +145,8 @@
                 <!-- Test step report -->
                 <app-configuration-entry
                     #testStepReportEntry
-                    configTitle="Test step report"
-                    configDescription="Report summarising the results of a specific test case step."
+                    [configTitle]="'admin.reports.testStepReportTitle' | t"
+                    [configDescription]="'admin.reports.testStepReportDescription' | t"
                     [(status)]="testStepReportSettings.status"
                     (beforeExpand)="testStepReportSettings.setExpanding()"
                     (afterExpand)="testStepReportSettings.setExpanded()">
@@ -162,8 +162,8 @@
                 <!-- Test data archive -->
                 <app-configuration-entry
                     #testDataArchiveEntry
-                    configTitle="Test data archive"
-                    configDescription="Archive containing all data related to a specific test session."
+                    [configTitle]="'admin.reports.testDataArchiveTitle' | t"
+                    [configDescription]="'admin.reports.testDataArchiveDescription' | t"
                     [(status)]="testDataArchiveSettings.status"
                     (beforeExpand)="testDataArchiveSettings.setExpanding()"
                     (afterExpand)="testDataArchiveSettings.setExpanded()">
@@ -177,7 +177,7 @@
             </div>
         </div>
         <div class="card-footer">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK"  type="button" (click)="back()">Back</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK"  type="button" (click)="back()">{{ 'common.button.back' | t }}</button>
         </div>
     </div>
 </div>

@@ -13,12 +13,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {inject, Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { CommonModule } from '@angular/common';
 import { Constants } from '../../common/constants';
 import { MessageComposeService } from '../../services/message-compose.service';
+import {I18nService} from '../../services/i18n.service';
 
 /** The minimised "Draft message" bar, shown at the bottom of the page (to the left of the scroll-to-top
  * control) while a message is being composed but the compose modal has been minimised. Mounted once at
@@ -32,6 +33,7 @@ import { MessageComposeService } from '../../services/message-compose.service';
   styleUrl: './minimised-message.component.less'
 })
 export class MinimisedMessageComponent implements OnInit, OnDestroy {
+  protected readonly i18n = inject(I18nService)
 
   visible = false
   private subscription?: Subscription

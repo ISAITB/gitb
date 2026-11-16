@@ -61,6 +61,7 @@
                     <xsd:element name="reportSettings" type="CommunityReportSettings" minOccurs="0"/>
                     <xsd:element name="defaultUserPreferences" type="UserPreferences" minOccurs="0"/>
                     <xsd:element name="tags" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="domain" type="xsd:IDREF"/>
                 <xsd:attribute name="allowCertificateDownload" type="xsd:boolean" default="false"/>
@@ -121,6 +122,7 @@
             <xsd:element name="title" type="xsd:string" minOccurs="0"/>
             <xsd:element name="message" type="xsd:string" minOccurs="0"/>
             <xsd:element name="signature" type="SignatureSettings" minOccurs="0"/>
+            <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
         </xsd:sequence>
         <xsd:attribute name="addTitle" type="xsd:boolean" default="true"/>
         <xsd:attribute name="addDetails" type="xsd:boolean" default="false"/>
@@ -135,6 +137,7 @@
         <xsd:sequence>
             <xsd:element name="title" type="xsd:string" minOccurs="0"/>
             <xsd:element name="messages" type="ConformanceOverviewCertificateMessages" minOccurs="0"/>
+            <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
         </xsd:sequence>
         <xsd:attribute name="addTitle" type="xsd:boolean" default="true"/>
         <xsd:attribute name="addDetails" type="xsd:boolean" default="false"/>
@@ -167,6 +170,7 @@
     <xsd:complexType name="ConformanceOverviewCertificateMessage">
         <xsd:sequence>
             <xsd:element name="message" type="xsd:string"/>
+            <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
         </xsd:sequence>
         <xsd:attribute name="messageType" type="ConformanceOverviewCertificateMessageType" use="required"/>
         <xsd:attribute name="identifier" type="xsd:IDREF"/>
@@ -254,6 +258,7 @@
                     <xsd:element name="name" type="xsd:string"/>
                     <xsd:element name="label" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="type" use="required" type="PropertyType"/>
                 <xsd:attribute name="required" type="xsd:boolean" default="false"/>
@@ -301,6 +306,8 @@
                 </xsd:sequence>
                 <xsd:attribute name="labelType" type="CustomLabelType"/>
                 <xsd:attribute name="fixedCasing" type="xsd:boolean"/>
+                <!-- The language (e.g. "fr") to which the label applies. If not defined the label applies to all languages. -->
+                <xsd:attribute name="language" type="xsd:string"/>
             </xsd:extension>
         </xsd:complexContent>
     </xsd:complexType>
@@ -350,6 +357,7 @@
                     <xsd:element name="colour" type="xsd:string"/>
                     <xsd:element name="publicName" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="publicColour" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="adminOnly" type="xsd:boolean" default="false"/>
                 <xsd:attribute name="hasConformancePriority" type="xsd:boolean" default="false"/>
@@ -464,6 +472,7 @@
                     <xsd:element name="name" type="xsd:string"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="content" type="xsd:string"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="default" type="xsd:boolean" default="false"/>
             </xsd:extension>
@@ -481,6 +490,7 @@
                     <xsd:element name="propertyValues" type="OrganisationPropertyValues" minOccurs="0"/>
                     <xsd:element name="systems" type="Systems" minOccurs="0"/>
                     <xsd:element name="users" type="Users" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="landingPage" type="xsd:IDREF"/>
                 <xsd:attribute name="legalNotice" type="xsd:IDREF"/>
@@ -572,6 +582,7 @@
                     <xsd:element name="specificationGroups" type="SpecificationGroups" minOccurs="0"/>
                     <xsd:element name="testServices" type="TestServices" minOccurs="0"/>
                     <xsd:element name="tags" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
             </xsd:extension>
         </xsd:complexContent>
@@ -661,6 +672,7 @@
                     <xsd:element name="sharedTestSuites" type="xsd:IDREFS" minOccurs="0"/>
                     <xsd:element name="badges" type="ConformanceBadges" minOccurs="0"/>
                     <xsd:element name="badgesForReport" type="ConformanceBadges" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="hidden" type="xsd:boolean" default="false"/>
                 <xsd:attribute name="displayOrder" type="xsd:short" default="0"/>
@@ -682,6 +694,7 @@
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="reportMetadata" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="apiKey" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="displayOrder" type="xsd:short" default="0"/>
             </xsd:extension>
@@ -706,6 +719,7 @@
                     <xsd:element name="endpoints" type="Endpoints" minOccurs="0"/>
                     <xsd:element name="badges" type="ConformanceBadges" minOccurs="0"/>
                     <xsd:element name="badgesForReport" type="ConformanceBadges" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="specification" use="required" type="xsd:IDREF"/>
                 <xsd:attribute name="default" type="xsd:boolean" default="false"/>
@@ -909,6 +923,7 @@
                     <xsd:element name="testCaseGroups" type="TestCaseGroups" minOccurs="0"/>
                     <xsd:element name="testCases" type="TestCases" minOccurs="0"/>
                     <xsd:element name="order" type="xsd:short" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="specification" type="xsd:IDREF"/>
                 <xsd:attribute name="actors" type="xsd:IDREFS"/>
@@ -927,6 +942,7 @@
                     <xsd:element name="identifier" type="xsd:string"/>
                     <xsd:element name="name" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="testSuite" use="required" type="xsd:IDREF"/>
             </xsd:extension>
@@ -963,10 +979,12 @@
                     <xsd:element name="specReference" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="specDescription" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="specLink" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="testSuite" use="required" type="xsd:IDREF"/>
                 <xsd:attribute name="specification" type="xsd:IDREF"/>
                 <xsd:attribute name="group" type="xsd:IDREF"/>
+                <xsd:attribute name="suiteTranslations" type="xsd:boolean"/>
             </xsd:extension>
         </xsd:complexContent>
     </xsd:complexType>
@@ -992,7 +1010,76 @@
             <xsd:element name="legalNotices" type="LegalNotices" minOccurs="0"/>
             <xsd:element name="errorTemplates" type="ErrorTemplates" minOccurs="0"/>
             <xsd:element name="administrators" type="SystemAdministrators" minOccurs="0"/>
+            <xsd:element name="translationOverrides" type="TranslationOverrides" minOccurs="0"/>
         </xsd:sequence>
+    </xsd:complexType>
+    <xsd:complexType name="Translations">
+        <xsd:annotation>
+            <xsd:documentation>The texts of a value entered by users in other languages than the default one. A text per language is provided.</xsd:documentation>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="translation" type="Translation" maxOccurs="unbounded"/>
+        </xsd:sequence>
+    </xsd:complexType>
+    <xsd:complexType name="Translation">
+        <xsd:simpleContent>
+            <xsd:extension base="xsd:string">
+                <xsd:attribute name="language" type="xsd:string" use="required"/>
+            </xsd:extension>
+        </xsd:simpleContent>
+    </xsd:complexType>
+    <xsd:complexType name="DataTranslations">
+        <xsd:annotation>
+            <xsd:documentation>The texts, in other languages than the default one, of the fields of an entity that can be translated by administrators (e.g. names, descriptions, documentation). The base text is the one set in the entity itself.</xsd:documentation>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="field" type="DataTranslationField" maxOccurs="unbounded"/>
+        </xsd:sequence>
+    </xsd:complexType>
+    <xsd:complexType name="DataTranslationField">
+        <xsd:annotation>
+            <xsd:documentation>The translations of one field. The name is the identifier of the field (e.g. shortName, description) or, for the labels of a property's allowed values and for test case tags, a field prefixed with allowedValue:, tagName: or tagDescription: followed by the value or tag name.</xsd:documentation>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="translation" type="Translation" maxOccurs="unbounded"/>
+        </xsd:sequence>
+        <xsd:attribute name="name" type="xsd:string" use="required"/>
+    </xsd:complexType>
+    <xsd:complexType name="TranslationOverrides">
+        <xsd:sequence>
+            <xsd:element name="translationOverride" type="TranslationOverride" maxOccurs="unbounded"/>
+        </xsd:sequence>
+    </xsd:complexType>
+    <xsd:complexType name="TranslationOverride">
+        <xsd:annotation>
+            <xsd:documentation>The texts of a language that replace or complete the built-in ones. For a language added by an administrator these are all its texts and the names element holds the name of the language (in the language itself and in other languages).</xsd:documentation>
+        </xsd:annotation>
+        <xsd:complexContent>
+            <xsd:extension base="ExportType">
+                <xsd:sequence>
+                    <xsd:element name="content" type="xsd:string"/>
+                    <xsd:element name="baseline" type="TranslationBaseline" minOccurs="0"/>
+                    <xsd:element name="names" type="Translations" minOccurs="0"/>
+                </xsd:sequence>
+                <xsd:attribute name="language" type="xsd:string" use="required"/>
+                <xsd:attribute name="updatedAt" type="xsd:dateTime"/>
+            </xsd:extension>
+        </xsd:complexContent>
+    </xsd:complexType>
+    <xsd:complexType name="TranslationBaseline">
+        <xsd:annotation>
+            <xsd:documentation>The built-in texts that were replaced by the override at the time it was saved. They are used to detect built-in texts that changed afterwards.</xsd:documentation>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="entry" type="TranslationBaselineEntry" minOccurs="0" maxOccurs="unbounded"/>
+        </xsd:sequence>
+    </xsd:complexType>
+    <xsd:complexType name="TranslationBaselineEntry">
+        <xsd:simpleContent>
+            <xsd:extension base="xsd:string">
+                <xsd:attribute name="key" type="xsd:string" use="required"/>
+            </xsd:extension>
+        </xsd:simpleContent>
     </xsd:complexType>
     <xsd:complexType name="Themes">
         <xsd:sequence>
@@ -1054,6 +1141,7 @@
             <xsd:extension base="ExportType">
                 <xsd:sequence>
                     <xsd:element name="value" type="xsd:string" minOccurs="0"/>
+                    <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="name" type="xsd:string" use="required"/>
             </xsd:extension>

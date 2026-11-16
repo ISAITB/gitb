@@ -1,0 +1,114 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+/*
+ * The language selector of the page banner: a globe indicator (styled like the user indicator) that opens a popup listing
+ * the current language and the other available ones. Used by the application's header menu and the server-rendered
+ * welcome page.
+ */
+@import "../_common.less";
+
+.language-selector {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: @white;
+    .language-indicator {
+        display: flex;
+        align-items: center;
+        z-index: 200;
+        border-top-left-radius: 5px;
+        border-top-right-radius: 5px;
+        height: 35px;
+        padding: 20px 15px;
+        &.expanded {
+            background: @gray-light;
+            box-shadow: 5px 14px 5px -3px @gray;
+        }
+        &:hover {
+            background: @gray-light;
+            cursor: pointer;
+        }
+        .language-icon {
+            margin-right: 5px;
+        }
+        .language-expand {
+            margin-left: 5px;
+            width: 10px;
+        }
+    }
+    .language-popup {
+        border-top-left-radius: 5px;
+        border-bottom-left-radius: 5px;
+        border-bottom-right-radius: 5px;
+        position: absolute;
+        top: 40px;
+        right: 0;
+        min-width: 300px;
+        z-index: 200;
+        background: @white;
+        border: 1px solid @gray-light;
+        box-shadow: 5px 6px 5px -3px @gray;
+        .language-popup-spacing {
+            background: @gray-light;
+            border-bottom-left-radius: 5px;
+            border-bottom-right-radius: 5px;
+            border-top-left-radius: 5px;
+            padding-top: 8px;
+        }
+        .language-popup-inner {
+            background: @white;
+            border-bottom-left-radius: 5px;
+            border-bottom-right-radius: 5px;
+        }
+        .language-list {
+            padding: 20px;
+            white-space: nowrap;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .language-entry {
+            display: flex;
+            align-items: baseline;
+            padding: 3px 30px 3px 10px;
+            border-radius: @border-radius;
+            .language-check {
+                width: 20px;
+                flex: none;
+            }
+            .language-own-name {
+                flex: 1 1 auto;
+            }
+            .language-session-name {
+                margin-left: 30px;
+                color: @gray;
+                opacity: 0.5;
+                font-size: 0.9em;
+            }
+            &.current {
+                font-weight: bold;
+            }
+            &.selectable:hover {
+                cursor: pointer;
+                background: @gray-light;
+            }
+        }
+        .language-separator {
+            border-top: 1px solid @gray-light;
+            margin: 10px 0;
+        }
+    }
+}

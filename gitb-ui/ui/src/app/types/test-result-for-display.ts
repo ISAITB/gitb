@@ -40,6 +40,8 @@ export interface TestResultForDisplay extends SessionData {
     checked?: boolean,
     communityId?: number
     flagId?: number
+    /** The session's language (code in capitals and name), only set when it should be shown (differs from the UI language). */
+    languageDisplay?: {code: string, name: string}
     /** Precomputed (colour, name) for the optional "Flag" column - avoids a lookup in the column's
      * render functions, which only ever receive a single field's value (see session-columns.service.ts). */
     flagDisplay?: {colour: string, name: string}

@@ -89,12 +89,12 @@ export class CreateCommunityAdminComponent extends BaseComponent implements OnIn
     if (this.isSSO) {
       ok = this.isValidEmail(this.user.email)
       if (!ok) {
-        this.validation.invalid('email', 'Please enter a valid email address.')
+        this.validation.invalid('email', this.i18n.t('admin.users.invalidEmail'))
       }
     } else {
       ok = this.isValidUsername(this.user.email)
       if (!ok) {
-        this.validation.invalid('email', 'The username cannot contain spaces.')
+        this.validation.invalid('email', this.i18n.t('admin.users.usernameWithSpaces'))
       }
     }
     if (ok) {
@@ -105,7 +105,7 @@ export class CreateCommunityAdminComponent extends BaseComponent implements OnIn
             return this.userService.createCommunityAdmin(this.trimString(this.user.name), this.trimString(this.user.email)!, this.trimString(this.user.password), this.communityId).pipe(
               map(() => {
                 this.cancelCreateAdmin()
-                this.popupService.success('Administrator created.')
+                this.popupService.success(this.i18n.t('admin.admins.created'))
               })
             )
           } else {
@@ -123,9 +123,9 @@ export class CreateCommunityAdminComponent extends BaseComponent implements OnIn
   private reportThatUserExists() {
     let feedback: string
     if (this.isSSO) {
-      feedback = 'An administrator with this email address has already been registered.'
+      feedback = this.i18n.t('admin.admins.emailAlreadyRegistered')
     } else {
-      feedback = 'A user with this username has already been registered.'
+      feedback = this.i18n.t('admin.users.usernameAlreadyRegistered')
     }
     this.validation.invalid('email', feedback)
   }

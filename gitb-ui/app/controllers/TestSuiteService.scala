@@ -18,6 +18,8 @@ package controllers
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.{ErrorCodes, UserException}
 import managers._
+import managers.translations.TagTranslations
+import models.I18nMessage
 import models.Enums.LabelType
 import org.apache.commons.io.FileUtils
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
@@ -37,7 +39,9 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 																	communityLabelManager: CommunityLabelManager,
 																	testSuiteManager: TestSuiteManager,
 																	testCaseManager: TestCaseManager,
-																	authorizationManager: AuthorizationManager)
+																		dataTranslationManager: DataTranslationManager,
+																	authorizationManager: AuthorizationManager,
+																		i18nManager: I18nManager)
 																 (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
 	def updateTestSuiteMetadata(testSuiteId:Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -53,8 +57,12 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 			if (documentation.isDefined) {
 				documentation = Some(HtmlUtil.sanitizeEditorContent(documentation.get))
 			}
-			testSuiteManager.updateTestSuiteMetadata(testSuiteId, name, description, documentation, version, order, specReference, specDescription, specLink).map { _ =>
-				ResponseConstructor.constructEmptyResponse
+			ParameterExtractor.extractTranslations(DataTranslationManager.EntityTestSuite, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+				case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+				case Right(translations) =>
+					testSuiteManager.updateTestSuiteMetadata(testSuiteId, name, description, documentation, version, order, specReference, specDescription, specLink, translations).map { _ =>
+						ResponseConstructor.constructEmptyResponse
+					}
 			}
 		}
 	}
@@ -73,8 +81,12 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 			if (documentation.isDefined) {
 				documentation = Some(HtmlUtil.sanitizeEditorContent(documentation.get))
 			}
-			testCaseManager.updateTestCaseMetadata(testCaseId, name, description, documentation, isOptional, isDisabled, tags, specReference, specDescription, specLink).map { _ =>
-				ResponseConstructor.constructEmptyResponse
+			ParameterExtractor.extractTranslations(DataTranslationManager.EntityTestCase, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+				case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+				case Right(translations) =>
+					testCaseManager.updateTestCaseMetadata(testCaseId, name, description, documentation, isOptional, isDisabled, tags, specReference, specDescription, specLink, translations).map { _ =>
+						ResponseConstructor.constructEmptyResponse
+					}
 			}
 		}
 	}
@@ -103,7 +115,7 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 					"preview_"+UUID.randomUUID().toString+".pdf"
 				)
 				try {
-					reportManager.generateTestCaseDocumentationPreviewReport(reportPath, communityId, documentation)
+					reportManager.generateTestCaseDocumentationPreviewReport(reportPath, communityId, documentation, i18nManager.resolveReportLanguage(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LOCALE)))
 					Ok.sendFile(
 						content = reportPath.toFile,
 						fileName = _ => Some("report_preview.pdf"),
@@ -131,7 +143,7 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 					"preview_"+UUID.randomUUID().toString+".pdf"
 				)
 				try {
-					reportManager.generateTestSuiteDocumentationPreviewReport(reportPath, communityId, documentation)
+					reportManager.generateTestSuiteDocumentationPreviewReport(reportPath, communityId, documentation, i18nManager.resolveReportLanguage(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LOCALE)))
 					Ok.sendFile(
 						content = reportPath.toFile,
 						fileName = _ => Some("report_preview.pdf"),
@@ -162,7 +174,8 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 			val specificationIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.SPEC_IDS)
 			val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
 			val actorIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.ACTOR_IDS)
-			testSuiteManager.searchTestSuites(domainIds, specificationIds, groupIds, actorIds).map { results =>
+			val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+			testSuiteManager.searchTestSuites(domainIds, specificationIds, groupIds, actorIds, language).map { results =>
 				val json = JsonUtil.jsTestSuiteList(results).toString()
 				ResponseConstructor.constructJsonResponse(json)
 			}
@@ -175,7 +188,8 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 			val specificationIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.SPEC_IDS)
 			val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
 			val actorIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.ACTOR_IDS)
-			testSuiteManager.searchTestSuites(Some(List(domainId)), specificationIds, groupIds, actorIds).map { results =>
+			val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+			testSuiteManager.searchTestSuites(Some(List(domainId)), specificationIds, groupIds, actorIds, language).map { results =>
 				val json = JsonUtil.jsTestSuiteList(results).toString()
 				ResponseConstructor.constructJsonResponse(json)
 			}
@@ -196,8 +210,11 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 
 	def getTestSuiteWithTestCases(testSuiteId: Long): Action[AnyContent] = authorizedAction.async { request =>
 		authorizationManager.canViewTestSuite(request, testSuiteId).flatMap { _ =>
-			testSuiteManager.getTestSuiteWithTestCaseData(testSuiteId).map { testSuite =>
-				val json = JsonUtil.jsTestSuite(testSuite, withDocumentation = true, withSpecReference = true, withGroups = true, withTags = true).toString()
+			for {
+				testSuite <- testSuiteManager.getTestSuiteWithTestCaseData(testSuiteId)
+				translations <- dataTranslationManager.getAll(DataTranslationManager.EntityTestSuite, testSuiteId.toString)
+			} yield {
+				val json = (JsonUtil.jsTestSuite(testSuite, withDocumentation = true, withSpecReference = true, withGroups = true, withTags = true) + ("translations" -> JsonUtil.jsDataTranslations(translations))).toString()
 				ResponseConstructor.constructJsonResponse(json)
 			}
 		}
@@ -205,8 +222,12 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 
 	def getTestCase(testCaseId: Long): Action[AnyContent] = authorizedAction.async { request =>
 		authorizationManager.canViewTestCase(request, testCaseId.toString).flatMap { _ =>
-			testCaseManager.getTestCaseWithDocumentation(testCaseId).map { testCase =>
-				val json = JsonUtil.jsTestCases(testCase, withDocumentation = true, withTags = true, withSpecReference = true).toString()
+			for {
+				testCase <- testCaseManager.getTestCaseWithDocumentation(testCaseId)
+				translations <- dataTranslationManager.getAll(DataTranslationManager.EntityTestCase, testCaseId.toString)
+			} yield {
+				val editable = TagTranslations.toEditable(translations, TagTranslations.parseTags(testCase.tags))
+				val json = (JsonUtil.jsTestCases(testCase, withDocumentation = true, withTags = true, withSpecReference = true) + ("translations" -> JsonUtil.jsDataTranslations(editable))).toString()
 				ResponseConstructor.constructJsonResponse(json)
 			}
 		}
@@ -247,13 +268,13 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 				case e: UserException =>
 					e.errorCode match {
 						case ErrorCodes.TEST_SUITE_EXISTS => communityLabelManager.getLabel(request, LabelType.Specification, single = true, lowercase = true).map { specLabel =>
-							ResponseConstructor.constructErrorResponse(e.errorCode, "A suite with the same identifier already exists in the target %s.".formatted(specLabel))
+							ResponseConstructor.constructErrorResponse(e.errorCode, I18nMessage.of("error.testSuite.existsInTargetSpecification", "specificationLower" -> specLabel))
 						}
 						case ErrorCodes.SHARED_TEST_SUITE_EXISTS => communityLabelManager.getLabel(request, LabelType.Specification, single = true, lowercase = true).map { specLabel =>
-							ResponseConstructor.constructErrorResponse(e.errorCode, "A shared suite with the same identifier already exists in the target %s.".formatted(specLabel))
+							ResponseConstructor.constructErrorResponse(e.errorCode, I18nMessage.of("error.testSuite.sharedExistsInTargetSpecification", "specificationLower" -> specLabel))
 						}
 						case _ => Future.successful {
-							ResponseConstructor.constructErrorResponse(e.errorCode, e.message)
+							e.i18nMessage.map(m => ResponseConstructor.constructErrorResponse(e.errorCode, m)).getOrElse(ResponseConstructor.constructErrorResponse(e.errorCode, e.message))
 						}
 					}
 			}
@@ -268,10 +289,10 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 				case e: UserException =>
 					e.errorCode match {
 						case ErrorCodes.SHARED_TEST_SUITE_EXISTS => communityLabelManager.getLabel(request, LabelType.Domain, single = true, lowercase = true).map { domainLabel =>
-							ResponseConstructor.constructErrorResponse(e.errorCode, "A shared suite with the same identifier already exists in the target %s.".formatted(domainLabel))
+							ResponseConstructor.constructErrorResponse(e.errorCode, I18nMessage.of("error.testSuite.sharedExistsInTargetDomain", "domainLower" -> domainLabel))
 						}
 						case _ => Future.successful {
-							ResponseConstructor.constructErrorResponse(e.errorCode, e.message)
+							e.i18nMessage.map(m => ResponseConstructor.constructErrorResponse(e.errorCode, m)).getOrElse(ResponseConstructor.constructErrorResponse(e.errorCode, e.message))
 						}
 					}
 			}
@@ -286,13 +307,13 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 				case e: UserException =>
 					e.errorCode match {
 						case ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_NO_SPECIFICATIONS => communityLabelManager.getLabel(request, LabelType.Specification, single = true, lowercase = true).map { specLabel =>
-							ResponseConstructor.constructErrorResponse(e.errorCode, "The test suite to convert must be linked to the target %s.".formatted(specLabel))
+							ResponseConstructor.constructErrorResponse(e.errorCode, I18nMessage.of("error.testSuite.convertMustBeLinkedToSpecification", "specificationLower" -> specLabel))
 						}
 						case ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_MULTIPLE_SPECIFICATIONS => communityLabelManager.getLabel(request, LabelType.Specification, single = true, lowercase = true).map { specLabel =>
-							ResponseConstructor.constructErrorResponse(e.errorCode, "The test suite to convert must be linked to a single target %s.".formatted(specLabel))
+							ResponseConstructor.constructErrorResponse(e.errorCode, I18nMessage.of("error.testSuite.convertMustBeLinkedToSingleSpecification", "specificationLower" -> specLabel))
 						}
 						case _ => Future.successful {
-							ResponseConstructor.constructErrorResponse(e.errorCode, e.message)
+							e.i18nMessage.map(m => ResponseConstructor.constructErrorResponse(e.errorCode, m)).getOrElse(ResponseConstructor.constructErrorResponse(e.errorCode, e.message))
 						}
 					}
 			}

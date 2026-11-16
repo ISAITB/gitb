@@ -3,7 +3,7 @@
         <div>
             <div [ngClass]="{'link-account-separator': sso}">
                 <div class="alert alert-info rounded mb-0">
-                    <span>There are currently no communities available that allow self-registration.</span>
+                    <span>{{ 'selfRegistration.noCommunities' | t }}</span>
                 </div>
             </div>
         </div>
@@ -11,19 +11,19 @@
         <div>
             <div [ngClass]="{'link-account-separator': sso, 'mb-0': !sso}">
                 <div class="alert alert-info rounded">
-                    <div class="alert-section">Select the community you want to register for and provide any requested information. Please contact an administrator if your community is not listed.</div>
+                    <div class="alert-section">{{ 'selfRegistration.selectCommunityInfo' | t }}</div>
                     <div class="alert-section">
                     @if (sso) {
-                        <span class="alert-label">Privacy note</span>
-                        <span>By registering you grant your consent to link your name, email and user ID to your new account.</span>
+                        <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                        <span>{{ 'selfRegistration.privacyNoteSso' | t }}</span>
                     } @else {
-                        <span class="alert-label">Privacy note</span>
-                        <span>By registering you grant your consent to link the provided information to your new account.</span>
+                        <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                        <span>{{ 'selfRegistration.privacyNote' | t }}</span>
                     }
                     </div>
                 </div>
             </div>
-            <app-form-section sectionTitle="Community">
+            <app-form-section [sectionTitle]="'common.term.community' | t">
                 <div class="pt-3">
                     <div #communityTable table-directive
                         class="self-reg-option-table"
@@ -45,11 +45,11 @@
                     @if (model.selfRegOption?.selfRegType == Constants.SELF_REGISTRATION_TYPE.PUBLIC_LISTING_WITH_TOKEN) {
                         <div>
                             <div class="row pt-3">
-                                <label class="col-3 col-form-label text-end" for="token">* Community token:</label>
+                                <label class="col-3 col-form-label text-end" for="token">* {{ 'selfRegistration.communityToken' | t }}</label>
                                 <div class="col-7">
                                     <input id="token" [(ngModel)]="model.selfRegToken" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation?.get('token')"/>
                                 </div>
-                                <div app-tooltip class="col-auto" tbTooltip="A community-specific token needs to be provided to allow registration. You need to request this from the community's administrator."></div>
+                                <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.communityTokenTooltip' | t"></div>
                             </div>
                         </div>
                     }
@@ -57,33 +57,33 @@
             </app-form-section>
             @if (model && model.selfRegOption) {
                 @if (!(optionCount == 1 && model.organisationChoice === 'default')) {
-                    <app-form-section [sectionTitle]="dataService.labelOrganisation() + ' details'" [marginBefore]="true" [marginAfter]="!sso" titleTooltip="This information defines the member of the selected community through which will you be testing for conformance.">
+                    <app-form-section [sectionTitle]="'selfRegistration.organisationDetails' | t" [marginBefore]="true" [marginAfter]="!sso" [titleTooltip]="'selfRegistration.organisationDetailsTooltip' | t">
                         @if (optionCount > 1) {
                             <div class="pt-3">
                                 <div class="row pt-1">
-                                    <legend class="col-3 col-form-label text-end pt-0">* Registration:</legend>
+                                    <legend class="col-3 col-form-label text-end pt-0">* {{ 'selfRegistration.registration' | t }}</legend>
                                     <div class="col-9">
                                         @if (!model.selfRegOption.joinExisting) {
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" [(ngModel)]="model.organisationChoice" [ngModelOptions]="{standalone: true}" name="organisationChoice" id="type_new" [value]="'new'" (change)="registrationTypeChanged()">
-                                                <label class="form-check-label" for="type_new">New {{ dataService.labelOrganisationLower() }}
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="`Register a new ${dataService.labelOrganisationLower()}.`"></div>
+                                                <label class="form-check-label" for="type_new">{{ 'selfRegistration.newOrganisation' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'selfRegistration.newOrganisationTooltip' | t"></div>
                                                 </label>
                                             </div>
                                         }
                                         @if (model.selfRegOption.organisationTokensEnabled) {
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" [(ngModel)]="model.organisationChoice" [ngModelOptions]="{standalone: true}" name="organisationChoice" id="type_token" [value]="'token'" (change)="registrationTypeChanged()">
-                                                <label class="form-check-label" for="type_token">Existing {{ dataService.labelOrganisationLower() }}
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="`Register in an existing ${dataService.labelOrganisationLower()} by providing a token.`"></div>
+                                                <label class="form-check-label" for="type_token">{{ 'selfRegistration.existingOrganisation' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'selfRegistration.existingOrganisationTooltip' | t"></div>
                                                 </label>
                                             </div>
                                         }
                                         @if (model.selfRegOption.hasDefaultOrganisation) {
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" [(ngModel)]="model.organisationChoice" [ngModelOptions]="{standalone: true}" name="organisationChoice" id="type_default" [value]="'default'" (change)="registrationTypeChanged()">
-                                                <label class="form-check-label" for="type_default">Default {{ dataService.labelOrganisationLower() }}
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="`Register in the community default ${dataService.labelOrganisationLower()}.`"></div>
+                                                <label class="form-check-label" for="type_default">{{ 'selfRegistration.defaultOrganisation' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'selfRegistration.defaultOrganisationTooltip' | t"></div>
                                                 </label>
                                             </div>
                                         }
@@ -94,30 +94,30 @@
                         <div [ngbCollapse]="organisationFormCollapsed" [animation]="organisationFormAnimated">
                             @if (model.organisationChoice === 'token') {
                                 <div class="row pt-3">
-                                    <label class="col-3 col-form-label text-end" for="orgToken">* {{dataService.labelOrganisation()}} token:</label>
+                                    <label class="col-3 col-form-label text-end" for="orgToken">* {{ 'selfRegistration.organisationToken' | t }}</label>
                                     <div class="col-7">
                                         <input id="orgToken" [(ngModel)]="model.orgToken" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation?.get('orgToken')">
                                     </div>
-                                    <div app-tooltip class="col-auto" tbTooltip="The token used to directly register in a specific, existing {{dataService.labelOrganisationLower()}}. You need to request this from the community or {{dataService.labelOrganisationLower()}} administrator."></div>
+                                    <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.organisationTokenTooltip' | t"></div>
                                 </div>
                             } @else if (model.organisationChoice === 'new') {
                                 <div class="row pt-3">
-                                    <label class="col-3 col-form-label text-end" for="orgShortName">* Short name:</label>
+                                    <label class="col-3 col-form-label text-end" for="orgShortName">* {{ 'common.label.shortName' | t }}</label>
                                     <div class="col-7">
                                         <input id="orgShortName" name="orgShortName" [(ngModel)]="model.orgShortName" [ngModelOptions]="{standalone: true}" class="form-control" type="text"/>
                                     </div>
-                                    <div app-tooltip class="col-auto" tbTooltip="A short name for your {{dataService.labelOrganisationLower()}} to appear in reports."></div>
+                                    <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.shortNameTooltip' | t"></div>
                                 </div>
                                 <div class="row mt-3">
-                                    <label class="col-3 col-form-label text-end" for="orgFullName">* Full name:</label>
+                                    <label class="col-3 col-form-label text-end" for="orgFullName">* {{ 'common.label.fullName' | t }}</label>
                                     <div class="col-7">
                                         <input id="orgFullName" name="orgFullName" [(ngModel)]="model.orgFullName" [ngModelOptions]="{standalone: true}" class="form-control" type="text"/>
                                     </div>
-                                    <div app-tooltip class="col-auto" tbTooltip="The complete name of your {{dataService.labelOrganisationLower()}}."></div>
+                                    <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.fullNameTooltip' | t"></div>
                                 </div>
                                 @if (model.selfRegOption.templates && model.selfRegOption!.templates!.length > 0) {
                                     <div class="row mt-3">
-                                        <label class="col-3 col-form-label text-end" for="template"><span [hidden]="!model.selfRegOption.forceTemplateSelection">* </span>Configuration:</label>
+                                        <label class="col-3 col-form-label text-end" for="template"><span [hidden]="!model.selfRegOption.forceTemplateSelection">* </span>{{ 'selfRegistration.configuration' | t }}</label>
                                         <div class="col-7">
                                             <select id="template" name="template" class="form-select" [disabled]="templateReadonly" [(ngModel)]="model.template" [ngModelOptions]="{standalone: true}" [invalid]="validation?.get('template')">
                                                 <option value="" disabled></option>
@@ -126,7 +126,7 @@
                                                 }
                                             </select>
                                         </div>
-                                        <div app-tooltip class="col-auto" tbTooltip="Predefined test configuration(s) curated by the community administrator."></div>
+                                        <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.configurationTooltip' | t"></div>
                                     </div>
                                 }
                                 @if (model.selfRegOption.organisationProperties && model.selfRegOption!.organisationProperties!.length > 0) {
@@ -153,27 +153,27 @@
                     </app-form-section>
                 }
                 @if (!sso) {
-                    <app-form-section [marginAfter]="false" sectionTitle="Account details" [titleTooltip]="'This is the information for the account to be created for you to access your ' + dataService.labelOrganisationLower() + '.'">
+                    <app-form-section [marginAfter]="false" [sectionTitle]="'selfRegistration.accountDetails' | t" [titleTooltip]="'selfRegistration.accountDetailsTooltip' | t">
                         <div class="row py-3">
-                            <label class="col-3 col-form-label text-end" for="adminName">* Name:</label>
+                            <label class="col-3 col-form-label text-end" for="adminName">* {{ 'common.label.name' | t }}</label>
                             <div class="col-7">
                                 <input id="adminName" name="adminName" [(ngModel)]="model.adminName" [ngModelOptions]="{standalone: true}" class="form-control" type="text"/>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="This may be your name or a description in case this account will be shared by multiple people."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.nameTooltip' | t"></div>
                         </div>
                         <div class="row mb-3">
-                            <label class="col-3 col-form-label text-end" for="adminEmail">* Username:</label>
+                            <label class="col-3 col-form-label text-end" for="adminEmail">* {{ 'common.label.username' | t }}</label>
                             <div class="col-7">
                                 <input id="adminEmail" name="adminEmail" [(ngModel)]="model.adminEmail" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation?.get('adminEmail')"/>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="This is your account's username."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.usernameTooltip' | t"></div>
                         </div>
                         <div class="row">
-                            <label class="col-3 col-form-label text-end" for="adminPassword">* Password:</label>
+                            <label class="col-3 col-form-label text-end" for="adminPassword">* {{ 'common.label.password' | t }}</label>
                             <div class="col-7">
                                 <app-secret-input inputId="adminPassword" inputName="adminPassword" name="adminPasswordSecret" [autocomplete]="'new-password'" [(ngModel)]="model.adminPassword" [ngModelOptions]="{standalone: true}" [validation]="validation?.get('new')"></app-secret-input>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The account's password, to be provided with the username when logging in."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'selfRegistration.passwordTooltip' | t"></div>
                         </div>
                     </app-form-section>
                 }

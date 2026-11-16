@@ -19,7 +19,7 @@ import config.Configurations
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
 import managers.{AuthorizationManager, UserManager}
-import models.Constants
+import models.{Constants, I18nMessage}
 import models.Enums.UserRole
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 import utils.JsonUtil
@@ -118,7 +118,7 @@ class UserService @Inject() (authorizedAction: AuthorizedAction,
           val json: String = JsonUtil.serializeUser(user.get)
           ResponseConstructor.constructJsonResponse(json)
         } else {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "User not found")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.user.notFound"))
         }
       }
     }
@@ -204,7 +204,7 @@ class UserService @Inject() (authorizedAction: AuthorizedAction,
       }
       if (Configurations.DEMOS_ENABLED && Configurations.DEMOS_ACCOUNT == userId && roleId != UserRole.VendorUser.id) {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_UPDATE, "Cannot update the role of the configured demo account.")
+          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_UPDATE, I18nMessage("error.user.cannotUpdateDemoAccountRole"))
         }
       } else if (!isOrganisationUserRole(roleId)) {
         Future.successful {
@@ -239,7 +239,7 @@ class UserService @Inject() (authorizedAction: AuthorizedAction,
       val authUserId = ParameterExtractor.extractUserId(request)
       if (authUserId == userId) {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, "Cannot delete your own account.")
+          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, I18nMessage("error.user.cannotDeleteOwnAccount"))
         }
       } else {
         userManager.deleteUser(userId).map { _ =>
@@ -257,11 +257,11 @@ class UserService @Inject() (authorizedAction: AuthorizedAction,
       val authUserId = ParameterExtractor.extractUserId(request)
       if (authUserId == userId) {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, "Cannot delete your own account.")
+          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, I18nMessage("error.user.cannotDeleteOwnAccount"))
         }
       } else if (Configurations.DEMOS_ENABLED && Configurations.DEMOS_ACCOUNT == userId) {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, "Cannot delete the configured demo account.")
+          ResponseConstructor.constructErrorResponse(ErrorCodes.CANNOT_DELETE, I18nMessage("error.user.cannotDeleteDemoAccount"))
         }
       } else {
         userManager.deleteUser(userId).map { _ =>

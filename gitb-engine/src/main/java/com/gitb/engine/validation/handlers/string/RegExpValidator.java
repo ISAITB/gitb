@@ -56,7 +56,7 @@ public class RegExpValidator extends SimpleValidator {
         // Process expression.
         BooleanType result = new BooleanType(Pattern.matches(expression, input));
         // Return report.
-        return createReport(inputs, () -> new RegExpReportHandler(input, expression, result).createReport());
+        return createReport(inputs, "report.regexp.name", () -> new RegExpReportHandler(input, expression, result).createReport());
     }
 
     static class RegExpReportHandler extends AbstractReportHandler {

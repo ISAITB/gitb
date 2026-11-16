@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {Constants} from '../../common/constants';
 import {RoutingService} from '../../services/routing.service';
 import {finalize, mergeMap, Observable, of} from 'rxjs';
@@ -37,6 +38,7 @@ export class UsageTipModalComponent {
   goToCommunityManagementPending = false
   goToSystemAdministrationPending = false
   protected readonly Constants = Constants;
+  private readonly i18n = inject(I18nService)
 
   constructor(
     private readonly modal: NgbActiveModal,
@@ -58,7 +60,7 @@ export class UsageTipModalComponent {
         mergeMap(() => {
           this.modal.dismiss()
           if (this.disableUsageTips) {
-            this.popupService.success("Usage tips disabled.")
+            this.popupService.success(this.i18n.t('usageTip.disabled'))
           }
           return of(true)
         }),

@@ -15,8 +15,9 @@
 
 package managers.`export`
 
+import managers.translations.Translations.EntityTranslations
 import models.theme.Theme
-import models.{CommunityResources, CustomContents, SystemConfigurationsWithEnvironment, Users}
+import models.{CommunityResources, CustomContents, SystemConfigurationsWithEnvironment, TranslationOverrides, Users}
 
 case class SystemSettingsExportData(systemResources: Option[List[CommunityResources]],
                                     themes: Option[Seq[Theme]],
@@ -24,5 +25,10 @@ case class SystemSettingsExportData(systemResources: Option[List[CommunityResour
                                     legalNotices: Option[List[CustomContents]],
                                     errorTemplates: Option[List[CustomContents]],
                                     systemAdministrators: Option[Seq[Users]],
-                                    systemConfigurations: Option[List[SystemConfigurationsWithEnvironment]]
+                                    systemConfigurations: Option[List[SystemConfigurationsWithEnvironment]],
+                                    translationOverrides: Option[List[TranslationOverrides]],
+                                    // The names of the languages added by administrators (language to language to name).
+                                    languageNames: Map[String, Map[String, String]],
+                                    // The translations of the exported default custom content and of the welcome page (entity type to entity ID to field to language to text).
+                                    translations: Map[String, EntityTranslations[String]] = Map.empty
                                    )

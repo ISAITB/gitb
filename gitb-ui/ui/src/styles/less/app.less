@@ -318,6 +318,21 @@ a.scroll-to-top.visible {
             padding: 8px;
         }
     }
+    // Rows of controls: 8px between neighbouring cells (left padding only), and the last cell also has 8px to the right.
+    &.tight-spacing {
+        td, th {
+            padding: 8px 0 8px 8px;
+            &:last-child {
+                padding-right: 8px;
+            }
+        }
+    }
+    // Cells that share the width left over by the other cells but do not grow with their content (e.g. an input with a
+    // panel of language pills): the table is not widened by what they contain.
+    .td-share {
+        width: 50%;
+        max-width: 0;
+    }
     &.table-directive {
         div.btn-toolbar {
             margin: 0;
@@ -335,6 +350,17 @@ a.scroll-to-top.visible {
                 margin-left: 1.5rem;
                 margin-right: 0.5rem;
             }
+        }
+    }
+    // A text cell that takes the remaining width and is cut off with an ellipsis instead of wrapping.
+    .td-ellipsis {
+        width: 100%;
+        max-width: 0;
+        .cell-content {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
     }
     .td-no-data {
@@ -723,6 +749,9 @@ div.non-padded-alert div.alert {
 }
 .btn {
 	min-width: 40px;
+    &.btn-icon {
+        padding: 4px;
+    }
 	&.dropdown-toggle-split, &.dropdown-toggle, &.btn-sm {
 		min-width: inherit;
 	}
@@ -834,7 +863,19 @@ span.mini-tab, div.mini-tab {
 	}
 	&.drag-table-row {
 		background-color: @white;
-		& > td, & > div {
+		// A dragged row is taken out of the table (it is positioned), so its cells no longer stretch to its height. Without
+			// this, a row taller than its visible cells (e.g. with an expanded panel in a cell that is not displayed) would
+			// show a part below the cells without their borders.
+			display: flex;
+			align-items: stretch;
+			& > td.drag-preview {
+				flex: 1 1 auto;
+				max-width: none;
+			}
+			& > td.drag-handle {
+				flex: 0 0 auto;
+			}
+			& > td, & > div {
 			border-bottom: 1px solid @gray-dark-1;
 			border-top: 1px solid @gray-dark-1;
 			&:first-child {
@@ -881,6 +922,17 @@ span.mini-tab, div.mini-tab {
 	}
 	&.hidden {
 		display: none;
+	}
+	// A badge that is shown and hidden with a transition (instead of being removed from the layout).
+	&.badge-fade {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(1);
+		transition: opacity 0.2s ease, transform 0.2s ease;
+		&.badge-faded {
+			opacity: 0;
+			transform: translate(-50%, -50%) scale(0);
+			pointer-events: none;
+		}
 	}
 }
 .page, .modal-header, .modal-body, .modal-footer, .itb-style-root {
@@ -1126,5 +1178,13 @@ ngb-datepicker {
 .paging-size-dropdown {
     .dropdown-menu {
         min-width: 110px;
+    }
+}
+// A narrow control whose validation message is not wrapped to the control's width.
+.invalid-feedback-overflow {
+    .invalid-feedback {
+        width: max-content;
+        // Also within a flex container (e.g. an input group), where the message would otherwise be shrunk to its width.
+        flex-shrink: 0;
     }
 }

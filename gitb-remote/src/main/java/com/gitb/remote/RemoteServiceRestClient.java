@@ -153,6 +153,7 @@ public abstract class RemoteServiceRestClient {
         if (callProperties.containsKey(PropertyConstants.TEST_SESSION_ID)) requestBuilder.header("Gitb-Test-Session-Identifier", callProperties.getProperty(PropertyConstants.TEST_SESSION_ID));
         if (callProperties.containsKey(PropertyConstants.TEST_CASE_ID)) requestBuilder.header("Gitb-Test-Case-Identifier", callProperties.getProperty(PropertyConstants.TEST_CASE_ID));
         if (callProperties.containsKey(PropertyConstants.TEST_STEP_ID)) requestBuilder.header("Gitb-Test-Step-Identifier", callProperties.getProperty(PropertyConstants.TEST_STEP_ID));
+        if (callProperties.containsKey(PropertyConstants.LOCALE)) requestBuilder.header("Gitb-Locale", callProperties.getProperty(PropertyConstants.LOCALE));
     }
 
     protected Map<String, String> stepIdMap(String stepId) {

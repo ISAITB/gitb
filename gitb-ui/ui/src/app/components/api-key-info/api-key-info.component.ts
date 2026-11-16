@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {inject, AfterViewInit, Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {forkJoin, Observable, of} from 'rxjs';
 import {Constants} from 'src/app/common/constants';
 import {ConfirmationDialogService} from 'src/app/services/confirmation-dialog.service';
@@ -33,6 +33,7 @@ import {ConformanceSnapshotList} from 'src/app/types/conformance-snapshot-list';
 import {MultiSelectConfig} from '../multi-select-filter/multi-select-config';
 import {ApiKeyInfoState} from './api-key-info-state';
 import {ApiKeySpecificationInfo} from '../../types/api-key-specification-info';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-api-key-info',
@@ -42,10 +43,11 @@ import {ApiKeySpecificationInfo} from '../../types/api-key-specification-info';
     standalone: false
 })
 export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
+  private readonly i18n = inject(I18nService)
 
   @Input() state!: ApiKeyInfoState
 
-  latestSnapshotLabel = Constants.LATEST_CONFORMANCE_STATUS_LABEL
+  latestSnapshotLabel = this.i18n.t('enum.latestConformanceStatus')
   organisationUpdatePending = false
   organisationDeletePending = false
   systemUpdatePending: {[key: number]: boolean} = {}
@@ -86,7 +88,7 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelSystemLower()}...`,
+      filterLabel: this.i18n.t('statements.list.selectSystem'),
       textField: "name",
       loader: () => of(this.state.apiInfo?.systems!)
     }
@@ -95,7 +97,7 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelSpecificationLower()}...`,
+      filterLabel: this.i18n.t('apiKey.selectSpecification'),
       textField: "name",
       loader: () => of(this.state.assignedSpecifications!)
     }
@@ -104,7 +106,7 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelActorLower()}...`,
+      filterLabel: this.i18n.t('apiKey.selectActor'),
       textField: "name",
       loader: () => of(this.state.selectedAssignedSpecification!.actors)
     }
@@ -113,7 +115,7 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select test suite...`,
+      filterLabel: this.i18n.t('apiKey.selectTestSuite'),
       textField: "name",
       loader: () => of(this.state.selectedAssignedActor!.testSuites)
     }
@@ -122,7 +124,7 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select test case...`,
+      filterLabel: this.i18n.t('apiKey.selectTestCase'),
       textField: "name",
       loader: () => of(this.state.selectedAssignedTestSuite!.testCases)
     }
@@ -212,14 +214,14 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
     this.organisationService.updateOrganisationApiKey(this.state.organisationId)
     .subscribe((newApiKey) => {
       this.state.apiInfo!.organisation = newApiKey
-      this.popupService.success(this.dataService.labelOrganisation()+" API key updated.")
+      this.popupService.success(this.i18n.t('apiKey.organisationKeyUpdated'))
     }).add(() => {
       this.organisationUpdatePending = false
     })
   }
 
   updateOrganisationKey(): void {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the value for this API key?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('apiKey.updateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.newOrganisationKey()
     })
@@ -230,27 +232,27 @@ export class ApiKeyInfoComponent implements OnInit, AfterViewInit {
     this.systemService.updateSystemApiKey(systemId)
     .subscribe((newApiKey) => {
       this.state.selectedSystem!.key = newApiKey
-      this.popupService.success(this.dataService.labelSystem()+" API key updated.")
+      this.popupService.success(this.i18n.t('apiKey.systemKeyUpdated'))
     }).add(() => {
       this.systemUpdatePending[systemId] = false
     })
   }
 
   updateSystemKey(systemId: number): void {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the value for this API key?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('apiKey.updateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.newSystemKey(systemId)
     })
   }
 
   deleteOrganisationKey(): void {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this API key?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('apiKey.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.organisationDeletePending = true
       this.organisationService.deleteOrganisationApiKey(this.state.organisationId)
       .subscribe(() => {
         this.state.apiInfo!.organisation = undefined
-        this.popupService.success(this.dataService.labelOrganisation()+" API key deleted.")
+        this.popupService.success(this.i18n.t('apiKey.organisationKeyDeleted'))
       }).add(() => {
         this.organisationDeletePending = false
       })

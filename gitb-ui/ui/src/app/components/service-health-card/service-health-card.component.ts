@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy, inject} from '@angular/core';
 import {HealthCardInfo} from '../../types/health-card-info';
 import {HealthStatus} from '../../types/health-status';
 import {ServiceHealthCardComponentApi} from './service-health-card-component-api';
@@ -21,6 +21,7 @@ import {map, Subject} from 'rxjs';
 import {ServiceHealthModalComponent} from '../../modals/service-health-modal/service-health-modal.component';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Constants} from '../../common/constants';
+import {I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-service-health-card',
@@ -33,6 +34,8 @@ export class ServiceHealthCardComponent implements ServiceHealthCardComponentApi
 
   @Input() info!: HealthCardInfo
   @Output() updated = new EventEmitter<void>();
+
+  private readonly i18n = inject(I18nService)
 
   hovering = false
 
@@ -69,8 +72,8 @@ export class ServiceHealthCardComponent implements ServiceHealthCardComponentApi
       if (this.info.info == undefined) {
         this.info.info = {
           status: HealthStatus.UNABLE,
-          summary: "Unable to complete service healthcheck.",
-          details: "An unexpected error occurred while trying to determine the service's health status."
+          summary: this.i18n.t('health.dashboard.unableToCheck'),
+          details: this.i18n.t('health.dashboard.unableToCheckDetails')
         }
       }
     })

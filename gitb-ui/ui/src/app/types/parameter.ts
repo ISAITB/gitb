@@ -13,6 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import { DataTranslations } from "./data-translations";
 import { ParameterPresetValue } from "./parameter-preset-value";
 import { PropertyKind } from "./property-kind.type";
 
@@ -34,6 +35,8 @@ export interface Parameter {
     defaultValue?: string
     hasPresetValues: boolean
     presetValues?: ParameterPresetValue[]
+    /** The translations of the name, description and (as 'allowedValue:<value>') labels of allowed values, for editing. */
+    translations?: DataTranslations
 
     inExports?: boolean
     inSelfRegistration?: boolean

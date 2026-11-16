@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-scriptlets" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Scriptlets use their own and their test suite's translations</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <scriptlets>
+        <scriptlet id="internal">
+            <translations>
+                <bundle name="TXT">i18n/sc.properties</bundle>
+            </translations>
+            <steps>
+                <log>$TXT{greeting}</log>
+                <log>$TXT{suite.only}</log>
+            </steps>
+        </scriptlet>
+    </scriptlets>
+    <steps stopOnError="true">
+        <log>$TXT{greeting}</log>
+        <call path="internal"/>
+        <call path="shared/sc.xml" from="shared-suite"/>
+        <log>$TXT{greeting}</log>
+    </steps>
+</testcase>

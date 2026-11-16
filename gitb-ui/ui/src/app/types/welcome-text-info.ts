@@ -14,6 +14,7 @@
  */
 
 import {WelcomeTexts} from './welcome-texts';
+import {translate} from '../services/i18n.service';
 
 export interface WelcomeTextInfo {
   key: keyof WelcomeTexts
@@ -28,22 +29,31 @@ export interface WelcomeTextInfo {
  * when the corresponding card is not currently displayed (see each tooltip for its display condition).
  */
 export const WELCOME_TEXT_INFOS: WelcomeTextInfo[] = [
-  { key: 'title', id: 'welcomeTitle', label: 'Banner title',
-    tooltip: 'The title to display on the welcome page banner.' },
-  { key: 'logInCardTitle', id: 'welcomeLogInCardTitle', label: 'Login (title)',
-    tooltip: 'The title of the main login card. This card is always present.' },
-  { key: 'logInCardContent', id: 'welcomeLogInCardContent', label: 'Login (content)',
-    tooltip: 'The content of the main login card. This card is always present.' },
-  { key: 'confirmRoleCardTitle', id: 'welcomeConfirmRoleCardTitle', label: 'Confirm role (title)',
-    tooltip: 'The title of the role confirmation card. This card is present when accounts can be linked to multiple roles.' },
-  { key: 'confirmRoleCardContent', id: 'welcomeConfirmRoleCardContent', label: 'Confirm role (content)',
-    tooltip: 'The content of the role confirmation card. This card is present when accounts can be linked to multiple roles.' },
-  { key: 'registerCardTitle', id: 'welcomeRegisterCardTitle', label: 'Register (title)',
-    tooltip: 'The title of the self-registration card. This card is present when self-registration is enabled.' },
-  { key: 'registerCardContent', id: 'welcomeRegisterCardContent', label: 'Register (content)',
-    tooltip: 'The content of the self-registration card. This card is present when self-registration is enabled.' },
-  { key: 'demoCardTitle', id: 'welcomeDemoCardTitle', label: 'Demo (title)',
-    tooltip: 'The title of the demo card. This card is present when demos are enabled.' },
-  { key: 'demoCardContent', id: 'welcomeDemoCardContent', label: 'Demo (content)',
-    tooltip: 'The content of the demo card. This card is present when demos are enabled.' }
+  { key: 'title', id: 'welcomeTitle',
+    get label() { return translate('welcomeText.title') },
+    get tooltip() { return translate('welcomeText.titleTooltip') } },
+  { key: 'logInCardTitle', id: 'welcomeLogInCardTitle',
+    get label() { return translate('welcomeText.logInCardTitle') },
+    get tooltip() { return translate('welcomeText.logInCardTitleTooltip') } },
+  { key: 'logInCardContent', id: 'welcomeLogInCardContent',
+    get label() { return translate('welcomeText.logInCardContent') },
+    get tooltip() { return translate('welcomeText.logInCardContentTooltip') } },
+  { key: 'confirmRoleCardTitle', id: 'welcomeConfirmRoleCardTitle',
+    get label() { return translate('welcomeText.confirmRoleCardTitle') },
+    get tooltip() { return translate('welcomeText.confirmRoleCardTitleTooltip') } },
+  { key: 'confirmRoleCardContent', id: 'welcomeConfirmRoleCardContent',
+    get label() { return translate('welcomeText.confirmRoleCardContent') },
+    get tooltip() { return translate('welcomeText.confirmRoleCardContentTooltip') } },
+  { key: 'registerCardTitle', id: 'welcomeRegisterCardTitle',
+    get label() { return translate('welcomeText.registerCardTitle') },
+    get tooltip() { return translate('welcomeText.registerCardTitleTooltip') } },
+  { key: 'registerCardContent', id: 'welcomeRegisterCardContent',
+    get label() { return translate('welcomeText.registerCardContent') },
+    get tooltip() { return translate('welcomeText.registerCardContentTooltip') } },
+  { key: 'demoCardTitle', id: 'welcomeDemoCardTitle',
+    get label() { return translate('welcomeText.demoCardTitle') },
+    get tooltip() { return translate('welcomeText.demoCardTitleTooltip') } },
+  { key: 'demoCardContent', id: 'welcomeDemoCardContent',
+    get label() { return translate('welcomeText.demoCardContent') },
+    get tooltip() { return translate('welcomeText.demoCardContentTooltip') } }
 ]

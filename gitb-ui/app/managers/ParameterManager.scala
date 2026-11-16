@@ -16,6 +16,8 @@
 package managers
 
 import exceptions.{AutomationApiException, ErrorCodes}
+import managers.translations.Translations.FieldTranslations
+import managers.translations.AllowedValueTranslations
 import models.Endpoints
 import models.Enums.TriggerDataType
 import models.PropertyKind
@@ -32,6 +34,7 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
                                   automationApiHelper: AutomationApiHelper,
+                                  dataTranslationManager: DataTranslationManager,
                                   dbConfigProvider: DatabaseConfigProvider)
                                  (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -47,16 +50,43 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(parameterQuery.exists.result)
   }
 
-  def createParameterAndEndpoint(parameter: models.Parameters, actorId: Long): Future[(Long, Long)] = {
+  def createParameterAndEndpoint(parameter: models.Parameters, actorId: Long, translations: FieldTranslations = Map.empty): Future[(Long, Long)] = {
     val dbAction = for {
       endpointId <- PersistenceSchema.endpoints.returning(PersistenceSchema.endpoints.map(_.id)) += Endpoints(0L, "config", None, actorId)
-      parameterId <- createParameter(parameter.withEndpoint(endpointId, None))
+      parameterId <- createParameter(parameter.withEndpoint(endpointId, None), translations)
     } yield (endpointId, parameterId)
-    DB.run(dbAction.transactionally)
+    DB.run(dbAction.transactionally).flatMap { result =>
+      parameterTranslationsChanged(result._2, translations).map(_ => result)
+    }
   }
 
-  def createParameterWrapper(parameter: models.Parameters): Future[Long] = {
-    DB.run(createParameter(parameter).transactionally)
+  def createParameterWrapper(parameter: models.Parameters, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run(createParameter(parameter, translations).transactionally).flatMap { parameterId =>
+      parameterTranslationsChanged(parameterId, translations).map(_ => parameterId)
+    }
+  }
+
+  /**
+   * Present parameters in a language: the parameters for which there are translations (name, description and labels of
+   * allowed values) are returned, translated, by their ID. Parameters without any translation are not returned.
+   */
+  def translateParameters(parameters: Iterable[models.Parameters], language: Option[String]): Future[Map[Long, models.Parameters]] = {
+    val allowedValuesById = parameters.map(p => p.id -> AllowedValueTranslations.parseAllowedValues(p.allowedValues).map(_.key)).toMap
+    dataTranslationManager.parameterTexts(allowedValuesById, language).map { texts =>
+      parameters.flatMap { parameter =>
+        texts.get(parameter.id).map { parameterTexts =>
+          parameter.id -> parameter.copy(
+            name = parameterTexts.name.getOrElse(parameter.name),
+            desc = parameterTexts.description.orElse(parameter.desc),
+            allowedValues = AllowedValueTranslations.translateAllowedValues(parameter.allowedValues, parameterTexts.allowedValueLabels)
+          )
+        }
+      }.toMap
+    }
+  }
+
+  private def parameterTranslationsChanged(parameterId: Long, translations: FieldTranslations): Future[Unit] = {
+    if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityEndpointParameter, Some(parameterId.toString)) else Future.successful(())
   }
 
   private def checkParameterExistence(endpointId: Option[Long], parameterKey: String, expectedToExist: Boolean, parameterIdToIgnore: Option[Long]): DBIO[Option[models.Parameters]] = {
@@ -143,7 +173,7 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
           dependsOnStatus._2.flatten,
           if (PropertyKind.isSimpleLike(kind)) automationApiHelper.propertyDefaultValue(input.defaultValue.flatten, input.allowedValues.flatten, kind) else None,
           endpointIdToUse
-        ))
+        ), input.translations)
       }
     } yield ()
     DB.run(dbAction.transactionally)
@@ -192,7 +222,8 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
             None
           },
           input.displayOrder.orElse(Some(parameter.get.displayOrder)),
-          onSuccessCalls
+          onSuccessCalls,
+          input.translations
         )
       }
     } yield ()
@@ -216,8 +247,26 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
   }
 
-  def createParameter(parameter: models.Parameters): DBIO[Long] = {
-    PersistenceSchema.parameters.returning(PersistenceSchema.parameters.map(_.id)) += parameter
+  /**
+   * Create a parameter. The translations are given as received from clients (the labels of allowed values are
+   * identified by edit fields); labels of values that are not allowed are not recorded.
+   */
+  def createParameter(parameter: models.Parameters, translations: FieldTranslations = Map.empty): DBIO[Long] = {
+    for {
+      parameterId <- PersistenceSchema.parameters.returning(PersistenceSchema.parameters.map(_.id)) += parameter
+      _ <- {
+        if (translations.isEmpty) {
+          DBIO.successful(())
+        } else {
+          val allowedValues = AllowedValueTranslations.parseAllowedValues(parameter.allowedValues).map(_.key)
+          val storedTranslations = AllowedValueTranslations.toStored(translations)
+          for {
+            _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityEndpointParameter, parameterId.toString, storedTranslations)
+            _ <- dataTranslationManager.pruneAllowedValueLabelsAction(DataTranslationManager.EntityEndpointParameter, parameterId.toString, allowedValues)
+          } yield ()
+        }
+      }
+    } yield parameterId
   }
 
   def deleteParameterByEndPoint(endPointId: Long, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
@@ -291,16 +340,18 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
         toDBIO(dbActions)
       }
       _ <- PersistenceSchema.parameters.filter(_.id === parameterId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityEndpointParameter, List(parameterId.toString))
       _ <- {
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityEndpointParameter, Some(parameterId.toString)))
         onSuccessCalls += (() => repositoryUtils.deleteStatementParametersFolder(parameterId))
         DBIO.successful(())
       }
     } yield ()
   }
 
-  def updateParameterWrapper(parameterId: Long, name: String, testKey: String, description: Option[String], use: String, kind: String, adminOnly: Boolean, notForTests: Boolean, hidden: Boolean, allowedValues: Option[String], dependsOn: Option[String], dependsOnValue: Option[String], defaultValue: Option[String]): Future[Unit] = {
+  def updateParameterWrapper(parameterId: Long, name: String, testKey: String, description: Option[String], use: String, kind: String, adminOnly: Boolean, notForTests: Boolean, hidden: Boolean, allowedValues: Option[String], dependsOn: Option[String], dependsOnValue: Option[String], defaultValue: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = updateParameter(parameterId, name, testKey, description, use, kind, adminOnly, notForTests, hidden, allowedValues, dependsOn, dependsOnValue, defaultValue, None, onSuccessCalls)
+    val dbAction = updateParameter(parameterId, name, testKey, description, use, kind, adminOnly, notForTests, hidden, allowedValues, dependsOn, dependsOnValue, defaultValue, None, onSuccessCalls, translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map(_ => ())
   }
 
@@ -318,7 +369,7 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateParameter(parameterId: Long, name: String, testKey: String, description: Option[String], use: String, kind: String, adminOnly: Boolean, notForTests: Boolean, hidden: Boolean, allowedValues: Option[String], dependsOn: Option[String], dependsOnValue: Option[String], defaultValue: Option[String], displayOrder: Option[Short], onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
+  def updateParameter(parameterId: Long, name: String, testKey: String, description: Option[String], use: String, kind: String, adminOnly: Boolean, notForTests: Boolean, hidden: Boolean, allowedValues: Option[String], dependsOn: Option[String], dependsOnValue: Option[String], defaultValue: Option[String], displayOrder: Option[Short], onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
       existingParameter <- PersistenceSchema.parameters.filter(_.id === parameterId).map(x => (x.endpoint, x.testKey, x.kind)).result.head
       _ <- {
@@ -357,6 +408,16 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
         } else {
           DBIO.successful(())
         }
+      }
+      // Record the translations received (the labels of allowed values are identified by edit fields).
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityEndpointParameter, parameterId.toString, AllowedValueTranslations.toStored(translations))
+      // Remove the label translations of values that are not allowed (any more), whatever the origin of the update.
+      prunedCount <- dataTranslationManager.pruneAllowedValueLabelsAction(DataTranslationManager.EntityEndpointParameter, parameterId.toString, AllowedValueTranslations.parseAllowedValues(allowedValues).map(_.key))
+      _ <- {
+        if (translations.nonEmpty || prunedCount > 0) {
+          onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityEndpointParameter, Some(parameterId.toString)))
+        }
+        DBIO.successful(())
       }
     } yield ()
   }

@@ -19,6 +19,7 @@ import { ErrorDescription } from '../types/error-description';
 import { TestFlag } from '../types/test-flag';
 import { RestService } from './rest.service';
 import { SearchResult } from '../types/search-result';
+import { DataTranslations } from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -47,7 +48,7 @@ export class TestFlagService {
     })
   }
 
-  createTestFlag(name: string, description: string|undefined, colour: string, publicName: string|undefined, publicColour: string|undefined, adminOnly: boolean, hasConformancePriority: boolean, communityId: number) {
+  createTestFlag(name: string, description: string|undefined, colour: string, publicName: string|undefined, publicColour: string|undefined, adminOnly: boolean, hasConformancePriority: boolean, communityId: number, translations?: DataTranslations) {
     return this.restService.post<ErrorDescription|undefined>({
       path: ROUTES.controllers.TestFlagService.createTestFlag().url,
       authenticate: true,
@@ -59,12 +60,13 @@ export class TestFlagService {
         publicColour: publicColour,
         admin_only: adminOnly,
         has_conformance_priority: hasConformancePriority,
-        community_id: communityId
+        community_id: communityId,
+        translations: translations ? JSON.stringify(translations) : undefined
       }
     })
   }
 
-  updateTestFlag(testFlagId: number, name: string, description: string|undefined, colour: string, publicName: string|undefined, publicColour: string|undefined, adminOnly: boolean, hasConformancePriority: boolean, communityId: number) {
+  updateTestFlag(testFlagId: number, name: string, description: string|undefined, colour: string, publicName: string|undefined, publicColour: string|undefined, adminOnly: boolean, hasConformancePriority: boolean, communityId: number, translations?: DataTranslations) {
     return this.restService.post<ErrorDescription|undefined>({
       path: ROUTES.controllers.TestFlagService.updateTestFlag(testFlagId).url,
       authenticate: true,
@@ -76,7 +78,8 @@ export class TestFlagService {
         publicColour: publicColour,
         admin_only: adminOnly,
         has_conformance_priority: hasConformancePriority,
-        community_id: communityId
+        community_id: communityId,
+        translations: translations ? JSON.stringify(translations) : undefined
       }
     })
   }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-plain" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>No translations declared</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <log>'plain'</log>
+        <log>$SESSION{locale}</log>
+    </steps>
+</testcase>

@@ -19,6 +19,7 @@ import com.gitb.utils.{UriNotAllowedException, UriAuthorizer => CoreUriAuthorize
 import config.Configurations
 import config.Configurations.TESTSUITE_DEPLOY_ALLOWED_URIS_NAME
 import exceptions.UnacceptableUriException
+import models.I18nMessage
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.net.URI
@@ -65,7 +66,7 @@ object UriAuthorizer {
       URI.create(uriStr)
     } catch {
       case _: IllegalArgumentException =>
-        throw UnacceptableUriException(s"The provided URI is not valid.")
+        throw UnacceptableUriException(I18nMessage("error.uri.notValid"))
     }
     assertAllowed(uri)
   }

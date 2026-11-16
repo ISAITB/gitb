@@ -15,28 +15,23 @@
 
 package com.gitb.vs.tdl.rules;
 
-import com.gitb.tdl.Scriptlet;
-import com.gitb.tdl.TestCase;
-import com.gitb.tdl.TestSuite;
+import com.gitb.utils.XMLUtils;
 import com.gitb.vs.tdl.Context;
 import com.gitb.vs.tdl.ErrorCode;
 import com.gitb.vs.tdl.ValidationReport;
-import com.gitb.vs.tdl.util.Utils;
-import jakarta.xml.bind.JAXBException;
-import jakarta.xml.bind.UnmarshalException;
-import jakarta.xml.bind.ValidationEvent;
-import jakarta.xml.bind.ValidationEventHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 
+import javax.xml.stream.XMLStreamException;
+import javax.xml.transform.stream.StreamSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class CheckFileSyntax extends AbstractCheck {
 
@@ -45,49 +40,50 @@ public class CheckFileSyntax extends AbstractCheck {
     @Override
     public void doCheck(Context context, ValidationReport report) {
         ErrorHandler handler = new ErrorHandler(report, context);
-        checkFileSyntax(context, handler, flatten(context.getTestSuitePaths().values()), ResourceType.TEST_SUITE);
-        checkFileSyntax(context, handler, flatten(context.getTestCasePaths().values()), ResourceType.TEST_CASE);
-        checkFileSyntax(context, handler, context.getScriptletPaths().keySet(), ResourceType.SCRIPTLET);
+        // The identifiers come from the root elements, read when the files were scanned (the schema makes them mandatory).
+        Map<Path, String> testSuites = new LinkedHashMap<>();
+        context.getTestSuitePaths().forEach((id, paths) -> paths.forEach(path -> testSuites.put(path, id)));
+        Map<Path, String> testCases = new LinkedHashMap<>();
+        context.getTestCasePaths().forEach((id, paths) -> paths.forEach(path -> testCases.put(path, id)));
+        checkFileSyntax(context, handler, testSuites, ResourceType.TEST_SUITE);
+        checkFileSyntax(context, handler, testCases, ResourceType.TEST_CASE);
+        checkFileSyntax(context, handler, context.getScriptletIds(), ResourceType.SCRIPTLET);
     }
 
-    private List<Path> flatten(Collection<List<Path>> pathSets) {
-        List<Path> result = new ArrayList<>();
-        pathSets.forEach(result::addAll);
-        return result;
-    }
-
-    private void checkFileSyntax(Context context, ErrorHandler handler, Collection<Path> paths, ResourceType resourceType) {
-        for (Path path : paths) {
-            try (InputStream is = Files.newInputStream(path)) {
-                handler.setCurrentPath(path, resourceType);
-                if (resourceType == ResourceType.TEST_SUITE) {
-                    Utils.unmarshal(is, TestSuite.class, context.getJAXBContext(), context.getTDLSchema(), handler).getValue();
-                } else if (resourceType == ResourceType.TEST_CASE) {
-                    var testCase = Utils.unmarshal(is, TestCase.class, context.getJAXBContext(), context.getTDLSchema(), handler).getValue();
-                    context.addValidTestCaseId(testCase.getId());
-                } else { // Scriptlets
-                    var scriptlet = Utils.unmarshal(is, Scriptlet.class, context.getJAXBContext(), context.getTDLSchema(), handler).getValue();
-                    context.addValidScriptletId(scriptlet.getId());
+    private void checkFileSyntax(Context context, ErrorHandler handler, Map<Path, String> idsByPath, ResourceType resourceType) {
+        for (Map.Entry<Path, String> entry : idsByPath.entrySet()) {
+            handler.setCurrentPath(entry.getKey(), resourceType);
+            if (isValid(context, handler, entry.getKey())) {
+                if (resourceType == ResourceType.TEST_CASE) {
+                    context.addValidTestCaseId(entry.getValue());
+                } else if (resourceType == ResourceType.SCRIPTLET) {
+                    context.addValidScriptletId(entry.getValue());
                 }
-            } catch (JAXBException e) {
-                handleParseException(e);
-            } catch (IOException e) {
-                throw new IllegalStateException("Error while looking up test suite resource", e);
             }
         }
     }
 
-    private void handleParseException(JAXBException e) {
-        if (e instanceof UnmarshalException
-                && e.getLinkedException() != null
-                && e.getLinkedException() instanceof SAXParseException) {
-            // XSD parse failure - ignore.
-        } else {
+    /**
+     * Validate a file against the TDL schema, reporting the findings (in the report's language) through the handler.
+     *
+     * @return true if the file is valid (warnings are accepted); false if the first error stopped the check.
+     */
+    private boolean isValid(Context context, ErrorHandler handler, Path path) {
+        try (InputStream is = Files.newInputStream(path)) {
+            XMLUtils.validateAgainstSchema(new StreamSource(is), context.getTDLSchema(), handler, null, handler.getReport().getLocale());
+            return true;
+        } catch (SAXException e) {
+            // The handler already reported the finding and stopped the validation.
+            return false;
+        } catch (XMLStreamException e) {
             LOG.warn("Unexpected error while checking file syntax", e);
+            return false;
+        } catch (IOException e) {
+            throw new IllegalStateException("Error while looking up test suite resource", e);
         }
     }
 
-    static class ErrorHandler implements ValidationEventHandler {
+    static class ErrorHandler implements org.xml.sax.ErrorHandler {
 
         private final ValidationReport report;
         private final Context context;
@@ -113,10 +109,27 @@ public class CheckFileSyntax extends AbstractCheck {
             }
         }
 
+        private void addItem(SAXParseException exception) {
+            report.addItem(errorCodeToUse, context.getTestSuiteRootPath().relativize(currentPath).toString(), exception.getMessage());
+        }
+
         @Override
-        public boolean handleEvent(ValidationEvent event) {
-            report.addItem(errorCodeToUse, context.getTestSuiteRootPath().relativize(currentPath).toString(), event.getMessage());
-            return event.getSeverity() == ValidationEvent.WARNING;
+        public void warning(SAXParseException exception) {
+            // Report and continue.
+            addItem(exception);
+        }
+
+        @Override
+        public void error(SAXParseException exception) throws SAXParseException {
+            // Report and stop processing the file.
+            addItem(exception);
+            throw exception;
+        }
+
+        @Override
+        public void fatalError(SAXParseException exception) throws SAXParseException {
+            addItem(exception);
+            throw exception;
         }
     }
 

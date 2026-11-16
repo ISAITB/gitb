@@ -1,0 +1,1 @@
+Pour activer la vérification, accédez à l'[écran d'administration du système](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) et consultez les paramètres de vérification des mises à jour du logiciel.

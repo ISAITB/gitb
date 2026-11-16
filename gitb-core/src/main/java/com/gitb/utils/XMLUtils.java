@@ -62,6 +62,7 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Stack;
 
 /**
@@ -70,6 +71,7 @@ import java.util.Stack;
 public class XMLUtils {
 
     public static final String LINE_NUMBER_KEY_NAME = "lineNumber";
+    private static final String XERCES_LOCALE_PROPERTY = "http://apache.org/xml/properties/locale";
 
     /**
      * Converts an XML content into a corresponding Object model.
@@ -98,7 +100,24 @@ public class XMLUtils {
      * @return Object which is converted from an XML file
      */
     public static <T> T unmarshal(Class<T> clazz, StreamSource source, StreamSource schemaSource, LSResourceResolver resourceResolver) throws JAXBException {
-        JAXBContext context       = JAXBContext.newInstance(clazz);
+        return unmarshal(clazz, source, schemaSource, resourceResolver, JAXBContext.newInstance(clazz));
+    }
+
+    /**
+     * Converts an XML content into a corresponding Object model using an existing JAXB context (creating a context is
+     * costly, so this is preferable when many documents are read).
+     *
+     * @param clazz Class type of the Object
+     * @param source An XML source
+     * @param context The JAXB context to use (it must know the class).
+     * @param <T> Type of the object
+     * @return Object which is converted from an XML file
+     */
+    public static <T> T unmarshal(Class<T> clazz, StreamSource source, JAXBContext context) throws JAXBException {
+        return unmarshal(clazz, source, null, null, context);
+    }
+
+    private static <T> T unmarshal(Class<T> clazz, StreamSource source, StreamSource schemaSource, LSResourceResolver resourceResolver, JAXBContext context) throws JAXBException {
         Unmarshaller unmarshaller = context.createUnmarshaller();
         if (schemaSource != null) {
             try {
@@ -188,6 +207,43 @@ public class XMLUtils {
      * @throws SAXException If the input is invalid (not thrown for regular errors if a custom errorHandler is provided).
      */
     public static void validateAgainstSchema(Source contentToValidate, Source schemaToValidateWith, ErrorHandler errorHandler, LSResourceResolver resourceResolver, XmlSchemaVersion schemaVersion) throws XMLStreamException, SAXException {
+        validateAgainstSchema(contentToValidate, schemaToValidateWith, errorHandler, resourceResolver, schemaVersion, null);
+    }
+
+    /**
+     * Validate XML content using an XML Schema securely, reporting the parser's messages in the given locale.
+     * <p/>
+     * Findings will be reported through the provided error handler which is also returned by this method.
+     *
+     * @param contentToValidate The input to validate.
+     * @param schemaToValidateWith The schema to use.
+     * @param errorHandler The error handler to configure (optional).
+     * @param resourceResolver The resource resolver to configure (optional).
+     * @param schemaVersion The XML Schema version to use.
+     * @param locale The locale for the parser's messages (optional, if missing the JVM's default is used).
+     * @throws XMLStreamException If the input cannot be parsed as XML.
+     * @throws SAXException If the input is invalid (not thrown for regular errors if a custom errorHandler is provided).
+     */
+    public static void validateAgainstSchema(Source contentToValidate, Source schemaToValidateWith, ErrorHandler errorHandler, LSResourceResolver resourceResolver, XmlSchemaVersion schemaVersion, Locale locale) throws XMLStreamException, SAXException {
+        Schema schema = newSchema(schemaToValidateWith, errorHandler, resourceResolver, schemaVersion, locale);
+        validateAgainstSchema(contentToValidate, schema, errorHandler, resourceResolver, locale);
+    }
+
+    /**
+     * Create a schema securely (see {@link #validateAgainstSchema(Source, Source, ErrorHandler, LSResourceResolver, XmlSchemaVersion, Locale)}).
+     * <p/>
+     * Compiling a schema is costly. This method keeps no state (nothing is cached): callers that validate many documents
+     * against a fixed schema can hold the result for as long as they need it and use it with
+     * {@link #validateAgainstSchema(Source, Schema, ErrorHandler, LSResourceResolver, Locale)}.
+     *
+     * @param schemaToValidateWith The schema's source.
+     * @param errorHandler The error handler to configure (optional).
+     * @param resourceResolver The resource resolver to configure (optional).
+     * @param schemaVersion The XML Schema version to use.
+     * @param locale The locale for the parser's messages (optional, if missing the JVM's default is used).
+     * @return The schema.
+     */
+    public static Schema newSchema(Source schemaToValidateWith, ErrorHandler errorHandler, LSResourceResolver resourceResolver, XmlSchemaVersion schemaVersion, Locale locale) {
         /*
          * The security configuration for the Xerces parser involves:
          * - Setting the FEATURE_SECURE_PROCESSING to true.
@@ -198,20 +254,48 @@ public class XMLUtils {
         SchemaFactory factory = schemaVersion == XmlSchemaVersion.VERSION_1_1?new XMLSchema11Factory():new XMLSchemaFactory();
         if (errorHandler != null) factory.setErrorHandler(errorHandler);
         if (resourceResolver != null) factory.setResourceResolver(resourceResolver);
-        Schema schema;
+        if (locale != null) {
+            try {
+                factory.setProperty(XERCES_LOCALE_PROPERTY, locale);
+            } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
+                // Messages stay in the default locale.
+            }
+        }
         try {
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             factory.setFeature(Constants.XERCES_FEATURE_PREFIX + Constants.SCHEMA_FULL_CHECKING, true);
             if (schemaVersion == XmlSchemaVersion.VERSION_1_1) {
                 factory.setFeature(Constants.XERCES_FEATURE_PREFIX + Constants.CTA_FULL_XPATH_CHECKING_FEATURE, true);
             }
-            schema = factory.newSchema(schemaToValidateWith);
+            return factory.newSchema(schemaToValidateWith);
         } catch (SAXException e) {
             throw new IllegalStateException("Unable to configure schema", e);
         }
+    }
+
+    /**
+     * Validate XML content securely using a previously created schema (see {@link #newSchema(Source, ErrorHandler, LSResourceResolver, XmlSchemaVersion, Locale)}),
+     * reporting the parser's messages in the given locale.
+     *
+     * @param contentToValidate The input to validate.
+     * @param schema The schema to use.
+     * @param errorHandler The error handler to configure (optional).
+     * @param resourceResolver The resource resolver to configure (optional).
+     * @param locale The locale for the parser's messages (optional, if missing the JVM's default is used).
+     * @throws XMLStreamException If the input cannot be parsed as XML.
+     * @throws SAXException If the input is invalid (not thrown for regular errors if a custom errorHandler is provided, unless the handler throws).
+     */
+    public static void validateAgainstSchema(Source contentToValidate, Schema schema, ErrorHandler errorHandler, LSResourceResolver resourceResolver, Locale locale) throws XMLStreamException, SAXException {
         Validator validator = schema.newValidator();
         if (errorHandler != null) validator.setErrorHandler(errorHandler);
         if (resourceResolver != null) validator.setResourceResolver(resourceResolver);
+        if (locale != null) {
+            try {
+                validator.setProperty(XERCES_LOCALE_PROPERTY, locale);
+            } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
+                // Messages stay in the default locale.
+            }
+        }
         try {
             // If no custom error handler is set, the default implementation will throw an exception upon detected errors.
             validator.validate(new StAXSource(getSecureXMLInputFactory().createXMLStreamReader(contentToValidate)));

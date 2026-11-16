@@ -17,6 +17,7 @@ package com.gitb.engine.validation.handlers.pdf;
 
 import com.gitb.core.AnyContent;
 import com.gitb.core.Configuration;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.engine.validation.ValidationHandler;
@@ -46,6 +47,7 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -107,17 +109,18 @@ public class PdfValidator extends AbstractValidator {
                 .map(NumberType::intValue)
                 .orElse(DEFAULT_MAXIMUM_FINDINGS_PER_RULE);
         String sessionId = (String) inputs.get(HandlerUtils.SESSION_INPUT).getValue();
+        Locale locale = EngineTexts.locale(sessionId);
         // Proceed with validation.
         List<Finding> findings = new ArrayList<>();
-        boolean documentParsed = parseCore(content, strictMode, password, findings);
+        boolean documentParsed = parseCore(content, strictMode, password, findings, locale);
         if (documentParsed && !rawProfiles.isEmpty()) {
             List<PdfProfile> profiles = PdfProfile.parse(rawProfiles, invalidValue -> LOG.warn(MarkerFactory.getDetachedMarker(sessionId),
                     "Ignoring unknown PDF conformance profile [{}] requested for the PdfValidator.", invalidValue));
             for (var profile: profiles) {
-                validateProfile(content, profile, password, maximumFindingsPerRule, findings);
+                validateProfile(content, profile, password, maximumFindingsPerRule, findings, locale);
             }
         }
-        return createReport(content, findings, sortBySeverity);
+        return createReport(content, findings, sortBySeverity, locale);
     }
 
     /**
@@ -126,7 +129,7 @@ public class PdfValidator extends AbstractValidator {
      * @return Whether the document was successfully opened - if {@code false}, no further processing
      * (structural checks or profile validation) is possible or was attempted.
      */
-    private boolean parseCore(byte[] content, boolean strictMode, Optional<String> password, List<Finding> findings) {
+    private boolean parseCore(byte[] content, boolean strictMode, Optional<String> password, List<Finding> findings, Locale locale) {
         try (var capture = PdfBoxLogCapture.start()) {
             PDDocument document;
             try {
@@ -136,15 +139,15 @@ public class PdfValidator extends AbstractValidator {
                     // A password was supplied but rejected - this is a test-case configuration problem, not a validation finding.
                     throw new IllegalArgumentException("The provided password could not decrypt the PDF document.", e);
                 }
-                findings.add(new Finding(CoreRule.ENCRYPTED.id(), CoreRule.ENCRYPTED.defaultMessage(), Finding.Severity.ERROR));
+                findings.add(new Finding(CoreRule.ENCRYPTED.id(), CoreRule.ENCRYPTED.message(locale), Finding.Severity.ERROR));
                 return false;
             } catch (IOException e) {
-                findings.add(new Finding(CoreRule.UNPARSEABLE.id(), "%s (%s)".formatted(CoreRule.UNPARSEABLE.defaultMessage(), e.getMessage()), Finding.Severity.ERROR));
+                findings.add(new Finding(CoreRule.UNPARSEABLE.id(), EngineTexts.text(locale, "pdf.withDetail", CoreRule.UNPARSEABLE.message(locale), e.getMessage()), Finding.Severity.ERROR));
                 return false;
             }
             var recoverableSeverity = strictMode ? Finding.Severity.ERROR : Finding.Severity.WARNING;
             try {
-                checkStructure(document, recoverableSeverity, findings);
+                checkStructure(document, recoverableSeverity, findings, locale);
             } finally {
                 try {
                     document.close();
@@ -163,13 +166,13 @@ public class PdfValidator extends AbstractValidator {
      * Explicit structural checks against the parsed PDFBox object model. These complement the checks
      * that PDFBox itself only reports through log messages (captured separately via {@link PdfBoxLogCapture}).
      */
-    private void checkStructure(PDDocument document, Finding.Severity recoverableSeverity, List<Finding> findings) {
+    private void checkStructure(PDDocument document, Finding.Severity recoverableSeverity, List<Finding> findings, Locale locale) {
         float version = document.getVersion();
         if (version < 1.0f || version > 2.0f) {
-            findings.add(new Finding(CoreRule.HEADER.id(), "%s (reported version: %s)".formatted(CoreRule.HEADER.defaultMessage(), version), recoverableSeverity));
+            findings.add(new Finding(CoreRule.HEADER.id(), EngineTexts.text(locale, "pdf.headerVersion", CoreRule.HEADER.message(locale), String.valueOf(version)), recoverableSeverity));
         }
         if (document.getNumberOfPages() == 0) {
-            findings.add(new Finding(CoreRule.PAGES.id(), CoreRule.PAGES.defaultMessage(), recoverableSeverity));
+            findings.add(new Finding(CoreRule.PAGES.id(), CoreRule.PAGES.message(locale), recoverableSeverity));
         }
         for (PDPage page: document.getPages()) {
             if (page.hasContents()) {
@@ -178,7 +181,7 @@ public class PdfValidator extends AbstractValidator {
                     parser = new PDFStreamParser(page);
                     parser.parse();
                 } catch (IOException e) {
-                    findings.add(new Finding(CoreRule.CONTENT.id(), "%s (%s)".formatted(CoreRule.CONTENT.defaultMessage(), e.getMessage()), recoverableSeverity));
+                    findings.add(new Finding(CoreRule.CONTENT.id(), EngineTexts.text(locale, "pdf.withDetail", CoreRule.CONTENT.message(locale), e.getMessage()), recoverableSeverity));
                 } finally {
                     if (parser != null) {
                         try {
@@ -196,7 +199,7 @@ public class PdfValidator extends AbstractValidator {
      * Parse and validate the document against a single PDF conformance profile using veraPDF, recording
      * a finding for every failed (or indeterminate) assertion, capped per rule at {@code maximumFindingsPerRule}.
      */
-    private void validateProfile(byte[] content, PdfProfile profile, Optional<String> password, int maximumFindingsPerRule, List<Finding> findings) {
+    private void validateProfile(byte[] content, PdfProfile profile, Optional<String> password, int maximumFindingsPerRule, List<Finding> findings, Locale locale) {
         int displayCap = maximumFindingsPerRule <= 0 ? VERAPDF_UNLIMITED_DISPLAYED_FAILED_CHECKS : maximumFindingsPerRule;
         try (var stream = new ByteArrayInputStream(content);
              var veraFoundry = Foundries.defaultInstance();
@@ -214,15 +217,14 @@ public class PdfValidator extends AbstractValidator {
                 for (var entry: result.getFailedChecks().entrySet()) {
                     if (entry.getValue() > displayCap) {
                         var ruleId = assertionId(profile, entry.getKey());
-                        findings.add(new Finding(ruleId, "Rule [%s] failed %s times; only the first %s findings are reported."
-                                .formatted(ruleId, entry.getValue(), displayCap), Finding.Severity.WARNING));
+                        findings.add(new Finding(ruleId, EngineTexts.text(locale, "pdf.ruleFailedTimes", ruleId, String.valueOf(entry.getValue()), String.valueOf(displayCap)), Finding.Severity.WARNING));
                     }
                 }
             }
         } catch (VeraPDFException | IOException e) {
             // Not expected to occur - the document was already parsed successfully by PDFBox above - but handled defensively.
             findings.add(new Finding(CoreRule.UNPARSEABLE.id(),
-                    "The document could not be validated against profile [%s]: %s".formatted(profile.name(), e.getMessage()), Finding.Severity.ERROR));
+                    EngineTexts.text(locale, "pdf.profileFailed", profile.name(), e.getMessage()), Finding.Severity.ERROR));
         } finally {
             // veraPDF's Greenfield parser keeps thread-local state bound to the parsed document/flavour - clear it
             // so that a pooled worker thread does not retain it after this pass completes.
@@ -242,9 +244,9 @@ public class PdfValidator extends AbstractValidator {
         return "%s-%s-%s".formatted(profile.name(), ruleId.getClause(), ruleId.getTestNumber());
     }
 
-    private TAR createReport(byte[] content, List<Finding> findings, boolean sortBySeverity) {
+    private TAR createReport(byte[] content, List<Finding> findings, boolean sortBySeverity, Locale locale) {
         var report = TestCaseUtils.createEmptyReport();
-        report.setName("PDF validation");
+        report.setName(EngineTexts.text(locale, "report.pdf.name"));
         var context = new AnyContent();
         var contentItem = DataTypeUtils.convertDataTypeToAnyContent(CONTENT_ARGUMENT_NAME, new BinaryType(content));
         contentItem.setMimeType("application/pdf");

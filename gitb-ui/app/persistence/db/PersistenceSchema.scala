@@ -332,7 +332,8 @@ object PersistenceSchema {
     def specDescription = column[Option[String]]("spec_description", O.SqlType("TEXT"))
     def specLink = column[Option[String]]("spec_link")
     def group = column[Option[Long]]("testcase_group")
-    def * = (id :: shortname :: fullname :: version :: authors :: originalDate :: modificationDate :: description :: keywords :: testCaseType :: path :: targetActors :: targetOptions :: testSuiteOrder :: hasDocumentation :: documentation :: identifier :: isOptional :: isDisabled :: tags :: specReference :: specDescription :: specLink :: group :: HNil).mapTo[TestCases]
+    def suiteTranslations = column[Boolean]("suite_translations")
+    def * = (id :: shortname :: fullname :: version :: authors :: originalDate :: modificationDate :: description :: keywords :: testCaseType :: path :: targetActors :: targetOptions :: testSuiteOrder :: hasDocumentation :: documentation :: identifier :: isOptional :: isDisabled :: tags :: specReference :: specDescription :: specLink :: group :: suiteTranslations :: HNil).mapTo[TestCases]
   }
   val testCases = TableQuery[TestCasesTable]
 
@@ -385,11 +386,22 @@ object PersistenceSchema {
 	  def endTime = column[Option[Timestamp]]("end_time", O.SqlType("TIMESTAMP"))
     def outputMessage = column[Option[String]]("output_message", O.SqlType("TEXT"))
     def flagId = column[Option[Long]]("flag_id")
-    // HList-based mapping (rather than tuple + tupled/unapply) since this now has 22 columns, which is
-    // right at Scala's Tuple/Function arity limit and runs into Slick Shape resolution issues there.
-    def * = (testSessionId :: sutId :: sut :: organizationId :: organization :: communityId :: community :: testCaseId :: testCase :: testSuiteId :: testSuite :: actorId :: actor :: specificationId :: specification :: domainId :: domain :: result :: startTime :: endTime :: outputMessage :: flagId :: HNil).mapTo[TestResult]
+    def textsId = column[Option[Long]]("texts_id")
+    def locale = column[Option[String]]("locale", O.Length(16))
+    // HList-based mapping (rather than tuple + tupled/unapply) since this has more than 22 columns, which is
+    // beyond Scala's Tuple/Function arity limit.
+    def * = (testSessionId :: sutId :: sut :: organizationId :: organization :: communityId :: community :: testCaseId :: testCase :: testSuiteId :: testSuite :: actorId :: actor :: specificationId :: specification :: domainId :: domain :: result :: startTime :: endTime :: outputMessage :: flagId :: textsId :: locale :: HNil).mapTo[TestResult]
   }
   val testResults = TableQuery[TestResultsTable]
+
+  class TestResultTextsTable(tag: Tag) extends Table[TestResultTexts](tag, "TestResultTexts") {
+    def id = column[Long]("id", O.PrimaryKey, O.AutoInc)
+    def hash = column[String]("hash")
+    def texts = column[String]("texts", O.SqlType("LONGTEXT"))
+    def lastUsed = column[Timestamp]("last_used")
+    def * = (id, hash, texts, lastUsed) <> (TestResultTexts.tupled, TestResultTexts.unapply)
+  }
+  val testResultTexts = TableQuery[TestResultTextsTable]
 
   class TestResultDefinitionsTable(tag: Tag) extends Table[TestResultDefinition](tag, "TestResultDefinitions") {
     def testSessionId = column[String]("test_session_id", O.PrimaryKey)
@@ -502,6 +514,28 @@ object PersistenceSchema {
   }
   val customContents = TableQuery[CustomContentTable]
   val insertCustomContent = customContents returning customContents.map(_.id)
+
+  class TranslationOverridesTable(tag: Tag) extends Table[TranslationOverrides](tag, "TranslationOverrides") {
+    def language = column[String]("language", O.PrimaryKey, O.Length(10))
+    def content = column[String]("content", O.SqlType("LONGTEXT"))
+    def baseline = column[String]("baseline", O.SqlType("LONGTEXT"))
+    def updatedAt = column[Timestamp]("updated_at", O.SqlType("TIMESTAMP"))
+    def * = (language, content, baseline, updatedAt) <> (TranslationOverrides.tupled, TranslationOverrides.unapply)
+  }
+  val translationOverrides = TableQuery[TranslationOverridesTable]
+
+  class DataTranslationsTable(tag: Tag) extends Table[DataTranslations](tag, "DataTranslations") {
+    def id = column[Long]("id", O.PrimaryKey, O.AutoInc)
+    def entityType = column[String]("entity_type", O.Length(50))
+    def entityId = column[String]("entity_id", O.Length(100))
+    def fieldName = column[String]("field_name", O.Length(100))
+    def language = column[String]("language", O.Length(10))
+    def value = column[String]("value", O.SqlType("LONGTEXT"))
+    def * = (id, entityType, entityId, fieldName, language, value) <> (DataTranslations.tupled, DataTranslations.unapply)
+    def uniqueIdx = index("dt_unique_idx", (entityType, entityId, fieldName, language), unique = true)
+    def typeLanguageIdx = index("dt_type_language_idx", (entityType, language))
+  }
+  val dataTranslations = TableQuery[DataTranslationsTable]
 
   class SystemConfigurationsTable(tag: Tag) extends Table[SystemConfigurations](tag, "SystemConfigurations") {
     def name = column[String]("name", O.PrimaryKey)
@@ -676,8 +710,9 @@ object PersistenceSchema {
     def singularForm = column[String]("singular_form")
     def pluralForm = column[String]("plural_form")
     def fixedCase = column[Boolean]("fixed_case")
-    def * = (community, labelType, singularForm, pluralForm, fixedCase) <> (CommunityLabels.tupled, CommunityLabels.unapply)
-    def pk = primaryKey("cl_pk", (community, labelType))
+    def language = column[String]("language")
+    def * = (community, labelType, singularForm, pluralForm, fixedCase, language) <> ((CommunityLabels.apply _).tupled, CommunityLabels.unapply)
+    def pk = primaryKey("cl_pk", (community, labelType, language))
   }
   val communityLabels = TableQuery[CommunityLabelsTable]
 
@@ -1077,7 +1112,8 @@ object PersistenceSchema {
     def statementsListView = column[Boolean]("statements_list_view")
     def messagesSplitView = column[Boolean]("messages_split_view")
     def user = column[Long] ("user")
-    def * = (id :: menuCollapsed :: statementsCollapsed :: pageSize :: homePageType :: ownSessions :: allSessions :: statementsListView :: messagesSplitView :: user :: HNil).mapTo[UserPreferences]
+    def language = column[Option[String]]("language")
+    def * = (id :: menuCollapsed :: statementsCollapsed :: pageSize :: homePageType :: ownSessions :: allSessions :: statementsListView :: messagesSplitView :: user :: language :: HNil).mapTo[UserPreferences]
   }
   val userPreferences = TableQuery[UserPreferencesTable]
 

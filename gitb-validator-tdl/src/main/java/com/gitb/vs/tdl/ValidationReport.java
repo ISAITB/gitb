@@ -19,6 +19,7 @@ import com.gitb.vs.tdl.util.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Simple class to represent the result of a validation.
@@ -26,13 +27,33 @@ import java.util.List;
 public class ValidationReport {
 
     private final List<ValidationReportItem> items = new ArrayList<>();
+    private final Locale locale;
+
+    public ValidationReport() {
+        this(Locale.ENGLISH);
+    }
+
+    public ValidationReport(Locale locale) {
+        this.locale = (locale == null) ? Locale.ENGLISH : locale;
+    }
 
     public List<ValidationReportItem> getItems() {
         return items;
     }
 
+    public Locale getLocale() {
+        return locale;
+    }
+
+    /**
+     * Get a text of the validator's bundle in the language of this report.
+     */
+    public String text(String key) {
+        return ErrorCode.text(locale, key);
+    }
+
     public void addItem(ErrorCode error, String location, String... messageArguments) {
-        items.add(new ValidationReportItem(error, location, messageArguments));
+        items.add(new ValidationReportItem(error, locale, location, messageArguments));
     }
 
     protected ValidationReport sort() {
@@ -55,10 +76,10 @@ public class ValidationReport {
         private final String location;
         private final ErrorLevel level;
 
-        ValidationReportItem(ErrorCode error, String location, String... messageArguments) {
+        ValidationReportItem(ErrorCode error, Locale locale, String location, String... messageArguments) {
             this.code = error.getCode();
             this.location = Utils.standardisePath(location);
-            this.description = error.getMessage(messageArguments);
+            this.description = error.getMessage(locale, messageArguments);
             this.level = error.getLevel();
         }
 

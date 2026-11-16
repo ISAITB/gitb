@@ -16,6 +16,7 @@
 import {Injectable} from '@angular/core';
 import {RestService} from './rest.service';
 import {ROUTES} from '../common/global';
+import {DataTranslations} from '../types/data-translations';
 import {SystemConfiguration} from '../types/system-configuration';
 import {ErrorDescription} from '../types/error-description';
 import {Theme} from '../types/theme';
@@ -41,7 +42,14 @@ export class SystemConfigurationService {
     })
   }
 
-  updateConfigurationValues(values: ConfigurationValue[]) {
+  getWelcomeTranslations() {
+    return this.restService.get<DataTranslations>({
+      path: ROUTES.controllers.SystemConfigurationService.getWelcomeTranslations().url,
+      authenticate: true
+    })
+  }
+
+  updateConfigurationValues(values: ConfigurationValue[], translations?: DataTranslations) {
     // Keyed by configuration name (rather than an array) so the backend's input sanitizer can treat
     // individual configuration values differently (e.g. skip the blacklist check for rich-text values
     // that are separately sanitised, such as the welcome page message).
@@ -50,7 +58,8 @@ export class SystemConfigurationService {
     return this.restService.post<SystemConfiguration[]|undefined>({
       path: ROUTES.controllers.SystemConfigurationService.updateConfigurationValues().url,
       data: {
-        values: JSON.stringify(configs)
+        values: JSON.stringify(configs),
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })

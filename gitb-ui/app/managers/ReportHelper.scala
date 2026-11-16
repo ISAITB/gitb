@@ -27,17 +27,35 @@ import java.nio.file.Path
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.Await
 import scala.concurrent.duration.{Duration, SECONDS}
+import scala.jdk.CollectionConverters._
 
 @Singleton
-class ReportHelper @Inject()(repositoryUtils: RepositoryUtils, communityResourceManager: CommunityResourceManager) {
+class ReportHelper @Inject()(repositoryUtils: RepositoryUtils, communityResourceManager: CommunityResourceManager, i18nManager: I18nManager) {
 
   private def LOG: Logger = LoggerFactory.getLogger(classOf[ReportHelper])
 
-  def createReportSpecs(communityId: Option[Long] = None): ReportSpecs = {
+  /**
+   * A text of a report (key "report.*" of the UI bundle) in the language of the report.
+   */
+  def text(language: String, key: String, params: (String, Any)*): String = {
+    i18nManager.text(language, key, params.toMap)
+  }
+
+  /**
+   * The function with which the report templates translate their texts.
+   */
+  def translator(language: String): java.util.function.BiFunction[String, java.util.Map[String, AnyRef], String] = {
+    (key: String, params: java.util.Map[String, AnyRef]) => {
+      i18nManager.text(language, key, params.asScala.view.mapValues(x => x: Any).toMap)
+    }
+  }
+
+  def createReportSpecs(communityId: Option[Long], language: String): ReportSpecs = {
     var specs = ReportSpecs.build()
       .withTempFolder(Path.of(repositoryUtils.getTempReportFolder().toPath.toString, "html"))
       .withZone(Configurations.TIME_ZONE)
       .withDateTimeFormat(Configurations.DATE_FORMAT_DATETIME)
+      .withTranslator(translator(language))
     specs = specs.withResourceResolver((resourceUri: String) => {
       var resolvedPath: String = null
       if (resourceUri != null) {

@@ -13,6 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import { DataTranslations } from "./data-translations";
+
 export interface ConformanceSnapshot {
 
     id: number
@@ -28,5 +30,7 @@ export interface ConformanceSnapshot {
     sameLabel?: boolean
     latest?: boolean
     labelToDisplay?: string
+    /** The translations of the label and the public label (fields 'label' and 'publicLabel' to language to text), for administrators. */
+    translations?: DataTranslations
 
 }

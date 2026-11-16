@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { Constants } from 'src/app/common/constants';
 import { SpecificationReferenceInfo } from 'src/app/types/specification-reference-info';
 
@@ -26,6 +26,11 @@ import { SpecificationReferenceInfo } from 'src/app/types/specification-referenc
 export class SpecificationReferenceFormComponent {
 
   @Input() reference!: SpecificationReferenceInfo
+  /** Whether the description can also be provided in other languages. */
+  @Input() translatable = false
+  /** The description in other languages (language to text), if translatable. */
+  @Input() descriptionTranslations: Record<string, string> = {}
+  @Output() descriptionTranslationsChange = new EventEmitter<Record<string, string>>()
   Constants = Constants
 
 }

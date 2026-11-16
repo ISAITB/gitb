@@ -15,6 +15,8 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
+
 case class CreateSpecificationRequest(
                                 shortName: String,
                                 fullName: String,
@@ -25,5 +27,6 @@ case class CreateSpecificationRequest(
                                 apiKey: Option[String],
                                 domainApiKey: Option[String],
                                 groupApiKey: Option[String],
-                                communityApiKey: String) {
+                                communityApiKey: String,
+                                translations: FieldTranslations = Map.empty) {
 }

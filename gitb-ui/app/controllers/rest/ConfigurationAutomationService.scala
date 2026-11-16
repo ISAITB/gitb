@@ -175,7 +175,7 @@ class ConfigurationAutomationService @Inject() (authorizedAction: AuthorizedActi
   }
 
   def deleteSystemProperty(propertyKey: String): Action[AnyContent] = authorizedAction.async { request =>
-    process(request, PutEndpoint("/configure/system/{property}"), () => authorizationManager.canManageConfigurationThroughAutomationApi(request), { _ =>
+    process(request, DeleteEndpoint("/configure/system/{property}"),() => authorizationManager.canManageConfigurationThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       communityManager.deleteSystemParameterDefinitionThroughAutomationApi(communityKey, propertyKey).map { _ =>
         ResponseConstructor.constructEmptyResponse

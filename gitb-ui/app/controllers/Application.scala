@@ -19,13 +19,13 @@ import config.Configurations
 import config.Configurations.versionInfo
 import controllers.util.ResponseConstructor
 import filters.CorsFilter
-import managers.CustomContentManager
-import models.{Constants, PublicConfig}
+import managers.{CustomContentManager, DataTranslationManager, I18nManager}
+import models.{Constants, PublicConfig, WelcomeTexts}
 import org.apache.commons.lang3.{StringUtils, Strings}
 import play.api.Environment
 import play.api.mvc._
 import play.api.routing._
-import utils.RepositoryUtils
+import utils.{RepositoryUtils, ViewTexts}
 
 import javax.inject.Inject
 import scala.collection.mutable.ListBuffer
@@ -35,11 +35,21 @@ class Application @Inject() (cc: ControllerComponents,
                              defaultAction: DefaultActionBuilder,
                              customContentManager: CustomContentManager,
                              environment: Environment,
-                             repositoryUtils: RepositoryUtils)
+                             repositoryUtils: RepositoryUtils,
+                             i18nManager: I18nManager,
+                             dataTranslationManager: DataTranslationManager)
                             (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
-  def index(): Action[AnyContent] = defaultAction.async {
-    customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, models.Enums.CustomContentType.LegalNotice).map { legalNotice =>
+  def index(): Action[AnyContent] = defaultAction.async { request =>
+    val language = i18nManager.resolveLanguage(request)
+    val translationsFuture = dataTranslationManager.overlay(
+      DataTranslationManager.EntityWelcomePage, List(DataTranslationManager.WelcomePageId),
+      DataTranslationManager.FieldWelcomeMessage :: WelcomeTexts.Keys, language)
+    (for {
+      legalNotice <- customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, models.Enums.CustomContentType.LegalNotice)
+        .flatMap(notice => customContentManager.translateContent(notice, Some(language)))
+      translations <- translationsFuture
+    } yield (legalNotice, translations.map(entry => entry._1._2 -> entry._2))).map { case (legalNotice, translations) =>
       var hasDefaultLegalNotice = false
       var legalNoticeContent = ""
       if (legalNotice.isDefined && !StringUtils.isBlank(legalNotice.get.content)) {
@@ -68,12 +78,14 @@ class Application @Inject() (cc: ControllerComponents,
           Configurations.MORE_INFO_ADDRESS,
           Configurations.RELEASE_INFO_ENABLED,
           Configurations.RELEASE_INFO_ADDRESS,
-          Option(Configurations.WELCOME_MESSAGE).filter(_.nonEmpty),
-          Configurations.WELCOME_TEXTS,
+          Option(Configurations.welcomeMessageForLanguage(language, (lang, key) => i18nManager.text(lang, key)))
+            .filter(_.nonEmpty)
+            .map(message => translations.getOrElse(DataTranslationManager.FieldWelcomeMessage, message)),
+          models.WelcomeTexts.forLanguage(Configurations.WELCOME_TEXTS, language, (lang, key) => i18nManager.text(lang, key), translations),
           Configurations.WEB_CONTEXT_ROOT_WITH_SLASH,
           Configurations.restApiSwaggerLink(),
           Configurations.AUTHENTICATION_SSO_TYPE
-        )))
+        ), new ViewTexts(i18nManager, language)))
     }
   }
 

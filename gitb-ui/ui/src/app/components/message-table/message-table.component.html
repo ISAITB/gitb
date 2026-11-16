@@ -31,11 +31,11 @@
                     </div>
                 </th>
                 <th class="message-col">
-                    <div class="cell-content">Message</div>
+                    <div class="cell-content">{{ 'common.term.message' | t }}</div>
                 </th>
                 <th class="date-col sortable" (click)="headerClicked('date')">
                     <div class="cell-content">
-                        Date
+                        {{ 'common.term.date' | t }}
                         @if (sortColumn == 'date') {
                             <span class="ms-1"><i class="fa" [ngClass]="{'fa-caret-down': sortOrder == 'desc', 'fa-caret-up': sortOrder == 'asc'}"></i></span>
                         }
@@ -54,7 +54,7 @@
             } @else if (!data || data.length == 0) {
                 <tr>
                     <td [attr.colspan]="hasImportantMessage ? 6 : 5" class="td-no-data">
-                        <div class="cell-content"><span>No messages found</span></div>
+                        <div class="cell-content"><span>{{ 'messages.noMessagesFound' | t }}</span></div>
                     </td>
                 </tr>
             } @else {
@@ -64,7 +64,7 @@
                             <td class="important-col centered">
                                 <div class="cell-content">
                                     @if (row.important) {
-                                        <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" tooltipClass="shortTooltip" container="body" ngbTooltip="Important" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"></i>
+                                        <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.important' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"></i>
                                     }
                                 </div>
                             </td>
@@ -79,7 +79,7 @@
                         </td>
                         <td class="message-col">
                             <div class="cell-content truncate">
-                                <span [class.bold]="mode == 'received' && row.read === false">{{ row.subject || '(no subject)' }}</span>@if (row.bodyPreview) {<span class="preview">{{ row.bodyPreview }}</span>}
+                                <span [class.bold]="mode == 'received' && row.read === false">{{ row.subject || ('messages.noSubject' | t) }}</span>@if (row.bodyPreview) {<span class="preview">{{ row.bodyPreview }}</span>}
                             </div>
                         </td>
                         <td class="date-col">
@@ -90,7 +90,7 @@
                         <td class="actions-col" (click)="$event.stopPropagation()">
                             <div class="cell-content">
                                 <app-checkbox-option-panel #rowOptionsPanel
-                                    label="Options"
+                                    [label]="'common.term.options' | t"
                                     [icon]="Constants.BUTTON_ICON.ACTIONS"
                                     placement="left"
                                     [smallButton]="true"

@@ -106,7 +106,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
         this.formType = LoginFormType.Login
       }
     }
-    this.dataService.changeBanner(this.loginInProgress?'Home':this.dataService.configuration.welcomePageTitle)
+    this.dataService.changeBanner(this.loginInProgress?this.i18n.t('common.term.home'):(this.dataService.configuration.welcomePageTitleDefault?this.i18n.t('welcomePage.default.title'):this.dataService.configuration.welcomePageTitle))
     this.dataService.breadcrumbUpdate({breadcrumbs: []})
   }
 
@@ -148,11 +148,11 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
   formTitle(): string {
     switch (this.formType) {
       case LoginFormType.Login:
-        return 'Account login'
+        return this.i18n.t('login.title')
       case LoginFormType.SelfRegister:
-        return 'Registration'
+        return this.i18n.t('login.registrationTitle')
       case LoginFormType.ChangePassword:
-        return 'Change password'
+        return this.i18n.t('password.title')
       default:
         return ''
     }
@@ -284,7 +284,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
       } else {
         // This case should never occur.
         this.spinner = false
-        this.addAlertError('You are unable to log in at this time due to an unexpected error.')
+        this.addAlertError(this.i18n.t('login.unexpectedError'))
       }
     })
   }
@@ -332,7 +332,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
           }
         })
       } else {
-        this.addAlertError('Invalid credentials.')
+        this.addAlertError(this.i18n.t('login.invalidCredentials'))
       }
     } else {
       this.errorService.showErrorMessage(error)
@@ -373,7 +373,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
         } else {
           // All ok.
           this.loginViaCredentials(this.selfRegData.adminEmail!, this.selfRegData.adminPassword!)
-          this.popupService.success('Registration successful.')
+          this.popupService.success(this.i18n.t('login.registrationSuccessful'))
         }
       }).add(() => {
         this.spinner = false
@@ -401,7 +401,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
     }
     const usernameValid = this.isValidUsername(this.selfRegData.adminEmail)
     if (!usernameValid) {
-      this.validation.invalid('adminEmail', 'The username cannot contain spaces.')
+      this.validation.invalid('adminEmail', this.i18n.t('login.usernameNoSpaces'))
     }
 		return passwordValid && usernameValid
   }
@@ -412,7 +412,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
   }
 
   private getPasswordComplexityAlertMessage() {
-    return 'Password does not match required complexity rules. It must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one digit and one symbol.'
+    return this.i18n.t('password.complexityRules')
   }
 
   replacePassword() {
@@ -420,7 +420,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
       this.clearAlerts()
       this.validation.clearErrors()
       if (!this.isDifferent(this.passwordChangeData.currentPassword, this.passwordChangeData.newPassword)) {
-        this.validation.invalid('new', 'The password you provided is the same as the current one.')
+        this.validation.invalid('new', this.i18n.t('password.sameAsCurrent'))
       } else if (!this.isComplexPassword(this.passwordChangeData.newPassword)) {
         this.validation.invalid('new', this.getPasswordComplexityAlertMessage())
       } else {
@@ -437,7 +437,7 @@ export class LoginComponent extends BaseSelfRegistrationPageComponent implements
           } else {
             // Password replacement was ok - complete login.
             this.completeLogin(result)
-            this.popupService.success('Your password has been updated.')
+            this.popupService.success(this.i18n.t('password.updated'))
           }
         }).add(() => {
           this.spinner = false

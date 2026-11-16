@@ -57,6 +57,7 @@ object ExistingIds {
     map += (ImportItemType.DefaultErrorTemplate -> mutable.Set[String]())
     map += (ImportItemType.SystemAdministrator -> mutable.Set[String]())
     map += (ImportItemType.SystemConfiguration -> mutable.Set[String]())
+    map += (ImportItemType.TranslationOverride -> mutable.Set[String]())
     ExistingIds(map.toMap)
   }
 }

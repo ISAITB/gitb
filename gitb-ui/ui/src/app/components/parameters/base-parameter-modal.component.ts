@@ -20,7 +20,8 @@ import {ParameterModalOptions} from './parameter-modal-options';
 import {Parameter} from 'src/app/types/parameter';
 import {Constants} from 'src/app/common/constants';
 import {Utils} from 'src/app/common/utils';
-import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {ValidationState} from 'src/app/types/validation-state';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 
@@ -34,13 +35,16 @@ export abstract class BaseParameterModalComponent extends BaseComponent {
   @Input() parameter!: Partial<Parameter>
   @Input() options!: ParameterModalOptions
 
-  nameLabel = 'Name'
+  protected readonly i18n = inject(I18nService)
+
+  nameLabel = this.i18n.t('common.term.name')
   hasKey = false
   modalTitle!: string
   existingValues!: ParameterReference[]
   reservedKeys?: string[]
   hideInExport = false
   hideInRegistration!: boolean
+  translatable = false
   validation = new ValidationState()
 
   constructor(
@@ -54,6 +58,7 @@ export abstract class BaseParameterModalComponent extends BaseComponent {
     if (options.modalTitle != undefined) this.modalTitle = options.modalTitle
     this.existingValues = options.existingValues
 		this.reservedKeys = options.reservedKeys
+    this.translatable = options.translatable == true && this.dataService.dataTranslationsSupported
     if (options.hideInExport != undefined) this.hideInExport = options.hideInExport
 		this.hideInRegistration = !this.dataService.configuration.registrationEnabled || (options.hideInRegistration != undefined && options.hideInRegistration)
   }
@@ -93,7 +98,7 @@ export abstract class BaseParameterModalComponent extends BaseComponent {
       })
     }
 		if (this.existingValues != undefined && finder.bind(this)(nameValue)) {
-      this.validation.invalid('name', 'The provided name is already defined.')
+      this.validation.invalid('name', this.i18n.t('parameters.nameAlreadyDefined'))
 			return false
     } else {
 			return true
@@ -104,11 +109,11 @@ export abstract class BaseParameterModalComponent extends BaseComponent {
 		let result = false
 		if (this.hasKey) {
 			if (this.existingValues != undefined && this.existingValues.find((param) => (this.parameter.id == undefined || this.parameter.id != param.id) && param.key == keyValue)) {
-        this.validation.invalid('key', 'The provided key is already defined.')
+        this.validation.invalid('key', this.i18n.t('parameters.keyAlreadyDefined'))
       } else if (this.reservedKeys != undefined && this.reservedKeys.find((key) => key == keyValue)) {
-        this.validation.invalid('key', 'The provided key is reserved.')
+        this.validation.invalid('key', this.i18n.t('parameters.keyReserved'))
       } else if (!Constants.VARIABLE_NAME_REGEX.test(keyValue)) {
-        this.validation.invalid('key', 'The provided key is invalid. A key must begin with a character followed by zero or more characters, digits, or one of [\'.\', \'_\', \'-\'].')
+        this.validation.invalid('key', this.i18n.t('parameters.keyInvalid'))
       } else {
 				result = true
       }

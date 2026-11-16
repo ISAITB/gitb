@@ -32,14 +32,14 @@
                                 <@common.subTitle testCase.title "test-cases"/>
                                 <div class="section">
                                     <div class="section-title">
-                                        <div>Overview</div>
+                                        <div>${t('report.common.overview')}</div>
                                     </div>
                                     <div class="section-content">
                                        <div class="columns">
                                             <div class="column left">
                                                 <table>
                                                     <tr>
-                                                        <td class="cell-label">Test case:</td>
+                                                        <td class="cell-label">${t('report.statement.testCase')}</td>
                                                         <td class="cell-value">${escape(testCase.testName)}</td>
                                                     </tr>
                                                 </table>
@@ -47,7 +47,7 @@
                                             <div class="column right">
                                                 <table>
                                                     <tr>
-                                                        <td class="cell-label">Test suite:</td>
+                                                        <td class="cell-label">${t('report.statement.testSuite')}</td>
                                                         <td class="cell-value">${escape(testSuite.testSuiteName)}</td>
                                                     </tr>
                                                 </table>
@@ -58,7 +58,7 @@
                                                <div class="column single">
                                                     <table>
                                                         <tr>
-                                                            <td class="cell-label">Description:</td>
+                                                            <td class="cell-label">${t('report.common.description')}</td>
                                                             <td class="cell-value">${escape(testCase.testDescription)}</td>
                                                         </tr>
                                                     </table>
@@ -71,7 +71,7 @@
                                                 <div class="column single">
                                                     <table>
                                                         <tr>
-                                                            <td class="cell-label">Reference:</td>
+                                                            <td class="cell-label">${t('report.common.reference')}</td>
                                                             <td class="cell-value"><@common.specificationInfo testCase.specReference testCase.specDescription testCase.specLink/>
                                                         </tr>
                                                     </table>
@@ -84,24 +84,24 @@
                                                 <div class="column left">
                                                     <table>
                                                         <tr>
-                                                            <td class="cell-label">Result:</td>
-                                                            <td class="cell-value"><div class="value-inline result background-${testCase.reportResult}">${testCase.reportResult}</div></td>
+                                                            <td class="cell-label">${t('report.common.result')}</td>
+                                                            <td class="cell-value"><div class="value-inline result background-${testCase.reportResult}">${printResult(testCase.reportResult)}</div></td>
                                                         </tr>
                                                     </table>
                                                 </div>
                                                 <div class="column right">
                                                     <table>
                                                         <tr>
-                                                            <td class="cell-label">Start time:</td>
+                                                            <td class="cell-label">${t('report.common.startTime')}</td>
                                                             <td class="cell-value">${testCase.startTime}</td>
                                                             <#if testCase.endTime??>
-                                                                <td class="cell-label-end-time">End time:</td>
+                                                                <td class="cell-label-end-time">${t('report.common.endTime')}</td>
                                                                 <td class="cell-value">${testCase.endTime}</td>
                                                             </#if>
                                                         </tr>
                                                         <#if testCase.sessionId??>
                                                             <tr>
-                                                                <td class="cell-label">Session ID:</td>
+                                                                <td class="cell-label">${t('report.common.sessionId')}</td>
                                                                 <td class="cell-value"<#if testCase.endTime??> colspan="3"</#if>>${testCase.sessionId}</td>
                                                             </tr>
                                                         </#if>
@@ -121,7 +121,7 @@
                                 <#if testCase.steps??>
                                     <div class="section">
                                         <div class="section-title">
-                                            <div>Steps</div>
+                                            <div>${t('report.statement.steps')}</div>
                                         </div>
                                         <div class="section-content">
                                             <@common.printStepsOverview testCase.steps false />

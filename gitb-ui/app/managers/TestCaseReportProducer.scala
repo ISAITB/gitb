@@ -67,6 +67,8 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
                                         communityLabelManager: CommunityLabelManager,
                                         repositoryUtils: RepositoryUtils,
                                         testSessionDataFileNamer: TestSessionDataFileNamer,
+                                        dataTranslationManager: DataTranslationManager,
+                                        testResultTextsManager: TestResultTextsManager,
                                         dbConfigProvider: DatabaseConfigProvider)
                                        (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -74,7 +76,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
   private val codec = new URLCodec()
   import dbConfig.profile.api._
 
-  def generateDetailedTestCaseReport(sessionId: String, contentType: Option[String], labelSupplier: Option[() => Future[Map[Short, CommunityLabels]]], reportSpecSupplier: Option[() => ReportSpecs] = None, adminView: Boolean = false): Future[SessionReportPath] = {
+  def generateDetailedTestCaseReport(sessionId: String, contentType: Option[String], labelSupplier: Option[() => Future[Map[Short, CommunityLabels]]], reportSpecSupplier: Option[() => ReportSpecs], adminView: Boolean, language: String): Future[SessionReportPath] = {
     for {
       // Load test session folder
       sessionFolderInfo <- {
@@ -86,13 +88,13 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
         }
       }
       // Load test session data
-      sessionData <- loadTestSessionDataForReport(sessionId)
+      sessionData <- loadTestSessionDataForReport(sessionId, language)
       // Generate the report
       exportedReport <- {
         if (sessionData.isDefined) {
           val reportData = contentType match {
             case Some(Constants.MimeTypePDF) => (".report.pdf", (input: ReportGenerationInput) => {
-              generateDetailedTestCaseReportPdf(input, sessionData.get, labelSupplier.getOrElse(() => Future.successful(Map.empty[Short, CommunityLabels])).apply(), reportSpecSupplier.getOrElse(() => reportHelper.createReportSpecs()).apply(), adminView)
+              generateDetailedTestCaseReportPdf(input, sessionData.get, labelSupplier.getOrElse(() => Future.successful(Map.empty[Short, CommunityLabels])).apply(), reportSpecSupplier.getOrElse(() => reportHelper.createReportSpecs(None, language)).apply(), adminView, language)
             })
             case _ => (".report.xml", (input: ReportGenerationInput) => {
               generateDetailedTestCaseReportXml(input, sessionData.get, adminView)
@@ -106,8 +108,8 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
           val exportedReport = new File(sessionFolderInfo.path.toFile, UUID.randomUUID().toString + reportData._1)
           // Given that reports never get cached, the `if` here is superfluous. However, we keep the then case in case we have a report caching case again.
           if (!exportedReport.exists() && sessionData.get.result.testCaseId.isDefined) {
-            testCaseManager.getTestCase(sessionData.get.result.testCaseId.get.toString).flatMap { testCase =>
-              val list = getListOfTestSteps(sessionData.get.presentation, sessionFolderInfo.path.toFile)
+            testCaseManager.getTestCase(sessionData.get.result.testCaseId.get.toString).flatMap(translateTestCase(_, language)).flatMap { testCase =>
+              val list = getListOfTestSteps(sessionData.get.presentation, sessionFolderInfo.path.toFile, language)
               // The step contexts are only kept for the test session data export (see generateTestSessionDataExport).
               reportData._2.apply(ReportGenerationInput(list, exportedReport, testCase, sessionId, keepStepContexts = false)).map { _ =>
                 Some(exportedReport)
@@ -146,14 +148,15 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
   def generateTestSessionDataExport(sessionId: String,
                                     labelSupplier: () => Future[Map[Short, CommunityLabels]],
                                     reportSpecSupplier: () => ReportSpecs,
-                                    adminView: Boolean): Future[TestSessionDataExport] = {
+                                    adminView: Boolean,
+                                    language: String): Future[TestSessionDataExport] = {
     for {
       sessionFolderInfo <- repositoryUtils.getPathForTestSession(codec.decode(sessionId), isExpected = true)
-      sessionData <- loadTestSessionDataForReport(sessionId)
+      sessionData <- loadTestSessionDataForReport(sessionId, language)
       result <- {
         if (sessionData.isDefined && sessionData.get.result.testCaseId.isDefined) {
-          testCaseManager.getTestCase(sessionData.get.result.testCaseId.get.toString).flatMap { testCase =>
-            val stepReports = getListOfTestSteps(sessionData.get.presentation, sessionFolderInfo.path.toFile)
+          testCaseManager.getTestCase(sessionData.get.result.testCaseId.get.toString).flatMap(translateTestCase(_, language)).flatMap { testCase =>
+            val stepReports =getListOfTestSteps(sessionData.get.presentation, sessionFolderInfo.path.toFile, language)
             val references = testSessionDataFileNamer.collectReferences(stepReports)
             val dataFolder = repositoryUtils.getPathForTestSessionData(sessionFolderInfo, tempData = false)
             testSessionDataFileNamer.resolveNames(references, dataFolder).flatMap { fileNames =>
@@ -164,7 +167,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
               val xmlInput = pdfInput.copy(exportedReportPath = new File(sessionFolderInfo.path.toFile, UUID.randomUUID().toString + ".reportData.xml"))
               for {
                 labels <- labelSupplier.apply()
-                pdfReportPath <- generateDetailedTestCaseReportPdf(pdfInput, sessionData.get, Future.successful(labels), reportSpecSupplier.apply(), adminView)
+                pdfReportPath <- generateDetailedTestCaseReportPdf(pdfInput, sessionData.get, Future.successful(labels), reportSpecSupplier.apply(), adminView, language)
                 xmlReportPath <- generateDetailedTestCaseReportXml(xmlInput, sessionData.get, adminView)
               } yield TestSessionDataExport(Some(xmlReportPath), Some(pdfReportPath), fileNames, inlineFileContents, sessionFolderInfo)
             }
@@ -174,6 +177,52 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
         }
       }
     } yield result
+  }
+
+  /**
+   * Loads the data of a test session for its report. The test flag (if any) is presented in the report language: the
+   * translations of its name and public name replace the stored ones (a missing translation of the public name leaves the
+   * stored public name, never the translated name).
+   */
+  private def loadTestSessionDataForReport(testSessionId: String, language: String): Future[Option[TestSessionData]] = {
+    loadTestSessionDataForReport(testSessionId).flatMap {
+      // The names recorded with the session are presented with the translations recorded with it.
+      case Some(data) => testResultTextsManager.translate(Option(data.result), language).map(result => Option(data.copy(result = result.get)))
+      case None => Future.successful(None)
+    }.flatMap {
+      case Some(data) if data.flag.isDefined =>
+        dataTranslationManager.testFlagTexts(List(data.flag.get.id), Some(language)).map { texts =>
+          val translated = texts.get(data.flag.get.id).map { flagTexts =>
+            data.flag.get.copy(
+              name = flagTexts.name.getOrElse(data.flag.get.name),
+              publicName = data.flag.get.publicName.map(publicName => flagTexts.publicName.getOrElse(publicName))
+            )
+          }
+          Some(data.copy(flag = translated.orElse(data.flag)))
+        }
+      case other => Future.successful(other)
+    }
+  }
+
+  /**
+   * Presents the name, description and specification description of the (live) test case of a report in the report language.
+   */
+  private def translateTestCase(testCase: Option[models.TestCase], language: String): Future[Option[models.TestCase]] = {
+    testCase match {
+      case Some(tc) =>
+        dataTranslationManager.testCaseTexts(Map(tc.id -> None), None, Some(language)).map { texts =>
+          texts.get(tc.id).foreach { translated =>
+            translated.name.foreach { name =>
+              tc.shortname = name
+              tc.fullname = name
+            }
+            translated.description.foreach(description => tc.description = Some(description))
+            translated.specDescription.foreach(description => tc.specDescription = Some(description))
+          }
+          testCase
+        }
+      case None => Future.successful(None)
+    }
   }
 
   private def loadTestSessionDataForReport(testSessionId: String): Future[Option[TestSessionData]] = {
@@ -274,13 +323,13 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
     } yield reportPath
   }
 
-  private def generateDetailedTestCaseReportPdf(input: ReportGenerationInput, testData: TestSessionData, labels: Future[Map[Short, CommunityLabels]], specs: ReportSpecs, adminView: Boolean): Future[Path] = {
+  private def generateDetailedTestCaseReportPdf(input: ReportGenerationInput, testData: TestSessionData, labels: Future[Map[Short, CommunityLabels]], specs: ReportSpecs, adminView: Boolean, language: String): Future[Path] = {
     val reportPath = Paths.get(input.exportedReportPath.getAbsolutePath)
     for {
       // Overview
       overview <- {
         val overview = new TestCaseOverview()
-        overview.setTitle("Test Case Report")
+        overview.setTitle(reportHelper.text(language, "report.testCase.title"))
         // Labels
         labels.map { labels =>
           overview.setLabelDomain(communityLabelManager.getLabel(labels, models.Enums.LabelType.Domain))
@@ -446,14 +495,14 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
     }
   }
 
-  private def collectStepReports(testStep: TestStep, collectedSteps: ListBuffer[TitledTestStepReportType], folder: File): Unit = {
+  private def collectStepReports(testStep: TestStep, collectedSteps: ListBuffer[TitledTestStepReportType], folder: File, language: String): Unit = {
     val reportFile = new File(folder, testStep.getId + ".xml")
     if (reportFile.exists()) {
       val stepReport = new TitledTestStepReportType()
       val sequenceNumber = collectedSteps.size + 1
       getStepDescriptionForReport(testStep) match {
-        case Some(stepDescription) => stepReport.setTitle("Step %s: %s".formatted(sequenceNumber, stepDescription))
-        case None => stepReport.setTitle("Step %s".formatted(sequenceNumber))
+        case Some(stepDescription) => stepReport.setTitle(reportHelper.text(language, "report.step.titleWithDescription", "number" -> sequenceNumber, "description" -> stepDescription))
+        case None => stepReport.setTitle(reportHelper.text(language, "report.step.titleWithNumber", "number" -> sequenceNumber))
       }
       Using (Files.newInputStream(Paths.get(reportFile.getAbsolutePath))) { stream =>
         val report = XMLUtils.unmarshal(classOf[TestStepStatus], new StreamSource(stream))
@@ -471,16 +520,16 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
       // Process child steps as well if applicable
       testStep match {
         case step: GroupStep =>
-          collectStepReportsForSequence(step, collectedSteps, folder)
+          collectStepReportsForSequence(step, collectedSteps, folder, language)
         case step: DecisionStep =>
-          collectStepReportsForSequence(step.getThen, collectedSteps, folder)
+          collectStepReportsForSequence(step.getThen, collectedSteps, folder, language)
           if (step.getElse != null) {
-            collectStepReportsForSequence(step.getElse, collectedSteps, folder)
+            collectStepReportsForSequence(step.getElse, collectedSteps, folder, language)
           }
         case step: FlowStep =>
           import scala.jdk.CollectionConverters._
           for (thread <- step.getThread.asScala) {
-            collectStepReportsForSequence(thread, collectedSteps, folder)
+            collectStepReportsForSequence(thread, collectedSteps, folder, language)
           }
         case step: LoopStep =>
           /*
@@ -499,7 +548,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
               val prefixToLookFor = step.getId+"[1]"
               val prefixToUse = step.getId+"["+index+"]"
               replaceIdPrefix(childStep, prefixToLookFor, prefixToUse)
-              collectStepReports(childStep, collectedSteps, folder)
+              collectStepReports(childStep, collectedSteps, folder, language)
               // Reset the IDs for the next iteration.
               replaceIdPrefix(childStep, prefixToUse, prefixToLookFor)
             }
@@ -541,16 +590,16 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
     }
   }
 
-  private def collectStepReportsForSequence(testStepSequence: com.gitb.tpl.Sequence, collectedSteps: ListBuffer[TitledTestStepReportType], folder: File): Unit = {
+  private def collectStepReportsForSequence(testStepSequence: com.gitb.tpl.Sequence, collectedSteps: ListBuffer[TitledTestStepReportType], folder: File, language: String): Unit = {
     import scala.jdk.CollectionConverters._
     for (testStep <- testStepSequence.getSteps.asScala) {
-      collectStepReports(testStep, collectedSteps, folder)
+      collectStepReports(testStep, collectedSteps, folder, language)
     }
   }
 
-  def getListOfTestSteps(testPresentation: TestCase, folder: File): List[TitledTestStepReportType] = {
+  def getListOfTestSteps(testPresentation: TestCase, folder: File, language: String): List[TitledTestStepReportType] = {
     val buffer = ListBuffer[TitledTestStepReportType]()
-    collectStepReportsForSequence(testPresentation.getSteps, buffer, folder)
+    collectStepReportsForSequence(testPresentation.getSteps, buffer, folder, language)
     buffer.toList
   }
 

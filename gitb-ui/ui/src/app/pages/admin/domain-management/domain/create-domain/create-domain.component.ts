@@ -62,9 +62,9 @@ export class CreateDomainComponent extends BaseComponent implements OnInit, Afte
         this.domain.tags[0].flag1 = this.domain.tagForCommunityAdmin
         this.domain.tags[0].flag2 = this.domain.tagForTestBedAdmin
       }
-			this.conformanceService.createDomain(this.domain.sname!, this.domain.fname!, this.domain.description, this.domain.reportMetadata, this.dataService.serializeTags(this.domain.tags))
+			this.conformanceService.createDomain(this.domain.sname!, this.domain.fname!, this.domain.description, this.domain.reportMetadata, this.dataService.serializeTags(this.domain.tags), this.dataService.dataTranslationsSupported ? this.domain.translations : undefined)
       .subscribe(() => {
-        this.popupService.success(this.dataService.labelDomain()+' created.')
+        this.popupService.success(this.i18n.t('admin.domain.created'))
         void this.routingService.toDomains()
       }).add(() => {
         this.pending = false

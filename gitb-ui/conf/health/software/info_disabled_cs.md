@@ -1,0 +1,1 @@
+Kontrolu zapnete na [obrazovce správy systému](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings), kde upravíte nastavení kontroly aktualizací softwaru.

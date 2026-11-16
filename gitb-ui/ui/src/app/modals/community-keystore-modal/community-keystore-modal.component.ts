@@ -112,11 +112,11 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
 
   deleteKeystore() {
     this.clearAlerts()
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete the keystore?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.keystore.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.deletePending = true
       this.conformanceService.deleteCommunityKeystore(this.communityId).subscribe(() => {
         this.modalInstance.dismiss()
-        this.popupService.success("Keystore deleted.")
+        this.popupService.success(this.i18n.t('admin.keystore.deleted'))
       }).add(() => {
         this.deletePending = true
       })
@@ -133,7 +133,7 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
       } else if (result?.level == "error") {
         this.addAlertError(result.problem)
       } else {
-        this.addAlertSuccess("The keystore configuration is correct.")
+        this.addAlertSuccess(this.i18n.t('admin.keystore.configurationCorrect'))
       }
     }).add(() => {
       this.testPending = false
@@ -145,7 +145,7 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
     this.savePending = true
     this.conformanceService.saveCommunityKeystore(this.communityId, this.settings).subscribe(() => {
       this.modalInstance.dismiss()
-      this.popupService.success("Keystore updated.")
+      this.popupService.success(this.i18n.t('admin.keystore.updated'))
     }).add(() => {
       this.savePending = false
     })

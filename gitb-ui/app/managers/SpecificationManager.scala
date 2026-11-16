@@ -16,6 +16,7 @@
 package managers
 
 import exceptions.{AutomationApiException, ErrorCodes}
+import managers.translations.Translations.FieldTranslations
 import models.Enums.TestResultStatus
 import models._
 import models.automation.{CreateSpecificationGroupRequest, CreateSpecificationRequest, UpdateSpecificationGroupRequest, UpdateSpecificationRequest}
@@ -34,6 +35,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
                                       actorManager: ActorManager,
                                       testResultManager: TestResultManager,
                                       automationApiHelper: AutomationApiHelper,
+                                      dataTranslationManager: DataTranslationManager,
                                       dbConfigProvider: DatabaseConfigProvider)
                                      (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -91,6 +93,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       _ <- DBIO.seq(testSuiteIds.map(id => testSuiteManager.undeployTestSuite(id, onSuccessCalls)): _*)
       _ <- PersistenceSchema.specificationHasTestSuites.filter(_.specId === specId).delete
+      specificationMessageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.specification.isDefined && row.specification === specId).map(_.id).result
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, specificationMessageIds.map(_.toString))
       _ <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.specification.isDefined && row.specification === specId).delete
       _ <- PersistenceSchema.conformanceSnapshotResults.filter(_.specificationId === specId).map(_.specificationId).update(specId * -1)
       _ <- PersistenceSchema.conformanceSnapshotSpecifications.filter(_.id === specId).map(_.id).update(specId * -1)
@@ -99,18 +103,23 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- PersistenceSchema.conformanceResults.filter(_.spec === specId).delete
       _ <- PersistenceSchema.specificationDocumentation.filter(_.id === specId).delete
       _ <- PersistenceSchema.specifications.filter(_.id === specId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntitySpecification, List(specId.toString))
       _ <- {
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySpecification, Some(specId.toString)))
         onSuccessCalls += (() => repositoryUtils.deleteSpecificationBadges(specId))
         DBIO.successful(())
       }
     } yield ()
   }
 
-  def getSpecificationGroups(domainId: Long, snapshotId: Option[Long] = None): Future[List[SpecificationGroups]] = {
-    getSpecificationGroupsByDomainIds(Some(List(domainId)), snapshotId)
+  def getSpecificationGroups(domainId: Long, snapshotId: Option[Long] = None, language: Option[String] = None): Future[List[SpecificationGroups]] = {
+    getSpecificationGroupsByDomainIds(Some(List(domainId)), snapshotId, language)
   }
 
-  def getSpecificationGroupsByDomainIds(domainIds: Option[List[Long]], snapshotId: Option[Long] = None): Future[List[SpecificationGroups]] = {
+  /**
+   * Gets the specification groups of domains, presented in the given language if one is provided.
+   */
+  def getSpecificationGroupsByDomainIds(domainIds: Option[List[Long]], snapshotId: Option[Long] = None, language: Option[String] = None): Future[List[SpecificationGroups]] = {
     val query = if (snapshotId.isDefined) {
       PersistenceSchema.conformanceSnapshotResults
         .join(PersistenceSchema.conformanceSnapshotSpecificationGroups).on((q, g) => q.snapshotId === g.snapshotId && q.specificationGroupId === g.id)
@@ -130,15 +139,17 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         .sortBy(_.shortname.asc)
         .result
     }
-    DB.run(query).map(_.toList)
+    DB.run(query).flatMap(groups => dataTranslationManager.translateSpecificationGroups(groups.toList, snapshotId, language))
   }
 
   def getSpecificationGroupById(groupId: Long): Future[SpecificationGroups] = {
     DB.run(PersistenceSchema.specificationGroups.filter(_.id === groupId).result.head)
   }
 
-  def createSpecificationGroup(group: SpecificationGroups): Future[Long] = {
-    DB.run(createSpecificationGroupInternal(group, checkApiKeyUniqueness = false).transactionally)
+  def createSpecificationGroup(group: SpecificationGroups, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run(createSpecificationGroupInternal(group, checkApiKeyUniqueness = false, translations).transactionally).flatMap { groupId =>
+      (if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, Some(groupId.toString)) else Future.successful(())).map(_ => groupId)
+    }
   }
 
   def createSpecificationGroupThroughAutomationApi(input: CreateSpecificationGroupRequest): Future[String] = {
@@ -158,11 +169,13 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           }
         } yield apiKeyToUse
       }
-      _ <- {
-        createSpecificationGroupInternal(SpecificationGroups(0L, input.shortName, input.fullName, input.description, input.reportMetadata, input.displayOrder.getOrElse(0), apiKeyToUse, domainId), checkApiKeyUniqueness = false)
+      groupId <- {
+        createSpecificationGroupInternal(SpecificationGroups(0L, input.shortName, input.fullName, input.description, input.reportMetadata, input.displayOrder.getOrElse(0), apiKeyToUse, domainId), checkApiKeyUniqueness = false, input.translations)
       }
-    } yield apiKeyToUse
-    DB.run(action.transactionally)
+    } yield (apiKeyToUse, groupId)
+    DB.run(action.transactionally).flatMap { result =>
+      (if (input.translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, Some(result._2.toString)) else Future.successful(())).map(_ => result._1)
+    }
   }
 
   def deleteSpecificationGroupThroughAutomationApi(groupApiKey: String, communityApiKey: String): Future[Unit] = {
@@ -282,7 +295,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def createSpecificationGroupInternal(group: SpecificationGroups, checkApiKeyUniqueness: Boolean):DBIO[Long] = {
+  def createSpecificationGroupInternal(group: SpecificationGroups, checkApiKeyUniqueness: Boolean, translations: FieldTranslations = Map.empty):DBIO[Long] = {
     for {
       replaceApiKey <- if (checkApiKeyUniqueness) {
         PersistenceSchema.specificationGroups.filter(_.apiKey === group.apiKey).exists.result
@@ -293,6 +306,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         val groupToUse = if (replaceApiKey) group.withApiKey(CryptoUtil.generateApiKey()) else group
         PersistenceSchema.specificationGroups.returning(PersistenceSchema.specificationGroups.map(_.id)) += groupToUse
       }
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntitySpecificationGroup, newGroupId.toString, translations)
     } yield newGroupId
   }
 
@@ -316,20 +330,26 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
             updateRequest.reportMetadata.getOrElse(group.get.reportMetadata),
             updateRequest.displayOrder,
             None,
-            checkApiKeyUniqueness = false
+            checkApiKeyUniqueness = false,
+            updateRequest.translations
           )
         }
       }
-    } yield ()
-    DB.run(action.transactionally)
+    } yield group.get.id
+    DB.run(action.transactionally).flatMap { groupId =>
+      if (updateRequest.translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, Some(groupId.toString)) else Future.successful(())
+    }
   }
 
-  def updateSpecificationGroup(groupId: Long, shortname: String, fullname: String, description: Option[String], reportMetadata: Option[String]): Future[Unit] = {
-    DB.run(updateSpecificationGroupInternal(groupId, shortname, fullname, description, reportMetadata, None, None, checkApiKeyUniqueness = false).transactionally).map(_ => ())
+  def updateSpecificationGroup(groupId: Long, shortname: String, fullname: String, description: Option[String], reportMetadata: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+    DB.run(updateSpecificationGroupInternal(groupId, shortname, fullname, description, reportMetadata, None, None, checkApiKeyUniqueness = false, translations).transactionally).flatMap { _ =>
+      if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, Some(groupId.toString)) else Future.successful(())
+    }
   }
 
-  def updateSpecificationGroupInternal(groupId: Long, shortname: String, fullname: String, description: Option[String], reportMetadata: Option[String], displayOrder: Option[Short], apiKey: Option[String], checkApiKeyUniqueness: Boolean): DBIO[_] = {
+  def updateSpecificationGroupInternal(groupId: Long, shortname: String, fullname: String, description: Option[String], reportMetadata: Option[String], displayOrder: Option[Short], apiKey: Option[String], checkApiKeyUniqueness: Boolean, translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntitySpecificationGroup, groupId.toString, translations)
       _ <- PersistenceSchema.specificationGroups
         .filter(_.id === groupId)
         .map(x => (x.shortname, x.fullname, x.description, x.reportMetadata))
@@ -377,6 +397,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           0L, spec.shortname, spec.fullname, spec.description, spec.reportMetadata,
           spec.hidden, CryptoUtil.generateApiKey(), spec.domain, 0, Some(groupId)
         )
+        // Copy the translations (the documentation is not copied, so neither are its translations).
+        _ <- dataTranslationManager.copyAction(DataTranslationManager.EntitySpecification, DataTranslationManager.EntitySpecification, Map(specificationId.toString -> newSpecId.toString), Set(DataTranslationManager.FieldDocumentation))
         // Copy actors, endpoints and parameters.
         actors <- PersistenceSchema.actors
           .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
@@ -391,7 +413,9 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           toDBIO(actions)
         }
       } yield newSpecId
-    ).transactionally)
+    ).transactionally).flatMap { newSpecId =>
+      dataTranslationManager.changed(DataTranslationManager.EntitySpecification, Some(newSpecId.toString)).map(_ => newSpecId)
+    }
   }
 
   private def copyActor(actor: Actors, specificationId: Long): DBIO[_] = {
@@ -404,6 +428,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       )
       // Specification link.
       _ <- PersistenceSchema.specificationHasActors += (specificationId, newActorId)
+      // Translations (the documentation is not copied, so neither are its translations).
+      _ <- dataTranslationManager.copyAction(DataTranslationManager.EntityActor, DataTranslationManager.EntityActor, Map(oldActorId.toString -> newActorId.toString), Set(DataTranslationManager.FieldDocumentation, DataTranslationManager.FieldPropertyDocumentation))
       // Endpoints.
       endpoints <- PersistenceSchema.endpoints.filter(_.actor === oldActorId).result
       _ <- {
@@ -428,7 +454,12 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- {
         val actions = ListBuffer[DBIO[_]]()
         parameters.foreach { parameter =>
-          actions += (PersistenceSchema.insertParameter += parameter.withEndpoint(newEndpointId, None))
+          actions += (
+            for {
+              newParameterId <- PersistenceSchema.insertParameter += parameter.withEndpoint(newEndpointId, None)
+              _ <- dataTranslationManager.copyAction(DataTranslationManager.EntityEndpointParameter, DataTranslationManager.EntityEndpointParameter, Map(parameter.id.toString -> newParameterId.toString))
+            } yield ()
+          )
         }
         toDBIO(actions)
       }
@@ -470,11 +501,17 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           // There may be linked specifications to the group.
           actions += PersistenceSchema.specifications.filter(_.group === groupId).map(x => (x.group, x.displayOrder)).update(None, 0)
         }
+        actions += (for {
+          groupMessageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.group.isDefined && row.group === groupId).map(_.id).result
+          _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, groupMessageIds.map(_.toString))
+        } yield ())
         actions += PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.group.isDefined && row.group === groupId).delete
         actions += PersistenceSchema.conformanceSnapshotResults.filter(_.specificationGroupId === groupId).map(_.specificationGroupId).update(Some(groupId * -1))
         actions += PersistenceSchema.conformanceSnapshotSpecificationGroups.filter(_.id === groupId).map(_.id).update(groupId * -1)
         actions += PersistenceSchema.conformanceSnapshotOverviewCertificateMessages.filter(row => row.groupId.isDefined && row.groupId === groupId).map(_.groupId).update(Some(groupId * -1))
         actions += PersistenceSchema.specificationGroups.filter(_.id === groupId).delete
+        actions += dataTranslationManager.deleteAction(DataTranslationManager.EntitySpecificationGroup, List(groupId.toString))
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, Some(groupId.toString)))
         toDBIO(actions)
       }
     } yield ()
@@ -540,7 +577,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield idsToReturn)
   }
 
-  def updateSpecificationInternal(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, apiKey: Option[String], checkApiKeyUniqueness: Boolean, groupId: Option[Long], displayOrder: Option[Short], documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
+  def updateSpecificationInternal(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, apiKey: Option[String], checkApiKeyUniqueness: Boolean, groupId: Option[Long], displayOrder: Option[Short], documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
       _ <- {
         for {
@@ -579,9 +616,13 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           case None => DBIO.successful(())
         }
       }
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntitySpecification, specId.toString, translations)
       _ <- {
         if (badges.isDefined) {
           onSuccessCalls += (() => updateSpecificationBadges(specId, badges.get.forWeb, badges.get.forReport))
+        }
+        if (translations.nonEmpty) {
+          onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySpecification, Some(specId.toString)))
         }
         DBIO.successful(())
       }
@@ -625,9 +666,9 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     if (badges.failure.isDefined) repositoryUtils.setSpecificationBadge(specId, badges.failure.get, TestResultStatus.FAILURE.toString, forReport)
   }
 
-  def updateSpecification(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, groupId: Option[Long], documentation: Option[String], badges: BadgeInfo): Future[Unit] = {
+  def updateSpecification(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, groupId: Option[Long], documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = updateSpecificationInternal(specId, sname, fname, descr, reportMetadata, hidden, None, checkApiKeyUniqueness = false, groupId, None, Some(documentation), Some(badges), onSuccessCalls)
+    val dbAction = updateSpecificationInternal(specId, sname, fname, descr, reportMetadata, hidden, None, checkApiKeyUniqueness = false, groupId, None, Some(documentation), Some(badges), onSuccessCalls, translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map(_ => ())
   }
 
@@ -671,7 +712,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
             updateRequest.displayOrder,
             None, // documentation not supported via automation API
             None,
-            onSuccessCalls
+            onSuccessCalls,
+            updateRequest.translations
           )
         }
       }
@@ -723,7 +765,14 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     )
   }
 
-  private def mergeSpecsWithGroups(data: Seq[(Specifications, Option[SpecificationGroups])]): Seq[Specifications] = {
+  /**
+   * Merges specifications with their groups, naming the specifications in groups after their group as well. The
+   * specifications are sorted by their stored names and the translations (if any) are only applied to what is returned, in
+   * the same way for the specification and the group part of each name.
+   */
+  private def mergeSpecsWithGroups(data: Seq[(Specifications, Option[SpecificationGroups])],
+                                   specificationTexts: Map[Long, DataTranslationManager.SpecificationTexts] = Map.empty,
+                                   groupTexts: Map[Long, DataTranslationManager.SpecificationGroupTexts] = Map.empty): Seq[Specifications] = {
     // First map specification options to groups
     val groupSpecs = mutable.HashMap[Long, ListBuffer[Specifications]]()
     data.foreach { specData =>
@@ -756,18 +805,25 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     val specsToReturn = ListBuffer[Specifications]()
     specsOrGroups.foreach { specData =>
       if (specData.group.isEmpty) {
-        specsToReturn += specData
+        specsToReturn ++= dataTranslationManager.translateSpecifications(List(specData), specificationTexts)
       } else {
         val sortedOptions = groupSpecs(specData.group.get).sortBy(x => (x.displayOrder, x.shortname))
-        sortedOptions.foreach { option =>
-          specsToReturn += option.withGroupNames(specData.shortname, specData.fullname)
+        // The group's names are those of the placeholder created above (the group's ID is that of the placeholder's group).
+        val groupName = groupTexts.get(specData.group.get).flatMap(_.shortName).getOrElse(specData.shortname)
+        val groupFullName = groupTexts.get(specData.group.get).flatMap(_.fullName).getOrElse(specData.fullname)
+        dataTranslationManager.translateSpecifications(sortedOptions.toList, specificationTexts).foreach { option =>
+          specsToReturn += option.withGroupNames(groupName, groupFullName)
         }
       }
     }
     specsToReturn.toList
   }
 
-  def getSpecificationsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None): DBIO[Seq[Specifications]] = {
+  /**
+   * Gets specifications as an action, presented in the given language if one is provided. When including the groups the
+   * names of the specifications include those of their groups (without support for conformance snapshots).
+   */
+  def getSpecificationsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None): DBIO[Seq[Specifications]] = {
     if (withGroups) {
       for {
         specData <- PersistenceSchema.specifications
@@ -777,10 +833,15 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           .filterOpt(groupIds)((q, groupIds) => q._1.group inSet groupIds)
           .map(x => (x._1, x._2))
           .result
-        mergedData <- DBIO.successful(mergeSpecsWithGroups(specData))
+        specificationTexts <- dataTranslationManager.specificationTextsAction(specData.map(_._1.id), None, language)
+        groupTexts <- dataTranslationManager.specificationGroupTextsAction(specData.flatMap(_._2.map(_.id)), None, language)
+        mergedData <- DBIO.successful(mergeSpecsWithGroups(specData, specificationTexts, groupTexts))
       } yield mergedData
     } else {
-      getSpecificationsWithoutGroupsInternal(ids, domainIds, groupIds, snapshotId)
+      for {
+        specifications <- getSpecificationsWithoutGroupsInternal(ids, domainIds, groupIds, snapshotId)
+        translated <- dataTranslationManager.translateSpecificationsAction(specifications, snapshotId, language)
+      } yield translated
     }
   }
 
@@ -810,8 +871,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def getSpecifications(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None): Future[Seq[Specifications]] = {
-    DB.run(getSpecificationsInternal(ids, domainIds, groupIds, withGroups, snapshotId))
+  def getSpecifications(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None): Future[Seq[Specifications]] = {
+    DB.run(getSpecificationsInternal(ids, domainIds, groupIds, withGroups, snapshotId, language))
   }
 
   def getUnlinkedDomainSpecs(domain: Long, testSuiteId: Long): Future[Seq[Specifications]] = {
@@ -993,7 +1054,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     )
   }
 
-  def createSpecificationsInternal(specification: Specifications, checkApiKeyUniqueness: Boolean, documentation: Option[String], badges: BadgeInfo, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Long] = {
+  def createSpecificationsInternal(specification: Specifications, checkApiKeyUniqueness: Boolean, documentation: Option[String], badges: BadgeInfo, onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[Long] = {
     for {
       replaceApiKey <- if (checkApiKeyUniqueness) {
         PersistenceSchema.specifications.filter(_.apiKey === specification.apiKey).exists.result
@@ -1005,16 +1066,20 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         PersistenceSchema.specifications.returning(PersistenceSchema.specifications.map(_.id)) += specToUse
       }
       _ <- upsertOrDeleteSpecificationDocumentation(newSpecId, documentation)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntitySpecification, newSpecId.toString, translations)
       _ <- {
         onSuccessCalls += (() => updateSpecificationBadges(newSpecId, badges.forWeb, badges.forReport))
+        if (translations.nonEmpty) {
+          onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySpecification, Some(newSpecId.toString)))
+        }
         DBIO.successful(())
       }
     } yield newSpecId
   }
 
-  def createSpecifications(specification: Specifications, documentation: Option[String], badges: BadgeInfo): Future[Long] = {
+  def createSpecifications(specification: Specifications, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Long] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = createSpecificationsInternal(specification, checkApiKeyUniqueness = false, documentation, badges, onSuccessCalls)
+    val dbAction = createSpecificationsInternal(specification, checkApiKeyUniqueness = false, documentation, badges, onSuccessCalls, translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
   }
 
@@ -1062,7 +1127,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- {
         createSpecificationsInternal(Specifications(0L, input.shortName, input.fullName, input.description, input.reportMetadata,
           input.hidden.getOrElse(false), apiKeyToUse, domainId, input.displayOrder.getOrElse(0), groupIdToUse
-        ), checkApiKeyUniqueness = false, None, BadgeInfo.noBadges(), onSuccessCalls)
+        ), checkApiKeyUniqueness = false, None, BadgeInfo.noBadges(), onSuccessCalls, input.translations)
       }
     } yield apiKeyToUse
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally)

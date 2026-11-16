@@ -18,13 +18,12 @@ package controllers
 import config.Configurations
 import controllers.util._
 import exceptions._
-import managers.{AccountManager, AuthenticationManager, AuthorizationManager, ServerEventManager, UserManager}
-import models.{Constants, Enums, Token}
+import managers._
+import models.{Constants, Enums, I18nMessage, Token}
 import org.pac4j.core.context.session.SessionStore
 import org.pac4j.core.context.{CallContext, WebContext}
 import org.pac4j.core.credentials.UsernamePasswordCredentials
 import org.pac4j.core.profile.ProfileManager
-import org.pac4j.oidc.profile.OidcProfile
 import org.pac4j.play.PlayWebContext
 import org.slf4j.{Logger, LoggerFactory}
 import persistence.cache.TokenCache
@@ -33,7 +32,7 @@ import utils.{CryptoUtil, JsonUtil, RepositoryUtils}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
-import scala.jdk.CollectionConverters.{CollectionHasAsScala, MapHasAsScala}
+import scala.jdk.CollectionConverters.MapHasAsScala
 import scala.jdk.OptionConverters._
 
 class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
@@ -99,7 +98,7 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
           if (result.get.ssoUid.isDefined || result.get.ssoEmail.isDefined) {
             // User already migrated.
             Future.successful {
-              ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "The provided credentials match an already migrated account.", Some("username"))
+              ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.alreadyMigrated"), Some("username"))
             }
           } else {
             // Link the account.
@@ -115,7 +114,7 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
         } else {
           // User not found
           Future.successful {
-            ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "The provided credentials did not match a previously existing account.", Some("username"))
+            ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.noPreviousAccount"), Some("username"))
           }
         }
       }
@@ -195,14 +194,14 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
         val oldPassword = ParameterExtractor.requiredBodyParameter(request, ParameterNames.OLD_PASSWORD)
         authManager.replaceOnetimePassword(email, newPassword, oldPassword).map { result =>
           if (result.isEmpty) {
-            ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "Incorrect password.", Some("current"))
+            ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.incorrectPassword"), Some("current"))
           } else {
             completeAccessTokenLogin(result.get, request)
           }
         }
       } else {
         Future.successful {
-          ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "Password does not match required complexity rules. It must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one digit and one symbol.", Some("new"))
+          ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.passwordComplexityRules"), Some("new"))
         }
       }
     }
@@ -225,7 +224,7 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
             val session = webContext.getNativeSession
             result.withSession(Session(session.data().asScala.toMap))
           }
-        case None => Future.successful(ResponseConstructor.constructUnauthorizedResponse(ErrorCodes.INVALID_CREDENTIALS, "Invalid credentials"))
+        case None => Future.successful(ResponseConstructor.constructUnauthorizedResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("login.invalidCredentials")))
       }
     }
   }
@@ -251,7 +250,7 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
           }
         } else {
           // No user with given credentials
-          throw InvalidAuthorizationException(ErrorCodes.INVALID_CREDENTIALS, "Invalid credentials")
+          throw InvalidAuthorizationException(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("login.invalidCredentials"))
         }
       }
     }

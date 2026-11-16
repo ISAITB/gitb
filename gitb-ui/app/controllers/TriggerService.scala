@@ -19,6 +19,7 @@ import controllers.util._
 import exceptions.ErrorCodes
 import managers.triggers.TriggerHelper
 import managers.{AuthorizationManager, TriggerManager}
+import models.I18nMessage
 import models.Enums.TriggerServiceType
 import play.api.libs.json.Json
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
@@ -55,7 +56,7 @@ class TriggerService @Inject()(authorizedAction: AuthorizedAction,
           }
         } else {
           Future.successful {
-            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A webhook with this name already exists.", Some("name"))
+            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.webhook.nameAlreadyExists"), Some("name"))
           }
         }
       }
@@ -81,7 +82,7 @@ class TriggerService @Inject()(authorizedAction: AuthorizedAction,
           }
         } else {
           Future.successful {
-            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A webhook with this name already exists.", Some("name"))
+            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.webhook.nameAlreadyExists"), Some("name"))
           }
         }
       }

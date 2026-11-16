@@ -20,6 +20,7 @@ import { SpecificationGroup } from '../types/specification-group';
 import { Specification } from '../types/specification';
 import { BadgesInfo } from '../components/manage-badges/badges-info';
 import { DataService } from './data.service';
+import { DataTranslations } from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -38,12 +39,15 @@ export class SpecificationService {
     })
   }
 
-  updateSpecification(specId: number, shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, groupId: number|undefined, badges: BadgesInfo) {
+  updateSpecification(specId: number, shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations) {
     const params:any = {
       sname: shortName,
       fname: fullName,
       hidden: false,
       group_id: groupId
+    }
+    if (translations != undefined) {
+      params.translations = JSON.stringify(translations)
     }
     if (hidden != undefined) {
       params.hidden = hidden
@@ -80,8 +84,11 @@ export class SpecificationService {
     })
   }
 
-  getSpecificationGroupsOfDomains(domainIds: number[]|undefined, snapshotId?: number) {
+  getSpecificationGroupsOfDomains(domainIds: number[]|undefined, snapshotId?: number, translate?: boolean) {
     let params: any = {}
+    if (translate) {
+      params['translate'] = true
+    }
     if (domainIds != undefined && domainIds.length > 0) {
       params['domain_ids'] = domainIds.join(',')
     }
@@ -102,9 +109,12 @@ export class SpecificationService {
     })
   }
 
-  getSpecificationGroups(domainId: number, snapshotId?: number) {
+  getSpecificationGroups(domainId: number, snapshotId?: number, translate?: boolean) {
     const params: any = {
       domain_id: domainId
+    }
+    if (translate) {
+      params.translate = true
     }
     if (snapshotId != undefined) {
       params.snapshot = snapshotId
@@ -123,7 +133,7 @@ export class SpecificationService {
     })
   }
 
-  createSpecificationGroup(shortName: string, fullName: string, description: string|undefined, reportMetadata: string|undefined, domainId: number) {
+  createSpecificationGroup(shortName: string, fullName: string, description: string|undefined, reportMetadata: string|undefined, domainId: number, translations?: DataTranslations) {
     return this.restService.post<void>({
       path: ROUTES.controllers.SpecificationService.createSpecificationGroup().url,
       data: {
@@ -131,20 +141,22 @@ export class SpecificationService {
         fname: fullName,
         description: description,
         metadata: reportMetadata,
-        domain_id: domainId
+        domain_id: domainId,
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })
   }
 
-  updateSpecificationGroup(groupId: number, shortName: string, fullName: string, description: string|undefined, reportMetadata: string|undefined) {
+  updateSpecificationGroup(groupId: number, shortName: string, fullName: string, description: string|undefined, reportMetadata: string|undefined, translations?: DataTranslations) {
     return this.restService.post<void>({
       path: ROUTES.controllers.SpecificationService.updateSpecificationGroup(groupId).url,
       data: {
         sname: shortName,
         fname: fullName,
         description: description,
-        metadata: reportMetadata
+        metadata: reportMetadata,
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })

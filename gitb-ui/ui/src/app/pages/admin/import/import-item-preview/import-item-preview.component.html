@@ -9,7 +9,7 @@
         <div class="title-action">
           <div>
             @if (showExpandAll()) {
-              <button type="button" [labelIcon]="Constants.BUTTON_ICON.EXPAND" (click)="expandItem(tbImportItem); $event.stopPropagation();" class="btn btn-secondary btn-sm">Expand all</button>
+              <button type="button" [labelIcon]="Constants.BUTTON_ICON.EXPAND" (click)="expandItem(tbImportItem); $event.stopPropagation();" class="btn btn-secondary btn-sm">{{ 'admin.import.expandAll' | t }}</button>
             }
           </div>
           <div>
@@ -22,7 +22,7 @@
             }
           </div>
           @if (tbImportItem.disableProcessChoice || tbImportItem.process == Constants.IMPORT_ITEM_CHOICE.SKIP_DUE_TO_PARENT) {
-            <input type="text" value="Skip" class="control" (click)="$event.stopPropagation();" disabled="true"/>
+            <input type="text" [value]="'common.button.skip' | t" class="control" (click)="$event.stopPropagation();" disabled="true"/>
           }
         </div>
         @if (tbImportItem.hasGroups) {

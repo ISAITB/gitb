@@ -1,0 +1,1 @@
+Tá cumarsáid an innill tástála **ag obair i gceart**. Ciallaíonn sé seo gur féidir leis na comhpháirteanna `gitb-ui` agus `gitb-srv` cumarsáid a dhéanamh lena chéile go rathúil, rud a cheadaíonn seisiúin thástála a rith.

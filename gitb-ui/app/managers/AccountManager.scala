@@ -31,7 +31,8 @@ import scala.concurrent.{ExecutionContext, Future}
 @Singleton
 class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
                                customContentManager: CustomContentManager,
-                               userPreferenceManager: UserPreferenceManager)
+                               userPreferenceManager: UserPreferenceManager,
+                               i18nManager: I18nManager)
                               (implicit ec: ExecutionContext)extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -130,7 +131,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     }
   }
 
-  def getVendorProfile(userId: Long): Future[Organization] = {
+  def getVendorProfile(userId: Long, language: Option[String] = None): Future[Organization] = {
     val result = DB.run(for {
       organisation <- PersistenceSchema.users
         .join(PersistenceSchema.organizations).on(_.organization === _.id)
@@ -167,8 +168,13 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
         }
       }
     } yield (organisation, landingPage, legalNotice, errorTemplate, communityLegalNoticeAppliesAndExists))
-    result.map { result =>
-      new Organization(result._1, result._2.orNull, result._3.orNull, result._4.orNull, result._5)
+    result.flatMap { result =>
+      // The content is presented in the language of the user.
+      for {
+        landingPage <- customContentManager.translateContent(result._2, language)
+        legalNotice <- customContentManager.translateContent(result._3, language)
+        errorTemplate <- customContentManager.translateContent(result._4, language)
+      } yield new Organization(result._1, landingPage.orNull, legalNotice.orNull, errorTemplate.orNull, result._5)
     }
   }
 
@@ -250,7 +256,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
                   .update((CryptoUtil.hashPassword(password.get.trim), false))
               } else {
                 // Invalid password.
-                throw InvalidRequestException(ErrorCodes.INVALID_CREDENTIALS, "Incorrect password.")
+                throw InvalidRequestException(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.account.incorrectPassword"))
               }
             }
           } yield ()
@@ -309,17 +315,19 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
   }
 
   def submitFeedback(userId: Option[Long], userEmail: String, messageTypeId: String, messageTypeDescription: String, messageContent: String, attachments: Array[AttachmentType]): Future[Unit] = {
-    val subject = "Test Bed feedback form submission"
-    val baseContent = "<h2>Message information</h2>"
+    val language = i18nManager.defaultLanguage()
+    def text(key: String): String = i18nManager.internal(language, key)
+    val subject = text("email.feedback.subject")
+    val baseContent = "<h2>%s</h2>".formatted(text("email.feedback.messageInformation"))
     var toAddresses: Array[String] = Configurations.EMAIL_TO.getOrElse(Array.empty)
     var ccAddresses: Array[String] = null
     for {
       emailData <- {
         if (userId.isDefined) {
           getUserProfile(userId.get).flatMap { user =>
-            var newContent = baseContent + s"<b>User:</b> ${user.name} [$userEmail]<br/>"
+            var newContent = baseContent + s"<b>${text("email.feedback.user")}</b> ${user.name} [$userEmail]<br/>"
             if (user.organization.isDefined) {
-              newContent += s"<b>Organisation:</b> ${user.organization.get.fullname}<br/>"
+              newContent += s"<b>${text("email.common.organisation")}</b> ${user.organization.get.fullname}<br/>"
             }
             val communityInfo = if (user.organization.isDefined) {
               getCommunityNameAndEmail(user.organization.get.community).map(Some(_))
@@ -328,7 +336,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
             }
             communityInfo.map { communityInfo =>
               if (communityInfo.isDefined) {
-                newContent += s"<b>Community:</b> ${communityInfo.get._1}<br/>"
+                newContent += s"<b>${text("email.common.community")}</b> ${communityInfo.get._1}<br/>"
                 if (communityInfo.get._2.isDefined) {
                   toAddresses = Array[String](communityInfo.get._2.get)
                   if (Configurations.EMAIL_CONTACT_FORM_COPY_DEFAULT_MAILBOX.getOrElse(true) && Configurations.EMAIL_TO.isDefined) {
@@ -341,7 +349,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
           }
         } else {
           // Form submission before an account is selected
-          val newContent = baseContent + s"<b>User: </b>$userEmail<br/>"
+          val newContent = baseContent + s"<b>${text("email.feedback.user")} </b>$userEmail<br/>"
           Future.successful {
             (newContent, toAddresses, None)
           }
@@ -349,8 +357,8 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
       }
       _ <- {
         var finalContent = emailData._1
-        finalContent += s"<b>Message type:</b> $messageTypeId - $messageTypeDescription<br/>"
-        finalContent += "<h2>Message content</h2>"
+        finalContent += s"<b>${text("email.feedback.messageType")}</b> $messageTypeId - $messageTypeDescription<br/>"
+        finalContent += s"<h2>${text("email.feedback.messageContent")}</h2>"
         finalContent += s"<p>$messageContent</p>"
         EmailUtil.sendEmail(emailData._2, emailData._3.orNull, subject, finalContent, attachments)
         Future.successful(())

@@ -129,9 +129,9 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
   protected createStatusOptions(): void {
     this.statusOptions = [
       [
-        {key: BaseConformanceItemDisplayComponent.SHOW_SUCCEEDED, label: 'Succeeded statements', default: this.searchCriteria.succeeded, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS)},
-        {key: BaseConformanceItemDisplayComponent.SHOW_FAILED, label: 'Failed statements', default: this.searchCriteria.failed, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE)},
-        {key: BaseConformanceItemDisplayComponent.SHOW_INCOMPLETE, label: 'Incomplete statements', default: this.searchCriteria.incomplete, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED)},
+        {key: BaseConformanceItemDisplayComponent.SHOW_SUCCEEDED, label: this.i18n.t('statements.filter.succeeded'), default: this.searchCriteria.succeeded, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS)},
+        {key: BaseConformanceItemDisplayComponent.SHOW_FAILED, label: this.i18n.t('statements.filter.failed'), default: this.searchCriteria.failed, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE)},
+        {key: BaseConformanceItemDisplayComponent.SHOW_INCOMPLETE, label: this.i18n.t('statements.filter.incomplete'), default: this.searchCriteria.incomplete, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED)},
       ]
     ]
   }

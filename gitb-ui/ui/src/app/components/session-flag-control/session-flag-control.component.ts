@@ -13,13 +13,14 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, HostBinding, Input, OnChanges, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, EventEmitter, HostBinding, Input, OnChanges, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
 import {CheckboxOption} from '../checkbox-option-panel/checkbox-option';
 import {CheckboxOptionState} from '../checkbox-option-panel/checkbox-option-state';
 import {CheckboxOptionPanelComponent} from '../checkbox-option-panel/checkbox-option-panel.component';
 import {CheckBoxOptionPanelComponentApi} from '../checkbox-option-panel/check-box-option-panel-component-api';
+import {I18nService} from 'src/app/services/i18n.service';
 
 /**
  * The "Flag" assignment control shown next to a completed test session's identifier (test execution
@@ -37,6 +38,7 @@ import {CheckBoxOptionPanelComponentApi} from '../checkbox-option-panel/check-bo
     standalone: false
 })
 export class SessionFlagControlComponent implements OnChanges, CheckBoxOptionPanelComponentApi {
+  private readonly i18n = inject(I18nService)
 
   @Input() communityId?: number
   @Input() currentFlagId?: number
@@ -83,7 +85,7 @@ export class SessionFlagControlComponent implements OnChanges, CheckBoxOptionPan
     }))
     const groups: CheckboxOption[][] = [flagOptions]
     if (this.currentFlagId != undefined) {
-      groups.push([{ key: 'clear', label: 'Clear flag', default: false, iconClass: Constants.BUTTON_ICON.UNFLAGGED }])
+      groups.push([{ key: 'clear', label: this.i18n.t('sessions.flag.clear'), default: false, iconClass: Constants.BUTTON_ICON.UNFLAGGED }])
     }
     this.options = groups
   }

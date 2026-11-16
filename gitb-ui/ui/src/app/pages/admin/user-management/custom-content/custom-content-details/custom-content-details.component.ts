@@ -44,8 +44,6 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
   communityId!: number
   contentId!: number
   type = 0
-  typeLabel = 'Custom content'
-  typeLabelLower = 'custom content'
   isDefault = false
   savePending = false
   deletePending = false
@@ -83,16 +81,16 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
       this.content = data
       this.isDefault = data.default
       if (this.communityId == Constants.DEFAULT_COMMUNITY_ID) {
-        this.tooltipForDefaultCheck = 'Check this to make this '+this.typeLabelLower+' the default one assumed for all communities.'
+        this.tooltipForDefaultCheck = this.msg('testBedDefaultTooltip')
         this.routingService.systemCustomContentBreadcrumbs(this.type, this.contentId, this.content.name!)
       } else {
-        this.tooltipForDefaultCheck = 'Check this to make this '+this.typeLabelLower+' the default one assumed for the community\'s '+this.dataService.labelOrganisationsLower()+'.'
+        this.tooltipForDefaultCheck = this.msg('communityDefaultTooltip')
         this.routingService.customContentBreadcrumbs(this.type, this.communityId, this.contentId, this.content.name!)
       }
       if (this.type == Constants.CUSTOM_CONTENT_TYPE.ERROR_TEMPLATE) {
         this.placeholders = [
-          { key: Constants.PLACEHOLDER__ERROR_DESCRIPTION, value: "The error message text (a text value that may be empty)." },
-          { key: Constants.PLACEHOLDER__ERROR_ID, value: "The error identifier (used to trace the error in the logs)." }
+          { key: Constants.PLACEHOLDER__ERROR_DESCRIPTION, value: this.i18n.t('placeholders.errorDescription') },
+          { key: Constants.PLACEHOLDER__ERROR_ID, value: this.i18n.t('placeholders.errorId') }
         ]
       }
     }).add(() => {
@@ -102,8 +100,19 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
 
   private setType(type: number) {
     this.type = type
-    this.typeLabel = CustomContentTypes.label(type)
-    this.typeLabelLower = CustomContentTypes.labelLower(type)
+  }
+
+  get contentTranslations(): Record<string, string> {
+    return this.content.translations?.['content'] ?? {}
+  }
+
+  set contentTranslations(translations: Record<string, string>) {
+    this.content.translations = { ...(this.content.translations ?? {}), content: translations }
+  }
+
+  /** The text of a message that has its own wording per content type. */
+  msg(name: string) {
+    return this.i18n.t(CustomContentTypes.messageKey(this.type, name))
   }
 
   saveDisabled() {
@@ -113,7 +122,7 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
   updateCustomContent(copy: boolean) {
     if (!this.saveDisabled()) {
       if (!this.isDefault && this.content.default) {
-        this.confirmationDialogService.confirmed("Confirm default", "You are about to change the default "+this.typeLabelLower+". Are you sure?", "Change", "Cancel", Constants.BUTTON_ICON.SAVE)
+        this.confirmationDialogService.confirmed(this.i18n.t('admin.customContent.confirmDefaultTitle'), this.msg('confirmDefaultMessage'), this.i18n.t('common.button.change'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SAVE)
           .subscribe(() => {
             this.doUpdate(copy)
           })
@@ -142,7 +151,7 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
   doUpdate(copy: boolean) {
     this.validation.clearErrors()
     this.savePending = true
-    this.customContentService.updateCustomContent(this.contentId, this.content.name!, this.content.description, this.content.content, this.content.default!, this.communityId)
+    this.customContentService.updateCustomContent(this.contentId, this.content.name!, this.content.description, this.content.content, this.content.default!, this.communityId, this.dataService.dataTranslationsSupported ? this.content.translations : undefined)
     .subscribe((data) => {
       if (this.isErrorDescription(data)) {
         this.validation.applyError(data)
@@ -151,7 +160,7 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
           this.copyCustomContent()
         } else {
           this.clearCachedLandingPageIfNeeded()
-          this.popupService.success(this.typeLabel+' updated.')
+          this.popupService.success(this.msg('updated'))
           if (this.communityId == Constants.DEFAULT_COMMUNITY_ID) {
             this.dataService.breadcrumbUpdate({id: this.contentId, type: BreadcrumbType.systemCustomContent, label: this.content.name})
           } else {
@@ -174,7 +183,7 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
   }
 
   deleteCustomContent() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.typeLabelLower+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.msg('deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.validation.clearErrors()
       this.deletePending = true
@@ -182,7 +191,7 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
       .subscribe(() => {
         this.clearCachedLandingPageIfNeeded()
         this.cancelDetailCustomContent()
-        this.popupService.success(this.typeLabel+' deleted.')
+        this.popupService.success(this.msg('deleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -203,12 +212,12 @@ export class CustomContentDetailsComponent extends BaseComponent implements OnIn
       const modalInstance = modal.componentInstance as PreviewLandingPageComponent
       modalInstance.previewContent = this.content.content!
     } else if (this.type == Constants.CUSTOM_CONTENT_TYPE.LEGAL_NOTICE) {
-      this.htmlService.showHtml('Legal Notice', this.content.content!)
+      this.htmlService.showHtml(this.i18n.t('admin.customContent.legalNoticePreviewTitle'), this.content.content!)
     } else {
       const error: ErrorData = {
-        statusText: 'Internal server error',
+        statusText: this.i18n.t('admin.customContent.sampleErrorStatus'),
         error: {
-          error_description: 'This is a sample error description message.',
+          error_description: this.i18n.t('admin.customContent.sampleErrorDescription'),
           error_id: '0123456789'
         },
         template: this.content.content

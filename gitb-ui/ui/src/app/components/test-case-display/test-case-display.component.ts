@@ -127,19 +127,19 @@ export class TestCaseDisplayComponent extends BaseComponent implements TestCaseD
       const options: CheckboxOption[][] = []
       if (testCase.sessionId != undefined) {
         options.push([
-          { key: TestCaseDisplayComponent.VIEW_SESSIONS, label: "View test sessions", default: true, iconClass: Constants.BUTTON_ICON.VIEW, target: this.viewSessionsTarget?.(testCase)},
+          { key: TestCaseDisplayComponent.VIEW_SESSIONS, label: this.i18n.t('testResults.viewTestSessions'), default: true, iconClass: Constants.BUTTON_ICON.VIEW, target: this.viewSessionsTarget?.(testCase)},
         ])
       }
       if (this.showExportTestCase(testCase)) {
         const reportOptions = [
-          { key: TestCaseDisplayComponent.EXPORT_PDF, label: "Download report", default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
+          { key: TestCaseDisplayComponent.EXPORT_PDF, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
         ]
         if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-          reportOptions.push({ key: TestCaseDisplayComponent.EXPORT_XML, label: "Download report as XML", default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
+          reportOptions.push({ key: TestCaseDisplayComponent.EXPORT_XML, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
         }
         options.push(reportOptions)
         if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-          options.push([{ key: TestCaseDisplayComponent.EXPORT_DATA, label: "Download test data", default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP}])
+          options.push([{ key: TestCaseDisplayComponent.EXPORT_DATA, label: this.i18n.t('testExecution.downloadTestData'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP}])
         }
       }
       return of(options)
@@ -186,7 +186,7 @@ export class TestCaseDisplayComponent extends BaseComponent implements TestCaseD
     this.dataService.setImplicitCommunity(this.communityId)
     this.conformanceService.getTestCaseDocumentation(testCase.id)
     .subscribe((data) => {
-      this.htmlService.showHtml("Test case documentation", data, undefined, () => {
+      this.htmlService.showHtml(this.i18n.t('testExecution.testCaseDocumentationTitle'), data, undefined, () => {
         return this.reportService.exportTestCaseDocumentationReport(testCase.id).pipe(
           tap((response) => {
             const blobData = new Blob([response.body as ArrayBuffer], {type: 'application/pdf'});
@@ -240,15 +240,15 @@ export class TestCaseDisplayComponent extends BaseComponent implements TestCaseD
   groupTooltip(resultToShow: string | undefined): string {
     let tooltip
     if (resultToShow == Constants.TEST_CASE_RESULT.SUCCESS) {
-      tooltip = 'Group success (at least one required test is successful)'
+      tooltip = this.i18n.t('testResults.group.success')
     } else if (resultToShow == Constants.TEST_CASE_RESULT.FAILURE) {
-      tooltip = 'Group failure (no successful required tests and at least one failure)'
+      tooltip = this.i18n.t('testResults.group.failure')
     } else if (resultToShow == Constants.TEST_CASE_RESULT.WARNING) {
-      tooltip = 'Group warning (no successful required tests and at least one warning)'
+      tooltip = this.i18n.t('testResults.group.warning')
     } else if (resultToShow == Constants.TEST_CASE_RESULT.UNDEFINED) {
-      tooltip = 'Group incomplete (all required tests are incomplete)'
+      tooltip = this.i18n.t('testResults.group.incomplete')
     } else {
-      tooltip = 'Group ignored (all tests are ignored)'
+      tooltip = this.i18n.t('testResults.group.ignored')
     }
     return tooltip;
   }

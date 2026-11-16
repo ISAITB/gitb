@@ -23,7 +23,8 @@ case class SystemSettingsImportPreviewData(resourceMap: Map[String, List[Long]],
                                            defaultLandingPages: Map[String, List[Long]],
                                            defaultLegalNotices: Map[String, List[Long]],
                                            defaultErrorTemplates: Map[String, List[Long]],
-                                           systemSettings: Set[String]
+                                           systemSettings: Set[String],
+                                           translationOverrides: Set[String]
                                           ) {
 
 }

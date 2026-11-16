@@ -13,10 +13,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, inject } from '@angular/core';
 import { Constants } from 'src/app/common/constants';
+import { I18nService } from 'src/app/services/i18n.service';
 import { IdLabel } from 'src/app/types/id-label';
 import { ImportItemState } from '../import-item-state';
+import { languageLabel, languageName } from 'src/app/common/languages';
+import { currentLanguage } from 'src/app/services/i18n.service';
 
 @Component({
     selector: '[app-import-item-preview]',
@@ -35,36 +38,37 @@ export class ImportItemPreviewComponent implements OnInit {
   processOptions: IdLabel[] = []
   collapsed = true
   skipGroupDisplay = false
+  private readonly i18n = inject(I18nService)
 
   constructor() { }
 
   ngOnInit(): void {
     if (this.tbImportItem.match == Constants.IMPORT_ITEM_MATCH.ARCHIVE_ONLY) {
-      this.iconTooltip = "Data defined in the provided archive for which no match with existing data was found."
+      this.iconTooltip = this.i18n.t('admin.import.iconTooltipArchiveOnly')
     } else if (this.tbImportItem.match == Constants.IMPORT_ITEM_MATCH.BOTH) {
-      this.iconTooltip = "Existing data that was matched by relevant data from the provided archive."
+      this.iconTooltip = this.i18n.t('admin.import.iconTooltipBoth')
     } else {
       if (this.importType == "deletions") {
-        this.iconTooltip = "Existing data matched based on the archive's API keys that will be deleted."
+        this.iconTooltip = this.i18n.t('admin.import.iconTooltipDeletions')
       } else {
-        this.iconTooltip = "Existing data for which no match could be found in the provided archive."
+        this.iconTooltip = this.i18n.t('admin.import.iconTooltipDbOnly')
       }
     }
     if (this.tbImportItem.type == Constants.IMPORT_ITEM_TYPE.SYSTEM_SETTINGS) {
       this.skipGroupDisplay = true
     }
     if (this.tbImportItem.match == Constants.IMPORT_ITEM_MATCH.ARCHIVE_ONLY) {
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: "Create"})
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: "Skip"})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: this.i18n.t('common.button.create')})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: this.i18n.t('common.button.skip')})
     } else if (this.tbImportItem.match == Constants.IMPORT_ITEM_MATCH.BOTH) {
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: "Update"})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: this.i18n.t('common.button.update')})
       if (this.tbImportItem.hasGroups) {
-        this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP_PROCESS_CHILDREN, label: "Skip but process children"})
+        this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP_PROCESS_CHILDREN, label: this.i18n.t('admin.import.skipButProcessChildren')})
       }
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: "Skip"})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: this.i18n.t('common.button.skip')})
     } else {
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: "Delete"})
-      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: "Skip"})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.PROCEED, label: this.i18n.t('common.button.delete')})
+      this.processOptions.push({id: Constants.IMPORT_ITEM_CHOICE.SKIP, label: this.i18n.t('common.button.skip')})
     }
     this.applyProcessOption(this.tbImportItem, this.tbImportItem.selectedProcessOption, true)
     this.tbImportItem.selectedProcessOptionUpdated = new EventEmitter<void>()
@@ -80,7 +84,13 @@ export class ImportItemPreviewComponent implements OnInit {
 
   itemName(): string {
     if (this.tbImportItem.type == Constants.IMPORT_ITEM_TYPE.CUSTOM_LABEL) {
-      return Constants.LABEL_TYPE_LABEL[Number(this.tbImportItem.name!)]
+      // The name is the type of the label, followed by its language if it is specific to one (type:language).
+      const [type, language] = this.tbImportItem.name!.split(':')
+      const typeName = this.i18n.t('label.type.'+Constants.LABEL_TYPE_KEY[Number(type)])
+      return language ? this.i18n.t('admin.import.customLabelWithLanguage', {label: typeName, language: languageName(language)}) : typeName
+    } else if (this.tbImportItem.type == Constants.IMPORT_ITEM_TYPE.TRANSLATION_OVERRIDE) {
+      // The name is the code of the language.
+      return languageLabel(this.tbImportItem.name!, currentLanguage())
     } else {
       return this.tbImportItem.name!
     }

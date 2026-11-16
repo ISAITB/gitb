@@ -43,7 +43,7 @@ object MessageManager {
  * AuthorizationManager for the send-time recipient authorisation.
  */
 @Singleton
-class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorSystem: ActorSystem)
+class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorSystem: ActorSystem, i18nManager: I18nManager)
                                 (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -82,11 +82,11 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   /**
    * Viewer-facing organisation/community display name for a sender or recipient.
    */
-  private def resolvePeerDisplayName(peerType: Short, nameSnapshot: String, viewerIsTestBedAdmin: Boolean): String = {
+  private def resolvePeerDisplayName(peerType: Short, nameSnapshot: String, viewerIsTestBedAdmin: Boolean, language: String): String = {
     MessagePeerType(peerType) match {
       case MessagePeerType.CommunityAdmin =>
-        if (viewerIsTestBedAdmin) s"Community administrator ($nameSnapshot)" else "Community administrator"
-      case MessagePeerType.TestBedAdmin => "Test Bed administrator"
+        if (viewerIsTestBedAdmin) i18nManager.text(language, "messages.peer.communityAdminNamed", Map("name" -> nameSnapshot)) else i18nManager.text(language, "messages.peer.communityAdmin")
+      case MessagePeerType.TestBedAdmin => i18nManager.text(language, "messages.peer.testBedAdmin")
       case MessagePeerType.Organisation => nameSnapshot
     }
   }
@@ -305,7 +305,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
 
   def getReceivedMessages(userId: Long, page: Long, limit: Long, filterText: Option[String], showRead: Boolean, showUnread: Boolean,
                           showImportant: Boolean, deliveredAfter: Option[String], deliveredBefore: Option[String],
-                          sortColumn: Option[String], sortOrder: Option[String], peerTargets: List[MessageTarget]): Future[SearchResult[ReceivedMessageListItem]] = {
+                          sortColumn: Option[String], sortOrder: Option[String], peerTargets: List[MessageTarget], language: String): Future[SearchResult[ReceivedMessageListItem]] = {
     val tokens = filterText.map(_.toLowerCase.split("\\s+").filter(_.nonEmpty).toList).getOrElse(Nil)
     val likePattern = if (tokens.nonEmpty) Some(tokens.mkString("%", "%", "%")) else None
     val timestampAfter = deliveredAfter.map(TimeUtil.parseTimestamp)
@@ -345,7 +345,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
             count <- queryBuilder(true).size.result
           } yield {
             val items = rows.map { case ((r, m), unreadOpt) =>
-              val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, userContext.isTestBedAdmin)
+              val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, userContext.isTestBedAdmin, language)
               ReceivedMessageListItem(m.id, m.subject, previewText(m.bodyText), senderName, r.deliveredAt, m.important, unreadOpt.isEmpty, m.parentMessageId)
             }
             SearchResult(items, count)
@@ -378,7 +378,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   }
 
   def getSentMessages(userId: Long, page: Long, limit: Long, filterText: Option[String], showImportant: Boolean, createdAfter: Option[String],
-                      createdBefore: Option[String], sortColumn: Option[String], sortOrder: Option[String], peerTargets: List[MessageTarget]): Future[SearchResult[SentMessageListItem]] = {
+                      createdBefore: Option[String], sortColumn: Option[String], sortOrder: Option[String], peerTargets: List[MessageTarget], language: String): Future[SearchResult[SentMessageListItem]] = {
     val tokens = filterText.map(_.toLowerCase.split("\\s+").filter(_.nonEmpty).toList).getOrElse(Nil)
     val likePattern = if (tokens.nonEmpty) Some(tokens.mkString("%", "%", "%")) else None
     val timestampAfter = createdAfter.map(TimeUtil.parseTimestamp)
@@ -421,7 +421,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
             results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
               .map(_.map { m =>
                 val displayName = m.singleRecipientType match {
-                  case Some(t) => resolvePeerDisplayName(t, m.singleRecipientNameSnapshot.getOrElse(""), userContext.isTestBedAdmin)
+                  case Some(t) => resolvePeerDisplayName(t, m.singleRecipientNameSnapshot.getOrElse(""), userContext.isTestBedAdmin, language)
                   case None => ""
                 }
                 SentMessageListItem(m.id, m.subject, previewText(m.bodyText), displayName, m.recipientCount, m.createdAt, m.important, m.parentMessageId)
@@ -453,7 +453,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     )
   }
 
-  def getReceivedMessageWithChain(messageId: Long, viewerId: Long, viewerOrganisationId: Long, viewerIsCommunityAdmin: Boolean, viewerIsTestBedAdmin: Boolean): Future[Option[(ReceivedMessageDetail, List[MessageChainItem])]] = {
+  def getReceivedMessageWithChain(messageId: Long, viewerId: Long, viewerOrganisationId: Long, viewerIsCommunityAdmin: Boolean, viewerIsTestBedAdmin: Boolean, language: String): Future[Option[(ReceivedMessageDetail, List[MessageChainItem])]] = {
     DB.run(
       (for {
         messageRecipientData <- PersistenceSchema.messageRecipients
@@ -468,18 +468,18 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
         }
         allowFlags <- loadSenderNamePermissions(viewerOrganisationId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = messageRecipientData.isDefined)
         messageChain <- messageRecipientData match {
-          case Some((_, m)) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
+          case Some((_, m)) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
           case None => DBIO.successful(List())
         }
       } yield messageRecipientData.map { case (r, m) =>
-        val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, viewerIsTestBedAdmin)
+        val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, viewerIsTestBedAdmin, language)
         val senderUserName = resolveSenderUserName(m.senderType, m.senderUserNameSnapshot, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
         (ReceivedMessageDetail(m.id, m.subject, m.body, senderName, senderUserName, r.deliveredAt, m.important, m.parentMessageId), messageChain)
       }).transactionally
     )
   }
 
-  def getSentMessageWithChain(messageId: Long, viewerId: Long, viewerOrganisationId: Long, viewerIsCommunityAdmin: Boolean, viewerIsTestBedAdmin: Boolean): Future[Option[(SentMessageDetail, List[MessageChainItem])]] = {
+  def getSentMessageWithChain(messageId: Long, viewerId: Long, viewerOrganisationId: Long, viewerIsCommunityAdmin: Boolean, viewerIsTestBedAdmin: Boolean, language: String): Future[Option[(SentMessageDetail, List[MessageChainItem])]] = {
     DB.run(
       for {
         msgOpt <- PersistenceSchema.messages
@@ -497,7 +497,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
                 val recipientCount = recipientList.size
                 if (recipientCount == 1) {
                   val (recipientType, recipientName) = recipientList.head
-                  DBIO.successful((recipientCount, Some(resolvePeerDisplayName(recipientType, recipientName, viewerIsTestBedAdmin))))
+                  DBIO.successful((recipientCount, Some(resolvePeerDisplayName(recipientType, recipientName, viewerIsTestBedAdmin, language))))
                 } else {
                   DBIO.successful((recipientCount, None))
                 }
@@ -506,7 +506,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
         }
         allowFlags <- loadSenderNamePermissions(viewerOrganisationId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = msgOpt.isDefined)
         messageChain <- msgOpt match {
-          case Some(m) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
+          case Some(m) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
           case None => DBIO.successful(List())
         }
       } yield {
@@ -536,8 +536,8 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     }
   }
 
-  private def toMessageChainItem(message: Messages, viewerId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility): MessageChainItem = {
-    val senderName = resolvePeerDisplayName(message.senderType, message.senderNameSnapshot, viewerIsTestBedAdmin)
+  private def toMessageChainItem(message: Messages, viewerId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility, language: String): MessageChainItem = {
+    val senderName = resolvePeerDisplayName(message.senderType, message.senderNameSnapshot, viewerIsTestBedAdmin, language)
     val senderUserName = resolveSenderUserName(message.senderType, message.senderUserNameSnapshot, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
     val viewerIsSender = message.senderId.contains(viewerId)
     MessageChainItem(message.id, message.subject, message.body, message.createdAt, message.important, senderName, senderUserName, viewerIsSender)
@@ -546,29 +546,29 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   @tailrec
   private def walkMessageChain(nextMessageId: Option[Long], messagesById: Map[Long, Messages], viewerId: Long,
                                viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean,
-                               allowFlags: MessageSenderVisibility, chain: ListBuffer[MessageChainItem]): Unit = {
+                               allowFlags: MessageSenderVisibility, language: String, chain: ListBuffer[MessageChainItem]): Unit = {
     nextMessageId match {
       case Some(messageId) =>
         messagesById.get(messageId) match {
           case Some(m) =>
-            chain.addOne(toMessageChainItem(m, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags))
-            walkMessageChain(m.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, chain)
+            chain.addOne(toMessageChainItem(m, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
+            walkMessageChain(m.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, chain)
           case None => // Nothing to do.
         }
       case None => // Nothing to do
     }
   }
 
-  def getMessageChain(anchorId: Long, viewerId: Long, viewerUserId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean): Future[List[MessageChainItem]] = {
+  def getMessageChain(anchorId: Long, viewerId: Long, viewerUserId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, language: String): Future[List[MessageChainItem]] = {
     DB.run(
       for {
         message <- PersistenceSchema.messages.filter(_.id === anchorId).result.headOption
         allowFlags <- loadSenderNamePermissions(viewerId, viewerIsTestBedAdmin = viewerIsTestBedAdmin, viewerIsCommunityAdmin = viewerIsCommunityAdmin, needed = message.isDefined)
         messageChain <- if (message.isDefined) {
-          getMessageChainInternal(message.get, viewerId, viewerUserId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
+          getMessageChainInternal(message.get, viewerId, viewerUserId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
         } else DBIO.successful(List())
       } yield {
-        messageChain.prepended(toMessageChainItem(message.get, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags))
+        messageChain.prepended(toMessageChainItem(message.get, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
       }
     )
   }
@@ -579,7 +579,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
    * replied to) and to show them above a reply's own content in the message detail panel (anchor = that
    * message's parentMessageId).
    */
-  def getMessageChainInternal(anchor: Messages, viewerId: Long, viewerUserId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility): DBIO[List[MessageChainItem]] = {
+  def getMessageChainInternal(anchor: Messages, viewerId: Long, viewerUserId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility, language: String): DBIO[List[MessageChainItem]] = {
     for {
       messagesInChain <- PersistenceSchema.messages
         .filter(_.threadId === anchor.threadId)
@@ -589,7 +589,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     } yield {
       val messagesById = messagesInChain.map(m => m.id -> m).toMap
       val orderedMessages = ListBuffer[MessageChainItem]()
-      walkMessageChain(anchor.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, orderedMessages)
+      walkMessageChain(anchor.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, orderedMessages)
       orderedMessages.toList
     }
   }
@@ -656,7 +656,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     )
   }
 
-  def getMessageRecipientNames(userId: Long, messageId: Long): Future[List[String]] = {
+  def getMessageRecipientNames(userId: Long, messageId: Long, language: String): Future[List[String]] = {
     DB.run(
       for {
         userContext <- orgIdAndIsTestBedAdminForUser(userId)
@@ -668,7 +668,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
               .map(r => (r.recipientType, r.recipientNameSnapshot))
               .result
               .map { recipients =>
-              recipients.map { case (recipientType, snapshot) => resolvePeerDisplayName(recipientType, snapshot, userContext.isTestBedAdmin) }.sorted.toList
+              recipients.map { case (recipientType, snapshot) => resolvePeerDisplayName(recipientType, snapshot, userContext.isTestBedAdmin, language) }.sorted.toList
             }
           } else {
             DBIO.successful(Nil)

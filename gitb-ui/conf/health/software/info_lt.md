@@ -1,0 +1,1 @@
+Galite naudoti leidimą **%s**, paskelbtą **%s**%s.

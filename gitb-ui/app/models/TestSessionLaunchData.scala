@@ -31,5 +31,7 @@ case class TestSessionLaunchData(
                                   testCaseToInputMap: Option[Map[Long, List[AnyContent]]],
                                   sessionIdsToAssign: Option[Map[Long, String]],
                                   forceSequentialExecution: Boolean,
-                                  executionDelay: Option[Long]) {
+                                  executionDelay: Option[Long],
+                                  // The language of the test sessions.
+                                  locale: String) {
 }

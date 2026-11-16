@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, inject, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
@@ -34,6 +35,8 @@ import {Utils} from '../../common/utils';
     standalone: false
 })
 export class ReportFileNameExpressionComponent implements OnChanges {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() reportType!: number
   @Input() value?: string
@@ -62,7 +65,7 @@ export class ReportFileNameExpressionComponent implements OnChanges {
 
   selectPlaceholder(placeholder: KeyValue) {
     this.dataService.copyToClipboard(placeholder.key).subscribe(() => {
-      this.popupService.success('Placeholder copied to clipboard.')
+      this.popupService.success(this.i18n.t('placeholders.copied'))
     })
   }
 
@@ -71,32 +74,28 @@ export class ReportFileNameExpressionComponent implements OnChanges {
   }
 
   private placeholdersFor(reportType: number): KeyValue[] {
-    const organisation = this.dataService.labelOrganisationLower()
-    const system = this.dataService.labelSystemLower()
-    const specification = this.dataService.labelSpecificationLower()
-    const actor = this.dataService.labelActorLower()
-    const organisationPlaceholder: KeyValue = { key: '${ORGANISATION}', value: `The ${organisation} for which the report is generated.` }
-    const systemPlaceholder: KeyValue = { key: '${SYSTEM}', value: `The ${system} for which conformance is being tested.` }
-    const datePlaceholder: KeyValue = { key: '${DATE}', value: 'The report date.' }
-    const testCasePlaceholder: KeyValue = { key: '${TEST_CASE}', value: 'The name of the related test case.' }
-    const testSuitePlaceholder: KeyValue = { key: '${TEST_SUITE}', value: 'The name of the related test suite.' }
-    const conformanceTarget = (targetOf: string): KeyValue => (
-      { key: '${CONFORMANCE_TARGET}', value: `The target of the conformance ${targetOf} (${specification} or ${actor}).` }
+    const organisationPlaceholder: KeyValue = { key: '${ORGANISATION}', value: this.i18n.t('placeholders.fileNameOrganisation') }
+    const systemPlaceholder: KeyValue = { key: '${SYSTEM}', value: this.i18n.t('placeholders.fileNameSystem') }
+    const datePlaceholder: KeyValue = { key: '${DATE}', value: this.i18n.t('placeholders.fileNameDate') }
+    const testCasePlaceholder: KeyValue = { key: '${TEST_CASE}', value: this.i18n.t('placeholders.fileNameTestCase') }
+    const testSuitePlaceholder: KeyValue = { key: '${TEST_SUITE}', value: this.i18n.t('placeholders.fileNameTestSuite') }
+    const conformanceTarget = (messageKey: string): KeyValue => (
+      { key: '${CONFORMANCE_TARGET}', value: this.i18n.t(messageKey) }
     )
     switch (reportType) {
       case Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_REPORT:
-        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('statement'), datePlaceholder]
+        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('placeholders.fileNameTargetStatement'), datePlaceholder]
       case Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_REPORT:
-        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('statements'), datePlaceholder]
+        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('placeholders.fileNameTargetStatements'), datePlaceholder]
       case Constants.REPORT_TYPE.TEST_CASE_REPORT:
         return [organisationPlaceholder, systemPlaceholder, testCasePlaceholder, datePlaceholder]
       case Constants.REPORT_TYPE.TEST_STEP_REPORT:
         return [datePlaceholder]
       case Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE:
       case Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE:
-        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('certificate'), datePlaceholder]
+        return [organisationPlaceholder, systemPlaceholder, conformanceTarget('placeholders.fileNameTargetCertificate'), datePlaceholder]
       case Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT:
-        return [conformanceTarget('statement'), datePlaceholder]
+        return [conformanceTarget('placeholders.fileNameTargetStatement'), datePlaceholder]
       case Constants.REPORT_TYPE.TEST_SUITE_DOCUMENTATION_REPORT:
         return [testSuitePlaceholder, datePlaceholder]
       case Constants.REPORT_TYPE.TEST_CASE_DOCUMENTATION_REPORT:

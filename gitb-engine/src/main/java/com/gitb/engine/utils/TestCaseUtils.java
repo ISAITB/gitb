@@ -378,13 +378,12 @@ public class TestCaseUtils {
         }
     }
 
-    private static String extractStepName(Object step) {
+    private static String extractStepName(Object step, TestCaseScope scope) {
         String name = step.getClass().getSimpleName();
         if (name.endsWith("Step")) {
-            return name.substring(0, name.indexOf("Step"));
-        } else {
-            return name;
+            name = name.substring(0, name.indexOf("Step"));
         }
+        return EngineTexts.textOrDefault(EngineTexts.locale(scope == null ? null : scope.getContext()), "step.type." + name, name);
     }
 
     public static String extractStepDescription(Object step, TestCaseScope scope) {
@@ -396,7 +395,7 @@ public class TestCaseUtils {
             }
         }
         if (description == null) {
-            description = extractStepName(step);
+            description = extractStepName(step, scope);
         } else {
             if (VariableResolver.isVariableReference(description)) {
                 description = (String) new VariableResolver(scope).resolveVariable(description).convertTo(DataType.STRING_DATA_TYPE).getValue();
@@ -418,8 +417,10 @@ public class TestCaseUtils {
             } else {
                 throw new IllegalArgumentException("Unsupported variable class [%s]".formatted(variableClass));
             }
-            if (!scriptletStepStack.isEmpty() && VariableResolver.isVariableReference(originalValue)) {
-                // The description may be set dynamically from the call inputs.
+            // The reference is parsed once, and only for values that can be one.
+            String referencedVariable = originalValue.startsWith("$") ? VariableResolver.containerName(originalValue) : null;
+            if (referencedVariable != null && (!scriptletStepStack.isEmpty() || expressionHandler.isTranslationMap(referencedVariable))) {
+                // The description may be set dynamically from the call inputs or looked up in a translation bundle.
                 DataType value = expressionHandler.getVariableResolver().resolveVariable(originalValue);
                 if (value != null) {
                     return variableClass.cast(value.convertTo(dataType).getValue());

@@ -29,10 +29,16 @@ import { Constants } from 'src/app/common/constants';
 })
 export class ConfigurationDocumentationModalComponent extends BaseComponent implements OnInit {
 
+
   @Input() documentation?: string
-  @Input() saveFn!: (documentation: string) => Observable<any>
+  /** Whether the documentation can also be provided in other languages. */
+  @Input() translatable = false
+  /** The documentation in other languages (language to text), if translatable. */
+  @Input() translations: Record<string, string> = {}
+  @Input() saveFn!: (documentation: string, translations: Record<string, string>) => Observable<any>
   @Input() deleteFn!: () => Observable<any>
   @Output() documentationUpdate = new EventEmitter<string|undefined>()
+  @Output() translationsUpdate = new EventEmitter<Record<string, string>>()
 
   protected content?: string
   protected savePending = false
@@ -64,9 +70,10 @@ export class ConfigurationDocumentationModalComponent extends BaseComponent impl
   protected save() {
     if (this.saveEnabled()) {
       this.savePending = true
-      this.saveFn(this.content!).subscribe(() => {
-        this.popupService.success('Documentation saved.')
+      this.saveFn(this.content!, this.translations).subscribe(() => {
+        this.popupService.success(this.i18n.t('parameters.documentationSaved'))
         this.documentationUpdate.emit(this.content)
+        this.translationsUpdate.emit(this.translations)
         this.modalInstance.close()
       }).add(() => {
         this.savePending = false
@@ -75,11 +82,12 @@ export class ConfigurationDocumentationModalComponent extends BaseComponent impl
   }
 
   protected delete() {
-    this.confirmationDialogService.confirmedDangerous('Delete documentation', 'Are you sure you want to delete the documentation?', 'Delete', 'Cancel', Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('parameters.documentationDeleteTitle'), this.i18n.t('parameters.documentationDeleteMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.deletePending = true
       this.deleteFn().subscribe(() => {
-        this.popupService.success('Documentation deleted.')
+        this.popupService.success(this.i18n.t('parameters.documentationDeleted'))
         this.documentationUpdate.emit(undefined)
+        this.translationsUpdate.emit({})
         this.modalInstance.close()
       }).add(() => {
         this.deletePending = false

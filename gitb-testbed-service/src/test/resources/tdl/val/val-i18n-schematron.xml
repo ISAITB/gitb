@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="val-i18n-schematron" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>XmlValidator Schematron assertion with diagnostics in several languages</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <assign to="xmlDoc" type="object"><![CDATA['<invoice><currency>EUR</currency></invoice>']]></assign>
+        <assign to="schText"><![CDATA['<?xml version="1.0"?><sch:schema xmlns:sch="http://purl.oclc.org/dsdl/schematron"><sch:pattern><sch:rule context="/invoice"><sch:assert test="total" diagnostics="d-fr d-el">Invoice must have a total element</sch:assert></sch:rule></sch:pattern><sch:diagnostics><sch:diagnostic id="d-fr" xml:lang="fr">La facture doit avoir un total</sch:diagnostic><sch:diagnostic id="d-el" xml:lang="el">Το τιμολόγιο πρέπει να έχει σύνολο</sch:diagnostic></sch:diagnostics></sch:schema>']]></assign>
+        <assign to="schList" append="true">$schText</assign>
+        <verify handler="XmlValidator" desc="Schematron with diagnostics">
+            <input name="xml">$xmlDoc</input>
+            <input name="schematron">$schList</input>
+        </verify>
+    </steps>
+</testcase>

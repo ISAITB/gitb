@@ -15,7 +15,10 @@
 
 package com.gitb.engine.validation.handlers.pdf;
 
+import com.gitb.engine.utils.EngineTexts;
+
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -43,29 +46,33 @@ import java.util.regex.Pattern;
  */
 public enum CoreRule {
 
-    UNPARSEABLE("CORE-UNPARSEABLE", "The content could not be parsed as a PDF document."),
-    ENCRYPTED("CORE-ENCRYPTED", "The document is encrypted and no password was provided."),
-    HEADER("CORE-HEADER", "The PDF header is missing, malformed, or declares an unexpected version."),
-    XREF("CORE-XREF", "The cross-reference table or stream is damaged; the document structure was reconstructed."),
-    PAGES("CORE-PAGES", "The page tree is missing, empty, or contains invalid entries."),
-    OBJECT("CORE-OBJECT", "An indirect object could not be resolved at its declared offset."),
-    CONTENT("CORE-CONTENT", "A page content stream could not be fully parsed."),
-    OTHER("CORE-OTHER", "Other recoverable parsing issue reported by the parser.");
+    UNPARSEABLE("CORE-UNPARSEABLE"),
+    ENCRYPTED("CORE-ENCRYPTED"),
+    HEADER("CORE-HEADER"),
+    XREF("CORE-XREF"),
+    PAGES("CORE-PAGES"),
+    OBJECT("CORE-OBJECT"),
+    CONTENT("CORE-CONTENT"),
+    OTHER("CORE-OTHER");
 
     private final String id;
-    private final String defaultMessage;
 
-    CoreRule(String id, String defaultMessage) {
+    CoreRule(String id) {
         this.id = id;
-        this.defaultMessage = defaultMessage;
     }
 
     public String id() {
         return id;
     }
 
-    public String defaultMessage() {
-        return defaultMessage;
+    /**
+     * The rule's message, localised (keys {@code pdf.rule.<ID>} in the engine messages, e.g. {@code pdf.rule.CORE-XREF}).
+     *
+     * @param locale The locale of the message.
+     * @return The message.
+     */
+    public String message(Locale locale) {
+        return EngineTexts.text(locale, "pdf.rule." + id);
     }
 
     /**

@@ -33,4 +33,28 @@ export class ActorFormComponent {
     public readonly dataService: DataService
   ) { }
 
+  get nameTranslations(): Record<string, string> {
+    return this.actor.translations?.['name'] ?? {}
+  }
+
+  set nameTranslations(translations: Record<string, string>) {
+    this.actor.translations = { ...(this.actor.translations ?? {}), name: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.actor.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.actor.translations = { ...(this.actor.translations ?? {}), description: translations }
+  }
+
+  get documentationTranslations(): Record<string, string> {
+    return this.actor.translations?.['documentation'] ?? {}
+  }
+
+  set documentationTranslations(translations: Record<string, string>) {
+    this.actor.translations = { ...(this.actor.translations ?? {}), documentation: translations }
+  }
+
 }

@@ -13,13 +13,14 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {DataService} from 'src/app/services/data.service';
 import {SUTConfiguration} from 'src/app/types/sutconfiguration';
 import {AnyContent} from 'src/app/components/diagram/any-content';
 import {ActorInfo} from '../diagram/actor-info';
 import {Constants} from '../../common/constants';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-simulated-configuration-display-modal',
@@ -29,6 +30,7 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
     standalone: false
 })
 export class SimulatedConfigurationDisplayModalComponent implements OnInit {
+  private readonly i18n = inject(I18nService)
 
   @Input() configurations!: SUTConfiguration[]
   @Input() actorInfo!: ActorInfo[]
@@ -47,7 +49,7 @@ export class SimulatedConfigurationDisplayModalComponent implements OnInit {
   }
 
   private configToAnyContent(config: SUTConfiguration) {
-    const actorContent: AnyContent = {name: "Configurations for " + this.getActorName(config.actor)}
+    const actorContent: AnyContent = {name: this.i18n.t('testExecution.configurationsFor', {name: this.getActorName(config.actor)})}
     actorContent.item = []
     for (let configActor of config.configs) {
       const configActorContent: AnyContent = {name: this.getActorName(configActor.actor)}

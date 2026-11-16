@@ -28,6 +28,7 @@ import com.gitb.reports.extensions.EscapeHtml;
 import com.gitb.reports.extensions.NoWrapPrinter;
 import com.gitb.reports.extensions.PrintResult;
 import com.gitb.reports.extensions.TestCoverageBlock;
+import com.gitb.reports.extensions.Translate;
 import com.gitb.tbs.TestStepStatus;
 import com.gitb.tr.*;
 import com.openhtmltopdf.extend.FSCacheEx;
@@ -97,8 +98,7 @@ public class ReportGenerator {
         extensionFunctions = Map.of(
             "escape", new EscapeHtml(),
             "trim", new NoWrapPrinter(),
-            "coverageBlock", new TestCoverageBlock(),
-            "printResult", new PrintResult()
+            "coverageBlock", new TestCoverageBlock()
         );
     }
 
@@ -244,6 +244,10 @@ public class ReportGenerator {
         // Add custom extension functions.
         parameters = Objects.requireNonNullElse(parameters, new HashMap<>());
         parameters.putAll(extensionFunctions);
+        // Add the functions that depend on the report's language.
+        parameters.put("t", new Translate(specsToUse.getTranslator()));
+        parameters.put("tRaw", new Translate(specsToUse.getTranslator(), false));
+        parameters.put("printResult", new PrintResult(specsToUse.getTranslator()));
         // Generate HTML report.
         File tempHtmlFile = null;
         String tempHtmlString = null;
@@ -394,10 +398,14 @@ public class ReportGenerator {
         }
     }
 
-    private String contextValueAsString(String value) {
+    private String text(ReportSpecs specs, String key) {
+        return Translate.translate(specs.getTranslator(), key, Map.of());
+    }
+
+    private String contextValueAsString(String value, ReportSpecs specs) {
         if (Strings.CS.startsWith(value, "___[[") && Strings.CS.endsWith(value, "]]___")) {
             // This is a pointer to a large file.
-            value = "[File content]";
+            value = text(specs, "report.common.fileContent");
         }
         return value;
     }
@@ -428,16 +436,16 @@ public class ReportGenerator {
                         if (isResolvedFileReference(content.getValue())) {
                             value = content.getValue();
                         } else if (content.getMimeType() != null && specs.getMimeTypesToConvertToStrings().contains(content.getMimeType())) {
-                            value = contextValueAsString(new String(Base64.getDecoder().decode(content.getValue())));
+                            value = contextValueAsString(new String(Base64.getDecoder().decode(content.getValue())), specs);
                         } else {
-                            value = "[File content]";
+                            value = text(specs, "report.common.fileContent");
                         }
                     } else {
-                        value = contextValueAsString(content.getValue());
+                        value = contextValueAsString(content.getValue(), specs);
                     }
                     if (truncationNeeded(value, specs)) {
                         if (isEscapedHtml) {
-                            value = "[HTML content]";
+                            value = text(specs, "report.common.htmlContent");
                         } else {
                             value = truncate(value, specs);
                         }
@@ -492,7 +500,7 @@ public class ReportGenerator {
             report.setReportDate(specs.getDateTimeFormatter().format(reportType.getDate().toGregorianCalendar().toInstant()));
         }
         report.setReportResult(reportType.getResult().value());
-        report.setTitle(Objects.requireNonNullElse(title, "Report"));
+        report.setTitle(title != null ? title : text(specs, "report.step.defaultTitle"));
         if (reportType instanceof TAR tarReport) {
             if (specs.isIncludeContextItems()) {
                 addContextItems(tarReport, report.getContextItems(), specs);

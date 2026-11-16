@@ -13,9 +13,6 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {IdLabel} from '../types/id-label';
-import {LabelConfig} from '../types/label-config.type';
-
 export class Constants {
 
   public static readonly MAX_PROVIDE_INPUT_FILES = 10;
@@ -39,7 +36,6 @@ export class Constants {
 	public static readonly TEST_ENGINE_ACTOR_NAME = 'Test Engine'
 	public static readonly ADMINISTRATOR_ACTOR_NAME = 'Administrator'
 
-	public static readonly LATEST_CONFORMANCE_STATUS_LABEL = 'Latest conformance status'
   public static readonly SESSION_DATA = {
     VIEW_RETURN: 'viewReturn',
     CACHED_TAGS_DOMAIN_ID: 'cachedTagsDomainId',
@@ -88,6 +84,7 @@ export class Constants {
     EXECUTION_OPTIONS: 'fa-solid fa-cog',
     EXPAND: 'fa-solid fa-angles-down',
     EXPAND_CIRCLE: 'fa-solid fa-chevron-circle-right',
+    FILE_OPEN: 'fa-solid fa-folder-open',
     FILTER: 'fa-solid fa-filter',
     FILTER_CLEAR: 'fa-solid fa-filter-circle-xmark',
     FLAG: 'fa-solid fa-flag',
@@ -102,6 +99,7 @@ export class Constants {
     LEGAL_NOTICE: 'fa-solid fa-scale-balanced',
     LINK_ACCOUNT: 'fa-solid fa-user-plus',
     LOGIN: 'fa-solid fa-arrow-right-to-bracket',
+    LANGUAGE: 'fa-solid fa-globe',
     LOGOUT: 'fa-solid fa-power-off',
     MANAGE_TESTS: 'fa-solid fa-award',
     MAXIMIZE: 'fa-solid fa-up-right-and-down-left-from-center',
@@ -173,6 +171,7 @@ export class Constants {
     THEME: 'fa-solid fa-palette',
     TIME: 'fa-solid fa-clock',
     TODAY: 'fa-solid fa-calendar-day',
+    TRANSLATE: 'fa-solid fa-globe',
     TRIGGER: 'fa-solid fa-bolt',
     UNFLAGGED: 'fa-solid fa-ban',
     UNGROUP: 'fa-solid fa-arrow-up-from-bracket',
@@ -226,14 +225,6 @@ export class Constants {
 		COMMUNITY_ADMIN: 5
     }
 
-	public static readonly USER_ROLE_LABEL: {[key: number]: string} = {
-		1 : "Administrator",
-		2 : "User",
-		3 : "Domain user",
-		4 : "Test Bed administrator",
-		5 : "Community administrator"
-	}
-
 	// Mirrors models.Enums.MessageTargetType (gitb-ui backend) - values must stay in the same order.
 	public static readonly MESSAGE_TARGET_TYPE = {
 		OWN_ORGANISATION: 1,
@@ -247,17 +238,6 @@ export class Constants {
     ALL_COMMUNITY_USERS: 9
 	}
 
-	public static readonly VENDOR_USER_ROLES: IdLabel[] = [
-		{
-			id: Constants.USER_ROLE.VENDOR_ADMIN,
-			label: Constants.USER_ROLE_LABEL[Constants.USER_ROLE.VENDOR_ADMIN]
-		},
-		{
-			id: Constants.USER_ROLE.VENDOR_USER,
-			label: Constants.USER_ROLE_LABEL[Constants.USER_ROLE.VENDOR_USER]
-		}
-	]
-
 	public static readonly LABEL_TYPE = {
 		DOMAIN: 1,
 		SPECIFICATION: 2,
@@ -267,28 +247,22 @@ export class Constants {
 		SYSTEM: 6,
 		SPECIFICATION_IN_GROUP: 7,
 		SPECIFICATION_GROUP: 8
-    }
-
-	public static readonly LABEL_TYPE_LABEL: {[key: number]:string} = {
-		1: "Domain",
-		2: "Specification",
-		3: "Actor",
-		4: "Endpoint",
-		5: "Organisation",
-		6: "System",
-		7: "Specification in group",
-		8: "Specification group"
   }
 
-	public static readonly LABEL_DEFAULT: {[key: number]: LabelConfig} = {
-		1: {singularForm: "Domain", pluralForm: "Domains", fixedCase: false},
-		2: {singularForm: "Specification", pluralForm: "Specifications", fixedCase: false},
-		3: {singularForm: "Actor", pluralForm: "Actors", fixedCase: false},
-		4: {singularForm: "Endpoint", pluralForm: "Endpoints", fixedCase: false},
-		5: {singularForm: "Organisation", pluralForm: "Organisations", fixedCase: false},
-		6: {singularForm: "System", pluralForm: "Systems", fixedCase: false},
-		7: {singularForm: "Option", pluralForm: "Options", fixedCase: false},
-		8: {singularForm: "Specification group", pluralForm: "Specification groups", fixedCase: false}
+	/**
+	 * The name of each label type, used to build translation keys (label.[name].singular, label.[name].plural,
+	 * label.type.[name]) and the automatic message parameters ({name}, {nameLower},
+	 * {names}, {namesLower}).
+	 */
+	public static readonly LABEL_TYPE_KEY: {[key: number]: string} = {
+		1: 'domain',
+		2: 'specification',
+		3: 'actor',
+		4: 'endpoint',
+		5: 'organisation',
+		6: 'system',
+		7: 'specificationInGroup',
+		8: 'specificationGroup'
 	}
 
 	public static readonly SELF_REGISTRATION_TYPE = {
@@ -485,7 +459,8 @@ export class Constants {
 		SYSTEM_CONFIGURATION: 32,
     SYSTEM_RESOURCE: 33,
     TEST_SERVICE: 34,
-    TEST_FLAG: 35
+    TEST_FLAG: 35,
+    TRANSLATION_OVERRIDE: 36
 	}
 
 	public static readonly IMPORT_ITEM_MATCH = {
@@ -630,7 +605,8 @@ export class Constants {
     STARTUP_WIZARD: 'startup_wizard',
     USAGE_TIPS: 'usage_tips',
     TEST_SERVICE_CALLBACKS: 'test_service_callbacks',
-    REPORT_SETTINGS: 'report_settings'
+    REPORT_SETTINGS: 'report_settings',
+    LANGUAGE_SETTINGS: 'language_settings'
 	}
 
   public static readonly USAGE_TIP = {
@@ -723,6 +699,11 @@ export class Constants {
 	public static readonly LOG_EVENT_TEST_STEP = "-999"
 	public static readonly EMAIL_REGEX = /^(([^<>()[\]\\.,;:\s@\"]+(\.[^<>()[\]\\.,;:\s@\"]+)*)|(\".+\"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
 	public static readonly VARIABLE_NAME_REGEX = /^[a-zA-Z][a-zA-Z\-_\.0-9]*$/
+	/** The prefix of the translation fields (by allowed value) of the labels of the allowed values of a property. */
+	public static readonly ALLOWED_VALUE_TRANSLATION_PREFIX = 'allowedValue:'
+	/** The prefixes of the translation fields (by tag name) of the names and descriptions of the tags of a test case. */
+	public static readonly TAG_NAME_TRANSLATION_PREFIX = 'tagName:'
+	public static readonly TAG_DESCRIPTION_TRANSLATION_PREFIX = 'tagDescription:'
 	public static readonly LOG_LEVEL_REGEX = /^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] (DEBUG|ERROR|WARN|INFO) /
 	public static readonly BADGE_PLACEHOLDER_REGEX = /(\$com\.gitb\.placeholder\.BadgeUrl\{[A-Z]+\|\-?\d+\|\-?\d+\|\-?\d+\|\-?\d+\})/g
 

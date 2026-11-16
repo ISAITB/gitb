@@ -18,6 +18,9 @@ export interface ErrorDescription {
     error_id?: string
     error_description?: string
     error_code?: string,
-    error_hint?: string
+    error_hint?: string,
+    /** The key of the message in the translations (when provided, the description is the English text of it). */
+    error_key?: string,
+    error_params?: Record<string, string>
 
 }

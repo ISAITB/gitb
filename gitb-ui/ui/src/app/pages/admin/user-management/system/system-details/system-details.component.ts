@@ -111,7 +111,7 @@ export class SystemDetailsComponent extends BaseComponent implements OnInit {
       this.systemService.updateSystem(this.system.id!, this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.system.otherSystems, this.propertyData.edit, this.propertyData.properties, this.system.copySystemParameters!, this.system.copyStatementParameters!)
       .subscribe(() => {
         this.cancel()
-        this.popupService.success(this.dataService.labelSystem() + ' updated.')
+        this.popupService.success(this.i18n.t('admin.systems.updated'))
         if (this.system.owner == this.dataService.vendor?.id) {
           this.dataService.breadcrumbUpdate({ id: this.system.id!, type: BreadcrumbType.ownSystem, label: this.system.sname })
         } else {
@@ -124,13 +124,13 @@ export class SystemDetailsComponent extends BaseComponent implements OnInit {
   }
 
   delete() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+ this.dataService.labelSystemLower() + "?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.systems.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.systemService.deleteSystem(this.system.id!, this.organisationId)
       .subscribe(() => {
         this.cancel()
-        this.popupService.success(this.dataService.labelSystem() + ' deleted.')
+        this.popupService.success(this.i18n.t('admin.systems.deleted'))
       }).add(() => {
         this.deletePending = false
       })

@@ -13,7 +13,19 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {ChangeDetectionStrategy, Component, EventEmitter, HostBinding, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  HostBinding,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  Output,
+  SimpleChanges,
+  ViewChild
+} from '@angular/core';
 import {Subscription} from 'rxjs';
 import {saveAs} from 'file-saver';
 import {DataService} from 'src/app/services/data.service';
@@ -60,8 +72,13 @@ export class SessionLogViewerComponent extends BaseComponent implements OnInit, 
   contentLines: LineInfo[] = []
   content = ''
   minimumLogLevel = LogLevel.DEBUG
-  LogLevel = LogLevel
   Constants = Constants
+  logLevelOptions = [
+    {id: 'debug', label: this.i18n.t('sessionLog.level.debug'), level: LogLevel.DEBUG, icon: Constants.BUTTON_ICON.SEVERITY_DEBUG},
+    {id: 'info', label: this.i18n.t('sessionLog.level.info'), level: LogLevel.INFO, icon: Constants.BUTTON_ICON.SEVERITY_INFO},
+    {id: 'warning', label: this.i18n.t('sessionLog.level.warning'), level: LogLevel.WARN, icon: Constants.BUTTON_ICON.SEVERITY_WARNING},
+    {id: 'error', label: this.i18n.t('sessionLog.level.error'), level: LogLevel.ERROR, icon: Constants.BUTTON_ICON.SEVERITY_ERROR}
+  ]
 
   private emitterSubscription?: Subscription
   private loaded = false
@@ -197,7 +214,7 @@ export class SessionLogViewerComponent extends BaseComponent implements OnInit, 
   copyToClipboard() {
     if (this.codeEditor?.view) {
       this.dataService.copyToClipboard(this.codeEditor.getValue()).subscribe(() => {
-        this.popupService.success('Content copied to clipboard.')
+        this.popupService.success(this.i18n.t('common.contentCopied'))
       })
     }
   }

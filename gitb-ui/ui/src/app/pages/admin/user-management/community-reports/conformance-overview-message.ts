@@ -13,9 +13,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import { DataTranslations } from "../../../../types/data-translations"
+
 export interface ConformanceOverviewMessage {
 
     id?: number
+    // The translations of the message, only while editing the settings.
+    translations?: DataTranslations
     level: 'all'|'domain'|'group'|'specification'
     identifier?: number
     message?: string

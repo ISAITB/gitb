@@ -1,6 +1,6 @@
 <div class="modal-header">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
-    <div class="modal-title">Prerequisite information missing</div>
+    <div class="modal-title">{{ 'testExecution.missingConfiguration.title' | t }}</div>
 </div>
 <div class="modal-body">
     <div class="panel-configuration">
@@ -9,46 +9,46 @@
                 @if (requiredPropertiesAreHidden) {
                     <!-- Something is not visible -->
                     <div class="alert alert-info rounded">
-                        <div class="alert-section">Required information is needed before tests can be launched. Please review this below.</div>
+                        <div class="alert-section">{{ 'testExecution.missingConfiguration.requiredInfo' | t }}</div>
                         <div class="alert-section">
-                            <span class="alert-label">Note</span>
-                            Certain additional configuration must be completed by an administrator before starting tests.
+                            <span class="alert-label">{{ 'testExecution.missingConfiguration.note' | t }}</span>
+                            {{ 'testExecution.missingConfiguration.additionalByAdmin' | t }}
                         </div>
                     </div>
                 } @else {
                     <!-- Everything is visible -->
                     @if (requiredPropertiesIncludeEditable && requiredPropertiesIncludeNonEditable) {
                         <div class="alert alert-info rounded">
-                            <div class="alert-section">Required information is needed before tests can be launched. Please review this below.</div>
+                            <div class="alert-section">{{ 'testExecution.missingConfiguration.requiredInfo' | t }}</div>
                             <div class="alert-section">
-                                <span class="alert-label">Note</span>
-                                Certain configuration must be completed by an administrator before starting tests.
+                                <span class="alert-label">{{ 'testExecution.missingConfiguration.note' | t }}</span>
+                                {{ 'testExecution.missingConfiguration.byAdmin' | t }}
                             </div>
                         </div>
                     } @else if (!requiredPropertiesIncludeEditable && requiredPropertiesIncludeNonEditable) {
                         <div class="alert alert-info rounded">
-                            <span>Certain configuration must be completed by an administrator before starting tests. You can review this below.</span>
+                            <span>{{ 'testExecution.missingConfiguration.byAdminReview' | t }}</span>
                         </div>
                     } @else {
                         <div class="alert alert-info rounded">
-                            <span>Required information is needed before tests can be launched. Please review this below.</span>
+                            <span>{{ 'testExecution.missingConfiguration.requiredInfo' | t }}</span>
                         </div>
                     }
                 }
                 @if (showOrganisationProperties) {
-                    <app-parameter-display [parameters]="organisationProperties" [title]="dataService.labelOrganisation() + ' properties'" [noMargin]="!showSystemProperties && !showStatementProperties"></app-parameter-display>
+                    <app-parameter-display [parameters]="organisationProperties" [title]="'testExecution.missingConfiguration.organisationProperties' | t" [noMargin]="!showSystemProperties && !showStatementProperties"></app-parameter-display>
                 }
                 @if (showSystemProperties) {
-                    <app-parameter-display [parameters]="systemProperties" [title]="dataService.labelSystem() + ' properties'" [noMargin]="!showStatementProperties"></app-parameter-display>
+                    <app-parameter-display [parameters]="systemProperties" [title]="'testExecution.missingConfiguration.systemProperties' | t" [noMargin]="!showStatementProperties"></app-parameter-display>
                 }
                 @if (showStatementProperties) {
-                    <app-parameter-display [parameters]="statementProperties" [title]="'Conformance statement properties'" [noMargin]="true"></app-parameter-display>
+                    <app-parameter-display [parameters]="statementProperties" [title]="'statements.detail.statementProperties' | t" [noMargin]="true"></app-parameter-display>
                 }
             </div>
         } @else {
             <div>
                 <div class="alert alert-info rounded mb-0">
-                    <span>Certain configuration must be completed for you by an administrator before you can proceed with testing.</span>
+                    <span>{{ 'testExecution.missingConfiguration.completedForYou' | t }}</span>
                 </div>
             </div>
         }
@@ -56,9 +56,9 @@
 </div>
 <div class="modal-footer">
     <div class="btn-toolbar">
-        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">Close</button>
+        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">{{ 'common.button.close' | t }}</button>
         @if (somethingIsVisible) {
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" (click)="view()">View missing configuration</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" (click)="view()">{{ 'testExecution.missingConfiguration.view' | t }}</button>
         }
     </div>
 </div>

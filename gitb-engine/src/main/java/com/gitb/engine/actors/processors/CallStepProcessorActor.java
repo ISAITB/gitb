@@ -186,6 +186,8 @@ public class CallStepProcessorActor extends AbstractTestStepActor<CallStep> {
 		 *   should be created in the current (child) scope.
 		 */
 		TestCaseScope childScope = scope.createChildScope(step.getId(), scriptlet.getImports(), scriptlet.getNamespaces(), step.getFrom(), standaloneScriptlet);
+		// The translations of the scriptlet's test suite and of the scriptlet itself.
+		scope.getContext().getTranslations().registerForScriptlet(childScope, childScope.getTestSuiteContext(), scriptlet);
 		createScriptletVariables(childScope);
 		return childScope;
 	}

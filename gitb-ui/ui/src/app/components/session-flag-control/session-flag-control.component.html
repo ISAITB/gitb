@@ -1,6 +1,6 @@
 @if (visible) {
     <app-checkbox-option-panel
-        label="Flag"
+        [label]="'common.term.flag' | t"
         [labelIcon]="Constants.BUTTON_ICON.SNAPSHOT"
         [singleSelection]="true"
         [options]="options"

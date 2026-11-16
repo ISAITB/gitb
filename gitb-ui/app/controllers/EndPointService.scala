@@ -17,6 +17,7 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import managers.{AuthorizationManager, CommunityLabelManager, EndPointManager}
+import models.I18nMessage
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 
 import javax.inject.Inject
@@ -45,7 +46,10 @@ class EndPointService @Inject() (authorizedAction: AuthorizedAction,
       endPointManager.checkEndPointExistsForActor(name, actorId, Some(endPointId)).flatMap { endpointExists =>
         if (endpointExists) {
           communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request)).map { labels =>
-            ResponseConstructor.constructBadRequestResponse(500, communityLabelManager.getLabel(labels, models.Enums.LabelType.Endpoint) + " with this name already exists for the " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Actor, true, true)+".")
+            ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.endpoint.nameAlreadyExists",
+              "endpoint" -> communityLabelManager.getLabel(labels, models.Enums.LabelType.Endpoint),
+              "actorLower" -> communityLabelManager.getLabel(labels, models.Enums.LabelType.Actor, true, true)
+            ))
           }
         } else{
           endPointManager.updateEndPointWrapper(endPointId, name, description).map { _ =>

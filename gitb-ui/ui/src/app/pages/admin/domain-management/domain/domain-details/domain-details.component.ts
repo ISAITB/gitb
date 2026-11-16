@@ -110,16 +110,16 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
   testServiceTotal = 0
   shownTestServiceTip = false
   sharedTestSuiteTableColumns: TableColumnDefinition[] = [
-    { field: 'identifier', title: 'ID' },
-    { field: 'sname', title: 'Name' },
-    { field: 'description', title: 'Description' },
-    { field: 'version', title: 'Version' }
+    { field: 'identifier', title: this.i18n.t('common.term.id') },
+    { field: 'sname', title: this.i18n.t('common.term.name') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    { field: 'version', title: this.i18n.t('common.term.version') }
   ]
   testServiceTableColumns: TableColumnDefinition[] = [
-    { field: 'name', title: 'ID' },
-    { field: 'endpoint', title: 'Endpoint address' },
-    { field: 'description', title: 'Description' },
-    TableColumns.valuePill('serviceType', 'Service type', (type: string) => type ? { text: type } : undefined)
+    { field: 'name', title: this.i18n.t('common.term.id') },
+    { field: 'endpoint', title: this.i18n.t('admin.domain.testServiceEndpointAddress') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    TableColumns.valuePill('serviceType', this.i18n.t('admin.domain.testServiceType'), (type: string) => type ? { text: type } : undefined)
   ]
   savePending = false
   deletePending = false
@@ -191,10 +191,10 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
       name: 'convertParameterToService',
       textField: 'name',
       singleSelection: true,
-      filterLabel: 'Register from parameter',
+      filterLabel: this.i18n.t('admin.domain.testServiceRegisterFromParameter'),
       filterLabelIcon: Constants.BUTTON_ICON.NEW,
-      noItemsMessage: 'No candidate parameters available.',
-      searchPlaceholder: 'Search parameter...',
+      noItemsMessage: this.i18n.t('admin.domain.testServiceNoCandidateParameters'),
+      searchPlaceholder: this.i18n.t('parameters.searchSinglePlaceholder'),
       clearItems: new EventEmitter(),
       loader: () => this.domainParameterService.getAvailableDomainParametersForTestServiceConversion(this.domainId)
     }
@@ -471,12 +471,12 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
   }
 
 	deleteDomain() {
-		this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.dataService.labelDomainLower()+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+		this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.domain.deleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.conformanceService.deleteDomain(this.domainId)
       .subscribe(() => {
-        this.popupService.success(this.dataService.labelDomain()+' deleted.')
+        this.popupService.success(this.i18n.t('admin.domain.deleted'))
         void this.routingService.toDomains()
       }).add(() => {
         this.deletePending = false
@@ -494,10 +494,10 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
       this.domain.tags[0].flag1 = this.domain.tagForCommunityAdmin
       this.domain.tags[0].flag2 = this.domain.tagForTestBedAdmin
     }
-		this.conformanceService.updateDomain(this.domainId, this.domain.sname!, this.domain.fname!, this.domain.description, this.domain.reportMetadata, this.dataService.serializeTags(this.domain.tags))
+		this.conformanceService.updateDomain(this.domainId, this.domain.sname!, this.domain.fname!, this.domain.description, this.domain.reportMetadata, this.dataService.serializeTags(this.domain.tags), this.dataService.dataTranslationsSupported ? this.domain.translations : undefined)
     .subscribe(() => {
       this.copyTags(this.domain.tags)
-      this.popupService.success(this.dataService.labelDomain()+' updated.')
+      this.popupService.success(this.i18n.t('admin.domain.updated'))
       this.dataService.breadcrumbUpdate({id: this.domainId, type: BreadcrumbType.domain, label: this.domain.sname!})
     }).add(() => {
       this.savePending = false
@@ -612,21 +612,21 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
 
   removeSpecificationFromGroup(specificationId: number) {
     this.specificationService.removeSpecificationFromGroup(specificationId).subscribe(() => {
-      this.popupService.success(this.dataService.labelSpecificationInGroup() + ' removed.')
+      this.popupService.success(this.i18n.t('admin.domain.specificationInGroupRemoved'))
       this.reloadCurrentSpecificationPage()
     })
   }
 
   copySpecificationToGroup(specificationId: number, newGroupId: number) {
     this.specificationService.copySpecificationToGroup(newGroupId, specificationId).subscribe(() => {
-      this.popupService.success(this.dataService.labelSpecificationInGroup()+' copied.')
+      this.popupService.success(this.i18n.t('admin.domain.specificationInGroupCopied'))
       this.reloadCurrentSpecificationPage()
     })
   }
 
   moveSpecificationToGroup(specificationId: number, newGroupId: number) {
     this.specificationService.addSpecificationToGroup(newGroupId, specificationId).subscribe(() => {
-      this.popupService.success(this.dataService.labelSpecificationInGroup()+' moved.')
+      this.popupService.success(this.i18n.t('admin.domain.specificationInGroupMoved'))
       this.reloadCurrentSpecificationPage()
     })
   }
@@ -664,7 +664,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     this.saveOrderPending = true
     this.specificationService.saveSpecificationOrder(this.domainId, groupIds, groupOrders, specIds, specOrders)
     .subscribe(() => {
-      this.popupService.success("Ordering saved successfully.")
+      this.popupService.success(this.i18n.t('admin.domain.orderingSaved'))
     }).add(() => {
       this.managingSpecificationOrder = false
       this.saveOrderPending = false
@@ -686,7 +686,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     this.saveOrderPending = true
     this.specificationService.resetSpecificationOrder(this.domainId)
     .subscribe(() => {
-      this.popupService.success("Ordering reset successfully.")
+      this.popupService.success(this.i18n.t('admin.domain.orderingReset'))
       this.loadSpecifications()
     }).add(() => {
       this.saveOrderPending = false

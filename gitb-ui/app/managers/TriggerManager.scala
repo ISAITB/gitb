@@ -83,6 +83,7 @@ class TriggerManager @Inject()(env: Environment,
                                triggerDataLoader: TriggerDataLoader,
                                reportManager: ReportManager,
                                triggerHelper: TriggerHelper,
+                               i18nManager: I18nManager,
                                dbConfigProvider: DatabaseConfigProvider)
                               (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -823,7 +824,7 @@ class TriggerManager @Inject()(env: Environment,
                   }
                 } else {
                   val reportPath = repositoryUtils.getReportTempFile(".xml")
-                  reportManager.generateTestCaseReport(reportPath, sessionId.get, Constants.MimeTypeXML, Some(trigger.trigger.community), None).map { _ =>
+                  reportManager.generateTestCaseReport(reportPath, sessionId.get, Constants.MimeTypeXML, Some(trigger.trigger.community), None, adminView = false, i18nManager.defaultLanguage()).map { _ =>
                     if (Files.exists(reportPath)) {
                       val reportContent = Files.readString(reportPath)
                       val testReportData = initializeContentMap("testReport")

@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {SystemFormData} from './system-form-data';
 import {OptionalCustomPropertyFormData} from 'src/app/components/optional-custom-property-form/optional-custom-property-form-data.type';
 import {DataService} from 'src/app/services/data.service';
@@ -45,6 +46,7 @@ export class SystemFormComponent implements OnInit {
   otherSystems?: System[]
   apiKeyUpdatePending = false
   copySelectionConfig!: MultiSelectConfig<System>
+  private readonly i18n = inject(I18nService)
 
   constructor(
     public readonly dataService: DataService,
@@ -63,7 +65,7 @@ export class SystemFormComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: "Select source " + this.dataService.labelSystemLower() + "...",
+      filterLabel: this.i18n.t('admin.systems.selectSourcePlaceholder'),
       loader: () => this.loadOtherSystems()
     }
   }
@@ -108,13 +110,13 @@ export class SystemFormComponent implements OnInit {
   }
 
   updateApiKey(): void {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the API key value?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.systems.apiKeyUpdateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.apiKeyUpdatePending = true
       this.systemService.updateSystemApiKey(this.system.id!)
       .subscribe((newApiKey) => {
         this.system.apiKey = newApiKey
-        this.popupService.success(this.dataService.labelSystem()+" API key updated.")
+        this.popupService.success(this.i18n.t('admin.systems.apiKeyUpdated'))
       }).add(() => {
         this.apiKeyUpdatePending = false
       })

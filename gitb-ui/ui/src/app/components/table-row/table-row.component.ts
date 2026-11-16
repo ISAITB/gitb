@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {TableColumnDefinition} from 'src/app/types/table-column-definition.type';
 import {TableColumnData} from 'src/app/types/table-column-data.type';
 import {Constants} from 'src/app/common/constants';
@@ -33,6 +34,8 @@ import {NavigationTarget} from '../../types/navigation-target';
 })
 export class TableRowComponent implements OnInit, OnChanges, TableRowApi {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() data?: any
   @Input() columns: TableColumnDefinition[] = []
   @Input() classes?: {[key: string]: string}
@@ -50,8 +53,8 @@ export class TableRowComponent implements OnInit, OnChanges, TableRowApi {
   @Input() deleteIcon = Constants.BUTTON_ICON.DELETE
   @Input() exportIcon = Constants.BUTTON_ICON.REPORT_PDF
   @Input() actionTooltip = ''
-  @Input() deleteTooltip = 'Delete'
-  @Input() exportTooltip = 'Export'
+  @Input() deleteTooltip = this.i18n.t('common.button.delete')
+  @Input() exportTooltip = this.i18n.t('common.button.export')
   @Input() expandableRowProperty?: string
   @Input() expandPendingProperty?: string
   @Input() refresh?: EventEmitter<void>

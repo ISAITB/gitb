@@ -161,10 +161,10 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
     }
     if (this.hasChildren && !this.item.hidden && this.withExport) {
       const reportOptions: CheckboxOption[] = [
-        {key: ConformanceStatementItemDisplayComponent.EXPORT_PDF_OVERVIEW, label: 'Download overview report', default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
+        {key: ConformanceStatementItemDisplayComponent.EXPORT_PDF_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
       ]
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-        reportOptions.push({key: ConformanceStatementItemDisplayComponent.EXPORT_XML_OVERVIEW, label: 'Download overview report as XML', default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
+        reportOptions.push({key: ConformanceStatementItemDisplayComponent.EXPORT_XML_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
       }
       this.parentItemOptions = [reportOptions]
     }

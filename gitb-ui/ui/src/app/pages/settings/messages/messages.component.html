@@ -1,22 +1,22 @@
 <div #messagesPage class="page messages">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">{{ sentView ? 'Sent messages' : 'Received messages' }}</div>
+            <div class="card-title">{{ (sentView ? 'settings.messages.sentMessages' : 'settings.messages.receivedMessages') | t }}</div>
             <div class="btn-toolbar">
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [pending]="contentRefreshing" (click)="refresh()">Refresh</button>
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_NEW" class="btn btn-secondary" (click)="newMessage()">New message</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [pending]="contentRefreshing" (click)="refresh()">{{ 'common.button.refresh' | t }}</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_NEW" class="btn btn-secondary" (click)="newMessage()">{{ 'settings.messages.newMessage' | t }}</button>
             </div>
             <div class="extra-control-container">
                 <div class="btn input-switch me-0">
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" role="switch" id="splitViewToggle" [(ngModel)]="splitView" (change)="toggleSplitView()">
-                        <label class="form-check-label" for="splitViewToggle">Split view</label>
+                        <label class="form-check-label" for="splitViewToggle">{{ 'settings.messages.splitView' | t }}</label>
                     </div>
                 </div>
                 <div class="btn input-switch me-0">
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" role="switch" id="sentViewToggle" [(ngModel)]="sentView" (change)="toggleView()">
-                        <label class="form-check-label" for="sentViewToggle">Sent messages</label>
+                        <label class="form-check-label" for="sentViewToggle">{{ 'settings.messages.sentMessages' | t }}</label>
                     </div>
                 </div>
             </div>
@@ -28,14 +28,14 @@
                 }
                 <div #searchControls class="searchControls btn-toolbar">
                     <div class="text-filter">
-                        <app-text-filter name="messageFilter" [width]="300" [placeholder]="'Search messages...'" [(ngModel)]="filterText" (apply)="applyTextFilter()"></app-text-filter>
+                        <app-text-filter name="messageFilter" [width]="300" [placeholder]="'settings.messages.searchMessages' | t" [(ngModel)]="filterText" (apply)="applyTextFilter()"></app-text-filter>
                     </div>
                     <div class="date-filter">
                         <app-date-range [(ngModel)]="dateRange" (ngModelChange)="dateRangeChanged()"></app-date-range>
                     </div>
                     <div class="status-filter">
                         <app-checkbox-option-panel #showMessagesFilter
-                            label="Show..."
+                            [label]="'settings.messages.show' | t"
                             [labelIcon]="Constants.BUTTON_ICON.FILTER"
                             [options]="sentView ? sentStatusOptions : statusOptions"
                             (updated)="filterByStatus($event)"></app-checkbox-option-panel>
@@ -79,15 +79,15 @@
                     <div #actionControls class="extra-control-container">
                         <div class="btn-toolbar">
                             @if (showReply()) {
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPLY" class="btn btn-secondary" [pending]="replyPending" (click)="replyChecked()">Reply</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPLY" class="btn btn-secondary" [pending]="replyPending" (click)="replyChecked()">{{ 'settings.messages.reply' | t }}</button>
                             }
                             @if (showMarkRead()) {
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_READ" class="btn btn-secondary" [pending]="markReadPending" (click)="markCheckedRead(true)">Mark read</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_READ" class="btn btn-secondary" [pending]="markReadPending" (click)="markCheckedRead(true)">{{ 'settings.messages.markRead' | t }}</button>
                             }
                             @if (showMarkUnread()) {
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_UNREAD" class="btn btn-secondary" [pending]="markUnreadPending" (click)="markCheckedRead(false)">Mark unread</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.MESSAGE_UNREAD" class="btn btn-secondary" [pending]="markUnreadPending" (click)="markCheckedRead(false)">{{ 'settings.messages.markUnread' | t }}</button>
                             }
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-secondary" [pending]="deletePending" (click)="deleteChecked()">Delete</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-secondary" [pending]="deletePending" (click)="deleteChecked()">{{ 'common.button.delete' | t }}</button>
                         </div>
                     </div>
                 }

@@ -18,6 +18,8 @@ package managers
 import config.Configurations
 import controllers.dto.ParameterInfo
 import exceptions.{AutomationApiException, ErrorCodes}
+import managers.translations.AllowedValueTranslations
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
 import managers.triggers.TriggerHelper
 import models.Enums.OverviewLevelType.OverviewLevelType
 import models.Enums._
@@ -49,6 +51,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                                   domainParameterManager: DomainParameterManager,
                                   userPreferenceManager: UserPreferenceManager,
                                   automationApiHelper: AutomationApiHelper,
+                                  dataTranslationManager: DataTranslationManager,
                                   dbConfigProvider: DatabaseConfigProvider)
                                  (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -141,7 +144,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
   /**
     * Gets all communities with given ids or all if none specified
     */
-  def getCommunities(ids: Option[List[Long]], skipDefault: Boolean): Future[List[Communities]] = {
+  def getCommunities(ids: Option[List[Long]], skipDefault: Boolean, language: Option[String] = None): Future[List[Communities]] = {
     var q = ids match {
       case Some(idList) =>
         PersistenceSchema.communities.filter(_.id inSet idList)
@@ -155,7 +158,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       q.sortBy(_.shortname.asc)
         .result
         .map(_.toList)
-    )
+    ).flatMap(dataTranslationManager.translateCommunities(_, language))
   }
 
   def searchCommunities(page: Long, limit: Long, filter: Option[String]): Future[SearchResult[CommunityLimited]] = {
@@ -186,7 +189,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     )
   }
 
-  def getSelfRegistrationOptions(): Future[List[SelfRegOption]] = {
+  def getSelfRegistrationOptions(language: Option[String] = None): Future[List[SelfRegOption]] = {
     val action = for {
       // Load self registration-enabled communities and domains
       communities <- PersistenceSchema.communities
@@ -260,39 +263,53 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           paramMap.view.mapValues(_.toList).toMap
         }
     } yield (communities, templates, labels, orgParameters, communitiesWithDefaultOrganisations)
-    DB.run(action).map { results =>
-      val buffer = new ListBuffer[SelfRegOption]
-      results._1.foreach { community =>
-        val hasDefaultOrganisation = results._5.contains(community._1.id)
-        if (!community._1.selfRegJoinExisting || hasDefaultOrganisation || community._1.selfRegAllowOrganisationTokens) {
-          // In other cases we have a community forcing to join existing organisations but no way to do so (no default organisation and no organisation tokens)
-          buffer += new SelfRegOption(
-            community._1.id,
-            community._1.shortname,
-            selfRegDescriptionToUse(community._1.description, community._2),
-            community._1.selfRegTokenHelpText,
-            community._1.selfRegType,
-            results._2.get(community._1.id), // Templates
-            results._3.getOrElse(community._1.id, List()), // Labels
-            results._4.getOrElse(community._1.id, List()), // Organisation parameters
-            community._1.selfRegForceTemplateSelection,
-            community._1.selfRegForceRequiredProperties,
-            community._1.selfRegAllowOrganisationTokens,
-            community._1.selfRegJoinExisting,
-            hasDefaultOrganisation // Whether a default organisation is defined
-          )
+    DB.run(action).flatMap { results =>
+      // The texts are presented in the requested language (the sort order is the one of the language).
+      for {
+        communityTexts <- dataTranslationManager.communityTexts(results._1.map(_._1.id), language)
+        domainTexts <- dataTranslationManager.domainTexts(results._1.flatMap(_._2.map(_.id)), None, language)
+        templateNames <- dataTranslationManager.fieldTexts(DataTranslationManager.EntityOrganisationTemplate, results._2.values.flatten.map(_.id), DataTranslationManager.FieldTemplateName, language)
+        parameterTranslations <- dataTranslationManager.translateOrganisationParameters(results._4.values.flatten, language)
+      } yield {
+        val collator = language.map(x => java.text.Collator.getInstance(java.util.Locale.forLanguageTag(x)))
+        val buffer = new ListBuffer[SelfRegOption]
+        results._1.foreach { community =>
+          val hasDefaultOrganisation = results._5.contains(community._1.id)
+          if (!community._1.selfRegJoinExisting || hasDefaultOrganisation || community._1.selfRegAllowOrganisationTokens) {
+            // In other cases we have a community forcing to join existing organisations but no way to do so (no default organisation and no organisation tokens)
+            val texts = communityTexts.get(community._1.id)
+            val templates = results._2.get(community._1.id).map { list =>
+              val translated = list.map(template => new SelfRegTemplate(template.id, templateNames.getOrElse(template.id, template.name)))
+              collator.map(c => translated.sortWith((a, b) => c.compare(a.name, b.name) < 0)).getOrElse(translated)
+            }
+            buffer += new SelfRegOption(
+              community._1.id,
+              texts.flatMap(_.shortName).getOrElse(community._1.shortname),
+              selfRegDescriptionToUse(texts.flatMap(_.description).orElse(community._1.description), community._2, community._2.flatMap(domain => domainTexts.get(domain.id)).flatMap(_.description)),
+              texts.flatMap(_.selfRegTokenHelpText).orElse(community._1.selfRegTokenHelpText),
+              community._1.selfRegType,
+              templates, // Templates
+              results._3.getOrElse(community._1.id, List()), // Labels
+              results._4.getOrElse(community._1.id, List()).map(parameter => parameterTranslations.getOrElse(parameter.id, parameter)), // Organisation parameters (translated)
+              community._1.selfRegForceTemplateSelection,
+              community._1.selfRegForceRequiredProperties,
+              community._1.selfRegAllowOrganisationTokens,
+              community._1.selfRegJoinExisting,
+              hasDefaultOrganisation // Whether a default organisation is defined
+            )
+          }
         }
+        collator.map(c => buffer.toList.sortWith((a, b) => c.compare(a.communityName, b.communityName) < 0)).getOrElse(buffer.toList)
       }
-      buffer.toList
     }
   }
 
-  private def selfRegDescriptionToUse(communityDescription: Option[String], communityDomain: Option[Domain]): Option[String] = {
+  private def selfRegDescriptionToUse(communityDescription: Option[String], communityDomain: Option[Domain], translatedDomainDescription: Option[String]): Option[String] = {
     if (communityDescription.isDefined) {
       communityDescription
     } else {
       if (communityDomain.isDefined) {
-        communityDomain.get.description
+        translatedDomainDescription.orElse(communityDomain.get.description)
       } else {
         None
       }
@@ -353,7 +370,12 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       } yield (community, labels, statementDocumentationReportEnabled, flags, role)
     }.map { case (community, labels, statementDocumentationReportEnabled, flags, role) =>
       val isAdmin = role == models.Enums.UserRole.CommunityAdmin.id.toShort
-      CommunityInfoForLogin(community, labels, statementDocumentationReportEnabled, flags, isAdmin)
+      (community, labels, statementDocumentationReportEnabled, flags, isAdmin)
+    }.flatMap { case (community, labels, statementDocumentationReportEnabled, flags, isAdmin) =>
+      for {
+        translations <- getCommunityNameTranslations(community.id)
+        flagTranslations <- testFlagManager.getTranslations(flags)
+      } yield CommunityInfoForLogin(community, labels, statementDocumentationReportEnabled, flags, isAdmin, translations, flagTranslations)
     }
   }
 
@@ -373,8 +395,27 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
   /**
     * Creates new community
     */
-  def createCommunity(community: Communities, userPreferences: UserPreferenceDefaults): Future[(Long, Long)] = {
-    DB.run(createCommunityInternal(community, Some(userPreferences)).transactionally)
+  def createCommunity(community: Communities, userPreferences: UserPreferenceDefaults, translations: FieldTranslations = Map.empty): Future[(Long, Long)] = {
+    DB.run((for {
+      result <- createCommunityInternal(community, Some(userPreferences))
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, result._1.toString, translations)
+    } yield result).transactionally).flatMap { result =>
+      (if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(result._1.toString)) else Future.successful(())).map(_ => result)
+    }
+  }
+
+  /**
+   * The translations of a community to present to its users (short and full name), by field and language. Nothing is
+   * returned if translations are not enabled.
+   */
+  def getCommunityNameTranslations(communityId: Long): Future[FieldTranslations] = {
+    if (dataTranslationManager.enabled) {
+      dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString).map { translations =>
+        translations.view.filterKeys(field => field == DataTranslationManager.FieldShortName || field == DataTranslationManager.FieldFullName).toMap
+      }
+    } else {
+      Future.successful(Map.empty)
+    }
   }
 
   def createCommunityThroughAutomationApi(input: CreateCommunityRequest): Future[String] = {
@@ -402,7 +443,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           } yield Some(domainId)
         }
       }
-      _ <- {
+      communityInfo <- {
         createCommunityInternal(Communities(0L, input.shortName, input.fullName, input.supportEmail,
           SelfRegistrationType.NotSupported.id.toShort, None, None, selfRegNotification = false,
           interactionNotification = input.interactionNotifications.getOrElse(false), input.description, SelfRegistrationRestriction.NoRestriction.id.toShort,
@@ -415,8 +456,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           apiKeyToUse, None, None, domainId
         ), None)
       }
-    } yield apiKeyToUse
-    DB.run(action.transactionally)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityInfo._1.toString, input.translations)
+    } yield (apiKeyToUse, communityInfo._1)
+    DB.run(action.transactionally).flatMap { result =>
+      (if (input.translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(result._2.toString)) else Future.successful(())).map(_ => result._1)
+    }
   }
 
   def createCommunityInternal(community: Communities, userPreferences: Option[UserPreferenceDefaults]): DBIO[(Long, Long)] = {
@@ -713,8 +757,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           checkApiKeyUniqueness = false, None, overrideExistingUserPreferences = false, community.tags, onSuccess
         )
       }
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, community.id.toString, updateRequest.translations)
     } yield ()
-    DB.run(dbActionFinalisation(Some(onSuccess), None, action).transactionally)
+    DB.run(dbActionFinalisation(Some(onSuccess), None, action).transactionally).flatMap { _ =>
+      if (updateRequest.translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCommunity, None) else Future.successful(())
+    }
   }
 
   /**
@@ -731,11 +778,12 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                       allowPostTestStatementUpdates: Boolean, allowAutomationApi: Option[Boolean], allowCommunityView: Boolean, allowUserManagement: Boolean, allowXmlReports: Boolean, allowObsoleteSessionDeletion: Boolean,
                       allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean,
                       domainId: Option[Long], selfRegDefaultOrganisation: Option[Long], userPreferences: Option[UserPreferenceDefaults], overrideExistingUserPreferences: Boolean,
-                      tags: Option[String]): Future[JsObject] = {
+                      tags: Option[String], translations: FieldTranslations = Map.empty): Future[JsObject] = {
 
     val onSuccess = ListBuffer[() => _]()
     val dbAction = for {
       community <- PersistenceSchema.communities.filter(_.id === communityId).result.headOption
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityId.toString, translations)
       _ <- {
         if (community.isDefined) {
           updateCommunityInternal(
@@ -803,7 +851,17 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         } yield JsonUtil.jsCommunityChanges(community.get, updated, domain)
       }
     } yield changes
-    DB.run(dbActionFinalisation(Some(onSuccess), None, dbAction).transactionally)
+    DB.run(dbActionFinalisation(Some(onSuccess), None, dbAction).transactionally).flatMap { changes =>
+      if (translations.nonEmpty) {
+        // The complete set of translated names is pushed (clients present the one of their language).
+        for {
+          _ <- dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(communityId.toString))
+          names <- getCommunityNameTranslations(communityId)
+        } yield changes + ("translations" -> JsonUtil.jsDataTranslations(names))
+      } else {
+        Future.successful(changes)
+      }
+    }
   }
 
   /**
@@ -835,8 +893,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- deleteConformanceCertificateSettings(communityId)
       _ <- deleteConformanceOverviewCertificateSettings(communityId)
       _ <- deleteConformanceStatementDocumentationReportSettings(communityId)
-      _ <- deleteOrganisationParametersByCommunity(communityId)
-      _ <- deleteSystemParametersByCommunity(communityId)
+      _ <- deleteOrganisationParametersByCommunity(communityId, onSuccessCalls)
+      _ <- deleteSystemParametersByCommunity(communityId, onSuccessCalls)
       _ <- deletePropertyDocumentationByCommunity(communityId)
       _ <- communityResourceManager.deleteResourcesOfCommunity(communityId, onSuccessCalls)
       _ <- deleteCommunityKeystoreInternal(communityId)
@@ -845,6 +903,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- PersistenceSchema.communityLabels.filter(_.community === communityId).delete
       _ <- PersistenceSchema.userPreferenceDefaults.filter(_.community === communityId).delete
       _ <- PersistenceSchema.communities.filter(_.id === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityCommunity, List(communityId.toString))
     } yield ()
   }
 
@@ -853,12 +912,53 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     DBIO.successful(())
   }
 
-  def createOrganisationParameterInternal(parameter: OrganisationParameters): DBIO[Long] = {
-    PersistenceSchema.organisationParameters.returning(PersistenceSchema.organisationParameters.map(_.id)) += parameter
+  /**
+   * Record the translations of a new property definition (the translations are given as received from clients: the
+   * labels of allowed values are identified by edit fields; labels of values that are not allowed are not recorded).
+   */
+  private def createParameterTranslationsAction(entityType: String, parameterId: Long, allowedValues: Option[String], translations: FieldTranslations): DBIO[_] = {
+    if (translations.isEmpty) {
+      DBIO.successful(())
+    } else {
+      for {
+        _ <- dataTranslationManager.replaceAction(entityType, parameterId.toString, AllowedValueTranslations.toStored(translations))
+        _ <- dataTranslationManager.pruneAllowedValueLabelsAction(entityType, parameterId.toString, AllowedValueTranslations.parseAllowedValues(allowedValues).map(_.key))
+      } yield ()
+    }
   }
 
-  def createOrganisationParameter(parameter: OrganisationParameters): Future[Long] = {
-    DB.run(createOrganisationParameterInternal(parameter).transactionally)
+  /**
+   * Record the translations of an updated property definition and remove the label translations of values that are not
+   * allowed (any more), whatever the origin of the update.
+   */
+  private def updateParameterTranslationsAction(entityType: String, parameterId: Long, allowedValues: Option[String], translations: FieldTranslations, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
+    for {
+      _ <- dataTranslationManager.replaceAction(entityType, parameterId.toString, AllowedValueTranslations.toStored(translations))
+      prunedCount <- dataTranslationManager.pruneAllowedValueLabelsAction(entityType, parameterId.toString, AllowedValueTranslations.parseAllowedValues(allowedValues).map(_.key))
+      _ <- {
+        if (translations.nonEmpty || prunedCount > 0) {
+          onSuccessCalls += (() => dataTranslationManager.changed(entityType, Some(parameterId.toString)))
+        }
+        DBIO.successful(())
+      }
+    } yield ()
+  }
+
+  private def parameterTranslationsChanged(entityType: String, parameterId: Long, translations: FieldTranslations): Future[Unit] = {
+    if (translations.nonEmpty) dataTranslationManager.changed(entityType, Some(parameterId.toString)) else Future.successful(())
+  }
+
+  def createOrganisationParameterInternal(parameter: OrganisationParameters, translations: FieldTranslations = Map.empty): DBIO[Long] = {
+    for {
+      parameterId <- PersistenceSchema.organisationParameters.returning(PersistenceSchema.organisationParameters.map(_.id)) += parameter
+      _ <- createParameterTranslationsAction(DataTranslationManager.EntityOrganisationParameter, parameterId, parameter.allowedValues, translations)
+    } yield parameterId
+  }
+
+  def createOrganisationParameter(parameter: OrganisationParameters, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run(createOrganisationParameterInternal(parameter, translations).transactionally).flatMap { parameterId =>
+      parameterTranslationsChanged(DataTranslationManager.EntityOrganisationParameter, parameterId, translations).map(_ => parameterId)
+    }
   }
 
   private def setOrganisationParameterPrerequisitesForKey(communityId: Long, key: String, newKey: Option[String]): DBIO[_] = {
@@ -881,7 +981,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateOrganisationParameterInternal(parameter: OrganisationParameters, updateDisplayOrder: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
+  def updateOrganisationParameterInternal(parameter: OrganisationParameters, updateDisplayOrder: Boolean, onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
       existingParameter <- PersistenceSchema.organisationParameters.filter(_.id === parameter.id).map(x => (x.community, x.testKey, x.kind)).result.head
       _ <- {
@@ -921,6 +1021,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           DBIO.successful(())
         }
       }
+      _ <- updateParameterTranslationsAction(DataTranslationManager.EntityOrganisationParameter, parameter.id, parameter.allowedValues, translations, onSuccessCalls)
     } yield ()
   }
 
@@ -946,9 +1047,9 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateOrganisationParameter(parameter: OrganisationParameters): Future[Unit] = {
+  def updateOrganisationParameter(parameter: OrganisationParameters, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, updateOrganisationParameterInternal(parameter, updateDisplayOrder = false, onSuccessCalls)).transactionally).map(_ => ())
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, updateOrganisationParameterInternal(parameter, updateDisplayOrder = false, onSuccessCalls, translations)).transactionally).map(_ => ())
   }
 
   def updateOrganisationParameterDefinitionThroughAutomationApi(communityKey: String, input: CustomPropertyInfo): Future[Unit] = {
@@ -995,7 +1096,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
             None
           },
           communityId
-        ), updateDisplayOrder = true, onSuccessCalls)
+        ), updateDisplayOrder = true, onSuccessCalls, input.translations)
       }
     } yield ()
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction.transactionally))
@@ -1044,7 +1145,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
             None
           },
           communityId
-        ), updateDisplayOrder = true, onSuccessCalls)
+        ), updateDisplayOrder = true, onSuccessCalls, input.translations)
       }
     } yield ()
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction.transactionally))
@@ -1134,12 +1235,25 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         }
       }
       _ <- PersistenceSchema.organisationParameters.filter(_.id === parameterId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityOrganisationParameter, List(parameterId.toString))
+      _ <- {
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityOrganisationParameter, Some(parameterId.toString)))
+        DBIO.successful(())
+      }
     } yield ()
   }
 
-  private def deleteOrganisationParametersByCommunity(communityId: Long) = {
+  private def deleteOrganisationParametersByCommunity(communityId: Long, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
     // The values and files are already deleted as part of the organisation deletes
-    PersistenceSchema.organisationParameters.filter(_.community === communityId).delete
+    for {
+      ids <- PersistenceSchema.organisationParameters.filter(_.community === communityId).map(_.id).result
+      _ <- PersistenceSchema.organisationParameters.filter(_.community === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityOrganisationParameter, ids.map(_.toString))
+      _ <- {
+        if (ids.nonEmpty) onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityOrganisationParameter, None))
+        DBIO.successful(())
+      }
+    } yield ()
   }
 
   def orderOrganisationParameters(communityId: Long, orderedIds: List[Long]): Future[Unit] = {
@@ -1164,15 +1278,20 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(toDBIO(dbActions).transactionally).map(_ => ())
   }
 
-  def createSystemParameterInternal(parameter: SystemParameters): DBIO[Long] = {
-    PersistenceSchema.systemParameters.returning(PersistenceSchema.systemParameters.map(_.id)) += parameter
+  def createSystemParameterInternal(parameter: SystemParameters, translations: FieldTranslations = Map.empty): DBIO[Long] = {
+    for {
+      parameterId <- PersistenceSchema.systemParameters.returning(PersistenceSchema.systemParameters.map(_.id)) += parameter
+      _ <- createParameterTranslationsAction(DataTranslationManager.EntitySystemParameter, parameterId, parameter.allowedValues, translations)
+    } yield parameterId
   }
 
-  def createSystemParameter(parameter: SystemParameters): Future[Long] = {
-    DB.run(createSystemParameterInternal(parameter).transactionally)
+  def createSystemParameter(parameter: SystemParameters, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run(createSystemParameterInternal(parameter, translations).transactionally).flatMap { parameterId =>
+      parameterTranslationsChanged(DataTranslationManager.EntitySystemParameter, parameterId, translations).map(_ => parameterId)
+    }
   }
 
-  def updateSystemParameterInternal(parameter: SystemParameters, updateDisplayOrder: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
+  def updateSystemParameterInternal(parameter: SystemParameters, updateDisplayOrder: Boolean, onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
       existingParameter <- PersistenceSchema.systemParameters.filter(_.id === parameter.id).map(x => (x.community, x.testKey, x.kind)).result.head
       _ <- {
@@ -1212,6 +1331,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           DBIO.successful(())
         }
       }
+      _ <- updateParameterTranslationsAction(DataTranslationManager.EntitySystemParameter, parameter.id, parameter.allowedValues, translations, onSuccessCalls)
     } yield ()
   }
 
@@ -1237,9 +1357,9 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateSystemParameter(parameter: SystemParameters): Future[Unit] = {
+  def updateSystemParameter(parameter: SystemParameters, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, updateSystemParameterInternal(parameter, updateDisplayOrder = false, onSuccessCalls)).transactionally).map(_ => ())
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, updateSystemParameterInternal(parameter, updateDisplayOrder = false, onSuccessCalls, translations)).transactionally).map(_ => ())
   }
 
   def deleteSystemParameterWrapper(parameterId: Long): Future[Unit] = {
@@ -1262,12 +1382,25 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         }
       }
       _ <- PersistenceSchema.systemParameters.filter(_.id === parameterId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntitySystemParameter, List(parameterId.toString))
+      _ <- {
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySystemParameter, Some(parameterId.toString)))
+        DBIO.successful(())
+      }
     } yield ()
   }
 
-  private def deleteSystemParametersByCommunity(communityId: Long): DBIO[_] = {
+  private def deleteSystemParametersByCommunity(communityId: Long, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
     // The values and files are already deleted as part of the system deletes
-    PersistenceSchema.systemParameters.filter(_.community === communityId).delete
+    for {
+      ids <- PersistenceSchema.systemParameters.filter(_.community === communityId).map(_.id).result
+      _ <- PersistenceSchema.systemParameters.filter(_.community === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntitySystemParameter, ids.map(_.toString))
+      _ <- {
+        if (ids.nonEmpty) onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySystemParameter, None))
+        DBIO.successful(())
+      }
+    } yield ()
   }
 
   def checkOrganisationParameterExists(parameter: OrganisationParameters, isUpdate: Boolean): Future[Boolean] = {
@@ -1370,6 +1503,49 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       .result).map(_.toList)
   }
 
+  /**
+   * The organisation property definitions of a community for presentation: the name, description and labels of allowed
+   * values are translated to the given language (where translations exist).
+   */
+  def getOrganisationParametersTranslated(communityId: Long, forFiltering: Option[Boolean], onlyPublic: Boolean, language: String): Future[List[OrganisationParameters]] = {
+    getOrganisationParameters(communityId, forFiltering, onlyPublic).flatMap { parameters =>
+      dataTranslationManager.translateOrganisationParameters(parameters, Some(language)).map { translated =>
+        parameters.map(x => translated.getOrElse(x.id, x))
+      }
+    }
+  }
+
+  /**
+   * The system property definitions of a community for presentation (see `getOrganisationParametersTranslated`).
+   */
+  def getSystemParametersTranslated(communityId: Long, forFiltering: Option[Boolean], onlyPublic: Boolean, language: String): Future[List[SystemParameters]] = {
+    getSystemParameters(communityId, forFiltering, onlyPublic).flatMap { parameters =>
+      dataTranslationManager.translateSystemParameters(parameters, Some(language)).map { translated =>
+        parameters.map(x => translated.getOrElse(x.id, x))
+      }
+    }
+  }
+
+  /**
+   * The organisation property definitions of a community for editing, with their translations (by parameter ID).
+   */
+  def getOrganisationParametersForEditing(communityId: Long, forFiltering: Option[Boolean]): Future[(List[OrganisationParameters], EntityTranslations[String])] = {
+    for {
+      parameters <- getOrganisationParameters(communityId, forFiltering, onlyPublic = false)
+      translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntityOrganisationParameter, parameters.map(_.id.toString))
+    } yield (parameters, translations)
+  }
+
+  /**
+   * The system property definitions of a community for editing, with their translations (by parameter ID).
+   */
+  def getSystemParametersForEditing(communityId: Long, forFiltering: Option[Boolean]): Future[(List[SystemParameters], EntityTranslations[String])] = {
+    for {
+      parameters <- getSystemParameters(communityId, forFiltering, onlyPublic = false)
+      translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntitySystemParameter, parameters.map(_.id.toString))
+    } yield (parameters, translations)
+  }
+
   def getSimpleSystemParameters(communityId: Long, forExports: Option[Boolean]): Future[List[SystemParameters]] = {
     DB.run(PersistenceSchema.systemParameters
       .filter(_.community === communityId)
@@ -1422,8 +1598,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def deleteCommunityLabel(communityId: Long, labelType: Short): DBIO[_] = {
-    PersistenceSchema.communityLabels.filter(_.community === communityId).filter(_.labelType === labelType).delete
+  def deleteCommunityLabel(communityId: Long, labelType: Short, language: String): DBIO[_] = {
+    PersistenceSchema.communityLabels.filter(_.community === communityId).filter(_.labelType === labelType).filter(_.language === language).delete
   }
 
   def createCommunityLabel(label: CommunityLabels): DBIO[_] = {
@@ -1590,6 +1766,80 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
+  /**
+   * The settings of the conformance statement certificate of a community, with the translations of their title and
+   * message (for editing).
+   */
+  def getConformanceCertificateSettingsForEditing(communityId: Long): Future[Option[(ConformanceCertificate, FieldTranslations)]] = {
+    for {
+      settings <- getConformanceCertificateSettingsWrapper(communityId, defaultIfMissing = true, None)
+      translations <- dataTranslationManager.getAll(DataTranslationManager.EntityConformanceCertificate, communityId.toString)
+    } yield settings.map((_, translations))
+  }
+
+  /**
+   * The settings of the conformance statement certificate of a community with the title and message presented in the
+   * given language (for presenting them before a certificate is produced).
+   */
+  def getTranslatedConformanceCertificateSettings(communityId: Long, language: String): Future[Option[ConformanceCertificate]] = {
+    for {
+      settings <- getConformanceCertificateSettingsWrapper(communityId, defaultIfMissing = true, None)
+      texts <- dataTranslationManager.statementCertificateTexts(communityId, None, language)
+    } yield settings.map(x => x.copy(title = texts.titleFor(x.title), message = texts.messageFor(x.message)))
+  }
+
+  /**
+   * The message of the conformance statement certificate of a community (or the one of a snapshot) in the given language.
+   */
+  def getTranslatedConformanceStatementCertificateMessage(snapshotId: Option[Long], communityId: Long, language: String): Future[Option[String]] = {
+    for {
+      message <- getConformanceStatementCertificateMessage(snapshotId, communityId)
+      texts <- if (message.isDefined) dataTranslationManager.statementCertificateTexts(communityId, snapshotId, language) else Future.successful(DataTranslationManager.CertificateTexts(None, None))
+    } yield texts.messageFor(message)
+  }
+
+  /**
+   * The message of a conformance overview certificate in the given language.
+   */
+  def getTranslatedConformanceOverviewCertificateMessage(snapshot: Option[Long], messageId: Long, communityId: Long, language: String): Future[Option[String]] = {
+    for {
+      message <- getConformanceOverviewCertificateMessage(snapshot.isDefined, messageId)
+      texts <- if (message.isDefined) dataTranslationManager.overviewCertificateTexts(communityId, Some(messageId), snapshot, language) else Future.successful(DataTranslationManager.CertificateTexts(None, None))
+    } yield texts.messageFor(message)
+  }
+
+  /**
+   * The settings and messages of the conformance overview certificate of a community, with the translations of their
+   * title and messages (for editing). The translations of the messages follow the order of the messages.
+   */
+  def getConformanceOverviewCertificateSettingsForEditing(communityId: Long): Future[Option[(ConformanceOverviewCertificateWithMessages, ConformanceOverviewCertificateTranslations)]] = {
+    for {
+      settings <- getConformanceOverviewCertificateSettingsWrapper(communityId, defaultIfMissing = true, None, None, None)
+      titleTranslations <- dataTranslationManager.getAll(DataTranslationManager.EntityConformanceOverviewCertificate, communityId.toString)
+      messageTranslations <- dataTranslationManager.getAllOf(DataTranslationManager.EntityConformanceOverviewCertificateMessage, settings.map(_.messages.map(_.id.toString)).getOrElse(List.empty))
+    } yield settings.map { data =>
+      (data, ConformanceOverviewCertificateTranslations(titleTranslations, data.messages.toList.map(message => messageTranslations.getOrElse(message.id.toString, Map.empty))))
+    }
+  }
+
+  /**
+   * The settings of the conformance overview certificate of a community with the title and the applicable message
+   * presented in the given language (for presenting them before a certificate is produced).
+   */
+  def getTranslatedConformanceOverviewCertificateSettings(communityId: Long, snapshotId: Option[Long], levelForMessage: Option[OverviewLevelType], identifierForMessage: Option[Long], language: String): Future[Option[ConformanceOverviewCertificateWithMessages]] = {
+    getConformanceOverviewCertificateSettingsWrapper(communityId, defaultIfMissing = true, snapshotId, levelForMessage, identifierForMessage).flatMap {
+      case Some(data) =>
+        Future.sequence(data.messages.toList.map { message =>
+          dataTranslationManager.overviewCertificateTexts(communityId, Some(message.id), snapshotId, language).map { texts =>
+            message.copy(message = texts.messageFor(Some(message.message)).getOrElse(message.message))
+          }
+        }).zip(dataTranslationManager.overviewCertificateTexts(communityId, None, snapshotId, language)).map { case (messages, texts) =>
+          Some(ConformanceOverviewCertificateWithMessages(data.settings.copy(title = texts.titleFor(data.settings.title)), messages))
+        }
+      case None => Future.successful(None)
+    }
+  }
+
   private def getConformanceCertificateSettings(communityId: Long, snapshotId: Option[Long]): DBIO[Option[ConformanceCertificate]] = {
     if (snapshotId.isEmpty) {
       PersistenceSchema.conformanceCertificates.filter(_.community === communityId).result.headOption
@@ -1713,7 +1963,10 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
   }
 
   def deleteConformanceCertificateSettings(communityId: Long): DBIO[_] = {
-    PersistenceSchema.conformanceCertificates.filter(_.community === communityId).delete
+    for {
+      _ <- PersistenceSchema.conformanceCertificates.filter(_.community === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceCertificate, List(communityId.toString))
+    } yield ()
   }
 
   def conformanceStatementDocumentationReportEnabled(communityId: Long): Future[Boolean] = {
@@ -1757,12 +2010,56 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield (organisationDoc, systemDoc))
   }
 
-  def updateOrganisationPropertyDocumentation(communityId: Long, documentation: Option[String]): Future[Unit] = {
-    DB.run(upsertOrDeleteOrganisationPropertyDocumentation(communityId, documentation).transactionally).map(_ => ())
+  /**
+   * The documentation of the organisation and system properties of a community, for presentation: translated to the
+   * given language (if there is a translation, otherwise as recorded).
+   */
+  def getPropertyDocumentationForLanguage(communityId: Long, propertyType: Option[String], language: String): Future[(Option[String], Option[String])] = {
+    getPropertyDocumentation(communityId, propertyType).flatMap { case (organisationDoc, systemDoc) =>
+      if (organisationDoc.isEmpty && systemDoc.isEmpty) {
+        Future.successful((organisationDoc, systemDoc))
+      } else {
+        val fields = List(DataTranslationManager.FieldOrganisationPropertyDocumentation, DataTranslationManager.FieldSystemPropertyDocumentation)
+        dataTranslationManager.overlay(DataTranslationManager.EntityCommunity, List(communityId.toString), fields, language).map { translations =>
+          (
+            organisationDoc.flatMap(x => translations.get((communityId.toString, DataTranslationManager.FieldOrganisationPropertyDocumentation)).orElse(Some(x))),
+            systemDoc.flatMap(x => translations.get((communityId.toString, DataTranslationManager.FieldSystemPropertyDocumentation)).orElse(Some(x)))
+          )
+        }
+      }
+    }
   }
 
-  def updateSystemPropertyDocumentation(communityId: Long, documentation: Option[String]): Future[Unit] = {
-    DB.run(upsertOrDeleteSystemPropertyDocumentation(communityId, documentation).transactionally).map(_ => ())
+  /**
+   * The documentation of the organisation or system properties of a community for editing: as recorded (not
+   * translated) together with its translations (field to language to text).
+   */
+  def getPropertyDocumentationForEdit(communityId: Long, organisation: Boolean): Future[(Option[String], FieldTranslations)] = {
+    val field = if (organisation) DataTranslationManager.FieldOrganisationPropertyDocumentation else DataTranslationManager.FieldSystemPropertyDocumentation
+    for {
+      documentation <- getPropertyDocumentation(communityId, Some(if (organisation) "organisation" else "system")).map(x => if (organisation) x._1 else x._2)
+      translations <- dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString)
+    } yield (documentation, translations.view.filterKeys(_ == field).toMap)
+  }
+
+  def updateOrganisationPropertyDocumentation(communityId: Long, documentation: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+    updatePropertyDocumentation(communityId, documentation, translations, DataTranslationManager.FieldOrganisationPropertyDocumentation, upsertOrDeleteOrganisationPropertyDocumentation(communityId, documentation))
+  }
+
+  def updateSystemPropertyDocumentation(communityId: Long, documentation: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+    updatePropertyDocumentation(communityId, documentation, translations, DataTranslationManager.FieldSystemPropertyDocumentation, upsertOrDeleteSystemPropertyDocumentation(communityId, documentation))
+  }
+
+  private def updatePropertyDocumentation(communityId: Long, documentation: Option[String], translations: FieldTranslations, field: String, upsertAction: DBIO[_]): Future[Unit] = {
+    // Only the translations of this documentation are considered, and none remain if there is no documentation.
+    val documentationTranslations = if (documentation.exists(_.nonEmpty)) translations.view.filterKeys(_ == field).toMap else Map(field -> Map.empty[String, String])
+    val action = for {
+      _ <- upsertAction
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityId.toString, documentationTranslations)
+    } yield ()
+    DB.run(action.transactionally).flatMap { _ =>
+      dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(communityId.toString))
+    }
   }
 
   def upsertOrDeleteOrganisationPropertyDocumentation(communityId: Long, documentation: Option[String]): DBIO[_] = {
@@ -1802,8 +2099,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
 
   def deleteConformanceOverviewCertificateSettings(communityId: Long): DBIO[_] = {
     for {
+      messageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === communityId).map(_.id).result
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, messageIds.map(_.toString))
       _ <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === communityId).delete
       _ <- PersistenceSchema.conformanceOverviewCertificates.filter(_.community === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificate, List(communityId.toString))
     } yield ()
   }
 
@@ -2202,7 +2502,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           dependsOnStatus._2.flatten,
           if (PropertyKind.isSimpleLike(kind)) automationApiHelper.propertyDefaultValue(input.defaultValue.flatten, input.allowedValues.flatten, kind) else None,
           communityId
-        ))
+        ), input.translations)
       }
     } yield ()
     DB.run(dbAction.transactionally)
@@ -2236,7 +2536,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           dependsOnStatus._2.flatten,
           if (PropertyKind.isSimpleLike(kind)) automationApiHelper.propertyDefaultValue(input.defaultValue.flatten, input.allowedValues.flatten, kind) else None,
           communityId
-        ))
+        ), input.translations)
       }
     } yield ()
     DB.run(dbAction.transactionally)

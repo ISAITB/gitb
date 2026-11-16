@@ -34,6 +34,10 @@ public class PropertyConstants {
     public static final String TEST_SESSION_ID = "TEST_SESSION_ID";
     public static final String TEST_CASE_ID = "TEST_CASE_ID";
     public static final String TEST_STEP_ID = "TEST_STEP_ID";
+    /**
+     * The locale (language) of the test session. Used as a session setting and as a property of calls to test services.
+     */
+    public static final String LOCALE = "LOCALE";
 
     public static final String TEST_SERVICE_CALLBACKS_SOAP_ENABLED = "TEST_SERVICE_CALLBACKS_SOAP_ENABLED";
     public static final String TEST_SERVICE_CALLBACKS_REST_ENABLED = "TEST_SERVICE_CALLBACKS_REST_ENABLED";
@@ -81,6 +85,7 @@ public class PropertyConstants {
     public static final String SESSION_MAP_TEST_SESSION_ID = "sessionId";
     public static final String SESSION_MAP_TEST_CASE_ID = "testCaseId";
     public static final String SESSION_MAP_TEST_ENGINE_VERSION = "testEngineVersion";
+    public static final String SESSION_MAP_LOCALE = "locale";
 
     public static final String SYSTEM_MAP_API_KEY = "apiKey";
 

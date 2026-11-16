@@ -14,6 +14,7 @@
  */
 
 import {TableColumnDefinition} from '../types/table-column-definition.type';
+import {translate} from '../services/i18n.service';
 
 /**
  * Helpers to define header-less marker (flag icon) and pill (preset value) columns in a consistent way. See
@@ -42,14 +43,22 @@ export class TableColumns {
     return { field: field, title: title, headerClass: 'th-min', cellClass: 'td-min', pillFn: pillFn }
   }
 
+  /**
+   * A titled column with several pills, kept as narrow as its content. The function maps the field's value to the
+   * pills to show.
+   */
+  static valuePills(field: string, title: string, pillsFn: NonNullable<TableColumnDefinition['pillsFn']>): TableColumnDefinition {
+    return { field: field, title: title, headerClass: 'th-min', cellClass: 'td-min', pillsFn: pillsFn }
+  }
+
   /** Pill for a user's status. */
   static userStatus(): TableColumnDefinition {
-    return TableColumns.valuePill('ssoStatusText', 'Status', (status: string) => status ? { text: status } : undefined)
+    return TableColumns.valuePill('ssoStatusText', translate('common.term.status'), (status: string) => status ? { text: status } : undefined)
   }
 
   /** Pill for a user's role within an organisation. */
   static userRole(): TableColumnDefinition {
-    return TableColumns.valuePill('roleText', 'Role', (role: string) => role ? { text: role } : undefined)
+    return TableColumns.valuePill('roleText', translate('common.term.role'), (role: string) => role ? { text: role } : undefined)
   }
 
 }

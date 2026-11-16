@@ -1,0 +1,1 @@
+Para ativar a verificação, aceda ao [ecrã de administração do sistema](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) e verifique as definições de verificação de atualizações do software.

@@ -9,9 +9,9 @@
 </div>
 <div class="modal-footer html-modal">
     <div class="btn-toolbar">
-        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">Close</button>
+        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">{{ 'common.button.close' | t }}</button>
         @if (showDownload) {
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" class="btn btn-secondary" [pending]="downloadPending" (click)="download.emit()">Download</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" class="btn btn-secondary" [pending]="downloadPending" (click)="download.emit()">{{ 'common.button.download' | t }}</button>
         }
     </div>
 </div>

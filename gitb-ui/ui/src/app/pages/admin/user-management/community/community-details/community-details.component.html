@@ -1,7 +1,7 @@
 <div class="page users detail">
     <div class="card">
         <div class="card-header">
-            <div class="card-title">Community details</div>
+            <div class="card-title">{{ 'admin.community.detailsTitle' | t }}</div>
             @if (currentTags && currentTags.length == 1 && (currentTags[0].flag2 && dataService.isSystemAdmin)) {
                 <div class="ms-auto">
                     <app-tags-display [tags]="currentTags"></app-tags-display>
@@ -12,7 +12,7 @@
             <div class="card-body" [pending]="!loaded" focus="sname">
                 @if (selfRegistrationWarningActive) {
                     <div class="alert alert-warning rounded">
-                        <span>The community's self-registration settings require that users join existing {{dataService.labelOrganisationsLower()}}. For self-registration to be possible you must either configure a default {{dataService.labelOrganisationLower()}}, or enable {{dataService.labelOrganisationLower()}} tokens (or both).</span>
+                        <span>{{ 'admin.community.selfRegWarning' | t }}</span>
                     </div>
                 }
                 <app-community-form [community]="community"
@@ -25,17 +25,17 @@
             </div>
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" type="submit" [disable]="saveDisabled()" [pending]="savePending" [labelIcon]="Constants.BUTTON_ICON.SAVE">Save changes</button>
-                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityReportSettings(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.REPORT">Manage report settings</a>
-                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityParameters(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES">Manage configuration properties</a>
-                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityLabels(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.LABELS">Manage labels</a>
+                    <button class="btn btn-secondary" type="submit" [disable]="saveDisabled()" [pending]="savePending" [labelIcon]="Constants.BUTTON_ICON.SAVE">{{ 'common.button.saveChanges' | t }}</button>
+                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityReportSettings(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.REPORT">{{ 'admin.community.manageReportSettings' | t }}</a>
+                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityParameters(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES">{{ 'admin.community.manageConfigurationProperties' | t }}</a>
+                    <a class="btn btn-secondary" [navTarget]="routingService.linkToCommunityLabels(communityId)" [disable]="!loaded || savePending || deletePending" [labelIcon]="Constants.BUTTON_ICON.LABELS">{{ 'admin.community.manageLabels' | t }}</a>
                     @if (showBackButton) {
-                        <button class="btn btn-secondary" type="button" (click)="cancelCommunityDetail()" [labelIcon]="Constants.BUTTON_ICON.BACK">Back</button>
+                        <button class="btn btn-secondary" type="button" (click)="cancelCommunityDetail()" [labelIcon]="Constants.BUTTON_ICON.BACK">{{ 'common.button.back' | t }}</button>
                     }
                 </div>
                 @if (dataService.isSystemAdmin) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button class="btn btn-outline-danger" type="button" (click)="deleteCommunity()" [disable]="!loaded || savePending" [pending]="deletePending" [labelIcon]="Constants.BUTTON_ICON.DELETE">Delete</button>
+                        <button class="btn btn-outline-danger" type="button" (click)="deleteCommunity()" [disable]="!loaded || savePending" [pending]="deletePending" [labelIcon]="Constants.BUTTON_ICON.DELETE">{{ 'common.button.delete' | t }}</button>
                     </div>
                 }
             </div>
@@ -50,27 +50,27 @@
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="searchControls btn-toolbar">
-                                <app-text-filter name="organisationFilter" [width]="300" [placeholder]="'Search '+dataService.labelOrganisationsLower()+'...'" [(ngModel)]="organisationFilter" (apply)="applyOrganisationFilter()"></app-text-filter>
+                                <app-text-filter name="organisationFilter" [width]="300" [placeholder]="'admin.community.searchOrganisationsPlaceholder' | t" [(ngModel)]="organisationFilter" (apply)="applyOrganisationFilter()"></app-text-filter>
                                 <div class="btn-group" ngbDropdown>
                                     <button id="button-order" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-result">
                                         <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.SORT"></i></span>
                                         <span class="me-2">{{sortByCreationOrderLabel}}</span>
                                     </button>
                                     <div id="dropdown-order" ngbDropdownMenu aria-labelledby="button-order">
-                                        <button ngbDropdownItem type="button" (click)="applyCreationOrderSort(sortByCreationOrderNone, sortByCreationOrderLabelNone)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SKIP"></i>Do not apply</button>
+                                        <button ngbDropdownItem type="button" (click)="applyCreationOrderSort(sortByCreationOrderNone, sortByCreationOrderLabelNone)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SKIP"></i>{{ 'admin.community.doNotApply' | t }}</button>
                                         <div class="divider dropdown-divider"></div>
                                         <button ngbDropdownItem type="button" (click)="applyCreationOrderSort(sortByCreationOrderAsc, sortByCreationOrderLabelAsc)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SORT_ASCENDING"></i>{{sortByCreationOrderLabelAsc}}</button>
                                         <button ngbDropdownItem type="button" (click)="applyCreationOrderSort(sortByCreationOrderDesc, sortByCreationOrderLabelDesc)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SORT_DESCENDING"></i>{{sortByCreationOrderLabelDesc}}</button>
                                     </div>
                                 </div>
-                                <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" [navTarget]="routingService.linkToCreateOrganisation(communityId)">Create {{dataService.labelOrganisationLower()}}</a>
+                                <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" [navTarget]="routingService.linkToCreateOrganisation(communityId)">{{ 'admin.organisation.createTitle' | t }}</a>
                             </div>
                         </div>
                         <div class="card">
                             <div #organisationTable table-directive
                                  [columns]="organizationColumns"
                                  [data]="organizations"
-                                 [noDataMessage]="'No '+dataService.labelOrganisationsLower()+' found'"
+                                 [noDataMessage]="'admin.organisation.noneFound' | t"
                                  [loadingStatus]="organisationStatus"
                                  [contentRefreshing]="organisationsRefreshing"
                                  [allowSelect]="true"
@@ -85,20 +85,20 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.COMMUNITY.ADMINISTRATORS">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.USER" text="Administrators"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.USER" [text]="'admin.community.administratorsTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <!-- Administrators -->
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateCommunityAdmin(communityId)">Create community administrator</a>
+                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateCommunityAdmin(communityId)">{{ 'admin.admins.createCommunityAdminTitle' | t }}</a>
                             </div>
                         </div>
                         <div class="card">
                             <div #adminsTable table-directive
                                  [columns]="adminColumns"
                                  [data]="admins"
-                                 noDataMessage="No administrators found"
+                                 [noDataMessage]="'admin.admins.noneFound' | t"
                                  [loadingStatus]="adminStatus"
                                  [contentRefreshing]="adminsRefreshing"
                                  (pageNavigation)="doAdminPaging($event)"
@@ -111,7 +111,7 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.COMMUNITY.CUSTOM_CONTENT">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CUSTOM_CONTENT" text="Custom content"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CUSTOM_CONTENT" [text]="'admin.community.customContentTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <!-- Custom content -->
                     <app-custom-content-tab
@@ -122,20 +122,20 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.COMMUNITY.TRIGGERS">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TRIGGER" text="Webhooks"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TRIGGER" [text]="'admin.community.webhooksTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <!-- Triggers -->
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateTrigger(communityId)">Create webhook</a>
+                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateTrigger(communityId)">{{ 'admin.community.createWebhook' | t }}</a>
                             </div>
                         </div>
                         <div class="card">
                             <div #triggersTable table-directive
                                  [columns]="triggerColumns"
                                  [data]="triggers"
-                                 noDataMessage="No webhooks found"
+                                 [noDataMessage]="'admin.community.noWebhooksFound' | t"
                                  [loadingStatus]="triggerStatus"
                                  [contentRefreshing]="triggersRefreshing"
                                  (pageNavigation)="doTriggerPaging($event)"
@@ -148,7 +148,7 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.COMMUNITY.RESOURCES">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.RESOURCE" text="Resources"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.RESOURCE" [text]="'admin.community.resourcesTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <!-- Community resources -->
                     <app-resource-management-tab
@@ -159,39 +159,39 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.COMMUNITY.TEST_FLAGS">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.FLAG" text="Test flags"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.FLAG" [text]="'admin.community.testFlagsTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <!-- Test flags -->
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
                                 @if (!managingTestFlagOrder) {
-                                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createTestFlag()">Create flag</button>
+                                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createTestFlag()">{{ 'admin.testFlags.createTitle' | t }}</button>
                                 }
                                 @if (testFlags.length > 1) {
                                     <div class="btn-group" ngbDropdown>
                                         @if (managingTestFlagOrder) {
-                                            <button [pending]="testFlagOrderSaving" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveTestFlagOrder()">Save test flag order</button>
+                                            <button [pending]="testFlagOrderSaving" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveTestFlagOrder()">{{ 'admin.testFlags.saveOrder' | t }}</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageTestFlagOrder()">Manage flag order</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageTestFlagOrder()">{{ 'admin.testFlags.manageOrder' | t }}</button>
                                         }
                                         <button id="button-test-flag-order" type="button" ngbDropdownToggle [disabled]="testFlagOrderSaving" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">Reset flag order</span>
+                                            <span class="sr-only visually-hidden">{{ 'admin.testFlags.resetOrder' | t }}</span>
                                         </button>
                                         <div id="dropdown-test-flag-order" ngbDropdownMenu aria-labelledby="button-test-flag-order">
-                                            <button ngbDropdownItem type="button" (click)="resetTestFlagOrder()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>Reset flag order</button>
+                                            <button ngbDropdownItem type="button" (click)="resetTestFlagOrder()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'admin.testFlags.resetOrder' | t }}</button>
                                         </div>
                                     </div>
                                     @if (managingTestFlagOrder) {
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelManageTestFlagOrder()">Cancel</button>
+                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelManageTestFlagOrder()">{{ 'common.button.cancel' | t }}</button>
                                     }
                                 }
                                 @if (!managingTestFlagOrder) {
                                     <div class="btn input-switch">
                                         <div class="form-check form-switch">
                                             <input class="form-check-input" type="checkbox" role="switch" id="showPublicTestFlagInfo" [ngModel]="showPublicTestFlagInfo" (ngModelChange)="togglePublicTestFlagInfo()">
-                                            <label class="form-check-label" for="showPublicTestFlagInfo">Public display</label>
+                                            <label class="form-check-label" for="showPublicTestFlagInfo">{{ 'admin.testFlags.publicDisplay' | t }}</label>
                                         </div>
                                     </div>
                                 }
@@ -202,8 +202,8 @@
                                 <table class="table table-directive">
                                     <thead>
                                         <tr>
-                                            <th><div class="cell-content">Flag</div></th>
-                                            <th><div class="cell-content">Description</div></th>
+                                            <th><div class="cell-content">{{ 'common.term.flag' | t }}</div></th>
+                                            <th><div class="cell-content">{{ 'common.term.description' | t }}</div></th>
                                             <th class="th-min"></th>
                                             <th class="th-min"></th>
                                         </tr>
@@ -221,16 +221,16 @@
                                                 <td class="td-min td-padded-icon">
                                                     <div class="cell-content marker-cell">
                                                         @if (flag.hasConformancePriority) {
-                                                            <app-marker-icon [icon]="Constants.BUTTON_ICON.CONFORMANCE_STATEMENT" tooltip="Flag that prioritises test sessions for conformance calculation."></app-marker-icon>
+                                                            <app-marker-icon [icon]="Constants.BUTTON_ICON.CONFORMANCE_STATEMENT" [tooltip]="'admin.testFlags.prioritisesConformanceMarker' | t"></app-marker-icon>
                                                         }
                                                         @if (flag.adminOnly) {
-                                                            <app-marker-icon [icon]="Constants.BUTTON_ICON.USER_ADMIN" tooltip="Flag that can only be set by administrators."></app-marker-icon>
+                                                            <app-marker-icon [icon]="Constants.BUTTON_ICON.USER_ADMIN" [tooltip]="'admin.testFlags.adminOnlyMarker' | t"></app-marker-icon>
                                                         }
                                                     </div>
                                                 </td>
                                                 <td class="drag-handle">
                                                     <div class="cell-content">
-                                                        <button cdkDragHandle class="btn btn-sm btn-secondary" type="button" tooltipClass="shortTooltip" container="body" ngbTooltip="Reorder" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
+                                                        <button cdkDragHandle class="btn btn-sm btn-secondary" type="button" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.reorder' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -243,7 +243,7 @@
                                 <div #testFlagsTable table-directive
                                      [columns]="testFlagColumns"
                                      [data]="testFlags"
-                                     noDataMessage="No flags found"
+                                     [noDataMessage]="'admin.testFlags.noneFound' | t"
                                      [loadingStatus]="testFlagStatus"
                                      [contentRefreshing]="testFlagsRefreshing"
                                      (pageNavigation)="doTestFlagPaging($event)"

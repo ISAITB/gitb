@@ -18,7 +18,7 @@
         @if (editable) {
             @if (tags == undefined || (max == undefined || tags.length < max)) {
                 <div class="create-tag-container">
-                    <button (click)="createTag()" [labelIcon]="Constants.BUTTON_ICON.NEW" type="button" class="btn btn-secondary">Add</button>
+                    <button (click)="createTag()" [labelIcon]="Constants.BUTTON_ICON.NEW" type="button" class="btn btn-secondary">{{ 'common.button.add' | t }}</button>
                     @if (tooltip) {
                         <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="button" [tbTooltip]="tooltip"></div>
                     }

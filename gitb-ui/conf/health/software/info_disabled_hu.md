@@ -1,0 +1,1 @@
+Az ellenőrzés engedélyezéséhez lépjen a [rendszeradminisztrációs képernyőre](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings), és ellenőrizze a szoftverfrissítés-ellenőrzés beállításait.

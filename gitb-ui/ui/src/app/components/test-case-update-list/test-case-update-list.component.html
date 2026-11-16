@@ -12,32 +12,32 @@
                         @if (showUpdateDefinition && showResetTestHistory) {
                             <div class="btn-group" ngbDropdown>
                                 <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" class="btn btn-secondary btn-sm" (click)="toggleTestCaseChoices(true)" [disable]="hasAllTestCaseDataChoice(true) && hasAllTestCaseHistoryChoice(true)">
-                                    Select all options
+                                    {{ 'testSuite.selectAllOptions' | t }}
                                 </button>
                                 <button id="button-all" ngbDropdownToggle type="button" [disabled]="hasAllTestCaseDataChoice(true) && hasAllTestCaseHistoryChoice(true)" class="btn btn-secondary btn-sm dropdown-toggle dropdown-toggle-split" aria-controls="dropdown-all"><span class="caret"></span></button>
                                 <div id="dropdownType-all" ngbDropdownMenu aria-labelledby="button-all">
-                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseDataChoice(true)" (click)="toggleTestCaseDataChoice(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SELECT"></i>Select all metadata update options</button>
-                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseHistoryChoice(true)" (click)="toggleTestCaseHistoryChoice(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SELECT"></i>Select all history reset options</button>
+                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseDataChoice(true)" (click)="toggleTestCaseDataChoice(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SELECT"></i>{{ 'testSuite.selectAllMetadataOptions' | t }}</button>
+                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseHistoryChoice(true)" (click)="toggleTestCaseHistoryChoice(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SELECT"></i>{{ 'testSuite.selectAllHistoryOptions' | t }}</button>
                                 </div>
                             </div>
                             <div class="btn-group" ngbDropdown>
                                 <button type="button" [labelIcon]="Constants.BUTTON_ICON.NONE" class="btn btn-secondary btn-sm" (click)="toggleTestCaseChoices(false)" [disable]="hasAllTestCaseDataChoice(false) && hasAllTestCaseHistoryChoice(false)">
-                                    Clear all options
+                                    {{ 'testSuite.clearAllOptions' | t }}
                                 </button>
                                 <button id="button-none" ngbDropdownToggle type="button" [disabled]="hasAllTestCaseDataChoice(false) && hasAllTestCaseHistoryChoice(false)" class="btn btn-secondary btn-sm dropdown-toggle dropdown-toggle-split" aria-controls="dropdown-all"><span class="caret"></span></button>
                                 <div id="dropdownType-none" ngbDropdownMenu aria-labelledby="button-none">
-                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseDataChoice(false)" (click)="toggleTestCaseDataChoice(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>Clear all metadata update options</button>
-                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseHistoryChoice(false)" (click)="toggleTestCaseHistoryChoice(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>Clear all history reset options</button>
+                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseDataChoice(false)" (click)="toggleTestCaseDataChoice(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>{{ 'testSuite.clearAllMetadataOptions' | t }}</button>
+                                    <button ngbDropdownItem type="button" [class.disabled]="hasAllTestCaseHistoryChoice(false)" (click)="toggleTestCaseHistoryChoice(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>{{ 'testSuite.clearAllHistoryOptions' | t }}</button>
                                 </div>
                             </div>
                         } @else {
                             @if (showUpdateDefinition) {
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" class="btn btn-secondary btn-sm" (click)="toggleTestCaseDataChoice(true)" [disable]="hasAllTestCaseDataChoice(true)">Select all</button>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NONE" class="btn btn-secondary btn-sm" (click)="toggleTestCaseDataChoice(false)" [disable]="hasAllTestCaseDataChoice(false)">Clear all</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" class="btn btn-secondary btn-sm" (click)="toggleTestCaseDataChoice(true)" [disable]="hasAllTestCaseDataChoice(true)">{{ 'common.button.selectAll' | t }}</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NONE" class="btn btn-secondary btn-sm" (click)="toggleTestCaseDataChoice(false)" [disable]="hasAllTestCaseDataChoice(false)">{{ 'common.button.clearAll' | t }}</button>
                             }
                             @if (showResetTestHistory) {
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" class="btn btn-secondary btn-sm" (click)="toggleTestCaseHistoryChoice(true)" [disable]="hasAllTestCaseHistoryChoice(true)">Select all</button>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NONE" class="btn btn-secondary btn-sm" (click)="toggleTestCaseHistoryChoice(false)" [disable]="hasAllTestCaseHistoryChoice(false)">Clear all</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" class="btn btn-secondary btn-sm" (click)="toggleTestCaseHistoryChoice(true)" [disable]="hasAllTestCaseHistoryChoice(true)">{{ 'common.button.selectAll' | t }}</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NONE" class="btn btn-secondary btn-sm" (click)="toggleTestCaseHistoryChoice(false)" [disable]="hasAllTestCaseHistoryChoice(false)">{{ 'common.button.clearAll' | t }}</button>
                             }
                         }
                     </div>
@@ -49,12 +49,12 @@
         <table class="table extra-padding">
             <thead>
                 <tr>
-                    <th><div class="d-flex align-items-center">ID</div></th>
+                    <th><div class="d-flex align-items-center">{{ 'common.term.id' | t }}</div></th>
                     @if (showUpdateDefinition) {
-                        <th class="th-min centered"><div class="d-flex align-items-center justify-content-center"><div>Update metadata?</div><div app-tooltip class="d-flex-inline" [inline]="true" boundariesElement="window" tbTooltip="The test cases for which metadata (names, descriptions and documentation) shall be updated based on the information within the provided archive."></div></div></th>
+                        <th class="th-min centered"><div class="d-flex align-items-center justify-content-center"><div>{{ 'testSuite.updateMetadataColumn' | t }}</div><div app-tooltip class="d-flex-inline" [inline]="true" boundariesElement="window" [tbTooltip]="'testSuite.updateMetadataColumnTooltip' | t"></div></div></th>
                     }
                     @if (showResetTestHistory) {
-                        <th class="th-min centered"><div class="d-flex align-items-center justify-content-center"><div>Reset test history?</div><div app-tooltip class="d-flex-inline" [inline]="true" boundariesElement="window" tbTooltip="The test cases for which the conformance testing status shall be reset and existing results considered obsolete."></div></div></th>
+                        <th class="th-min centered"><div class="d-flex align-items-center justify-content-center"><div>{{ 'testSuite.resetHistoryColumn' | t }}</div><div app-tooltip class="d-flex-inline" [inline]="true" boundariesElement="window" [tbTooltip]="'testSuite.resetHistoryColumnTooltip' | t"></div></div></th>
                     }
                 </tr>
             </thead>

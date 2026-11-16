@@ -13,11 +13,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {ParameterData} from '../endpoint-details/parameter-data';
 import {ParameterReference} from 'src/app/types/parameter-reference';
 import {CdkDragDrop} from '@angular/cdk/drag-drop';
 import {Parameter} from 'src/app/types/parameter';
+import {DataTranslations} from 'src/app/types/data-translations';
 import {ParameterPresetValue} from 'src/app/types/parameter-preset-value';
 import {EndpointParameter} from 'src/app/types/endpoint-parameter';
 import {ParameterDetailsModalComponent} from 'src/app/components/parameters/parameter-details-modal/parameter-details-modal.component';
@@ -40,6 +42,8 @@ import {ConfigurationDocumentationModalComponent} from 'src/app/modals/configura
 })
 export class EndpointParameterTabContentComponent implements OnInit {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() actorId!: number
   @Input() endpointId?: number
   @Input() parametersLoaded!: EventEmitter<EndpointParameter[]|undefined>
@@ -55,6 +59,7 @@ export class EndpointParameterTabContentComponent implements OnInit {
   parameters: ParameterData[] = []
   parameterValues: ParameterReference[] = []
   actorPropertyDocumentation?: string
+  actorPropertyDocumentationTranslations: Record<string, string> = {}
   Constants = Constants
 
   constructor(
@@ -72,20 +77,28 @@ export class EndpointParameterTabContentComponent implements OnInit {
       this.prepareParameters(endpointParameters)
     })
     if (this.manageDocumentation) {
-      this.actorService.getPropertyDocumentation(this.actorId).subscribe((data) => {
-        this.actorPropertyDocumentation = data ? data : undefined
+      // The documentation is loaded as recorded (not translated) with its translations.
+      this.actorService.getPropertyDocumentationForEdit(this.actorId).subscribe((data) => {
+        this.actorPropertyDocumentation = data.documentation ? data.documentation : undefined
+        this.actorPropertyDocumentationTranslations = data.translations?.['propertyDocumentation'] ?? {}
       })
     }
   }
 
   manageActorDocumentation() {
+    const translatable = this.dataService.dataTranslationsSupported
     const modal = this.modalService.open(ConfigurationDocumentationModalComponent, { modalDialogClass: 'modal-lg' })
     const modalInstance = modal.componentInstance as ConfigurationDocumentationModalComponent
     modalInstance.documentation = this.actorPropertyDocumentation
-    modalInstance.saveFn = (documentation: string) => this.actorService.updatePropertyDocumentation(this.actorId, documentation)
-    modalInstance.deleteFn = () => this.actorService.updatePropertyDocumentation(this.actorId, undefined)
+    modalInstance.translatable = translatable
+    modalInstance.translations = { ...this.actorPropertyDocumentationTranslations }
+    modalInstance.saveFn = (documentation: string, translations: Record<string, string>) => this.actorService.updatePropertyDocumentation(this.actorId, documentation, translatable ? { propertyDocumentation: translations } : undefined)
+    modalInstance.deleteFn = () => this.actorService.updatePropertyDocumentation(this.actorId, undefined, translatable ? { propertyDocumentation: {} } : undefined)
     modalInstance.documentationUpdate.subscribe((documentation?: string) => {
       this.actorPropertyDocumentation = documentation
+    })
+    modalInstance.translationsUpdate.subscribe((translations: Record<string, string>) => {
+      this.actorPropertyDocumentationTranslations = translations
     })
   }
 
@@ -131,17 +144,18 @@ export class EndpointParameterTabContentComponent implements OnInit {
       hideInExport: true,
       hideInRegistration: true,
       hasKey: true,
+      translatable: true,
       existingValues: this.parameterValues
     }
     modal.closed.subscribe((parameter: Parameter) => {
       this.preparePresetValues(parameter)
-      this.conformanceService.createParameter(parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, this.endpointId, this.actorId)
+      this.conformanceService.createParameter(parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, this.endpointId, this.actorId, this.dataService.dataTranslationsSupported ? parameter.translations : undefined)
       .subscribe((result) => {
         if (this.endpointId == undefined) {
           this.endpointId = result.endpoint
         }
         this.loadEndpointData()
-        this.popupService.success('Parameter created.')
+        this.popupService.success(this.i18n.t('parameters.created'))
       })
     })
   }
@@ -155,6 +169,7 @@ export class EndpointParameterTabContentComponent implements OnInit {
       hideInExport: true,
       hideInRegistration: true,
       hasKey: true,
+      translatable: true,
       existingValues: this.parameterValues
     }
     modal.closed.subscribe((parameter?: Parameter) => {
@@ -162,10 +177,10 @@ export class EndpointParameterTabContentComponent implements OnInit {
         // Update
         if (this.endpointId) {
           this.preparePresetValues(parameter)
-          this.parameterService.updateParameter(parameter.id, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, this.endpointId)
+          this.parameterService.updateParameter(parameter.id, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, this.endpointId, this.dataService.dataTranslationsSupported ? parameter.translations : undefined)
             .subscribe(() => {
               this.loadEndpointData()
-              this.popupService.success('Parameter updated.')
+              this.popupService.success(this.i18n.t('parameters.updated'))
             })
         }
       } else {
@@ -173,7 +188,7 @@ export class EndpointParameterTabContentComponent implements OnInit {
         this.parameterService.deleteParameter(parameterId)
           .subscribe(() => {
             this.loadEndpointData()
-            this.popupService.success('Parameter deleted.')
+            this.popupService.success(this.i18n.t('parameters.deleted'))
           })
       }
     })
@@ -188,7 +203,7 @@ export class EndpointParameterTabContentComponent implements OnInit {
       }
       this.parameterService.orderParameters(this.endpointId, ids)
       .subscribe(() => {
-        this.popupService.success('Parameter ordering saved.')
+        this.popupService.success(this.i18n.t('parameters.orderSaved'))
       }).add(() => {
         this.orderParametersDisabled = true
         this.orderPending = false
@@ -205,12 +220,20 @@ export class EndpointParameterTabContentComponent implements OnInit {
 
 	private preparePresetValues(parameter: Parameter) {
 		parameter.allowedValues = undefined
+		// The translations of the labels of allowed values are provided by value (replacing those loaded).
+		const translations: DataTranslations = {}
+		for (const field of Object.keys(parameter.translations ?? {})) {
+			if (!field.startsWith(Constants.ALLOWED_VALUE_TRANSLATION_PREFIX)) {
+				translations[field] = parameter.translations![field]
+			}
+		}
 		if (Utils.isSimpleLikeKind(parameter.kind) && parameter.hasPresetValues) {
 			const checkedValues: ParameterPresetValue[] = []
 			for (let value of parameter.presetValues!) {
 				const existingValue = checkedValues.find((v) => v.value == value.value)
 				if (existingValue == undefined) {
 					checkedValues.push({value: value.value, label: value.label})
+					translations[Constants.ALLOWED_VALUE_TRANSLATION_PREFIX + value.value] = value.translations ?? {}
         }
       }
 			parameter.allowedValues = JSON.stringify(checkedValues)
@@ -220,6 +243,7 @@ export class EndpointParameterTabContentComponent implements OnInit {
 				parameter.defaultValue = defaults.length > 0 ? defaults.join(',') : undefined
 			}
     }
+		parameter.translations = translations
   }
 
   private kindLabel(kind: string) {

@@ -18,6 +18,7 @@ import { HttpRequestConfig } from "../types/http-request-config.type"
 import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {Constants} from './constants';
 import {PropertyKind} from '../types/property-kind.type';
+import {translate} from '../services/i18n.service';
 
 export class Utils {
 
@@ -109,14 +110,14 @@ export class Utils {
      */
     public static propertyKindLabel(kind: PropertyKind|string): string {
         switch (kind) {
-            case 'SIMPLE': return 'Simple'
-            case 'BINARY': return 'Binary'
-            case 'SECRET': return 'Secret'
-            case 'MULTILINE_TEXT': return 'Multiline text'
-            case 'CODE': return 'Code'
-            case 'RICH_TEXT': return 'Rich text'
-            case 'RADIO_BUTTON': return 'Radio buttons'
-            case 'CHECKBOX': return 'Checkboxes'
+            case 'SIMPLE': return translate('enum.propertyKind.simple')
+            case 'BINARY': return translate('enum.propertyKind.binary')
+            case 'SECRET': return translate('enum.propertyKind.secret')
+            case 'MULTILINE_TEXT': return translate('enum.propertyKind.multilineText')
+            case 'CODE': return translate('enum.propertyKind.code')
+            case 'RICH_TEXT': return translate('enum.propertyKind.richText')
+            case 'RADIO_BUTTON': return translate('enum.propertyKind.radioButton')
+            case 'CHECKBOX': return translate('enum.propertyKind.checkbox')
             default: return kind
         }
     }

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-titles" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Titles of container steps without a title follow the session language</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <assign to="items" append="true">'x'</assign>
+        <flow>
+            <thread><log>'thread'</log></thread>
+        </flow>
+        <flow title="My flow">
+            <thread><log>'thread'</log></thread>
+        </flow>
+        <if>
+            <cond>true()</cond>
+            <then><log>'then'</log></then>
+        </if>
+        <while>
+            <cond>false()</cond>
+            <do><log>'while'</log></do>
+        </while>
+        <foreach of="$items" item="it">
+            <do><log>'foreach'</log></do>
+        </foreach>
+        <repuntil>
+            <cond>true()</cond>
+            <do><log>'repeat'</log></do>
+        </repuntil>
+        <group>
+            <log>'group'</log>
+        </group>
+    </steps>
+</testcase>

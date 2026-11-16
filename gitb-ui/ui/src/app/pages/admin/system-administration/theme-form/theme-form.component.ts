@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { AfterViewInit, Component, ElementRef, Input, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnInit, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
 import { Observable, map, of, share } from 'rxjs';
 import { Constants } from 'src/app/common/constants';
 import { DataService } from 'src/app/services/data.service';
@@ -23,6 +23,7 @@ import { FileData } from 'src/app/types/file-data.type';
 import { Theme } from 'src/app/types/theme';
 import { saveAs } from 'file-saver';
 import { ValidationState } from 'src/app/types/validation-state';
+import { I18nService } from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-theme-form',
@@ -37,6 +38,8 @@ export class ThemeFormComponent implements OnInit, AfterViewInit {
   @Input() referenceThemeId?: number
   @Input() validation!: ValidationState
   @ViewChild("themeKey") themeKeyField?: ElementRef;
+
+  private readonly i18n = inject(I18nService)
 
   acceptedFileTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml' ]
   Constants = Constants
@@ -80,7 +83,7 @@ export class ThemeFormComponent implements OnInit, AfterViewInit {
     this.faviconNameToShow = file.name
   }
 
-  previewThemeResource(file: FileData|undefined, resourcePath: string, title: string) {
+  previewThemeResource(file: FileData|undefined, resourcePath: string, titleKey: string) {
     let resourceBlob: Observable<Blob|undefined>
     if (file) {
       resourceBlob = of(file.file!)
@@ -97,7 +100,7 @@ export class ThemeFormComponent implements OnInit, AfterViewInit {
         reader.onload = () => {
           const pathForResource = reader.result as string
           const previewHtml = "<div class='resourcePreviewContainer'><img class='resourcePreview' src='"+pathForResource+"'></div>"
-          this.htmlService.showHtml(title, previewHtml)
+          this.htmlService.showHtml(this.i18n.t(titleKey), previewHtml)
         }
         reader.readAsDataURL(data)
       }

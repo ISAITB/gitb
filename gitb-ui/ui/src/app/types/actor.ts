@@ -14,6 +14,7 @@
  */
 
 import { BadgesInfo } from "../components/manage-badges/badges-info"
+import { DataTranslations } from "./data-translations"
 import { EntityWithId } from "./entity-with-id"
 
 export interface Actor extends EntityWithId {
@@ -29,5 +30,6 @@ export interface Actor extends EntityWithId {
     specification: number
     apiKey?: string
     badges?: BadgesInfo
+    translations?: DataTranslations
 
 }

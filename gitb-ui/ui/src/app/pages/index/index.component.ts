@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, OnDestroy, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {DataService} from '../../services/data.service';
 import {UserGuideService} from '../../services/user-guide.service';
 import {HtmlService} from '../../services/html.service';
@@ -45,6 +46,7 @@ import {PopupNotificationAction} from '../../types/popup-notification-action';
 export class IndexComponent implements OnInit, OnDestroy {
 
   version?: string
+  private readonly i18n = inject(I18nService)
   pageTitle = ''
   logoutInProgress = false
   MenuItem = MenuItem
@@ -135,7 +137,7 @@ export class IndexComponent implements OnInit, OnDestroy {
   private handleNewMessage(messageId: number, subject?: string): void {
     // My messages is unavailable to the demo account (see handlePostUserLoad).
     if (this.dataService.isDemoAccount()) return
-    const title = 'New message received.'
+    const title = this.i18n.t('app.newMessageReceived')
     const subtitle = subject?.length ? subject : undefined
     const action = this.messagesNotificationAction(messageId)
     // A message notification that is still displayed is replaced rather than adding another notification.
@@ -185,8 +187,8 @@ export class IndexComponent implements OnInit, OnDestroy {
       this.dataService.updateMenuItemStatus(MenuItem.serviceHealthDashboard, isError ? MenuItemStatus.Error : MenuItemStatus.Warning)
       const action = this.healthNotificationAction()
       this.dataService.healthNotificationId = isError
-        ? this.popupService.error("Service health errors reported.<br/>Check the health dashboard for details.", true, action)
-        : this.popupService.warning("Service health warnings reported.<br/>Check the health dashboard for details.", true, action)
+        ? this.popupService.error(this.i18n.t('app.serviceHealthErrors.html'), true, action)
+        : this.popupService.warning(this.i18n.t('app.serviceHealthWarnings.html'), true, action)
       // Done after the badge is raised: a displayed dashboard refreshes its checks, the result of which sets the badge.
       this.healthCheckService.requestRefresh()
     } else {
@@ -233,7 +235,7 @@ export class IndexComponent implements OnInit, OnDestroy {
           // Stashed on DataService (not a local field, unlike prepareForShutdownNotificationId above)
           // so MessagesComponent can close this specific popup - not just clear the badge - when the
           // user visits "My messages".
-          this.dataService.unreadMessagesNotificationId = this.popupService.info("You have unread messages.", true, this.messagesNotificationAction())
+          this.dataService.unreadMessagesNotificationId = this.popupService.info(this.i18n.t('app.unreadMessages'), true, this.messagesNotificationAction())
         }
       })
     }
@@ -243,7 +245,7 @@ export class IndexComponent implements OnInit, OnDestroy {
   handlePrepareForShutdown(): void {
     if (this.dataService.configuration.preparingForShutdown) {
       if (this.prepareForShutdownNotificationId == null) {
-        this.prepareForShutdownNotificationId = this.popupService.warning("The Test Bed is preparing to be shut down and will not accept new test sessions.", true)
+        this.prepareForShutdownNotificationId = this.popupService.warning(this.i18n.t('app.preparingForShutdown'), true)
       }
     } else {
       if (this.prepareForShutdownNotificationId != null) {
@@ -328,7 +330,7 @@ export class IndexComponent implements OnInit, OnDestroy {
   }
 
   doShowLegalNotice(html: string): void {
-    this.htmlService.showHtml('Legal Notice', html)
+    this.htmlService.showHtml(this.i18n.t('app.legalNoticeTitle'), html)
   }
 
   isAuthenticated(): boolean {
@@ -342,7 +344,7 @@ export class IndexComponent implements OnInit, OnDestroy {
   copyExternalLink() {
     this.dataService.copyExternalLink().subscribe((value) => {
       if (value) {
-        this.popupService.success("Link copied to clipboard.")
+        this.popupService.success(this.i18n.t('app.linkCopied'))
       }
     })
   }

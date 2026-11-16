@@ -1,5 +1,5 @@
 <div class="modal-header">
-	<div class="modal-title">Test suite upload</div>
+	<div class="modal-title">{{ 'testSuite.uploadTitle' | t }}</div>
 </div>
 <div class="modal-body" appFileDropTarget>
 	<form>
@@ -8,7 +8,7 @@
 			<div>
 				@if (!sharedTestSuite) {
 					<div class="row mb-3">
-						<label class="col-3 col-form-label text-end" for="specification">{{ (availableSpecifications.length == 1)?'':'* ' }}Target {{dataService.labelSpecificationLower()}}:</label>
+						<label class="col-3 col-form-label text-end" for="specification">{{ (availableSpecifications.length == 1)?'':'* ' }}{{ 'testSuite.targetSpecificationLabel' | t }}</label>
 						<div class="col-8">
 							@if (availableSpecifications.length == 1) {
 								<input class="form-control" id="specification" name="specification" [(ngModel)]="specifications[0].fname" readonly="readonly"/>
@@ -16,48 +16,48 @@
 								<app-multi-select-filter [config]="selectConfig" (apply)="specificationsChanged($event)"></app-multi-select-filter>
 							}
 						</div>
-						<div app-tooltip class="col-auto" [tbTooltip]="'The '+dataService.labelSpecificationLower()+' for which the test suite will be uploaded.'"></div>
+						<div app-tooltip class="col-auto" [tbTooltip]="'testSuite.targetSpecificationTooltip' | t"></div>
 					</div>
 				} @else {
                     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
                 }
 				<div class="row mb-2">
-					<legend class="col-3 col-form-label text-end pt-0">Test suite source:</legend>
+					<legend class="col-3 col-form-label text-end pt-0">{{ 'testSuite.source' | t }}</legend>
 					<div class="col-8">
 						<div class="form-check form-check-inline">
 							<input class="form-check-input" type="radio" id="source_disk" name="source_disk" [(ngModel)]="sourceChoice" [value]="Constants.TEST_SUITE_SOURCE.DISK" (change)="sourceChoiceChanged()">
-							<label class="form-check-label" for="source_disk">Upload from disk
-								<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Upload the test suite archive from your local filesystem."></div>
+							<label class="form-check-label" for="source_disk">{{ 'testSuite.sourceDisk' | t }}
+								<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.sourceDiskTooltip' | t"></div>
 							</label>
 						</div>
 						<div class="form-check form-check-inline">
 							<input class="form-check-input" type="radio" id="source_uri" name="source_uri" [(ngModel)]="sourceChoice" [value]="Constants.TEST_SUITE_SOURCE.URI" (change)="sourceChoiceChanged()">
-							<label class="form-check-label" for="source_uri">Read from URI
-								<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Read the test suite archive from a remote location."></div>
+							<label class="form-check-label" for="source_uri">{{ 'testSuite.sourceUri' | t }}
+								<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.sourceUriTooltip' | t"></div>
 							</label>
 						</div>
 					</div>
 				</div>
 				@if (sourceChoice === Constants.TEST_SUITE_SOURCE.DISK) {
 					<div class="row">
-						<label class="col-3 col-form-label text-end">* Test suite archive:</label>
+						<label class="col-3 col-form-label text-end">* {{ 'testSuite.archive' | t }}</label>
 						<div class="col-8">
-							<app-file-select placeholder="Drop or browse for test suite archive ..."
+							<app-file-select [placeholder]="'testSuite.archivePlaceholder' | t"
 								[fileName]="file?.name"
 								[accepts]="['application/zip']"
 								(onUpload)="selectArchive($event)"
 								[maxSize]="-1">
 							</app-file-select>
 						</div>
-						<div app-tooltip class="col-auto" tbTooltip="The test suite archive to upload."></div>
+						<div app-tooltip class="col-auto" [tbTooltip]="'testSuite.archiveTooltip' | t"></div>
 					</div>
 				} @else {
 					<div class="row">
-						<label class="col-3 col-form-label text-end" for="test_suite_uri">* Test suite location:</label>
+						<label class="col-3 col-form-label text-end" for="test_suite_uri">* {{ 'testSuite.location' | t }}</label>
 						<div class="col-8">
 							<input class="form-control" id="test_suite_uri" name="test_suite_uri" [(ngModel)]="uri" [invalid]="validation.get('testSuiteUri')"/>
 						</div>
-						<div app-tooltip class="col-auto" tbTooltip="The address from which to read the test suite archive."></div>
+						<div app-tooltip class="col-auto" [tbTooltip]="'testSuite.locationTooltip' | t"></div>
 					</div>
 				}
 			</div>
@@ -68,12 +68,12 @@
 						<div class="alert alert-info rounded mb-0">
 							@if (hasValidationErrors || hasValidationWarnings) {
 								@if (hasValidationErrors) {
-									<span>The provided test suite completed validation with errors.</span>
+									<span>{{ 'testSuite.validationErrors' | t }}</span>
 								} @else {
-									<span>The provided test suite completed validation with warnings.</span>
+									<span>{{ 'testSuite.validationWarnings' | t }}</span>
 								}
 							} @else {
-								<span>The provided test suite was successfully validated.</span>
+								<span>{{ 'testSuite.validationSuccess' | t }}</span>
 							}
 						</div>
 					</div>
@@ -91,40 +91,40 @@
 				<div class="alert alert-info rounded mb-0">
 					@if (sharedTestSuite) {
 						@if (specificationChoices && specificationChoices.length > 0) {
-							<span>A matching test suite was found with already linked {{dataService.labelSpecificationsLower()}}. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchFoundLinked' | t }}</span>
 						} @else {
-							<span>A matching test suite was found. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchFound' | t }}</span>
 						}
 					} @else {
 						@if (!hasMultipleChoices && hasMatchingTestSuite) {
-							<span>A selected {{dataService.labelSpecificationLower()}} already contains this test suite and its data. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchSpecificationContainsTestSuite' | t }}</span>
 						} @else if (!hasMultipleChoices && !hasMatchingTestSuite) {
-							<span>A selected {{dataService.labelSpecificationLower()}} defines matching data. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchSpecificationDefinesData' | t }}</span>
 						} @else if (hasMultipleChoices && hasMatchingTestSuite) {
-							<span>Selected {{dataService.labelSpecificationsLower()}} already contain this test suite and its data. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchSpecificationsContainTestSuite' | t }}</span>
 						} @else if (hasMultipleChoices && !hasMatchingTestSuite) {
-							<span>Selected {{dataService.labelSpecificationsLower()}} define matching data. Select how the update should take place.</span>
+							<span>{{ 'testSuite.matchSpecificationsDefineData' | t }}</span>
 						}
 					}
 				</div>
 				@if (sharedTestSuite) {
 					<div class="container-fluid">
 						<div class="row section-choice-container">
-							<div class="col-12 section-choice-title">Test suite definition</div>
+							<div class="col-12 section-choice-title">{{ 'testSuite.definition' | t }}</div>
 							<div class="section-choice-actions col-12">
 								<div class="row py-0">
-									<legend class="col-3 col-form-label text-end py-0">* Test suite metadata:</legend>
+									<legend class="col-3 col-form-label text-end py-0">* {{ 'testSuite.metadata' | t }}</legend>
 									<div class="col-9">
 										<div class="form-check form-check-inline my-0">
 											<input class="form-check-input" type="radio" id="choice_metadata_skip" name="choice_metadata_skip" [(ngModel)]="updateTestSuiteMetadata" id="choice_metadata_skip" [value]="false">
-											<label class="form-check-label" for="choice_metadata_skip">Keep existing values
-												<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Keep the metadata of the existing test suite unchanged."></div>
+											<label class="form-check-label" for="choice_metadata_skip">{{ 'testSuite.metadataKeep' | t }}
+												<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.metadataKeepTooltip' | t"></div>
 											</label>
 										</div>
 										<div class="form-check form-check-inline">
 											<input class="form-check-input" type="radio" id="choice_metadata_update" name="choice_metadata_update" [(ngModel)]="updateTestSuiteMetadata" id="choice_metadata_update" [value]="true">
-											<label class="form-check-label" for="choice_metadata_update">Update to match the uploaded archive
-												<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Update the metadata of the existing test suite (its name, description and documentation) to match the information contained in the provided archive. Note that test cases are always processed regardless of this option."></div>
+											<label class="form-check-label" for="choice_metadata_update">{{ 'testSuite.metadataUpdate' | t }}
+												<div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.metadataUpdateTooltip' | t"></div>
 											</label>
 										</div>
 									</div>
@@ -132,8 +132,8 @@
 								@if (testCasesInArchiveAndDB.length > 0) {
 									<!-- Test cases to update -->
 									<app-test-case-update-list
-										[title]="'Existing test cases to update ('+testCasesInArchiveAndDB.length+')'"
-										[titleTooltip]="'These are the test cases defined in the provided archive that match existing ones from the '+dataService.labelSpecificationLower()+'. The test steps of each of these will be updated, whereas the metadata (name, description, documentation) and test history will be updated according to your below choices.'"
+										[title]="'testSuite.testCasesToUpdate' | t:{count: testCasesInArchiveAndDB.length}"
+										[titleTooltip]="'testSuite.testCasesToUpdateTooltip' | t"
 										[testCases]="testCasesInArchiveAndDB"
 										[showUpdateDefinition]="true"
 										[showResetTestHistory]="true"
@@ -142,16 +142,16 @@
 								@if (testCasesInArchive.length > 0) {
 									<!-- Test cases to add -->
 									<app-test-case-update-list
-										[title]="'New test cases to add ('+testCasesInArchive.length+')'"
-										[titleTooltip]="'These are the test cases defined in the provided archive for which no match was found in the '+dataService.labelSpecificationLower()+'. They will be included as new test cases in the test suite.'"
+										[title]="'testSuite.testCasesToAdd' | t:{count: testCasesInArchive.length}"
+										[titleTooltip]="'testSuite.testCasesToAddTooltip' | t"
 										[testCases]="testCasesInArchive"
 									></app-test-case-update-list>
 								}
 								@if (testCasesInDB.length > 0) {
 									<!-- Test cases to delete -->
 									<app-test-case-update-list
-										[title]="'Missing test cases to delete ('+testCasesInDB.length+')'"
-										[titleTooltip]="'These are the test cases that exist in the '+dataService.labelSpecificationLower()+' for which no match was found in the provided archive. They will be deleted from the test suite, with any relevant test sessions considered obsolete.'"
+										[title]="'testSuite.testCasesToDelete' | t:{count: testCasesInDB.length}"
+										[titleTooltip]="'testSuite.testCasesToDeleteTooltip' | t"
 										[testCases]="testCasesInDB"
 									></app-test-case-update-list>
 								}
@@ -161,7 +161,7 @@
 					@if (specificationChoices && specificationChoices.length > 0) {
 						<div class="section-choice-container">
 							<div class="section-choice-title expandable" (click)="specificationsCollapsed = !specificationsCollapsed">
-								<app-collapsing-icon [isCollapsed]="specificationsCollapsed"></app-collapsing-icon>Linked {{dataService.labelSpecificationsLower()}} ({{specificationChoices.length}})
+								<app-collapsing-icon [isCollapsed]="specificationsCollapsed"></app-collapsing-icon>{{ 'testSuite.linkedSpecifications' | t:{count: specificationChoices.length} }}
 							</div>
 							<div [ngbCollapse]="specificationsCollapsed" [animation]="true">
 								<div class="section-choice-actions">
@@ -191,9 +191,9 @@
 </div>
 <div class="modal-footer">
 	<div class="btn-toolbar">
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()" [disable]="actionPending">{{step == 'results'?'Close':'Cancel'}}</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()" [disable]="actionPending">{{ (step == 'results' ? 'common.button.close' : 'common.button.cancel') | t }}</button>
 		@if (proceedVisible()) {
-			<button type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" class="btn btn-secondary" (click)="proceed()" [disable]="proceedDisabled()" [pending]="actionProceedPending">Proceed</button>
+			<button type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" class="btn btn-secondary" (click)="proceed()" [disable]="proceedDisabled()" [pending]="actionProceedPending">{{ 'common.button.proceed' | t }}</button>
 		}
 	</div>
 </div>

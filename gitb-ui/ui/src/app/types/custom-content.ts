@@ -13,6 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import {DataTranslations} from './data-translations';
+
 export interface CustomContent {
 
     id: number
@@ -24,5 +26,7 @@ export interface CustomContent {
     type: number
 
     exists?: boolean
+    /** The translations of the content (field 'content' to language to text), as loaded for editing. */
+    translations?: DataTranslations
 
 }

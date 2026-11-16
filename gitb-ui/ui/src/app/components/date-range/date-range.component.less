@@ -62,7 +62,15 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 0.5rem;
+        .btn {
+            // Translated texts may be longer than the columns: wrap them rather than clip them.
+            white-space: normal;
+            min-width: 0;
+        }
         .btn-group {
+            .dropdown-toggle {
+                padding-right: 1.75rem;
+            }
             .dropdown-toggle::after {
                 position: absolute;
                 top: 15px;

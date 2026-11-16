@@ -101,7 +101,7 @@ export class TestSuiteUploadModalComponent extends BaseComponent implements OnIn
       replaceItems: new EventEmitter<Specification[]>(),
       replaceSelectedItems: new EventEmitter<Specification[]>(),
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelSpecificationsLower()}...`,
+      filterLabel: this.i18n.t('testSuite.selectSpecifications'),
       enableSelectAll: true,
       loader: () => of(this.availableSpecifications)
     }
@@ -139,7 +139,7 @@ export class TestSuiteUploadModalComponent extends BaseComponent implements OnIn
   }
 
   showUploadResults() {
-    this.popupService.success('Test suite uploaded.')
+    this.popupService.success(this.i18n.t('testSuite.uploaded'))
     this.close(true, this.refreshNeeded())
   }
 
@@ -271,7 +271,7 @@ export class TestSuiteUploadModalComponent extends BaseComponent implements OnIn
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         if (!this.validation.applyError(result)) {
-          this.showErrorMessage(result.error_description)
+          this.showErrorMessage(this.i18n.errorText(result))
         }
         return
       }
@@ -304,12 +304,12 @@ export class TestSuiteUploadModalComponent extends BaseComponent implements OnIn
       msg = overrideMessage
     } else if (this.uploadResult != undefined) {
       if (this.uploadResult.errorInformation != undefined) {
-        msg = 'An error occurred while processing the test suite: '+this.uploadResult.errorInformation
+        msg = this.i18n.t('testSuite.processingErrorWithInfo', {info: this.uploadResult.errorInformation})
       } else {
-        msg = 'An error occurred while processing the test suite'
+        msg = this.i18n.t('testSuite.processingError')
       }
     } else {
-      msg = 'An error occurred while processing the test suite: Response was empty'
+      msg = this.i18n.t('testSuite.processingErrorEmptyResponse')
     }
     this.addAlertError(msg)
   }
@@ -389,7 +389,7 @@ export class TestSuiteUploadModalComponent extends BaseComponent implements OnIn
     }
     const resolve$ = new Observable<boolean>((subscriber) => {
       if (hasDropHistory) {
-        this.confirmationDialogService.confirmDangerous("Confirm test history reset", "Resetting the testing history will render the selected test cases' existing tests obsolete. Are you sure you want to proceed?", "Reset history", "Cancel", Constants.BUTTON_ICON.RESET)
+        this.confirmationDialogService.confirmDangerous(this.i18n.t('testSuite.resetHistoryConfirmTitle'), this.i18n.t('testSuite.resetHistoryConfirmMessage'), this.i18n.t('testSuite.resetHistoryConfirmOk'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
         .subscribe((choice: boolean) => {
           subscriber.next(choice)
           subscriber.complete()

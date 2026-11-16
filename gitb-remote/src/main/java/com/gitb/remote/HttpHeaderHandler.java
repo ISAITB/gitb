@@ -67,6 +67,7 @@ public class HttpHeaderHandler implements SOAPHandler<SOAPMessageContext> {
     private static final QName TEST_SESSION_ID_NAME =  new QName(GITB_BASE, "TestSessionIdentifier", GITB_PREFIX);
     private static final QName TEST_CASE_ID_NAME =  new QName(GITB_BASE, "TestCaseIdentifier", GITB_PREFIX);
     private static final QName GITB_VERSION_NAME =  new QName(GITB_BASE, "TestEngineVersion", GITB_PREFIX);
+    private static final QName LOCALE_NAME =  new QName(GITB_BASE, "Locale", GITB_PREFIX);
 
     private static final String PASSWORDTYPE_TEXT_VALUE = WSS_URI_UTP+"#PasswordText";
     private static final String PASSWORDTYPE_DIGEST_VALUE = WSS_URI_UTP+"#PasswordDigest";
@@ -90,6 +91,7 @@ public class HttpHeaderHandler implements SOAPHandler<SOAPMessageContext> {
         String testSessionIdentifier = callProperties.getProperty(PropertyConstants.TEST_SESSION_ID);
         String testCaseIdentifier = callProperties.getProperty(PropertyConstants.TEST_CASE_ID);
         String testStepIdentifier = callProperties.getProperty(PropertyConstants.TEST_STEP_ID);
+        String locale = callProperties.getProperty(PropertyConstants.LOCALE);
         boolean addTestSessionIdentifier = StringUtils.isNotBlank(testSessionIdentifier);
         boolean addTestCaseIdentifier = StringUtils.isNotBlank(testCaseIdentifier);
         boolean addTestStepIdentifier = StringUtils.isNotBlank(testStepIdentifier);
@@ -113,6 +115,10 @@ public class HttpHeaderHandler implements SOAPHandler<SOAPMessageContext> {
             }
             var versionElement = header.addChildElement(GITB_VERSION_NAME);
             versionElement.addTextNode(TEST_ENGINE_VERSION);
+            if (StringUtils.isNotBlank(locale)) {
+                var localeElement = header.addChildElement(LOCALE_NAME);
+                localeElement.addTextNode(locale);
+            }
         } catch (SOAPException e) {
             throw new IllegalStateException("Error generating headers for test identifiers", e);
         }
@@ -126,6 +132,10 @@ public class HttpHeaderHandler implements SOAPHandler<SOAPMessageContext> {
             if (callProperties != null) {
                 // Add test session and test case identifiers.
                 addTestIdentifiers(context, callProperties);
+                // Add the session's language (also as an HTTP header, in line with REST calls).
+                if (StringUtils.isNotBlank(callProperties.getProperty(PropertyConstants.LOCALE))) {
+                    getRequestHeaders(context).put("Gitb-Locale", Collections.singletonList(callProperties.getProperty(PropertyConstants.LOCALE)));
+                }
                 // Add basic HTTP authentication header.
                 if (StringUtils.isNotBlank(callProperties.getProperty(PropertyConstants.AUTH_BASIC_USERNAME))) {
                     Map<String, List<String>> requestHeaders = getRequestHeaders(context);

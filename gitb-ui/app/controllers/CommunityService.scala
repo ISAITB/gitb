@@ -20,12 +20,13 @@ import controllers.CommunityService.SelfRegistrationInfo
 import controllers.util.ParameterExtractor.{optionalLongBodyParameter, requiredBodyParameter}
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{AuthenticationManager, AuthorizationManager, CommunityManager, OrganizationManager, ServerEventManager, TestFlagManager}
+import managers.{AuthenticationManager, AuthorizationManager, CommunityManager, DataTranslationManager, I18nManager, OrganizationManager, ServerEventManager, TestFlagManager}
 import models.Enums.{SelfRegistrationRestriction, SelfRegistrationType}
 import models._
 import org.apache.commons.io.FileUtils
 import org.apache.commons.lang3.StringUtils
 import org.slf4j.{Logger, LoggerFactory}
+import play.api.libs.json.{JsNull, JsObject, JsString}
 import play.api.mvc._
 import utils.{CryptoUtil, EmailUtil, HtmlUtil, JsonUtil}
 
@@ -71,7 +72,9 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                                   testFlagManager: TestFlagManager,
                                   authorizationManager: AuthorizationManager,
                                   authenticationManager: AuthenticationManager,
-                                  serverEventManager: ServerEventManager)
+                                  serverEventManager: ServerEventManager,
+                                  dataTranslationManager: DataTranslationManager,
+                                  i18nManager: I18nManager)
                                  (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   private final val logger: Logger = LoggerFactory.getLogger(classOf[CommunityService])
@@ -91,7 +94,8 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
     val communityIds = ParameterExtractor.extractLongIdsQueryParameter(request)
     authorizationManager.canViewCommunities(request, communityIds).flatMap { _ =>
       val skipDefault = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SKIP_DEFAULT)
-      communityManager.getCommunities(communityIds, skipDefault.isDefined && skipDefault.get).map { communities =>
+      val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.TRANSLATE))
+      communityManager.getCommunities(communityIds, skipDefault.isDefined && skipDefault.get, language).map { communities =>
         val json = JsonUtil.jsCommunities(communities).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -115,8 +119,12 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canCreateCommunity(request).flatMap { _ =>
       val community = ParameterExtractor.extractCommunityInfo(request)
       val userPreferences = ParameterExtractor.extractUserPreferenceDefaults(request)
-      communityManager.createCommunity(community, userPreferences).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityCommunity, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          communityManager.createCommunity(community, userPreferences, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -128,10 +136,15 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canViewCommunityFull(request, communityId).flatMap { _ =>
       val withDefaultOrganisation = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.COMMUNITY_SELFREG_DEFAULT_ORGANISATION).getOrElse(false)
       val withDefaultUserPreferences = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.PREFERENCES).getOrElse(false)
-      communityManager.getCommunityById(communityId, withDefaultOrganisation, withDefaultUserPreferences).map { community =>
-        val json: String = JsonUtil.serializeCommunity(community, None, includeAdminInfo = true).toString()
+      (for {
+        community <- communityManager.getCommunityById(communityId, withDefaultOrganisation, withDefaultUserPreferences)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString)
+      } yield {
+        // The label of the latest conformance status is edited with the snapshots.
+        val json: String = JsonUtil.serializeCommunity(community, None, includeAdminInfo = true)
+          .+("translations" -> JsonUtil.jsDataTranslations(translations.view.filterKeys(field => field != DataTranslationManager.FieldLatestStatusLabel && field != DataTranslationManager.FieldOrganisationPropertyDocumentation && field != DataTranslationManager.FieldSystemPropertyDocumentation).toMap)).toString()
         ResponseConstructor.constructJsonResponse(json)
-      }
+      })
     }
   }
 
@@ -213,17 +226,21 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       val domainId: Option[Long] = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.DOMAIN_ID)
       val forceUserPreferences = ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.FORCE_PREFERENCES).getOrElse(false)
       val tags = ParameterExtractor.optionalBodyParameter(request, ParameterNames.TAGS)
-      communityManager.updateCommunity(
-        communityId, shortName, fullName, email, selfRegType, selfRegToken, selfRegTokenHelpText, selfRegNotification,
-        interactionNotification, description, selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties, selfRegAllowOrganisationTokens,
-        selfRegAllowOrganisationTokenManagement, selfRegForceOrganisationTokenInput, selfRegJoinExisting, selfRegJoinJoinAsAdmin,
-        allowCertificateDownload, allowStatementManagement, allowSystemManagement,
-        allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
-        allowAdminSenderNames, allowOrganisationSenderNames,
-        domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags
-      ).map { changes =>
-        serverEventManager.publishCommunityUpdate(communityId, changes)
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityCommunity, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          communityManager.updateCommunity(
+            communityId, shortName, fullName, email, selfRegType, selfRegToken, selfRegTokenHelpText, selfRegNotification,
+            interactionNotification, description, selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties, selfRegAllowOrganisationTokens,
+            selfRegAllowOrganisationTokenManagement, selfRegForceOrganisationTokenInput, selfRegJoinExisting, selfRegJoinJoinAsAdmin,
+            allowCertificateDownload, allowStatementManagement, allowSystemManagement,
+            allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
+            allowAdminSenderNames, allowOrganisationSenderNames,
+            domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, translations
+          ).map { changes =>
+            serverEventManager.publishCommunityUpdate(communityId, changes)
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -268,7 +285,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
             }
           } else {
             Future.successful {
-              SelfRegistrationInfo.create().withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, "The provided password does not match minimum complexity requirements.", Some("new")))
+              SelfRegistrationInfo.create().withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_CREDENTIALS, I18nMessage("error.selfReg.passwordComplexity"), Some("new")))
             }
           }
         }
@@ -283,13 +300,13 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                   && selfRegToken.isDefined && community.get.selfRegToken.isDefined
                   && community.get.selfRegToken.get != selfRegToken.get) {
                   Future.successful {
-                    info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INCORRECT_SELFREG_TOKEN, "The provided token is incorrect.", Some("token")), community.get)
+                    info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INCORRECT_SELFREG_TOKEN, I18nMessage("error.selfReg.incorrectToken"), Some("token")), community.get)
                   }
                 } else {
                   // Check the target organisation details
                   if (community.get.selfRegJoinExisting && organisationToken.isEmpty && !joinDefaultOrganisation) {
                     Future.successful {
-                      info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, "You must join an existing organisation.", Some("community")), community.get)
+                      info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, I18nMessage("error.selfReg.mustJoinExistingOrganisation"), Some("community")), community.get)
                     }
                   } else {
                     if (organisationToken.isDefined) {
@@ -298,7 +315,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                         organisationManager.getBySelfRegistrationToken(communityId, organisationToken.get).flatMap { targetOrganisation =>
                           if (targetOrganisation.isEmpty) {
                             Future.successful {
-                              info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, "The provided token is incorrect.", Some("orgToken")), community.get)
+                              info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, I18nMessage("error.selfReg.incorrectToken"), Some("orgToken")), community.get)
                             }
                           } else {
                             Future.successful {
@@ -308,7 +325,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                         }
                       } else {
                         Future.successful {
-                          info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, "Use of registration tokens is not allowed.", Some("orgToken")), community.get)
+                          info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, I18nMessage("error.selfReg.tokensNotAllowed"), Some("orgToken")), community.get)
                         }
                       }
                     } else if (joinDefaultOrganisation) {
@@ -316,7 +333,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                       organisationManager.getSelfRegistrationCommunityDefaultOrganisation(communityId).flatMap { defaultOrganisation =>
                         if (defaultOrganisation.isEmpty) {
                           Future.successful {
-                            info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, "The community does not define a default organisation for self-registration.", Some("community")), community.get)
+                            info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, I18nMessage("error.selfReg.noDefaultOrganisation"), Some("community")), community.get)
                           }
                         } else {
                           Future.successful {
@@ -327,13 +344,13 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                     } else {
                       if (organisation.isEmpty) {
                         Future.successful {
-                          info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, "The organisation details are required.", Some("orgToken")), community.get)
+                          info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, I18nMessage("error.selfReg.organisationDetailsRequired"), Some("orgToken")), community.get)
                         }
                       } else {
                         // Check that a template was selected (if mandatory)
                         if (community.get.selfRegForceTemplateSelection && templateId.isEmpty) {
                           Future.successful {
-                            info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.MISSING_PARAMS, "A configuration template must be selected.", Some("template")), community.get)
+                            info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.MISSING_PARAMS, I18nMessage("error.selfReg.templateRequired"), Some("template")), community.get)
                           }
                         } else {
                           if (Configurations.AUTHENTICATION_SSO_ENABLED) {
@@ -341,7 +358,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                             if (community.get.selfRegRestriction == SelfRegistrationRestriction.UserEmail.id.toShort) {
                               communityManager.existsOrganisationWithSameUserEmail(community.get.id, info.actualUserInfo.get.email).map { exists =>
                                 if (exists) {
-                                  info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.SELF_REG_RESTRICTION_USER_EMAIL, "You are already registered in this community.", Some("community")), community.get)
+                                  info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.SELF_REG_RESTRICTION_USER_EMAIL, I18nMessage("error.selfReg.alreadyRegisteredInCommunity"), Some("community")), community.get)
                                 } else {
                                   info.withOrganisation(organisation.get, community.get)
                                 }
@@ -349,7 +366,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                             } else if (community.get.selfRegRestriction == SelfRegistrationRestriction.UserEmailDomain.id.toShort) {
                               communityManager.existsOrganisationWithSameUserEmailDomain(community.get.id, info.actualUserInfo.get.email).map { exists =>
                                 if (exists) {
-                                  info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.SELF_REG_RESTRICTION_USER_EMAIL_DOMAIN, "Your organisation is already registered in this community.", Some("community")), community.get)
+                                  info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.SELF_REG_RESTRICTION_USER_EMAIL_DOMAIN, I18nMessage("error.selfReg.organisationAlreadyRegisteredInCommunity"), Some("community")), community.get)
                                 } else {
                                   info.withOrganisation(organisation.get, community.get)
                                 }
@@ -390,10 +407,10 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
               organisationManager.ssoUserExistsInOrganisation(info.actualUserInfo.get.email, info.organisation.get.id).map { exists =>
                 if (exists) {
                   var errorTip = "community"
-                  var message = "Your account is already registered in the community's default organisation."
+                  var message = I18nMessage("error.selfReg.accountAlreadyRegisteredInDefaultOrganisation")
                   if (organisationToken.isDefined) {
                     errorTip = "orgToken"
-                    message = "Your account is already registered in this organisation."
+                    message = I18nMessage("error.selfReg.accountAlreadyRegisteredInOrganisation")
                   }
                   info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_SELFREG_DATA, message, Some(errorTip)), info.community.get)
                 } else {
@@ -405,7 +422,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
             // Check that the username is available.
             authenticationManager.checkEmailAvailability(info.organisationAdmin.get.email, None, None, None).map { available =>
               if (!available) {
-                info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_EXISTS, "The provided username is already defined.", Some("adminEmail")), info.community.get)
+                info.withFailure(ResponseConstructor.constructErrorResponse(ErrorCodes.EMAIL_EXISTS, I18nMessage("error.selfReg.usernameAlreadyDefined"), Some("adminEmail")), info.community.get)
               } else {
                 info
               }
@@ -423,7 +440,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
           }
           if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(customPropertyFiles.map(entry => entry._2.file))) {
             Future.successful {
-              ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+              ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
             }
           } else {
             var userAccount = info.organisationAdmin.get
@@ -460,19 +477,22 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
   private def notifyForSelfRegistration(community: Communities, organisation: Organizations): Future[Unit] = {
     if (Configurations.EMAIL_ENABLED && community.selfRegNotification && community.supportEmail.isDefined) {
       Future {
-        val subject = "Test Bed self-registration notification"
-        var content = "<h2>New Test Bed registration</h2>"
+        val language = i18nManager.defaultLanguage()
+        val subject = i18nManager.internal(language, "email.selfRegistration.subject")
+        var content = "<h2>%s</h2>".formatted(i18nManager.internal(language, "email.selfRegistration.title"))
         // User information not included to avoid data privacy statements
         if (organisation.id == 0L) {
           // New organisation
-          content += "A new organisation has joined your Test Bed community through the self-registration process.<br/>"
+          content += i18nManager.internal(language, "email.selfRegistration.newOrganisation") + "<br/>"
         } else {
           // Existing organisation
-          content += "A new user has joined an existing organisation through the self-registration process.<br/>"
+          content += i18nManager.internal(language, "email.selfRegistration.newUser") + "<br/>"
         }
-        content += "<br/><b>Organisation:</b> "+organisation.fullname +
-                   "<br/><b>Community:</b> "+community.fullname +
-                   "<br/><br/>Click <a href=\""+Configurations.TESTBED_HOME_LINK+"\">here</a> to connect and view the update on the Test Bed."
+        content += "<br/><b>%s</b> %s<br/><b>%s</b> %s<br/><br/>%s".formatted(
+          i18nManager.internal(language, "email.common.organisation"), organisation.fullname,
+          i18nManager.internal(language, "email.common.community"), community.fullname,
+          i18nManager.internal(language, "email.selfRegistration.connect", Map("link" -> Configurations.TESTBED_HOME_LINK))
+        )
         try {
           EmailUtil.sendEmail(Array[String](community.supportEmail.get), null, subject, content, null)
         } catch {
@@ -487,7 +507,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
 
   def getSelfRegistrationOptions(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewSelfRegistrationOptions(request).flatMap { _ =>
-      communityManager.getSelfRegistrationOptions().map { options =>
+      communityManager.getSelfRegistrationOptions(Some(i18nManager.resolveLanguage(request))).map { options =>
         val json: String = JsonUtil.jsSelfRegOptions(options).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -515,8 +535,9 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
     */
   def getAllCommunityTestFlags: Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewAllCommunityTestFlags(request).flatMap { _ =>
-      testFlagManager.getAllTestFlagsForAdminLogin.map { flagsByCommunity =>
-        val json: String = JsonUtil.jsAllCommunityTestFlagsForAdminLogin(flagsByCommunity.getOrElse(Map.empty)).toString()
+      testFlagManager.getAllTestFlagsForAdminLogin.map { allFlags =>
+        // No flags are returned if their number exceeds the cap (see TestFlagManager).
+        val json: String = JsonUtil.jsAllCommunityTestFlagsForAdminLogin(allFlags.map(_.flagsByCommunity).getOrElse(Map.empty), allFlags.map(_.translations).getOrElse(Map.empty)).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
     }
@@ -546,11 +567,15 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       communityManager.checkOrganisationParameterExists(parameter, isUpdate = false).flatMap { exists =>
         if (exists) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, "The name and key of the property must be unique.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.property.nameAndKeyUnique"))
           }
         } else {
-          communityManager.createOrganisationParameter(parameter).map { id =>
-            ResponseConstructor.constructJsonResponse(JsonUtil.jsId(id).toString)
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              communityManager.createOrganisationParameter(parameter, translations).map { id =>
+                ResponseConstructor.constructJsonResponse(JsonUtil.jsId(id).toString)
+              }
           }
         }
       }
@@ -563,11 +588,15 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       communityManager.checkSystemParameterExists(parameter, isUpdate = false).flatMap { exists =>
         if (exists) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, "The name and key of the property must be unique.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.property.nameAndKeyUnique"))
           }
         } else {
-          communityManager.createSystemParameter(parameter).map { id =>
-            ResponseConstructor.constructJsonResponse(JsonUtil.jsId(id).toString)
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntitySystemParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              communityManager.createSystemParameter(parameter, translations).map { id =>
+                ResponseConstructor.constructJsonResponse(JsonUtil.jsId(id).toString)
+              }
           }
         }
       }
@@ -596,11 +625,15 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       communityManager.checkOrganisationParameterExists(parameter, isUpdate = true).flatMap { exists =>
         if (exists) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, "The name and key of the property must be unique.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.property.nameAndKeyUnique"))
           }
         } else {
-          communityManager.updateOrganisationParameter(parameter).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              communityManager.updateOrganisationParameter(parameter, translations).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         }
       }
@@ -613,11 +646,15 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       communityManager.checkSystemParameterExists(parameter, isUpdate = true).flatMap { exists =>
         if (exists) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, "The name and key of the property must be unique.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.property.nameAndKeyUnique"))
           }
         } else {
-          communityManager.updateSystemParameter(parameter).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntitySystemParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              communityManager.updateSystemParameter(parameter, translations).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         }
       }
@@ -636,8 +673,19 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       }
       result <- {
         val forFiltering = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.FILTERING)
-        communityManager.getOrganisationParameters(communityId, forFiltering, onlyPublic).map { parameters =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
+        if (!onlyPublic && ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.EDIT).getOrElse(false)) {
+          // For editing: as recorded, with the translations.
+          communityManager.getOrganisationParametersForEditing(communityId, forFiltering).map { case (parameters, translations) =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters, Some(translations)).toString)
+          }
+        } else if (onlyPublic) {
+          communityManager.getOrganisationParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveLanguage(request)).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
+          }
+        } else {
+          communityManager.getOrganisationParameters(communityId, forFiltering, onlyPublic).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
+          }
         }
       }
     } yield result
@@ -655,8 +703,19 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       }
       result <- {
         val forFiltering = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.FILTERING)
-        communityManager.getSystemParameters(communityId, forFiltering, onlyPublic).map { parameters =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters).toString)
+        if (!onlyPublic && ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.EDIT).getOrElse(false)) {
+          // For editing: as recorded, with the translations.
+          communityManager.getSystemParametersForEditing(communityId, forFiltering).map { case (parameters, translations) =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters, Some(translations)).toString)
+          }
+        } else if (onlyPublic) {
+          communityManager.getSystemParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveLanguage(request)).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters).toString)
+          }
+        } else {
+          communityManager.getSystemParameters(communityId, forFiltering, onlyPublic).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters).toString)
+          }
         }
       }
     } yield result
@@ -665,8 +724,25 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
   def getPropertyDocumentation(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewCommunityBasic(request, communityId).flatMap { _ =>
       val propertyType = ParameterExtractor.optionalQueryParameter(request, ParameterNames.TYPE)
-      communityManager.getPropertyDocumentation(communityId, propertyType).map { case (organisationDoc, systemDoc) =>
+      communityManager.getPropertyDocumentationForLanguage(communityId, propertyType, i18nManager.resolveLanguage(request)).map { case (organisationDoc, systemDoc) =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsPropertyDocumentation(organisationDoc, systemDoc).toString)
+      }
+    }
+  }
+
+  /**
+   * The documentation of the organisation or system properties of a community, for editing: as recorded (not
+   * translated) with its translations.
+   */
+  def getPropertyDocumentationForEdit(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canManageCommunity(request, communityId).flatMap { _ =>
+      val organisation = ParameterExtractor.requiredQueryParameter(request, ParameterNames.TYPE) == "organisation"
+      communityManager.getPropertyDocumentationForEdit(communityId, organisation).map { case (documentation, translations) =>
+        val json = JsObject(Seq(
+          "documentation" -> documentation.map(JsString.apply).getOrElse(JsNull),
+          "translations" -> JsonUtil.jsDataTranslations(translations)
+        ))
+        ResponseConstructor.constructJsonResponse(json.toString())
       }
     }
   }
@@ -676,13 +752,17 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       val paramMap = ParameterExtractor.paramMap(request)
       val propertyType = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.TYPE)
       val documentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeMinimalEditorContent)
-      val update = if (propertyType == "organisation") {
-        communityManager.updateOrganisationPropertyDocumentation(communityId, documentation)
-      } else {
-        communityManager.updateSystemPropertyDocumentation(communityId, documentation)
-      }
-      update.map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityCommunity, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          val update = if (propertyType == "organisation") {
+            communityManager.updateOrganisationPropertyDocumentation(communityId, documentation, translations)
+          } else {
+            communityManager.updateSystemPropertyDocumentation(communityId, documentation, translations)
+          }
+          update.map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }

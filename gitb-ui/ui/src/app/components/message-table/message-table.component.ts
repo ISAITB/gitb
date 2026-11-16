@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { AfterViewChecked, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, QueryList, SimpleChanges, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import {inject, AfterViewChecked, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, QueryList, SimpleChanges, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { Constants } from '../../common/constants';
 import { MessageRowView } from '../../types/message-row-view';
@@ -23,6 +23,7 @@ import { PagingEvent } from '../paging-controls/paging-event';
 import { CheckboxOptionPanelComponent } from '../checkbox-option-panel/checkbox-option-panel.component';
 import { CheckboxOption } from '../checkbox-option-panel/checkbox-option';
 import { CheckboxOptionState } from '../checkbox-option-panel/checkbox-option-state';
+import {I18nService} from '../../services/i18n.service';
 
 /**
  * The "My messages" message listing - a bespoke table (not the generic table-directive) since it needs a
@@ -38,6 +39,7 @@ import { CheckboxOptionState } from '../checkbox-option-panel/checkbox-option-st
   styleUrl: './message-table.component.less'
 })
 export class MessageTableComponent implements OnChanges, AfterViewChecked {
+  private readonly i18n = inject(I18nService)
 
   @Input() data: MessageRowView[] = []
   @Input() mode: 'received'|'sent' = 'received'
@@ -67,7 +69,7 @@ export class MessageTableComponent implements OnChanges, AfterViewChecked {
   private rowOptionsFactories = new Map<number, () => Observable<CheckboxOption[][]>>()
 
   get peerColumnTitle(): string {
-    return this.mode === 'received' ? 'From' : 'To'
+    return this.mode === 'received' ? this.i18n.t('messages.from') : this.i18n.t('messages.to')
   }
 
   get hasImportantMessage(): boolean {
@@ -98,7 +100,7 @@ export class MessageTableComponent implements OnChanges, AfterViewChecked {
 
   peerLabel(row: MessageRowView): string {
     if (row.peerCount > 1) {
-      return `(${row.peerCount} recipients)`
+      return this.i18n.t('messages.recipientsCount', {count: row.peerCount})
     }
     return row.peerName
   }
@@ -151,16 +153,16 @@ export class MessageTableComponent implements OnChanges, AfterViewChecked {
 
   private loadRowOptions(row: MessageRowView): Observable<CheckboxOption[][]> {
     const options: CheckboxOption[] = [
-      { key: 'reply', label: 'Reply', default: true, iconClass: Constants.BUTTON_ICON.REPLY }
+      { key: 'reply', label: this.i18n.t('messages.reply'), default: true, iconClass: Constants.BUTTON_ICON.REPLY }
     ]
     if (this.mode == 'received') {
       if (row.read) {
-        options.push({ key: 'unread', label: 'Mark unread', default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD })
+        options.push({ key: 'unread', label: this.i18n.t('messages.markUnread'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD })
       } else {
-        options.push({ key: 'read', label: 'Mark read', default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_READ })
+        options.push({ key: 'read', label: this.i18n.t('messages.markRead'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_READ })
       }
     }
-    options.push({ key: 'delete', label: 'Delete', default: true, iconClass: Constants.BUTTON_ICON.DELETE })
+    options.push({ key: 'delete', label: this.i18n.t('common.button.delete'), default: true, iconClass: Constants.BUTTON_ICON.DELETE })
     return of([options])
   }
 

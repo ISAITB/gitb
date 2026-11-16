@@ -48,6 +48,6 @@ public class NumberValidator extends SimpleValidator {
         // process xpath
         BooleanType result = new BooleanType(actual.doubleValue() == expected.doubleValue());
 
-        return createReport(inputs, () -> new NumberReportHandler(actual, expected, result).createReport());
+        return createReport(inputs, "report.number.name", () -> new NumberReportHandler(actual, expected, result).createReport());
     }
 }

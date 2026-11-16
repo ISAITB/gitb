@@ -14,6 +14,7 @@
  */
 
 import {Component, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {USER_ROLE_KEY} from 'src/app/pages/admin/user-management/user-form/user-role-keys';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Constants} from 'src/app/common/constants';
 import {OptionalCustomPropertyFormData} from 'src/app/components/optional-custom-property-form/optional-custom-property-form-data.type';
@@ -80,10 +81,10 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
   systemsStatus = {status: Constants.STATUS.NONE}
   userColumns: TableColumnDefinition[] = []
   systemColumns: TableColumnDefinition[] = [
-    { field: 'sname', title: 'Short name' },
-    { field: 'fname', title: 'Full name' },
-    { field: 'description', title: 'Description' },
-    { field: 'version', title: 'Version' }
+    { field: 'sname', title: this.i18n.t('common.term.shortName') },
+    { field: 'fname', title: this.i18n.t('common.term.fullName') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    { field: 'version', title: this.i18n.t('common.term.version') }
   ]
   loaded = false
   savePending = false
@@ -233,11 +234,11 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
       this.propertyData.edit = Boolean(viewPropertiesParam)
     }
     this.userColumns = []
-    this.userColumns.push({ field: 'name', title: 'Name' })
+    this.userColumns.push({ field: 'name', title: this.i18n.t('common.term.name') })
     if (this.dataService.configuration.ssoEnabled) {
-      this.userColumns.push({ field: 'email', title: 'Email' })
+      this.userColumns.push({ field: 'email', title: this.i18n.t('common.term.email') })
     } else {
-      this.userColumns.push({ field: 'email', title: 'Username' })
+      this.userColumns.push({ field: 'email', title: this.i18n.t('common.term.username') })
     }
     this.userColumns.push(TableColumns.userRole())
     if (this.showUserStatus()) {
@@ -311,7 +312,7 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
       this.users = data.data
       for (let user of this.users) {
         user.ssoStatusText = this.dataService.userStatus(user.ssoStatus)
-        user.roleText = Constants.USER_ROLE_LABEL[user.role!]
+        user.roleText = this.i18n.t(USER_ROLE_KEY[user.role!])
       }
       this.updateUsersPagination(pagingInfo.targetPage, data.count!)
     }).add(() => {
@@ -364,13 +365,13 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
   }
 
   deleteOrganisation() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.dataService.labelOrganisationLower()+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.organisation.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.organisationService.deleteOrganisation(this.orgId)
       .subscribe(() => {
         this.cancelDetailOrganisation()
-        this.popupService.success(this.dataService.labelOrganisation()+" deleted.")
+        this.popupService.success(this.i18n.t('admin.organisation.deleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -408,12 +409,12 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
   doUpdate() {
     this.validation.clearErrors()
     this.savePending = true
-    this.organisationService.updateOrganisation(this.orgId, this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!)
+    this.organisationService.updateOrganisation(this.orgId, this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         this.validation.applyError(result)
       } else {
-        this.popupService.success(this.dataService.labelOrganisation()+" updated.")
+        this.popupService.success(this.i18n.t('admin.organisation.updated'))
         this.dataService.breadcrumbUpdate({ id: this.orgId, type: BreadcrumbType.organisation, label: this.organisation.sname })
       }
     }).add(() => {
@@ -423,7 +424,7 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
 
   updateOrganisation() {
     if (this.organisation.otherOrganisations != undefined) {
-      this.confirmationDialogService.confirmedDangerous("Confirm test setup copy", "Copying the test setup from another "+this.dataService.labelOrganisationLower()+" will remove current "+this.dataService.labelSystemsLower()+", conformance statements and test results. Are you sure you want to proceed?", "Copy", "Cancel", Constants.BUTTON_ICON.COPY)
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('admin.organisation.copyConfirmTitle'), this.i18n.t('admin.organisation.copyConfirmMessage'), this.i18n.t('common.button.copy'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.COPY)
       .subscribe(() => {
         this.doUpdate()
       })

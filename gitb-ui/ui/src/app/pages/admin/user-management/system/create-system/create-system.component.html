@@ -1,7 +1,7 @@
 <div class="page">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Create {{dataService.labelSystemLower()}}</div>
+            <div class="card-title">{{ 'admin.systems.createTitle' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form (ngSubmit)="create()">
@@ -15,8 +15,8 @@
             </div>
             <div class="card-footer">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [pending]="savePending" [disable]="!saveEnabled()">Save</button>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()" [disable]="savePending">Cancel</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [pending]="savePending" [disable]="!saveEnabled()">{{ 'common.button.save' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()" [disable]="savePending">{{ 'common.button.cancel' | t }}</button>
                 </div>
             </div>
         </form>

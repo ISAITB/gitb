@@ -17,6 +17,7 @@ export enum PagingPlacement {
 
   table,
   card,
-  tab
+  tab,
+  tar
 
 }

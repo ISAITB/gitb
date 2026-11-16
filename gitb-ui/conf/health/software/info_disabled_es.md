@@ -1,0 +1,1 @@
+Para activar la comprobación, acceda a la [pantalla de administración del sistema](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) y revise la configuración de la comprobación de actualizaciones del software.

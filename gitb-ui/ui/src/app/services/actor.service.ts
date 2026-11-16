@@ -18,6 +18,7 @@ import { ROUTES } from '../common/global';
 import { RestService } from './rest.service';
 import { BadgesInfo } from '../components/manage-badges/badges-info';
 import { DataService } from './data.service';
+import { DataTranslations } from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -36,7 +37,7 @@ export class ActorService {
     })
   }
 
-  updateActor(id: number, actorId: string, name: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo) {
+  updateActor(id: number, actorId: string, name: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations) {
     if (hiddenActor == undefined) hiddenActor = false
     if (defaultActor == undefined) defaultActor = false
     const data: any = {
@@ -51,6 +52,7 @@ export class ActorService {
       spec_id: specificationId
     }
     if (displayOrder != undefined) data.displayOrder = Number(displayOrder)
+    if (translations != undefined) data.translations = JSON.stringify(translations)
     const files = this.dataService.parametersForBadgeUpdate(badges, data)
     return this.restService.post<void>({
       path: ROUTES.controllers.ActorService.updateActor(id).url,
@@ -68,9 +70,22 @@ export class ActorService {
     })
   }
 
-  updatePropertyDocumentation(actorId: number, documentation: string|undefined) {
-    const data = {
+  /**
+   * The documentation of the properties as recorded (not translated), with its translations, for editing.
+   */
+  getPropertyDocumentationForEdit(actorId: number) {
+    return this.restService.get<{documentation?: string, translations: DataTranslations}>({
+      path: ROUTES.controllers.ActorService.getPropertyDocumentationForEdit(actorId).url,
+      authenticate: true
+    })
+  }
+
+  updatePropertyDocumentation(actorId: number, documentation: string|undefined, translations?: DataTranslations) {
+    const data: any = {
       documentation: documentation
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.ActorService.updatePropertyDocumentation(actorId).url,

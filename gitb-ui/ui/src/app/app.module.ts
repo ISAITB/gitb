@@ -140,6 +140,8 @@ import {SecretInputComponent} from './components/secret-input/secret-input.compo
 import {TextFilterComponent} from './components/text-filter/text-filter.component';
 import {CopyEnabledTextComponent} from './components/copy-enabled-text/copy-enabled-text.component';
 import {SanitizeHtmlPipe} from './pipes/sanitize-html.pipe';
+import {TranslatePipe} from './pipes/translate.pipe';
+import {TRichComponent, TTagDirective} from './components/t-rich/t-rich.component';
 import {ApiKeyTextComponent} from './components/api-key-text/api-key-text.component';
 import {ApiKeyInfoComponent} from './components/api-key-info/api-key-info.component';
 import {
@@ -158,6 +160,10 @@ import {
   CommunityResourceBulkUploadModalComponent
 } from './modals/community-resource-bulk-upload-modal/community-resource-bulk-upload-modal.component';
 import {LinkSharedTestSuiteModalComponent} from './modals/link-shared-test-suite-modal/link-shared-test-suite-modal.component';
+import {TranslationOverrideModalComponent} from './modals/translation-override-modal/translation-override-modal.component';
+import {TranslationOverridesComponent} from './components/translation-overrides/translation-overrides.component';
+import {TranslatableInputComponent} from './components/translatable-input/translatable-input.component';
+import {TranslationNamesModalComponent} from './modals/translation-names-modal/translation-names-modal.component';
 import {TestCaseUpdateListComponent} from './components/test-case-update-list/test-case-update-list.component';
 import {
   TestSuiteUploadSpecificationChoicesComponent
@@ -447,6 +453,10 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     TestTriggerModalComponent,
     CreateEditCommunityResourceModalComponent,
     CommunityResourceBulkUploadModalComponent,
+    TranslationOverrideModalComponent,
+    TranslationOverridesComponent,
+    TranslatableInputComponent,
+    TranslationNamesModalComponent,
     LinkSharedTestSuiteModalComponent,
     TestCaseUpdateListComponent,
     TestSuiteUploadSpecificationChoicesComponent,
@@ -486,6 +496,9 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     ManageBadgesComponent,
     ManageBadgeComponent,
     SanitizeHtmlPipe,
+    TranslatePipe,
+    TRichComponent,
+    TTagDirective,
     PreviewBadgeModalComponent,
     ResultLabelComponent,
     PreviewLandingPageComponent,

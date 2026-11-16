@@ -18,6 +18,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { Constants } from '../common/constants';
 import { DataService } from './data.service';
 import { ConfirmationDialogService } from './confirmation-dialog.service';
+import { I18nService } from './i18n.service';
 import { MessageDraft } from '../types/message-draft';
 import { RecipientOption } from '../types/recipient-option';
 import { MessageTarget } from '../types/message-target';
@@ -50,7 +51,8 @@ export class MessageComposeService {
   constructor(
     private readonly modalService: NgbModal,
     private readonly dataService: DataService,
-    private readonly confirmationDialogService: ConfirmationDialogService
+    private readonly confirmationDialogService: ConfirmationDialogService,
+    private readonly i18n: I18nService
   ) {
     // The most reliable point at which to capture the latest in-progress edits (e.g. still-open modal
     // content) before a refresh - onStateChange only fires at explicit transitions (minimise, send,
@@ -111,7 +113,7 @@ export class MessageComposeService {
 
   discardDraft() {
     if (this.hasNonDefaultState()) {
-      this.confirmationDialogService.confirmedDangerous('Discard draft message', 'Are you sure you want to discard the current draft?', 'Discard', 'Cancel', Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('draftMessage.discardTitle'), this.i18n.t('draftMessage.discardMessage'), this.i18n.t('draftMessage.discard'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
         this.clearDraft()
       })
     } else {
@@ -131,8 +133,8 @@ export class MessageComposeService {
   private replaceDraftIfNeeded(startFresh: () => void) {
     if (this.minimised && this.hasNonDefaultState()) {
       this.confirmationDialogService.confirmThreeWay(
-        'Replace draft message', 'You already have a message draft in progress. Do you want to resume it or discard it and start a new message?',
-        'Resume', 'Discard', 'Cancel',
+        this.i18n.t('draftMessage.replaceTitle'), this.i18n.t('draftMessage.replaceMessage'),
+        this.i18n.t('draftMessage.resume'), this.i18n.t('draftMessage.discard'), this.i18n.t('common.button.cancel'),
         Constants.BUTTON_ICON.MESSAGE_NEW, Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL
       ).subscribe((choice) => {
         if (choice == 'action') {

@@ -41,12 +41,15 @@ class BulkTaskActor @Inject() (testResultManager: TestResultManager, messageMana
 
   implicit private val ec: ExecutionContext = context.dispatcher
 
+  // The name of the task currently being executed (for logging).
+  private var currentTaskName: String = ""
+
   private def idle: Receive = {
-    case _: DeleteAllObsoleteSessions               => startTask(handleDeleteAllObsoleteSessions())
-    case msg: DeleteObsoleteSessionsForCommunity    => startTask(handleDeleteObsoleteSessionsForCommunity(msg))
-    case msg: DeleteObsoleteSessionsForOrganisation => startTask(handleDeleteObsoleteSessionsForOrganisation(msg))
-    case msg: DeleteTestSessions                    => startTask(handleDeleteTestSessions(msg))
-    case msg: CreateMessageUnreadStatus             => startTask(handleCreateMessageUnreadStatus(msg))
+    case _: DeleteAllObsoleteSessions               => startTask("Delete all obsolete test sessions", handleDeleteAllObsoleteSessions())
+    case msg: DeleteObsoleteSessionsForCommunity    => startTask(s"Delete obsolete test sessions of community ${msg.communityId}", handleDeleteObsoleteSessionsForCommunity(msg))
+    case msg: DeleteObsoleteSessionsForOrganisation => startTask(s"Delete obsolete test sessions of organisation ${msg.organisationId}", handleDeleteObsoleteSessionsForOrganisation(msg))
+    case msg: DeleteTestSessions                    => startTask(s"Delete ${msg.sessionIds.size} test sessions", handleDeleteTestSessions(msg))
+    case msg: CreateMessageUnreadStatus             => startTask(s"Create unread status for message ${msg.messageId}", handleCreateMessageUnreadStatus(msg))
     case msg => logger.warn("Unexpected event type received [{}]", msg.getClass.getName)
   }
 
@@ -55,17 +58,25 @@ class BulkTaskActor @Inject() (testResultManager: TestResultManager, messageMana
       // Un-stash all the pending messages now that we can process them
       unstashAll()
       context.become(idle)
-    case _ => stash() // Park messages received while busy to make sure we process them one by one.
+    case msg =>
+      // Park messages received while busy to make sure we process them one by one.
+      logger.debug("Queueing [{}] until background task [{}] completes", msg.getClass.getSimpleName, currentTaskName)
+      stash()
   }
 
   override def receive: Receive = idle
 
-  private def startTask(task: Future[_]): Unit = {
+  private def startTask(name: String, task: => Future[_]): Unit = {
     context.become(busy)
+    currentTaskName = name
+    val start = System.currentTimeMillis()
+    logger.debug("Starting background task [{}]", name)
     task.onComplete {
-      case Success(_) => self ! TaskComplete
+      case Success(_) =>
+        logger.debug("Completed background task [{}] in {} ms", name, System.currentTimeMillis() - start)
+        self ! TaskComplete
       case Failure(exception) =>
-        logger.error("Unexpected error while executing task", exception)
+        logger.error("Unexpected error while executing background task [" + name + "]", exception)
         self ! TaskComplete
     }
   }

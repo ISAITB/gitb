@@ -90,21 +90,21 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
   originalDomainId?: number
   adminColumns: TableColumnDefinition[] = []
   organizationColumns: TableColumnDefinition[] = [
-    { field: 'sname', title: 'Short name', sortable: true, order: 'asc' },
-    { field: 'fname', title: 'Full name', sortable: true }
+    { field: 'sname', title: this.i18n.t('common.term.shortName'), sortable: true, order: 'asc' },
+    { field: 'fname', title: this.i18n.t('common.term.fullName'), sortable: true }
   ]
   triggerColumns: TableColumnDefinition[] = [
-    { field: 'name', title: 'Name' },
-    { field: 'description', title: 'Description' },
-    TableColumns.valuePill('eventTypeLabel', 'Event type', (label: string) => label ? { text: label } : undefined),
-    TableColumns.flag('active', Constants.BUTTON_ICON.ACTIVE, 'Active webhook'),
-    { field: 'statusText', title: '', iconFn: (result?: string) => this.dataService.iconForTestResult(result, true), iconTooltipFn: this.tooltipForTriggerResult, marker: true }
+    { field: 'name', title: this.i18n.t('common.term.name') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    TableColumns.valuePill('eventTypeLabel', this.i18n.t('admin.community.webhookEventType'), (label: string) => label ? { text: label } : undefined),
+    TableColumns.flag('active', Constants.BUTTON_ICON.ACTIVE, this.i18n.t('admin.community.activeWebhook')),
+    { field: 'statusText', title: '', iconFn: (result?: string) => this.dataService.iconForTestResult(result, true), iconTooltipFn: (result?: string) => this.tooltipForTriggerResult(result), marker: true }
   ]
   testFlagColumns: TableColumnDefinition[] = [
-    { field: 'flagDisplay', title: 'Flag', iconFn: () => Constants.BUTTON_ICON.FLAG, iconColourFn: (d: {colour: string, name: string}) => d.colour, iconLabelFn: (d: {colour: string, name: string}) => d.name },
-    { field: 'description', title: 'Description' },
-    { field: 'hasConformancePriority', title: '', marker: true, iconFn: this.iconForTestFlagPriority, iconTooltipFn: this.tooltipForTestFlagPriority },
-    { field: 'adminOnly', title: '', marker: true, iconFn: this.iconForTestFlagPermission, iconTooltipFn: this.tooltipForTestFlagPermission }
+    { field: 'flagDisplay', title: this.i18n.t('common.term.flag'), iconFn: () => Constants.BUTTON_ICON.FLAG, iconColourFn: (d: {colour: string, name: string}) => d.colour, iconLabelFn: (d: {colour: string, name: string}) => d.name },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    { field: 'hasConformancePriority', title: '', marker: true, iconFn: this.iconForTestFlagPriority, iconTooltipFn: (value: boolean) => this.tooltipForTestFlagPriority(value) },
+    { field: 'adminOnly', title: '', marker: true, iconFn: this.iconForTestFlagPermission, iconTooltipFn: (value: boolean) => this.tooltipForTestFlagPermission(value) }
   ]
   testFlagsRefreshRows = new EventEmitter<void>()
   organisationsRefreshRows = new EventEmitter<void>()
@@ -142,9 +142,9 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
   sortByCreationOrderNone = "none"
   sortByCreationOrderAsc = "asc"
   sortByCreationOrderDesc = "desc"
-  sortByCreationOrderLabelNone = "Sort by creation order"
-  sortByCreationOrderLabelAsc = "Earliest created first"
-  sortByCreationOrderLabelDesc = "Latest created first"
+  sortByCreationOrderLabelNone = this.i18n.t('admin.community.sortByCreationOrder')
+  sortByCreationOrderLabelAsc = this.i18n.t('admin.community.earliestCreatedFirst')
+  sortByCreationOrderLabelDesc = this.i18n.t('admin.community.latestCreatedFirst')
   sortByCreationOrderLabel = this.sortByCreationOrderLabelNone
   sortByCreationOrder = this.sortByCreationOrderNone
 
@@ -203,17 +203,17 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
     }
     this.community.domainId = this.community.domain?.id
     this.originalDomainId = this.community.domain?.id
-    this.adminColumns.push({ field: 'name', title: 'Name' })
+    this.adminColumns.push({ field: 'name', title: this.i18n.t('common.term.name') })
     if (this.dataService.configuration.ssoEnabled) {
-      this.adminColumns.push({ field: 'email', title: 'Email' })
+      this.adminColumns.push({ field: 'email', title: this.i18n.t('common.term.email') })
     } else {
-      this.adminColumns.push({ field: 'email', title: 'Username' })
+      this.adminColumns.push({ field: 'email', title: this.i18n.t('common.term.username') })
     }
     this.adminColumns.push(TableColumns.userStatus())
     if (this.dataService.configuration.registrationEnabled) {
       this.organizationColumns.push(
-        TableColumns.flag('template', Constants.BUTTON_ICON.TEMPLATE, this.dataService.labelOrganisation()+' defined as a template configuration for self-registration.'),
-        TableColumns.flag('selfRegistrationDefault', Constants.BUTTON_ICON.DEFAULT, this.dataService.labelOrganisation()+' set as the default for self-registering users.')
+        TableColumns.flag('template', Constants.BUTTON_ICON.TEMPLATE, this.i18n.t('admin.community.templateOrganisationMarker')),
+        TableColumns.flag('selfRegistrationDefault', Constants.BUTTON_ICON.DEFAULT, this.i18n.t('admin.community.defaultOrganisationMarker'))
       )
     }
     this.resourceActions = this.createCommunityResourceActions()
@@ -453,7 +453,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
   }
 
   private tooltipForTestFlagPriority(hasConformancePriority: boolean): string {
-    return hasConformancePriority ? 'Flag that prioritises test sessions for conformance calculation.' : ''
+    return hasConformancePriority ? this.i18n.t('admin.testFlags.prioritisesConformanceMarker') : ''
   }
 
   private iconForTestFlagPermission(adminOnly: boolean): string {
@@ -461,7 +461,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
   }
 
   private tooltipForTestFlagPermission(adminOnly: boolean): string {
-    return adminOnly ? 'Flag that can only be set by administrators.' : ''
+    return adminOnly ? this.i18n.t('admin.testFlags.adminOnlyMarker') : ''
   }
 
   showCustomContent() {
@@ -517,7 +517,8 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       this.community.allowCertificateDownload!, this.community.allowStatementManagement!, this.community.allowSystemManagement!, this.community.allowPostTestOrganisationUpdates!,
       this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView, this.community.allowUserManagement, this.community.allowXmlReports, this.community.allowObsoleteSessionDeletion!,
       this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!,
-      this.community.domain?.id, this.community.preferences!, forceUserPreferenceUpdate, this.dataService.serializeTags(this.community!.tags))
+      this.community.domain?.id, this.community.preferences!, forceUserPreferenceUpdate, this.dataService.serializeTags(this.community!.tags),
+      this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined)
     .subscribe(() => {
       this.originalDomainId = this.community.domain?.id
       if (this.organisationStatus.status == Constants.STATUS.FINISHED) {
@@ -538,9 +539,9 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       }
       this.copyTags(this.community.tags)
       if (this.selfRegistrationWarningActive) {
-        this.popupService.warning('Community updated with warnings.')
+        this.popupService.warning(this.i18n.t('admin.community.updatedWithWarnings'))
       } else {
-        this.popupService.success('Community updated.')
+        this.popupService.success(this.i18n.t('admin.community.updated'))
       }
       this.dataService.breadcrumbUpdate({id: this.communityId, type: BreadcrumbType.community, label: this.community.sname!})
     }).add(() => {
@@ -567,11 +568,11 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       this.validation.clearErrors()
       const emailValid = !this.textProvided(this.community.email) || this.isValidEmail(this.community.email)
       if (!emailValid) {
-        this.validation.invalid("supportEmail", "Please enter a valid support email.")
+        this.validation.invalid("supportEmail", this.i18n.t('admin.community.invalidSupportEmail'))
       }
       const notificationValid = !this.community.selfRegNotification || this.textProvided(this.community.email)
       if (!notificationValid) {
-        this.validation.invalid("supportEmail", "A support email needs to be defined to support notifications.")
+        this.validation.invalid("supportEmail", this.i18n.t('admin.community.supportEmailRequiredForNotifications'))
       }
       // The column preference editors already surface an inline validation message (highlighting the
       // affected checkboxes) when a required column group is emptied, and saveDisabled() already keeps
@@ -594,11 +595,11 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
     if ((this.originalDomainId == undefined && this.community.domain?.id != undefined) || (this.originalDomainId != undefined && this.community.domain?.id != undefined && this.originalDomainId != this.community.domain?.id)) {
       let confirmationMessage: string
       if (this.originalDomainId == undefined) {
-        confirmationMessage = "Setting the "+this.dataService.labelDomainLower()+" will remove existing conformance statements linked to other "+this.dataService.labelDomainsLower()+". Are you sure you want to proceed?"
+        confirmationMessage = this.i18n.t('admin.community.domainSetConfirmMessage')
       } else {
-        confirmationMessage = "Changing the "+this.dataService.labelDomainLower()+" will remove all existing conformance statements. Are you sure you want to proceed?"
+        confirmationMessage = this.i18n.t('admin.community.domainChangeConfirmMessage')
       }
-      return this.confirmationDialogService.confirmDangerous("Confirm "+this.dataService.labelDomainLower()+" change", confirmationMessage, "Change", "Cancel", Constants.BUTTON_ICON.SAVE).asObservable()
+      return this.confirmationDialogService.confirmDangerous(this.i18n.t('admin.community.domainChangeConfirmTitle'), confirmationMessage, this.i18n.t('common.button.change'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SAVE).asObservable()
     } else {
       return of(true)
     }
@@ -606,20 +607,20 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
 
   private confirmUserPreferenceUpdateIfNeeded(): Observable<boolean> {
     if (this.userPreferencesChanged()) {
-      return this.confirmationDialogService.confirmedWithOption("User preferences update", "You have changed the default user preferences. These will apply for new users but may also override existing preferences.", "Override existing preferences", "Save", "Cancel", Constants.BUTTON_ICON.SAVE, Constants.BUTTON_ICON.CANCEL, false, true)
+      return this.confirmationDialogService.confirmedWithOption(this.i18n.t('admin.community.preferencesUpdateTitle'), this.i18n.t('admin.community.preferencesUpdateMessage'), this.i18n.t('admin.community.preferencesOverrideOption'), this.i18n.t('common.button.save'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SAVE, Constants.BUTTON_ICON.CANCEL, false, true)
     } else {
       return of(false)
     }
   }
 
   deleteCommunity() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this community?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.community.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.communityService.deleteCommunity(this.communityId)
       .subscribe(() => {
         this.cancelCommunityDetail()
-        this.popupService.success('Community deleted.')
+        this.popupService.success(this.i18n.t('admin.community.deleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -743,7 +744,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
 
   private refreshCachedTestFlags() {
     this.testFlagService.getAllTestFlagsByCommunity(this.communityId).subscribe((flags) => {
-      this.dataService.updateCachedTestFlagsForCommunity(this.communityId, flags.map(f => ({ id: f.id, name: f.name, colour: f.colour, adminOnly: f.adminOnly })))
+      this.dataService.updateCachedTestFlagsForCommunity(this.communityId, flags.map(f => ({ id: f.id, name: f.name, colour: f.colour, adminOnly: f.adminOnly, translations: f.translations?.['name'] ? { name: f.translations['name'] } : undefined })))
     })
   }
 
@@ -771,7 +772,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
     const orderedIds = this.testFlags.map(x => x.id)
     this.testFlagService.orderTestFlags(this.communityId, orderedIds)
     .subscribe(() => {
-      this.popupService.success('Ordering saved successfully.')
+      this.popupService.success(this.i18n.t('admin.testFlags.orderSaved'))
       this.refreshCachedTestFlags()
     }).add(() => {
       this.managingTestFlagOrder = false
@@ -785,7 +786,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
     this.testFlagOrderSaving = true
     this.testFlagService.resetTestFlagOrder(this.communityId)
     .subscribe(() => {
-      this.popupService.success('Ordering reset successfully.')
+      this.popupService.success(this.i18n.t('admin.testFlags.orderReset'))
       this.refreshCachedTestFlags()
       if (this.managingTestFlagOrder) {
         this.manageTestFlagOrder()
@@ -832,11 +833,11 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
   tooltipForTriggerResult(result?: string): string {
     let text: string
     if (result == Constants.TEST_CASE_RESULT.SUCCESS) {
-      text = "Success"
+      text = this.i18n.t('common.term.success')
     } else if (result == Constants.TEST_CASE_RESULT.FAILURE) {
-      text = "Failure"
+      text = this.i18n.t('common.term.failure')
     } else {
-      text = "Unknown"
+      text = this.i18n.t('common.term.unknown')
     }
     return text
   }

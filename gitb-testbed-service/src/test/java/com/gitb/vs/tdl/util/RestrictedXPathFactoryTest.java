@@ -15,6 +15,7 @@
 
 package com.gitb.vs.tdl.util;
 
+import com.gitb.utils.XMLUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,7 +32,7 @@ class RestrictedXPathFactoryTest {
 
     private String evaluate(String expression) throws Exception {
         return Utils.newRestrictedXPathFactory().newXPath().compile(expression)
-                .evaluate(Utils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
+                .evaluate(XMLUtils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
     }
 
     @Test

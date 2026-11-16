@@ -16,6 +16,7 @@
 package com.gitb.vs.tdl.rules.testcase;
 
 import com.gitb.tdl.*;
+import com.gitb.utils.XMLUtils;
 import com.gitb.vs.tdl.ErrorCode;
 import com.gitb.vs.tdl.util.Utils;
 import org.apache.commons.lang3.StringUtils;
@@ -159,7 +160,7 @@ public class CheckScriptletCallStacks extends AbstractTestCaseObserver {
                         // The input has been matched but also needs to resolve to a fixed string.
                         String resolvedActorId = null;
                         try {
-                            resolvedActorId = Utils.newRestrictedXPathFactory().newXPath().compile(inputValue).evaluate(Utils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
+                            resolvedActorId = Utils.newRestrictedXPathFactory().newXPath().compile(inputValue).evaluate(XMLUtils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
                         } catch (XPathExpressionException e) {
                             if (!Utils.isRestrictedResourceFailure(e)) {
                                 invalidErrors.add(Triple.of(callData.getRight().getId(), actorReference, Utils.stepNameWithScriptlet(step, null)));

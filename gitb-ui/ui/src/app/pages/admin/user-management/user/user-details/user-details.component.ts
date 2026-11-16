@@ -14,6 +14,7 @@
  */
 
 import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {USER_ROLE_KEY} from 'src/app/pages/admin/user-management/user-form/user-role-keys';
 import {ActivatedRoute} from '@angular/router';
 import {EMPTY, Observable} from 'rxjs';
 import {map, mergeMap, share} from 'rxjs/operators';
@@ -75,7 +76,7 @@ export class UserDetailsComponent extends BaseComponent implements OnInit {
     }
     this.userId = Number(this.route.snapshot.paramMap.get(Constants.NAVIGATION_PATH_PARAM.USER_ID))
     this.isSelf = this.dataService.user!.id == this.userId
-    this.roleChoices = this.Constants.VENDOR_USER_ROLES
+    this.roleChoices = this.dataService.vendorUserRoles()
     let result: Observable<User|undefined>
     if (this.fromCommunityManagement) {
       result = this.userService.getUserById(this.userId)
@@ -85,7 +86,7 @@ export class UserDetailsComponent extends BaseComponent implements OnInit {
     result.subscribe((data) => {
       this.user = data!
       this.user.ssoStatusText = this.dataService.userStatus(this.user.ssoStatus)
-      this.user.roleText = this.Constants.USER_ROLE_LABEL[this.user.role!]
+      this.user.roleText = this.i18n.t(USER_ROLE_KEY[this.user.role!])
       this.originalRoleId = this.user.role!
       this.routingService.organisationUserBreadcrumbs(this.communityId, this.orgId, this.userId, this.dataService.userDisplayName(this.user))
     }).add(() => {
@@ -140,11 +141,11 @@ export class UserDetailsComponent extends BaseComponent implements OnInit {
               map((result) => {
                 if (this.isErrorDescription(result)) {
                   if (!this.validation.applyError(result)) {
-                    this.addAlertError(result.error_description)
+                    this.addAlertError(this.i18n.errorText(result))
                   }
                 } else {
                   this.cancelDetailUser()
-                  this.popupService.success('User updated.')
+                  this.popupService.success(this.i18n.t('admin.users.updated'))
                   this.dataService.breadcrumbUpdate({ id: this.userId, type: BreadcrumbType.organisationUser, label: this.dataService.userDisplayName(this.user)})
                 }
               })
@@ -152,9 +153,9 @@ export class UserDetailsComponent extends BaseComponent implements OnInit {
           } else {
             let feedback: string
             if (isSSO) {
-              feedback = "A user with this email address has already been registered with the specified role for this organisation."
+              feedback = this.i18n.t('admin.users.emailAlreadyRegistered')
             } else {
-              feedback = "A user with this username has already been registered."
+              feedback = this.i18n.t('admin.users.usernameAlreadyRegistered')
             }
             this.validation.invalid('role', feedback)
             return EMPTY
@@ -170,16 +171,16 @@ export class UserDetailsComponent extends BaseComponent implements OnInit {
   deleteUser() {
     this.clearAlerts()
     this.validation.clearErrors()
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this user?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.users.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.userService.deleteVendorUser(this.userId)
       .subscribe((data) => {
         if (this.isErrorDescription(data)) {
-          this.addAlertError(data.error_description)
+          this.addAlertError(this.i18n.errorText(data))
         } else {
           this.cancelDetailUser()
-          this.popupService.success('User deleted.')
+          this.popupService.success(this.i18n.t('admin.users.deleted'))
         }
       }).add(() => {
         this.deletePending = false

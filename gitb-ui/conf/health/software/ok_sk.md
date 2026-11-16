@@ -1,0 +1,1 @@
+Používate najnovšie vydanie **%s**, zverejnené **%s**%s, alebo novší snapshot.

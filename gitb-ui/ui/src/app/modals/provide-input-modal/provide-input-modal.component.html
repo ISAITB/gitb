@@ -59,15 +59,15 @@
                                                                          (onUpload)="onFileSelect(interaction, fileIndex, $event)"
                                                                          [extraActions]="inputFile.file != undefined"
                                                                          [validation]="validation.get('input_'+index+(fileIndex==0?'':('_'+fileIndex)))">
-                                                            <button #pop=ngbTooltip type="button" class="btn btn-secondary" (click)="onFileRemove(interaction, fileIndex, pop)" container="body" tooltipClass="shortTooltip" ngbTooltip="Remove" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+                                                            <button #pop=ngbTooltip type="button" class="btn btn-secondary" (click)="onFileRemove(interaction, fileIndex, pop)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                                                         </app-file-select>
                                                     </div>
                                                 }
                                                 @if (interaction.multiple) {
                                                     <div class="d-flex">
-                                                        <button type="button" [disabled]="interaction.tempFiles[interaction.tempFiles.length-1].file == undefined || interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES" class="btn btn-secondary" (click)="addTempFile(interaction)" container="body" tooltipClass="shortTooltip" ngbTooltip="Add" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+                                                        <button type="button" [disabled]="interaction.tempFiles[interaction.tempFiles.length-1].file == undefined || interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES" class="btn btn-secondary" (click)="addTempFile(interaction)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
                                                         @if (interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES) {
-                                                            <div class="ms-2" app-tooltip [tbTooltip]="`You can only add up to ${Constants.MAX_PROVIDE_INPUT_FILES} files per input.`"></div>
+                                                            <div class="ms-2" app-tooltip [tbTooltip]="'testExecution.maxFilesTooltip' | t:{max: Constants.MAX_PROVIDE_INPUT_FILES}"></div>
                                                         }
                                                     </div>
                                                 }
@@ -117,12 +117,12 @@
 	</div>
 	<div class="modal-footer">
 		<div class="btn-toolbar">
-			<button type="button" [labelIcon]="Constants.BUTTON_ICON.MINIMIZE" (click)="minimise()" class="btn btn-secondary">Minimise</button>
+			<button type="button" [labelIcon]="Constants.BUTTON_ICON.MINIMIZE" (click)="minimise()" class="btn btn-secondary">{{ 'common.button.minimise' | t }}</button>
 			@if (needsInput) {
-				<button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" (click)="reset()" class="btn btn-secondary">Reset</button>
-				<button type="submit" [labelIcon]="Constants.BUTTON_ICON.SEND" class="btn btn-secondary">Submit</button>
+				<button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" (click)="reset()" class="btn btn-secondary">{{ 'common.button.reset' | t }}</button>
+				<button type="submit" [labelIcon]="Constants.BUTTON_ICON.SEND" class="btn btn-secondary">{{ 'common.button.submit' | t }}</button>
 			} @else {
-				<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" (click)="close()" class="btn btn-secondary">Close</button>
+				<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" (click)="close()" class="btn btn-secondary">{{ 'common.button.close' | t }}</button>
 			}
 		</div>
 	</div>
@@ -175,9 +175,9 @@
 		}
 		@if (interaction.multiple) {
 			<div class="d-flex">
-				<button type="button" [disabled]="!hasValue(interaction, interaction.tempValues[interaction.tempValues.length-1].data) || interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES" class="btn btn-secondary" (click)="addTempValue(interaction, index)" container="body" tooltipClass="shortTooltip" ngbTooltip="Add" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+				<button type="button" [disabled]="!hasValue(interaction, interaction.tempValues[interaction.tempValues.length-1].data) || interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES" class="btn btn-secondary" (click)="addTempValue(interaction, index)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
 				@if (interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES) {
-					<div class="ms-2" app-tooltip [tbTooltip]="`You can only add up to ${Constants.MAX_PROVIDE_INPUT_VALUES} values per input.`"></div>
+					<div class="ms-2" app-tooltip [tbTooltip]="'testExecution.maxValuesTooltip' | t:{max: Constants.MAX_PROVIDE_INPUT_VALUES}"></div>
 				}
 			</div>
 		}
@@ -185,6 +185,6 @@
 </ng-template>
 <ng-template #removeButton let-interaction="interaction" let-valueIndex="valueIndex" let-removable="removable">
 	@if (removable) {
-		<button #pop="ngbTooltip" type="button" class="btn btn-secondary" (click)="onValueRemove(interaction, valueIndex, pop)" container="body" tooltipClass="shortTooltip" ngbTooltip="Remove" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+		<button #pop="ngbTooltip" type="button" class="btn btn-secondary" (click)="onValueRemove(interaction, valueIndex, pop)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
 	}
 </ng-template>

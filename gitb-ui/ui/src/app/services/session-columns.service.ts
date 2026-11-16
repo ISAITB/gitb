@@ -15,6 +15,7 @@
 
 import { Injectable } from '@angular/core';
 import { DataService } from './data.service';
+import { I18nService } from './i18n.service';
 import { Constants } from '../common/constants';
 import { TableColumnDefinition } from '../types/table-column-definition.type';
 import { CheckboxOption } from '../components/checkbox-option-panel/checkbox-option';
@@ -49,7 +50,7 @@ export function isOwnCase(c: SessionColumnCase): boolean {
 @Injectable({ providedIn: 'root' })
 export class SessionColumnsService {
 
-  constructor(private readonly dataService: DataService) {}
+  constructor(private readonly dataService: DataService, private readonly i18n: I18nService) {}
 
   /** Resolve the state of a column given context. */
   getColumnState(colId: ColumnId, columnCase: SessionColumnCase, isSystemAdmin: boolean): ColState {
@@ -135,14 +136,14 @@ export class SessionColumnsService {
     }
 
     if (!completed) {
-      cols.push({ field: 'startTime', title: 'Start time', sortable: true, order: 'asc', tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
+      cols.push({ field: 'startTime', title: this.i18n.t('common.term.startTime'), sortable: true, order: 'asc', tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
     } else {
       // "Start time" is adaptable (off by default) for the completed table only, rendered immediately left of "End time".
       if (active.has('startTime')) {
-        cols.push({ field: 'startTime', title: 'Start time', sortable: true, tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
+        cols.push({ field: 'startTime', title: this.i18n.t('common.term.startTime'), sortable: true, tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
       }
-      cols.push({ field: 'endTime', title: 'End time', sortable: true, order: 'desc', tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
-      cols.push({ field: 'result', title: 'Result', sortable: true, iconFn: this.dataService.iconForTestResult, iconTooltipFn: this.dataService.tooltipForTestResult, headerClass: 'th-min centered', cellClass: 'td-min centered' })
+      cols.push({ field: 'endTime', title: this.i18n.t('common.term.endTime'), sortable: true, order: 'desc', tag: true, tagIcon: Constants.BUTTON_ICON.TIME, headerClass: 'th-min centered', cellClass: 'td-min centered' })
+      cols.push({ field: 'result', title: this.i18n.t('common.term.result'), sortable: true, iconFn: this.dataService.iconForTestResult, iconTooltipFn: (result?: string) => this.dataService.tooltipForTestResult(result), headerClass: 'th-min centered', cellClass: 'td-min centered' })
     }
 
     return cols
@@ -226,13 +227,13 @@ export class SessionColumnsService {
       case 'domain':        return this.dataService.labelDomain()
       case 'specification': return this.dataService.labelSpecification()
       case 'actor':         return this.dataService.labelActor()
-      case 'testSuite':     return 'Test suite'
-      case 'testCase':      return 'Test case'
-      case 'community':     return 'Community'
+      case 'testSuite':     return this.i18n.t('common.term.testSuite')
+      case 'testCase':      return this.i18n.t('common.term.testCase')
+      case 'community':     return this.i18n.t('common.term.community')
       case 'organization':  return this.dataService.labelOrganisation()
       case 'system':        return this.dataService.labelSystem()
-      case 'flag':          return 'Flag'
-      case 'startTime':     return 'Start time'
+      case 'flag':          return this.i18n.t('common.term.flag')
+      case 'startTime':     return this.i18n.t('common.term.startTime')
       default:              return id
     }
   }
@@ -246,11 +247,11 @@ export class SessionColumnsService {
       case 'actor':
         return { field: 'actor', title: this.dataService.labelActor(), sortable: true }
       case 'testSuite':
-        return { field: 'testSuite', title: 'Test suite', sortable: true }
+        return { field: 'testSuite', title: this.i18n.t('common.term.testSuite'), sortable: true }
       case 'testCase':
-        return { field: 'testCase', title: 'Test case', sortable: true }
+        return { field: 'testCase', title: this.i18n.t('common.term.testCase'), sortable: true }
       case 'community':
-        return { field: 'community', title: 'Community', sortable: true }
+        return { field: 'community', title: this.i18n.t('common.term.community'), sortable: true }
       case 'organization':
         return { field: 'organization', title: this.dataService.labelOrganisation(), sortable: true }
       case 'system':
@@ -260,7 +261,7 @@ export class SessionColumnsService {
         // only ever receive this one column's field value, not the whole row (see
         // BaseSessionDashboardComponent.applyCompletedDataToTestSession).
         return {
-          field: 'flagDisplay', title: 'Flag', headerClass: 'th-min centered', cellClass: 'td-min centered',
+          field: 'flagDisplay', title: this.i18n.t('common.term.flag'), headerClass: 'th-min centered', cellClass: 'td-min centered',
           iconFn: (data?: {colour: string, name: string}) => data ? Constants.BUTTON_ICON.FLAG : '',
           iconColourFn: (data?: {colour: string, name: string}) => data?.colour ?? '',
           iconTooltipFn: (data?: {colour: string, name: string}) => data?.name ?? ''

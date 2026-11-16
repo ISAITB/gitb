@@ -17,5 +17,7 @@ export interface ParameterPresetValue {
 
     value: string
     label?: string
+    /** The translations of the label (language to text), if the label can be translated. */
+    translations?: Record<string, string>
 
 }

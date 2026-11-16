@@ -17,7 +17,7 @@ package controllers.util
 
 import config.Configurations
 import exceptions.ErrorCodes
-import models.Token
+import models.{I18nMessage, Token}
 import play.api.http.HeaderNames._
 import play.api.http.MimeTypes._
 import play.api.mvc._
@@ -30,12 +30,25 @@ object ResponseConstructor extends Results{
       .withHeaders(WWW_AUTHENTICATE ->  "Bearer realm=\"GITB\"").as(JSON)
   }
 
+  def constructUnauthorizedResponse(errorCode: Int, message: I18nMessage): Result = {
+    Unauthorized(constructErrorMessage(errorCode, message.text, None, None, Some(message)))
+      .withHeaders(WWW_AUTHENTICATE ->  "Bearer realm=\"GITB\"").as(JSON)
+  }
+
   def constructAccessDeniedResponse(errorCode: Int, errorDesc: String): Result = {
     Forbidden(constructErrorMessage(errorCode, errorDesc, None)).as(JSON)
   }
 
+  def constructAccessDeniedResponse(errorCode: Int, message: I18nMessage): Result = {
+    Forbidden(constructErrorMessage(errorCode, message.text, None, None, Some(message))).as(JSON)
+  }
+
   def constructBadRequestResponse(errorCode: Int, errorDesc: String): Result = {
     BadRequest(constructErrorMessage(errorCode, errorDesc, None)).as(JSON)
+  }
+
+  def constructBadRequestResponse(errorCode: Int, message: I18nMessage): Result = {
+    BadRequest(constructErrorMessage(errorCode, message.text, None, None, Some(message))).as(JSON)
   }
 
   def constructTooManyRequestsResponse(errorCode: Int, errorDesc: String, retryAfter: Long): Result = {
@@ -48,21 +61,37 @@ object ResponseConstructor extends Results{
     NotFound(constructErrorMessage(errorCode, errorDesc, None)).as(JSON)
   }
 
+  def constructNotFoundResponse(errorCode: Int, message: I18nMessage):Result = {
+    NotFound(constructErrorMessage(errorCode, message.text, None, None, Some(message))).as(JSON)
+  }
+
   def constructServerError(errorCode: String, errorDesc:String, errorIdentifier:Option[String]):Result = {
     InternalServerError(constructErrorMessage(errorCode, errorDesc, errorIdentifier)).as(JSON)
   }
 
-  def constructTimeoutResponse:Result = {
-    GatewayTimeout(constructErrorMessage(ErrorCodes.GATEWAY_TIMEOUT,
-      "The server was unable to produce a timely response to your request. Please try again later.", None))
+  def constructServerError(errorCode: String, message: I18nMessage, errorIdentifier:Option[String]):Result = {
+    InternalServerError(constructErrorMessage(errorCode, message.text, errorIdentifier, None, Some(message))).as(JSON)
   }
 
-  private def constructErrorMessage(errorCode: Any, errorDesc:String, errorIdentifier: Option[String], errorHint: Option[String] = None): String = {
-    JsonUtil.constructErrorMessage(errorCode, errorDesc, errorIdentifier, errorHint).toString()
+  def constructTimeoutResponse:Result = {
+    val message = I18nMessage("error.request.timeout")
+    GatewayTimeout(constructErrorMessage(ErrorCodes.GATEWAY_TIMEOUT, message.text, None, None, Some(message)))
+  }
+
+  private def constructErrorMessage(errorCode: Any, errorDesc:String, errorIdentifier: Option[String], errorHint: Option[String] = None, message: Option[I18nMessage] = None): String = {
+    JsonUtil.constructErrorMessage(errorCode, errorDesc, errorIdentifier, errorHint, message).toString()
   }
 
   def constructErrorResponse(errorCode: Int, errorDesc: String, errorHint: Option[String] = None):Result = {
     Ok(constructErrorMessage(errorCode, errorDesc, None, errorHint)).as(JSON)
+  }
+
+  def constructErrorResponse(errorCode: Int, message: I18nMessage):Result = {
+    Ok(constructErrorMessage(errorCode, message.text, None, None, Some(message))).as(JSON)
+  }
+
+  def constructErrorResponse(errorCode: Int, message: I18nMessage, errorHint: Option[String]):Result = {
+    Ok(constructErrorMessage(errorCode, message.text, None, errorHint, Some(message))).as(JSON)
   }
 
   def constructEmptyResponse:Result = {

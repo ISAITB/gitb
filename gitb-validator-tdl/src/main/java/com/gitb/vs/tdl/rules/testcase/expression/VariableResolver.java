@@ -153,6 +153,9 @@ public class VariableResolver implements XPathVariableResolver {
                     if (entry.getValue().container && !provider.getScope().get(entry.getKey())) {
                         // Simple variable referenced as container variable.
                         provider.addReportItem(ErrorCode.SIMPLE_VARIABLE_REFERENCED_AS_CONTAINER, provider.getCurrentTestCase().getId(), Utils.stepNameWithScriptlet(provider.getCurrentStep(), provider.getCurrentScriptlet()), entry.getKey());
+                    } else if (entry.getValue().container && provider.isTranslationBundle(entry.getKey()) && !Utils.isVariableExpression(entry.getValue().containerExpression)) {
+                        // Text of a translation bundle referenced with a fixed key.
+                        provider.translationKeyReferenced(entry.getKey(), entry.getValue().containerExpression);
                     }
                 } else {
                     // Variable not found in scope.

@@ -16,10 +16,11 @@
 package managers
 
 import com.gitb.core.TestCaseType
+import managers.translations.Translations.FieldTranslations
 import com.gitb.tr.{TAR, TestResultType}
 import exceptions.{ErrorCodes, UserException}
 import managers.TestSuiteManager.{TestCaseForTestSuite, TestCasesForTestSuiteWithActorCount, TestSuiteSharedInfo, TestSuiteTestCaseValueTuple, TestSuiteValueTuple}
-import managers.testsuite.{TestSuitePaths, TestSuiteSaveResult}
+import managers.testsuite.{TdlTexts, TestSuitePaths, TestSuiteSaveResult, TestSuiteTdlTexts}
 import models.Enums.TestSuiteReplacementChoice.{PROCEED, TestSuiteReplacementChoice}
 import models.Enums.{TestCaseUploadMatchType, TestResultStatus, TestSuiteReplacementChoice}
 import models._
@@ -90,6 +91,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 																	actorManager: ActorManager,
 																	endPointManager: EndPointManager,
 																	testCaseManager: TestCaseManager,
+																	dataTranslationManager: DataTranslationManager,
 																	parameterManager: ParameterManager,
 																	repositoryUtils: RepositoryUtils,
 																	dbConfigProvider: DatabaseConfigProvider)
@@ -381,7 +383,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 								None
 							}
 							suite.definitionPath = testSuitePathsToUse.testSuiteDefinitionPath
-							stepSaveTestSuiteAndTestCases(suite.toCaseObject, existingTestSuiteId, testCases, testSuitePathsToUse, suite.testCaseGroups, actions.find(_.specification.isEmpty).get)
+							stepSaveTestSuiteAndTestCases(suite.toCaseObject, existingTestSuiteId, testCases, testSuitePathsToUse, suite.testCaseGroups, actions.find(_.specification.isEmpty).get, suite.tdlTexts, onSuccessCalls)
 						}
 						_ <- {
 							onSuccessCalls += (() => {
@@ -507,7 +509,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		}
 	}
 
-	private def validateTestSuite(domain: Option[Long], specifications: Option[List[Long]], tempTestSuiteArchive: File): Future[TAR] = {
+	private def validateTestSuite(domain: Option[Long], specifications: Option[List[Long]], tempTestSuiteArchive: File, locale: String): Future[TAR] = {
 		for {
 			// Domain parameters.
 			domainId <- {
@@ -541,7 +543,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 			}
 			report <- {
 				import scala.jdk.CollectionConverters._
-				val report = TestSuiteValidationAdapter.getInstance().doValidation(new FileSource(tempTestSuiteArchive), actorIdSet.getOrElse(mutable.Set[String]()).toSet.asJava, parameterSet.asJava, repositoryUtils.getTmpValidationFolder().getAbsolutePath)
+				val report = TestSuiteValidationAdapter.getInstance().doValidation(new FileSource(tempTestSuiteArchive), actorIdSet.getOrElse(mutable.Set[String]()).toSet.asJava, parameterSet.asJava, repositoryUtils.getTmpValidationFolder().getAbsolutePath, locale)
 				Future.successful(report)
 			}
 		} yield report
@@ -554,7 +556,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	 * domain parameter references are not checked against a target instance; they are instead reported once
 	 * each as INFO-level findings (see [[com.gitb.vs.tdl.ExternalConfiguration#isCheckExternalReferences]]).
 	 */
-	def validateTestSuiteArchive(tempTestSuiteArchive: File): Future[TAR] = {
+	def validateTestSuiteArchive(tempTestSuiteArchive: File, locale: String): Future[TAR] = {
 		import scala.jdk.CollectionConverters._
 		Future.successful {
 			TestSuiteValidationAdapter.getInstance().doValidation(
@@ -562,7 +564,8 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				Set.empty[String].asJava,
 				Set.empty[String].asJava,
 				repositoryUtils.getTmpValidationFolder().getAbsolutePath,
-				false
+				false,
+				locale
 			)
 		}
 	}
@@ -576,14 +579,14 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 			.result
 	}
 
-	def deployTestSuiteFromApi(domainId: Long, specificationId: Option[Long], deployRequest: TestSuiteDeployRequest, tempTestSuiteArchive: File): Future[TestSuiteUploadResultWithApiKeys] = {
+	def deployTestSuiteFromApi(domainId: Long, specificationId: Option[Long], deployRequest: TestSuiteDeployRequest, tempTestSuiteArchive: File, locale: String): Future[TestSuiteUploadResultWithApiKeys] = {
 		val specificationIds = if (specificationId.isDefined) {
 			Some(List(specificationId.get))
 		} else {
 			None
 		}
 		for {
-			validationReport <- validateTestSuite(Some(domainId), specificationIds, tempTestSuiteArchive)
+			validationReport <- validateTestSuite(Some(domainId), specificationIds, tempTestSuiteArchive, locale)
 			needsConfirmation <- {
 				val hasErrors = validationReport.getCounters.getNrOfErrors.longValue() > 0
 				val hasWarnings = validationReport.getCounters.getNrOfWarnings.longValue() > 0
@@ -787,9 +790,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		settingsToUse
 	}
 
-	def deployTestSuiteFromZipFile(domainId: Long, specifications: Option[List[Long]], sharedTestSuite: Boolean, tempTestSuiteArchive: File): Future[TestSuiteUploadResult] = {
+	def deployTestSuiteFromZipFile(domainId: Long, specifications: Option[List[Long]], sharedTestSuite: Boolean, tempTestSuiteArchive: File, locale: String): Future[TestSuiteUploadResult] = {
 		val task = for {
-			validationReport <- validateTestSuite(Some(domainId), specifications, tempTestSuiteArchive)
+			validationReport <- validateTestSuite(Some(domainId), specifications, tempTestSuiteArchive, locale)
 			result <- {
 				if (validationReport.getResult == TestResultType.SUCCESS) {
 					val hasErrors = validationReport.getCounters.getNrOfErrors.intValue() > 0
@@ -1054,7 +1057,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		} yield testSuite
 	}
 
-	def updateTestSuiteMetadata(testSuiteId: Long, name: String, description: Option[String], documentation: Option[String], version: String, order: Short, specReference: Option[String], specDescription: Option[String], specLink: Option[String]): Future[Unit] = {
+	def updateTestSuiteMetadata(testSuiteId: Long, name: String, description: Option[String], documentation: Option[String], version: String, order: Short, specReference: Option[String], specDescription: Option[String], specLink: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
 		var hasDocumentationToSet = false
 		var documentationToSet: Option[String] = None
 		if (documentation.isDefined && !documentation.get.isBlank) {
@@ -1062,13 +1065,14 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 			documentationToSet = documentation
 		}
 		val q1 = for {
+			_ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityTestSuite, testSuiteId.toString, translations)
 			_ <- PersistenceSchema.testSuites
 				.filter(_.id === testSuiteId)
 				.map(t => (t.shortname, t.fullname, t.description, t.documentation, t.hasDocumentation, t.version, t.order, t.specReference, t.specDescription, t.specLink))
 				.update(name, name, description, documentationToSet, hasDocumentationToSet, version, order, specReference, specDescription, specLink)
 			_ <- testResultManager.updateForUpdatedTestSuite(testSuiteId, name)
 		} yield ()
-		DB.run(q1.transactionally)
+		DB.run(q1.transactionally).flatMap(_ => dataTranslationManager.changed(DataTranslationManager.EntityTestSuite, Some(testSuiteId.toString)))
 	}
 
 	private def updateTestSuiteInDbWithoutMetadata(testSuiteId: Long, newData: TestSuites): DBIO[_] = {
@@ -1120,10 +1124,12 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		actorToSave.actorId != null && actorToSave.name == null && actorToSave.description.isEmpty
 	}
 
-	def stepSaveTestSuiteAndTestCases(suite: TestSuites, existingSuiteId: Option[Long], testCases: Option[List[TestCases]], testSuitePaths: TestSuitePaths, testCaseGroups: Option[List[TestCaseGroup]], updateActions: TestSuiteDeploymentAction): DBIO[TestSuiteSaveResult] = {
+	def stepSaveTestSuiteAndTestCases(suite: TestSuites, existingSuiteId: Option[Long], testCases: Option[List[TestCases]], testSuitePaths: TestSuitePaths, testCaseGroups: Option[List[TestCaseGroup]], updateActions: TestSuiteDeploymentAction, tdlTexts: Option[TestSuiteTdlTexts] = None, onSuccessCalls: mutable.ListBuffer[() => _] = mutable.ListBuffer.empty[() => _]): DBIO[TestSuiteSaveResult] = {
 		for {
 			// Save the test suite (insert or update) and return the identifier to use.
 			testSuiteId <- stepSaveTestSuite(suite, existingSuiteId, updateActions)
+			// Record the translations of the test suite's texts that are managed by the TDL (if its metadata is saved).
+			_ <- saveTdlTexts(DataTranslationManager.EntityTestSuite, testSuiteId, tdlTexts.map(_.suite), existingSuiteId.isEmpty || updateActions.updateTestSuite, onSuccessCalls)
 			// Save test case groups.
 			testCaseGroups <- for {
 				// Remove previous groupings
@@ -1134,6 +1140,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 							.map(_.testcase)
 							.result
 						_ <- PersistenceSchema.testCases.filter(_.id inSet existingTestCaseIds).filter(_.group.isDefined).map(_.group).update(None)
+						existingGroupIds <- PersistenceSchema.testCaseGroups.filter(_.testSuite === existingSuiteId).map(_.id).result
+						// Groups are created again with new identifiers: their translations follow.
+						_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityTestCaseGroup, existingGroupIds.map(_.toString))
 						_ <- PersistenceSchema.testCaseGroups.filter(_.testSuite === existingSuiteId).delete
 					} yield ()
 				} else {
@@ -1145,7 +1154,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					testCaseGroups.get.foreach { group =>
 						combinedAction = combinedAction.flatMap { savedGroupIds =>
 							(PersistenceSchema.testCaseGroups.returning(PersistenceSchema.testCaseGroups.map(_.id)) += group.withIds(0L, testSuiteId)).flatMap { newGroupId =>
-								DBIO.successful(Some(savedGroupIds.get += (group.id -> newGroupId)))
+								dataTranslationManager.replaceManagedAction(DataTranslationManager.EntityTestCaseGroup, newGroupId.toString, tdlTexts.flatMap(_.groups.get(group.identifier)).getOrElse(TdlTexts.empty)).map { _ =>
+										Some(savedGroupIds.get += (group.id -> newGroupId))
+									}
 							}
 						}
 					}
@@ -1155,8 +1166,24 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				}
 			} yield testCaseGroups
 			// Save the test cases.
-			stepSaveTestCases <- stepSaveTestCases(testSuiteId, existingSuiteId.isDefined, testCases, testSuitePaths.testCasePaths, testCaseGroups.map(_.toMap), updateActions)
+			stepSaveTestCases <- stepSaveTestCases(testSuiteId, existingSuiteId.isDefined, testCases, testSuitePaths.testCasePaths, testCaseGroups.map(_.toMap), updateActions, tdlTexts, onSuccessCalls)
 		} yield TestSuiteSaveResult(suite.withId(testSuiteId), stepSaveTestCases._1, stepSaveTestCases._2, testSuitePaths)
+	}
+
+	/**
+	 * The action to record the translations of the texts of an entity that are managed by a TDL (see
+	 * `DataTranslationManager.replaceManagedAction`).
+	 *
+	 * @param apply Whether the texts are to be recorded (e.g. only if the entity's metadata is updated).
+	 * @param onSuccessCalls The calls to make once the transaction was committed (the cached translations are dropped).
+	 */
+	private def saveTdlTexts(entityType: String, entityId: Long, texts: Option[TdlTexts], apply: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Unit] = {
+		texts.filter(x => apply && !x.isEmpty) match {
+			case Some(managedTexts) =>
+				onSuccessCalls += (() => dataTranslationManager.changed(entityType, Some(entityId.toString)))
+				dataTranslationManager.replaceManagedAction(entityType, entityId.toString, managedTexts).map(_ => ())
+			case None => DBIO.successful(())
+		}
 	}
 
 	private def stepSaveTestSuite(suite: TestSuites, existingSuiteId: Option[Long], updateActions: TestSuiteDeploymentAction): DBIO[Long] = {
@@ -1196,7 +1223,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		}
 	}
 
-	private def stepSaveActors(specificationId: Long, testSuiteActors: Option[List[Actor]], domainId: Long, updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[(util.Map[String, Long], List[TestSuiteUploadItemResult])] = {
+	private def stepSaveActors(specificationId: Long, testSuiteActors: Option[List[Actor]], domainId: Long, updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _], tdlTexts: Option[TestSuiteTdlTexts]): DBIO[(util.Map[String, Long], List[TestSuiteUploadItemResult])] = {
 		for {
 			// Lookup the existing actors for the specification in question.
 			specificationActors <- PersistenceSchema.actors
@@ -1249,11 +1276,13 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					val combinedAction = for {
 						_ <- updateAction.getOrElse(DBIO.successful(()))
 						id <- savedActorId
+						// Record the translations of the actor's texts that are managed by the TDL (unless the actor is only referenced or its definition is not updated).
+						_ <- saveTdlTexts(DataTranslationManager.EntityActor, id, tdlTexts.flatMap(_.actors.get(actorToSave.actorId)), apply = !isActorReference(actorToSave) && (existingActor.isEmpty || updateActions.updateActors.contains(true)), onSuccessCalls)
 						endpointResults <- {
 							savedActorIds.put(savedActorStringId, id)
 							for {
 								existingEndpoints <- PersistenceSchema.endpoints.filter(_.actor === id).result.map(_.toList)
-								endpointResults <- stepSaveEndpoints(specificationId, id, testSuiteActor, actorToSave, existingEndpoints, updateActions, onSuccessCalls)
+								endpointResults <- stepSaveEndpoints(specificationId, id, testSuiteActor, actorToSave, existingEndpoints, updateActions, onSuccessCalls, tdlTexts)
 							} yield endpointResults
 						}
 					} yield endpointResults
@@ -1275,7 +1304,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		} yield results
 	}
 
-	private def stepSaveEndpoints(specificationId: Long, savedActorId: Long, testSuiteActor: Actor, actorToSave: Actors, existingEndpoints: List[Endpoints], updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[TestSuiteUploadItemResult]] = {
+	private def stepSaveEndpoints(specificationId: Long, savedActorId: Long, testSuiteActor: Actor, actorToSave: Actors, existingEndpoints: List[Endpoints], updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _], tdlTexts: Option[TestSuiteTdlTexts]): DBIO[List[TestSuiteUploadItemResult]] = {
 		val actions = new ListBuffer[DBIO[List[TestSuiteUploadItemResult]]]()
 		val existingEndpointMap = new util.HashMap[String, Endpoints]()
 		for (existingEndpoint <- existingEndpoints) {
@@ -1311,7 +1340,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					parameterResults <- {
 						for {
 							existingEndpointParameters <- PersistenceSchema.parameters.filter(_.endpoint === id.longValue()).result.map(_.toList)
-							parameterResults <- stepSaveParameters(specificationId, id, endpoint, actorToSave, existingEndpointParameters, updateActions, onSuccessCalls)
+							parameterResults <- stepSaveParameters(specificationId, id, endpoint, actorToSave, existingEndpointParameters, updateActions, onSuccessCalls, tdlTexts)
 						} yield parameterResults
 					}
 				} yield parameterResults
@@ -1325,7 +1354,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		}
 	}
 
-	private def stepSaveParameters(specificationId: Long, endpointId: Long, endpoint: Endpoint, actorToSave: Actors, existingEndpointParameters: List[models.Parameters], updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[TestSuiteUploadItemResult]] = {
+	private def stepSaveParameters(specificationId: Long, endpointId: Long, endpoint: Endpoint, actorToSave: Actors, existingEndpointParameters: List[models.Parameters], updateActions: TestSuiteDeploymentAction, onSuccessCalls: mutable.ListBuffer[() => _], tdlTexts: Option[TestSuiteTdlTexts]): DBIO[List[TestSuiteUploadItemResult]] = {
 		val actions = new ListBuffer[DBIO[_]]()
 		val result = new ListBuffer[TestSuiteUploadItemResult]()
 		val existingParameterMap = new util.HashMap[String, models.Parameters]()
@@ -1336,6 +1365,10 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 			val parameters = endpoint.parameters.get
 			parameters.foreach { parameter =>
 				var action: Option[DBIO[_]] = None
+				// The action to record the translations of the parameter's texts that are managed by the TDL.
+				def parameterTexts(parameterId: Long): DBIO[Unit] = {
+					saveTdlTexts(DataTranslationManager.EntityEndpointParameter, parameterId, tdlTexts.flatMap(_.parameters.get((actorToSave.actorId, endpoint.name, parameter.testKey))), apply = true, onSuccessCalls)
+				}
 				val existingParameter = existingParameterMap.get(parameter.testKey)
 				var parameterId: Long = -1
 				if (existingParameter != null) {
@@ -1344,13 +1377,17 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					existingParameterMap.remove(parameter.testKey)
 					if (!updateActions.updateActors.get || theSameParameter(parameter, existingParameter)) {
 						result += new TestSuiteUploadItemResult(actorToSave.actorId+"["+endpoint.name+"]."+parameter.testKey, TestSuiteUploadItemResult.ITEM_TYPE_PARAMETER, TestSuiteUploadItemResult.ACTION_TYPE_UNCHANGED, specificationId)
+						if (updateActions.updateActors.get) {
+							// The parameter is the same but its translations may have changed.
+							action = Some(parameterTexts(parameterId))
+						}
 					} else {
-						action = Some(parameterManager.updateParameter(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, None, onSuccessCalls))
+						action = Some(parameterManager.updateParameter(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, None, onSuccessCalls).andThen(parameterTexts(parameterId)))
 						result += new TestSuiteUploadItemResult(actorToSave.actorId+"["+endpoint.name+"]."+parameter.testKey, TestSuiteUploadItemResult.ITEM_TYPE_PARAMETER, TestSuiteUploadItemResult.ACTION_TYPE_UPDATE, specificationId)
 					}
 				} else {
 					// New parameter.
-					action = Some(parameterManager.createParameter(parameter.withEndpoint(endpointId, Some(0))))
+					action = Some(parameterManager.createParameter(parameter.withEndpoint(endpointId, Some(0))).flatMap(newParameterId => parameterTexts(newParameterId)))
 					result += new TestSuiteUploadItemResult(actorToSave.actorId+"["+endpoint.name+"]."+parameter.testKey, TestSuiteUploadItemResult.ITEM_TYPE_PARAMETER, TestSuiteUploadItemResult.ACTION_TYPE_ADD, specificationId)
 				}
 				actions += action.getOrElse(DBIO.successful(()))
@@ -1365,7 +1402,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		combinedAction.map(_ => result.toList)
 	}
 
-	private def stepSaveTestCases(savedTestSuiteId: Long, testSuiteExists: Boolean, testCases: Option[List[TestCases]], resourcePaths: Map[String, String], testCaseGroups: Option[Map[Long, Long]], updateActions: TestSuiteDeploymentAction): DBIO[(Map[String, (Long, Boolean)], List[String])] = {
+	private def stepSaveTestCases(savedTestSuiteId: Long, testSuiteExists: Boolean, testCases: Option[List[TestCases]], resourcePaths: Map[String, String], testCaseGroups: Option[Map[Long, Long]], updateActions: TestSuiteDeploymentAction, tdlTexts: Option[TestSuiteTdlTexts], onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[(Map[String, (Long, Boolean)], List[String])] = {
 		for {
 			// Lookup the existing test cases for the test suite (if it already exists).
 			existingTestCasesForTestSuite <- if (testSuiteExists) {
@@ -1396,7 +1433,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 										testCaseToStore.targetActors.get, testCaseToStore.documentation.isDefined, testCaseToStore.documentation,
 										testCaseToStore.isOptional, testCaseToStore.isDisabled, testCaseToStore.tags,
 										testCaseToStore.specReference, testCaseToStore.specDescription, testCaseToStore.specLink,
-										testCaseToStore.group)
+										testCaseToStore.group, testCaseToStore.suiteTranslations)
+									// Record the translations of the test case's texts that are managed by the TDL.
+									_ <- saveTdlTexts(DataTranslationManager.EntityTestCase, existingTestCaseId, tdlTexts.flatMap(_.testCases.get(testCase.identifier)), apply = true, onSuccessCalls)
 									savedTestCaseIds <- {
 										savedTestCaseIds += (testCaseToStore.identifier -> (existingTestCaseId, false))
 										DBIO.successful(savedTestCaseIds)
@@ -1406,8 +1445,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 						} else {
 							combinedAction = combinedAction.flatMap { savedTestCaseIds =>
 								for {
-									_ <- testCaseManager.updateTestCaseWithoutMetadata(
-										existingTestCaseId, testCaseToStore.path, testCaseToStore.testSuiteOrder, testCaseToStore.targetActors.get)
+									_ <- testCaseManager.updateTestCaseWithoutMetadata(existingTestCaseId, testCaseToStore.path, testCaseToStore.testSuiteOrder, testCaseToStore.targetActors.get, testCaseToStore.suiteTranslations)
 									savedTestCaseIds <- {
 										savedTestCaseIds += (testCaseToStore.identifier -> (existingTestCaseId, false))
 										DBIO.successful(savedTestCaseIds)
@@ -1430,7 +1468,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 						// New test case.
 						combinedAction = combinedAction.flatMap { savedTestCaseIds =>
 							(PersistenceSchema.testCases.returning(PersistenceSchema.testCases.map(_.id)) += testCaseToStore).flatMap { newTestCaseId =>
-								DBIO.successful(savedTestCaseIds += (testCaseToStore.identifier -> (newTestCaseId, true)))
+								saveTdlTexts(DataTranslationManager.EntityTestCase, newTestCaseId, tdlTexts.flatMap(_.testCases.get(testCase.identifier)), apply = true, onSuccessCalls).map { _ =>
+									savedTestCaseIds += (testCaseToStore.identifier -> (newTestCaseId, true))
+								}
 							}
 						}
 					}
@@ -1706,11 +1746,11 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					DBIO.successful(sharedTestSuiteInfo.get)
 				} else {
 					// Save the test suite.
-					stepSaveTestSuiteAndTestCases(suite, existingTestSuiteId, testCases, testSuitePathsToUse, tempSuite.testCaseGroups, updateActions)
+					stepSaveTestSuiteAndTestCases(suite, existingTestSuiteId, testCases, testSuitePathsToUse, tempSuite.testCaseGroups, updateActions, tempSuite.tdlTexts, onSuccessCalls)
 				}
 			}
 			// Process the actors (inserting and saving them as needed) and return their ID information for further processing.
-			saveActorsStep <- stepSaveActors(specificationId, testSuiteActors, suite.domain, updateActions, onSuccessCalls)
+			saveActorsStep <- stepSaveActors(specificationId, testSuiteActors, suite.domain, updateActions, onSuccessCalls, tempSuite.tdlTexts)
 			// Make all actor and specification updates for the test suite and its test cases.
 			_ <- stepUpdateTestSuiteSpecificationLinks(specificationId, stepSaveTestSuite.testSuite.id, testCases, saveActorsStep._1, stepSaveTestSuite.updatedTestCases)
 			// Record status updates.
@@ -1773,9 +1813,16 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		DB.run(PersistenceSchema.testSuites.filter(_.id === testSuiteId).map(x => x.documentation).result.headOption).map(_.flatten)
 	}
 
-	def getTestSuiteDocumentationByIds(testSuiteIds: Iterable[Long]): Future[Map[Long, String]] = {
-		DB.run(PersistenceSchema.testSuites.filter(_.id inSet testSuiteIds).map(x => (x.id, x.documentation)).result).map { results =>
-			results.collect { case (id, Some(documentation)) if documentation.nonEmpty => id -> documentation }.toMap
+	def getTestSuiteDocumentationByIds(testSuiteIds: Iterable[Long], language: Option[String] = None): Future[Map[Long, String]] = {
+		DB.run(PersistenceSchema.testSuites.filter(_.id inSet testSuiteIds).map(x => (x.id, x.documentation)).result).flatMap { results =>
+			val documentation = results.collect { case (id, Some(documentation)) if documentation.nonEmpty => id -> documentation }.toMap
+			if (language.isEmpty || documentation.isEmpty) {
+				Future.successful(documentation)
+			} else {
+				dataTranslationManager.overlay(DataTranslationManager.EntityTestSuite, documentation.keys.map(_.toString), List(DataTranslationManager.FieldDocumentation), language.get).map { translations =>
+					documentation.map { case (id, text) => id -> translations.getOrElse((id.toString, DataTranslationManager.FieldDocumentation), text) }
+				}
+			}
 		}
 	}
 
@@ -1793,7 +1840,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		outputPathToUse.get
 	}
 
-	def searchTestSuites(domainIds: Option[List[Long]], specificationIds: Option[List[Long]], specificationGroupIds: Option[List[Long]], actorIds: Option[List[Long]]): Future[Iterable[TestSuite]] = {
+	def searchTestSuites(domainIds: Option[List[Long]], specificationIds: Option[List[Long]], specificationGroupIds: Option[List[Long]], actorIds: Option[List[Long]], language: Option[String] = None): Future[Iterable[TestSuite]] = {
 		DB.run(
 			for {
 				// See if due to provided actor IDs we need to consider specific specification IDs
@@ -1867,7 +1914,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					DBIO.successful(results)
 				}
 			} yield testSuites
-		)
+		).flatMap(dataTranslationManager.translateTestSuites(_, language))
 	}
 
 	def prepareSharedTestSuiteLink(testSuiteId: Long, specificationIds: List[Long]): Future[TestSuiteUploadResult] = {
@@ -2144,6 +2191,15 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					_ <- PersistenceSchema.testCases.filter(_.id === testCase).delete
 				} yield ()
 			}): _*)
+			_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityTestCase, testCases.map(_.toString))
+			_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityTestSuite, List(testSuiteId.toString))
+			_ <- {
+				onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityTestSuite, Some(testSuiteId.toString)))
+				testCases.foreach(testCase => onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityTestCase, Some(testCase.toString))))
+				DBIO.successful(())
+			}
+			groupIds <- PersistenceSchema.testCaseGroups.filter(_.testSuite === testSuiteId).map(_.id).result
+			_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityTestCaseGroup, groupIds.map(_.toString))
 			_ <- PersistenceSchema.testCaseGroups.filter(_.testSuite === testSuiteId).delete
 			testSuite <- PersistenceSchema.testSuites.filter(_.id === testSuiteId).result.head
 			_ <- {
@@ -2163,10 +2219,10 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 			testSuite <- getByIdInternal(testSuiteId).flatMap { x =>
 				if (x.isEmpty) {
 					// Test suite was not found.
-					DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , "Test suite not found."))
+					DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , I18nMessage("error.testSuite.notFound")))
 				} else if (x.get.shared) {
 					// Test suite must not be shared.
-					DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, "The test suite to move cannot be a shared test suite."))
+					DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.moveSharedNotAllowed")))
 				} else {
 					DBIO.successful(x.get)
 				}
@@ -2180,7 +2236,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				.flatMap { x =>
 					if (targetSpecificationId == x) {
 						// The current and target specification IDs must not be the same.
-						DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, "Test suite is already defined in the target specification."))
+						DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.alreadyInTargetSpecification")))
 					} else {
 						DBIO.successful(x)
 					}
@@ -2196,9 +2252,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				.flatMap { x =>
 					if (x.isDefined) {
 						if (x.get) {
-							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_EXISTS, "A shared test suite with the same identifier already exists."))
+							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_EXISTS, I18nMessage("error.testSuite.sharedExists")))
 						} else {
-							DBIO.failed(UserException(ErrorCodes.TEST_SUITE_EXISTS, "A suite with the same identifier already exists."))
+							DBIO.failed(UserException(ErrorCodes.TEST_SUITE_EXISTS, I18nMessage("error.testSuite.exists")))
 						}
 					} else {
 						DBIO.successful(())
@@ -2354,9 +2410,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.headOption
 					.flatMap { result =>
 						if (result.isEmpty) {
-							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , "Test suite not found."))
+							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , I18nMessage("error.testSuite.notFound")))
 						} else if (result.exists(_._2)) {
-							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , "The test suite to convert must not be already a shared one."))
+							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , I18nMessage("error.testSuite.convertAlreadyShared")))
 						} else {
 							DBIO.successful((result.get._1, result.get._3)) // (Test suite identifier, Domain ID)
 						}
@@ -2370,7 +2426,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.result
 					.flatMap { testSuiteExists =>
 						if (testSuiteExists) {
-							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_EXISTS, "A test suite with the same identifier already exists in the same domain."))
+							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_EXISTS, I18nMessage("error.testSuite.existsInDomain")))
 						} else {
 							DBIO.successful(())
 						}
@@ -2395,9 +2451,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.headOption
 					.flatMap { result =>
 						if (result.isEmpty) {
-							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , "Test suite not found."))
+							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , I18nMessage("error.testSuite.notFound")))
 						} else if (!result.get._2) {
-							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , "The test suite to convert must be a shared one."))
+							DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST , I18nMessage("error.testSuite.convertMustBeShared")))
 						} else {
 							DBIO.successful(())
 						}
@@ -2410,9 +2466,9 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.flatMap { linkedSpecifications =>
 						val specificationCount = linkedSpecifications.size
 						if (specificationCount == 0) {
-							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_NO_SPECIFICATIONS, "The test suite to convert must be linked to the target specification."))
+							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_NO_SPECIFICATIONS, I18nMessage.of("error.testSuite.convertMustBeLinkedToSpecification", "specificationLower" -> "specification")))
 						} else if (specificationCount > 1) {
-							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_MULTIPLE_SPECIFICATIONS, "The test suite to convert must be linked to a single target specification."))
+							DBIO.failed(UserException(ErrorCodes.SHARED_TEST_SUITE_LINKED_TO_MULTIPLE_SPECIFICATIONS, I18nMessage.of("error.testSuite.convertMustBeLinkedToSingleSpecification", "specificationLower" -> "specification")))
 						} else {
 							DBIO.successful(linkedSpecifications.head)
 						}

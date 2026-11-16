@@ -58,6 +58,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.apache.commons.lang3.StringUtils;
 import java.util.function.Supplier;
 
 import static com.gitb.CoreConfiguration.TEST_ENGINE_VERSION;
@@ -126,6 +127,16 @@ public class TestCaseContext {
     private final Map<Tuple<String>, List<ActorConfiguration>> sutHandlerConfigurations;
 
     private final ScriptletCache scriptletCache = new ScriptletCache();
+    private final TranslationRegistry translations = new TranslationRegistry(this);
+    /**
+     * The locale (language) of the session, or null if none was provided.
+     */
+    private volatile String locale;
+    /**
+     * Whether the test case's test suite declares suite-level translation bundles: false means that the test suite's
+     * definition needs not be looked up, null that this is not known (and it needs to be looked up).
+     */
+    private volatile Boolean suiteTranslations;
 	private final VariableResolver variableResolver;
 
     /**
@@ -274,6 +285,43 @@ public class TestCaseContext {
     	return this.scriptletCache;
 	}
 
+	public TranslationRegistry getTranslations() {
+		return translations;
+	}
+
+	/**
+	 * @return The locale (language) of the session, or null if none was provided.
+	 */
+	public String getLocale() {
+		return locale;
+	}
+
+	/**
+	 * Set the locale (language) of the session. This must be done before the session is configured.
+	 *
+	 * @param locale The locale (null or blank if there is none).
+	 */
+	public void setLocale(String locale) {
+		this.locale = StringUtils.trimToNull(locale);
+	}
+
+	/**
+	 * @return Whether the test case's test suite declares suite-level translation bundles (null if this is not known).
+	 */
+	public Boolean getSuiteTranslations() {
+		return suiteTranslations;
+	}
+
+	/**
+	 * Set whether the test case's test suite declares suite-level translation bundles. This must be done before the
+	 * session is configured.
+	 *
+	 * @param suiteTranslations The flag (null if this is not known).
+	 */
+	public void setSuiteTranslations(Boolean suiteTranslations) {
+		this.suiteTranslations = suiteTranslations;
+	}
+
 	public Optional<ResourceInfo> getCachedResource(String uri, Supplier<Map<String, ResourceInfo>> cacheLoader) {
 		if (uri != null) {
 			if (!resourceCacheLoaded) {
@@ -326,6 +374,7 @@ public class TestCaseContext {
 		addSpecialConfiguration(SYSTEM_MAP, systemConfiguration);
         addRegisteredTestServices(testServiceConfigurations);
 		addSessionMetadata();
+		translations.registerForTestCase(scope);
 		for (ActorConfiguration actorConfiguration : configurations) {
 		    Tuple<String> actorIdEndpointTupleKey = new Tuple<>(new String[] {actorConfiguration.getActor(), actorConfiguration.getEndpoint()});
 		    sutConfigurations.put(actorIdEndpointTupleKey, actorConfiguration);
@@ -370,6 +419,9 @@ public class TestCaseContext {
 		var testEngineVersion = factory.create(DataType.STRING_DATA_TYPE);
 		testEngineVersion.setValue(TEST_ENGINE_VERSION);
 		map.addItem(SESSION_MAP_TEST_ENGINE_VERSION, testEngineVersion);
+		var localeValue = factory.create(DataType.STRING_DATA_TYPE);
+		localeValue.setValue(StringUtils.defaultString(getLocale()));
+		map.addItem(SESSION_MAP_LOCALE, localeValue);
 		variable.setValue(map);
 	}
 
@@ -656,7 +708,7 @@ public class TestCaseContext {
                         testSuiteContextToUse = state.testSuiteContext();
                     }
                     Scriptlet scriptlet = getScriptlet(testSuiteContextToUse, callStep.getPath(), true).scriptlet();
-					state.scriptletStart(scriptlet, callStep);
+					state.scriptletStart(scriptlet, callStep, testSuiteContextToUse);
                     traverseSteps(scriptlet.getSteps(), state.newForScriptlet(testSuiteContextToUse), visitors);
 					state.scriptletEnd();
                 }
@@ -811,6 +863,10 @@ public class TestCaseContext {
 		if (testService != null) {
 			// Use putIfAbsent, as the configuration coming from the test case supersedes the registered services.
 			testService.authenticationProperties().forEach(propertiesToUse::putIfAbsent);
+		}
+		if (getLocale() != null) {
+			// Communicated to the service via the Gitb-Locale header.
+			propertiesToUse.put(PropertyConstants.LOCALE, getLocale());
 		}
 		return propertiesToUse;
 	}

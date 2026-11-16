@@ -1,0 +1,1 @@
+Las comunicaciones con el motor de pruebas funcionan **correctamente**. Esto significa que los componentes `gitb-ui` y `gitb-srv` pueden comunicarse entre sí, lo que permite la ejecución de las sesiones de prueba.

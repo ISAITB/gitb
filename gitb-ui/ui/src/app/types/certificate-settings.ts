@@ -13,10 +13,14 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import { DataTranslations } from "./data-translations"
+
 export interface CertificateSettings {
 
     id?: number
     title?: string
+    // The translations of the title (and of the message for statement certificates), only while editing the settings.
+    translations?: DataTranslations
     includeTitle: boolean
     includeMessage: boolean
     includeTestStatus: boolean

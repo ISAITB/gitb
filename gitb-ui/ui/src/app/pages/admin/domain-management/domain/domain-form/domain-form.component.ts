@@ -31,6 +31,30 @@ export class DomainFormComponent {
 
   constructor(public readonly dataService: DataService) { }
 
+  get shortNameTranslations(): Record<string, string> {
+    return this.domain.translations?.['shortName'] ?? {}
+  }
+
+  set shortNameTranslations(translations: Record<string, string>) {
+    this.domain.translations = { ...(this.domain.translations ?? {}), shortName: translations }
+  }
+
+  get fullNameTranslations(): Record<string, string> {
+    return this.domain.translations?.['fullName'] ?? {}
+  }
+
+  set fullNameTranslations(translations: Record<string, string>) {
+    this.domain.translations = { ...(this.domain.translations ?? {}), fullName: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.domain.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.domain.translations = { ...(this.domain.translations ?? {}), description: translations }
+  }
+
   tagAdded(): void {
     this.domain.tagForCommunityAdmin = true
     this.domain.tagForTestBedAdmin = true

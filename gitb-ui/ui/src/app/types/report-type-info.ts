@@ -14,6 +14,7 @@
  */
 
 import {Constants} from 'src/app/common/constants';
+import {translate} from 'src/app/services/i18n.service';
 
 export interface ReportTypeInfo {
   type: number
@@ -25,14 +26,14 @@ export interface ReportTypeInfo {
  * report settings, in display order. The label matches the corresponding community report settings panel title.
  */
 export const REPORT_TYPE_INFOS: ReportTypeInfo[] = [
-  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE, label: 'Conformance statement certificate' },
-  { type: Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE, label: 'Conformance overview certificate' },
-  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_REPORT, label: 'Conformance statement report' },
-  { type: Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_REPORT, label: 'Conformance overview report' },
-  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT, label: 'Conformance statement documentation' },
-  { type: Constants.REPORT_TYPE.TEST_SUITE_DOCUMENTATION_REPORT, label: 'Test suite documentation' },
-  { type: Constants.REPORT_TYPE.TEST_CASE_DOCUMENTATION_REPORT, label: 'Test case documentation' },
-  { type: Constants.REPORT_TYPE.TEST_CASE_REPORT, label: 'Test case report' },
-  { type: Constants.REPORT_TYPE.TEST_STEP_REPORT, label: 'Test step report' },
-  { type: Constants.REPORT_TYPE.TEST_DATA_ARCHIVE, label: 'Test data archive' }
+  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE, get label() { return translate('reportType.conformanceStatementCertificate') } },
+  { type: Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE, get label() { return translate('reportType.conformanceOverviewCertificate') } },
+  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_REPORT, get label() { return translate('reportType.conformanceStatementReport') } },
+  { type: Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_REPORT, get label() { return translate('reportType.conformanceOverviewReport') } },
+  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT, get label() { return translate('reportType.conformanceStatementDocumentation') } },
+  { type: Constants.REPORT_TYPE.TEST_SUITE_DOCUMENTATION_REPORT, get label() { return translate('reportType.testSuiteDocumentation') } },
+  { type: Constants.REPORT_TYPE.TEST_CASE_DOCUMENTATION_REPORT, get label() { return translate('reportType.testCaseDocumentation') } },
+  { type: Constants.REPORT_TYPE.TEST_CASE_REPORT, get label() { return translate('reportType.testCaseReport') } },
+  { type: Constants.REPORT_TYPE.TEST_STEP_REPORT, get label() { return translate('reportType.testStepReport') } },
+  { type: Constants.REPORT_TYPE.TEST_DATA_ARCHIVE, get label() { return translate('reportType.testDataArchive') } }
 ]

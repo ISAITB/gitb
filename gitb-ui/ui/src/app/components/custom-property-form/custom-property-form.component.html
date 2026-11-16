@@ -7,8 +7,8 @@
                         @if (tbExpandable) {
                             <app-collapsing-icon [isCollapsed]="tbCollapsed!"></app-collapsing-icon>
                         }
-                        Additional properties<span class="ms-2"
-                                                   [ngbTooltip]="'Properties specific to the community. Required properties will need to be completed before executing tests.'"
+                        {{ 'customProperty.additionalProperties' | t }}<span class="ms-2"
+                                                   [ngbTooltip]="'customProperty.additionalPropertiesTooltip' | t"
                                                    [tooltipClass]="'tooltipContainerBig'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span>
                     </div>
                 </div>
@@ -34,7 +34,7 @@
                         @if (property.use == 'R' && tbShowRequiredAsterisks) {
                             <span>* </span>
                         }
-                        {{ property.name }}:
+                        {{ 'parameters.fieldLabel' | t:{label: property.name} }}
                     </label>
                     @if (property.kind == 'SIMPLE') {
                         <div [class]="fieldClass">
@@ -113,7 +113,7 @@
                                                    name="{{'prop-update-'+property.id}}"
                                                    [(ngModel)]="property.changeValue" [ngModelOptions]="{standalone: true}">
                                             <label class="form-check-label"
-                                                   [attr.for]="'update-'+property.id">Update</label>
+                                                   [attr.for]="'update-'+property.id">{{ 'common.button.update' | t }}</label>
                                         </div>
                                     </div>
                                     <div class="col-auto flex-grow-1">
@@ -156,15 +156,15 @@
                                 <app-file-select [fileName]="fileName(property)"
                                                  [validation]="validation?.get(tbPropertyType+property.id)"
                                                  (onUpload)="onFileSelect(property, $event)"
-                                                 placeholder="Drop or browse for file ..." [extraActions]="true"
+                                                 [placeholder]="'customProperty.filePlaceholder' | t" [extraActions]="true"
                                                  [reset]="resetMap[property.id]">
                                     @if (property.value != undefined) {
                                         <button type="button" class="btn btn-secondary"
                                                 (click)="downloadProperty(property)" tooltipClass="shortTooltip"
-                                                ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY"
+                                                [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY"
                                                 [triggers]="'mouseover:mouseout'" container="body"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
                                         <button type="button" class="btn btn-secondary" (click)="removeFile(property)"
-                                                tooltipClass="shortTooltip" ngbTooltip="Remove"
+                                                tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t"
                                                 [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"
                                                 container="body"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                                     }

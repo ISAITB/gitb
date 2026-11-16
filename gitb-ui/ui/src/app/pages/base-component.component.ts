@@ -17,10 +17,14 @@ import {Constants} from '../common/constants';
 import {Alert} from '../types/alert.type';
 import {ErrorDescription} from '../types/error-description';
 import {DisplayState} from '../types/display-state';
+import {inject} from '@angular/core';
+import {I18nService} from '../services/i18n.service';
 
 export abstract class BaseComponent {
 
     protected Constants = Constants
+    /** The translations, available to all components (subclasses must not declare their own). */
+    protected readonly i18n = inject(I18nService)
     alerts: Alert[] = []
 
     numberOrEmpty(value: any): boolean {
@@ -100,7 +104,7 @@ export abstract class BaseComponent {
       this.addAlert({type:'info', msg: message})
     }
 
-    addAlertError(message: string = 'An error occurred'):void {
+    addAlertError(message: string = this.i18n.t('error.occurred')):void {
         this.addAlert({type:'danger', msg: message})
     }
 

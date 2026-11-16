@@ -19,6 +19,7 @@ import com.gitb.engine.TestEngine;
 import com.gitb.tbs.impl.TestbedServiceCallbackHandler;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 
 import java.io.IOException;
@@ -83,17 +84,43 @@ public abstract class BaseIntegrationTest {
         return WIRE_MOCK.countRequestsMatching(getRequestedFor(urlPathEqualTo(path)).build()).getCount();
     }
 
+    /**
+     * Count the requests received that match the provided pattern (e.g. to check the headers sent).
+     *
+     * @param pattern The request pattern.
+     * @return The number of requests received.
+     */
+    protected static int requestCount(RequestPatternBuilder pattern) {
+        return WIRE_MOCK.countRequestsMatching(pattern.build()).getCount();
+    }
+
     protected static void stubTdl(String testCaseId, String classpathResource) {
+        stubTdl(testCaseId, classpathResource, null);
+    }
+
+    /**
+     * Stub a test case definition lookup.
+     *
+     * @param testCaseId The test case ID.
+     * @param classpathResource The classpath resource with the definition.
+     * @param suiteTranslations The value of the header telling whether the test suite declares suite-level translation
+     *                          bundles (null to not send it, as an older test resource repository would do).
+     */
+    protected static void stubTdl(String testCaseId, String classpathResource, Boolean suiteTranslations) {
         try (InputStream is = BaseIntegrationTest.class.getClassLoader()
                 .getResourceAsStream(classpathResource)) {
             if (is == null) {
                 throw new IllegalArgumentException("Classpath resource not found: " + classpathResource);
             }
             String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            var response = aResponse()
+                    .withHeader("Content-Type", "application/xml; charset=UTF-8")
+                    .withBody(content);
+            if (suiteTranslations != null) {
+                response.withHeader(com.gitb.utils.TranslationBundles.SUITE_TRANSLATIONS_HEADER, suiteTranslations.toString());
+            }
             WIRE_MOCK.stubFor(get(urlPathEqualTo("/tests/" + testCaseId + "/definition"))
-                    .willReturn(aResponse()
-                            .withHeader("Content-Type", "application/xml; charset=UTF-8")
-                            .withBody(content)));
+                    .willReturn(response));
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read TDL resource: " + classpathResource, e);
         }

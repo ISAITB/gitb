@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {TestCaseFilterApi} from './test-case-filter-api';
 import {CheckboxOption} from '../checkbox-option-panel/checkbox-option';
 import {Constants} from '../../common/constants';
@@ -24,6 +24,7 @@ import {TestCaseFilterOptions} from './test-case-filter-options';
 import {CheckBoxOptionPanelComponentApi} from '../checkbox-option-panel/check-box-option-panel-component-api';
 import {map, Observable, of, tap} from 'rxjs';
 import {TestCaseTagFilterInfo} from '../../types/test-case-tag-filter-info';
+import {compareText, I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-test-case-filter',
@@ -32,6 +33,7 @@ import {TestCaseTagFilterInfo} from '../../types/test-case-tag-filter-info';
   templateUrl: './test-case-filter.component.html'
 })
 export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
+  private readonly i18n = inject(I18nService)
 
   @Input() options?: TestCaseFilterOptions
   @Output() apply = new EventEmitter<TestCaseFilterState>()
@@ -111,9 +113,9 @@ export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
     if (showFailedDefault == undefined) showFailedDefault = options == undefined || options.initialState == undefined || options.initialState.showFailed
     if (showIncompleteDefault == undefined) showIncompleteDefault = options == undefined || options.initialState == undefined || options.initialState.showIncomplete
     this.testDisplayOptions = [[
-      {key: Constants.TEST_FILTER.SUCCEEDED, label: 'Succeeded tests', default: showSuccessfulDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS)},
-      {key: Constants.TEST_FILTER.FAILED, label: 'Failed tests', default: showFailedDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE)},
-      {key: Constants.TEST_FILTER.INCOMPLETE, label: 'Incomplete tests', default: showIncompleteDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED)}
+      {key: Constants.TEST_FILTER.SUCCEEDED, label: this.i18n.t('testFilter.succeededTests'), default: showSuccessfulDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS)},
+      {key: Constants.TEST_FILTER.FAILED, label: this.i18n.t('testFilter.failedTests'), default: showFailedDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE)},
+      {key: Constants.TEST_FILTER.INCOMPLETE, label: this.i18n.t('testFilter.incompleteTests'), default: showIncompleteDefault, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED)}
     ]]
     const otherOptions: CheckboxOption[] = []
     if (options?.showOptional) {
@@ -122,7 +124,7 @@ export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
         showOptionalDefault = this.showOptional
       }
       if (showOptionalDefault == undefined) showOptionalDefault = options.initialState == undefined || options.initialState.showOptional
-      otherOptions.push({key: Constants.TEST_FILTER.OPTIONAL, label: 'Optional tests', default: showOptionalDefault})
+      otherOptions.push({key: Constants.TEST_FILTER.OPTIONAL, label: this.i18n.t('testFilter.optionalTests'), default: showOptionalDefault})
     }
     if (options?.showDisabled) {
       let showDisabledDefault: boolean|undefined
@@ -130,7 +132,7 @@ export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
         showDisabledDefault = this.showDisabled
       }
       if (showDisabledDefault == undefined) showDisabledDefault = options.initialState != undefined && options.initialState.showDisabled
-      otherOptions.push({key: Constants.TEST_FILTER.DISABLED, label: 'Disabled tests', default: showDisabledDefault})
+      otherOptions.push({key: Constants.TEST_FILTER.DISABLED, label: this.i18n.t('testFilter.disabledTests'), default: showDisabledDefault})
     }
     if (otherOptions.length > 0) {
       this.testDisplayOptions.push(otherOptions)
@@ -155,7 +157,7 @@ export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
 
   private buildTagOptions(): CheckboxOption[] {
     const tagOptions: CheckboxOption[] = []
-    const sortedTags = [...this.availableTags].sort((a, b) => a.name.localeCompare(b.name))
+    const sortedTags = [...this.availableTags].sort((a, b) => compareText(a.name, b.name))
     for (const tag of sortedTags) {
       // A tag left at its default presentation (unset/white background) renders with the neutral colours
       // used elsewhere for a default tag (light grey outline on white) rather than the literal stored
@@ -175,7 +177,7 @@ export class TestCaseFilterComponent implements TestCaseFilterApi, OnInit {
     if (tagOptions.length > 0 && this.untaggedAvailable) {
       tagOptions.push({
         key: Constants.TEST_FILTER.UNTAGGED,
-        label: 'Untagged tests',
+        label: this.i18n.t('testFilter.untaggedTests'),
         default: this.includeUntagged
       })
     }

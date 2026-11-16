@@ -15,11 +15,14 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
+
 case class UpdateCommunityRequest(communityApiKey: String,
                                   shortName: Option[String],
                                   fullName: Option[String],
                                   description: Option[Option[String]],
                                   supportEmail: Option[Option[String]],
                                   interactionNotifications: Option[Boolean],
-                                  domainApiKey: Option[Option[String]]) {
+                                  domainApiKey: Option[Option[String]],
+                                  translations: FieldTranslations = Map.empty) {
  }

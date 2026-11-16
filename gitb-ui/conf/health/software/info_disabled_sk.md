@@ -1,0 +1,1 @@
+Ak chcete kontrolu povoliť, prejdite na [obrazovku správy systému](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) a skontrolujte nastavenia kontroly aktualizácií softvéru.

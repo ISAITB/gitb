@@ -171,6 +171,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     val fDefaultLegalNotices = fDefaultCustomContent.map(_.getOrElse(models.Enums.CustomContentType.LegalNotice, Map.empty[String, List[Long]]))
     val fDefaultErrorTemplates = fDefaultCustomContent.map(_.getOrElse(models.Enums.CustomContentType.ErrorTemplate, Map.empty[String, List[Long]]))
     val fSystemSettings = loadSystemSettings()
+    val fTranslationOverrides = DB.run(PersistenceSchema.translationOverrides.map(_.language).result).map(_.toSet)
     for {
       resourceMap <- fResourceMap
       themeMap <- fThemeMap
@@ -179,6 +180,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       defaultLegalNotices <- fDefaultLegalNotices
       defaultErrorTemplates <- fDefaultErrorTemplates
       systemSettings <- fSystemSettings
+      translationOverrides <- fTranslationOverrides
     } yield SystemSettingsImportPreviewData(
       resourceMap = resourceMap,
       themeMap = themeMap,
@@ -186,7 +188,8 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       defaultLandingPages = defaultLandingPages,
       defaultLegalNotices = defaultLegalNotices,
       defaultErrorTemplates = defaultErrorTemplates,
-      systemSettings = systemSettings
+      systemSettings = systemSettings,
+      translationOverrides = translationOverrides
     )
   }
 
@@ -226,6 +229,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         val targetErrorTemplateMap = toMutableMapOfLists(targets.defaultErrorTemplates)
         val targetAdministratorsMap = toMutable(targets.systemAdministrators)
         val targetSystemSettings = mutable.Set.from(targets.systemSettings)
+        val targetTranslationOverrides = mutable.Set.from(targets.translationOverrides)
         val referenceUserEmails = mutable.Set.from(originalUserEmails)
         // Proceed with the preview calculation
         val importTargets = ImportTargets.fromSettings(exportedSettings)
@@ -346,6 +350,17 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
               }
             }
           }
+          // Translations (keyed by language).
+          if (importTargets.hasTranslationOverrides) {
+            exportedSettings.getTranslationOverrides.getTranslationOverride.asScala.foreach { exportedOverride =>
+              if (targetTranslationOverrides.contains(exportedOverride.getLanguage)) {
+                targetTranslationOverrides.remove(exportedOverride.getLanguage)
+                new ImportItem(Some(exportedOverride.getLanguage), ImportItemType.TranslationOverride, ImportItemMatch.Both, Some(exportedOverride.getLanguage), Some(exportedOverride.getLanguage), importItemSettings)
+              } else {
+                new ImportItem(Some(exportedOverride.getLanguage), ImportItemType.TranslationOverride, ImportItemMatch.ArchiveOnly, None, Some(exportedOverride.getLanguage), importItemSettings)
+              }
+            }
+          }
         }
         // Mark items not found for deletion.
         targetResourceMap.foreach { entry =>
@@ -379,6 +394,9 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         targetSystemSettings.foreach { name =>
           new ImportItem(Some(nameForSystemConfiguration(name)), ImportItemType.SystemConfiguration, ImportItemMatch.DBOnly, Some(name), None, importItemSettings)
         }
+        targetTranslationOverrides.foreach { language =>
+          new ImportItem(Some(language), ImportItemType.TranslationOverride, ImportItemMatch.DBOnly, Some(language), None, importItemSettings)
+        }
         Future.successful(
           (importItemSettings.get, referenceUserEmails.toSet)
         )
@@ -405,8 +423,16 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       case Constants.RestApiRateLimits => "REST API rate limits"
       case Constants.TestServiceCallbacks => "Test service callbacks"
       case Constants.ReportSettings => "Report and display settings"
+      case Constants.LanguageSettings => "Language settings"
       case _ => setting
     }
+  }
+
+  /**
+   * The name of a custom label in the import preview: its type (and its language, if it is specific to one).
+   */
+  private def customLabelItemName(labelType: Short, language: String): String = {
+    if (language.isEmpty) labelType.toString else "%s:%s".formatted(labelType, language)
   }
 
   private def loadDeletionsImportPreviewData(exportedDeletions: com.gitb.xml.export.Deletions): Future[DeletionsImportPreviewData] = {
@@ -477,9 +503,10 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     }
     // Custom labels.
     val fCustomLabels = communityManager.getCommunityLabels(community.id).map { results =>
-      val targetCustomLabelMap = mutable.Map[LabelType, models.CommunityLabels]()
+      // Labels are identified by their type and language (empty for all languages).
+      val targetCustomLabelMap = mutable.Map[(LabelType, String), models.CommunityLabels]()
       results.foreach { x =>
-        targetCustomLabelMap += (LabelType.apply(x.labelType) -> x)
+        targetCustomLabelMap += ((LabelType.apply(x.labelType), x.language) -> x)
       }
       targetCustomLabelMap.toMap
     }
@@ -1304,13 +1331,14 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
               case com.gitb.xml.export.CustomLabelType.SYSTEM => labelType = LabelType.System
               case _ => throw new IllegalArgumentException("Unknown enum value [" + exportedLabel.getLabelType + "]")
             }
+            val labelLanguage = Option(exportedLabel.getLanguage).map(_.trim.toLowerCase).getOrElse("")
             if (targetCommunity.isDefined) {
-              targetLabel = targetCustomLabelMap.remove(labelType)
+              targetLabel = targetCustomLabelMap.remove((labelType, labelLanguage))
             }
             if (targetLabel.isDefined) {
-              new ImportItem(Some(targetLabel.get.labelType.toString), ImportItemType.CustomLabel, ImportItemMatch.Both, Some(s"${targetCommunity.get.id}_${targetLabel.get.labelType.toString}"), Some(exportedLabel.getId), importItemCommunity)
+              new ImportItem(Some(customLabelItemName(targetLabel.get.labelType, targetLabel.get.language)), ImportItemType.CustomLabel, ImportItemMatch.Both, Some(s"${targetCommunity.get.id}_${targetLabel.get.labelType.toString}_${targetLabel.get.language}"), Some(exportedLabel.getId), importItemCommunity)
             } else {
-              new ImportItem(Some(labelType.id.toString), ImportItemType.CustomLabel, ImportItemMatch.ArchiveOnly, None, Some(exportedLabel.getId), importItemCommunity)
+              new ImportItem(Some(customLabelItemName(labelType.id.toShort, labelLanguage)), ImportItemType.CustomLabel, ImportItemMatch.ArchiveOnly, None, Some(exportedLabel.getId), importItemCommunity)
             }
           }
         }
@@ -1592,7 +1620,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           new ImportItem(Some(property.name), ImportItemType.SystemProperty, ImportItemMatch.DBOnly, Some(property.id.toString), None, importItemCommunity)
         }
         targetCustomLabelMap.values.foreach { label =>
-          new ImportItem(Some(label.labelType.toString), ImportItemType.CustomLabel, ImportItemMatch.DBOnly, Some(s"${label.community}_${label.labelType}"), None, importItemCommunity)
+          new ImportItem(Some(customLabelItemName(label.labelType, label.language)), ImportItemType.CustomLabel, ImportItemMatch.DBOnly, Some(s"${label.community}_${label.labelType}_${label.language}"), None, importItemCommunity)
         }
         targetLandingPageMap.foreach { entry =>
           entry._2.foreach { x =>
@@ -1757,13 +1785,13 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     Thread.currentThread().getContextClassLoader.getResourceAsStream(xsdPath)
   }
 
-  def prepareImportPreview(tempArchiveFile: File, importSettings: ImportSettings, requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean): Future[(Option[(Int, String)], Option[Export], Option[String], Option[Path])] = {
-    var errorInformation: Option[(Int, String)] = None
+  def prepareImportPreview(tempArchiveFile: File, importSettings: ImportSettings, requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean): Future[(Option[(Int, I18nMessage)], Option[Export], Option[String], Option[Path])] = {
+    var errorInformation: Option[(Int, I18nMessage)] = None
     var exportData: Option[Export] = None
     var pendingImportId: Option[String] = None
     var tempFolder: Option[Path] = None
     if (importSettings.encryptionKey.isEmpty) {
-      errorInformation = Some((ErrorCodes.INVALID_REQUEST, "The archive encryption key was missing."))
+      errorInformation = Some((ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.encryptionKeyMissing")))
     }
     if (errorInformation.isEmpty) {
       // Get import file.
@@ -1771,7 +1799,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
         val scanResult = virusScanner.scan(tempArchiveFile)
         if (!ClamAVClient.isCleanReply(scanResult)) {
-          errorInformation = Some((ErrorCodes.VIRUS_FOUND, "Archive failed virus scan."))
+          errorInformation = Some((ErrorCodes.VIRUS_FOUND, I18nMessage("error.import.virusScan")))
         }
       }
       if (errorInformation.isEmpty) {
@@ -1796,7 +1824,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             case e: Exception =>
               deleteUploadFolder = true
               logger.warn("Unable to extract data archive", e)
-              errorInformation = Some((ErrorCodes.INVALID_REQUEST, "The provided archive could not be successfully extracted."))
+              errorInformation = Some((ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.extractionFailed")))
           } finally {
             // We don't need the ZIP archive anymore.
             FileUtils.deleteQuietly(zipFile.toFile)
@@ -1804,7 +1832,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           if (errorInformation.isEmpty) {
             if (extractedFiles.size() != 1) {
               deleteUploadFolder = true
-              errorInformation = Some((ErrorCodes.INVALID_REQUEST, "The provided archive must contain a single data file."))
+              errorInformation = Some((ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.singleDataFile")))
             }
             if (errorInformation.isEmpty) {
               var xmlFile: Path = extractedFiles.values().asScala.head
@@ -1817,7 +1845,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                 case e: Exception =>
                   deleteUploadFolder = true
                   logger.warn("Validation failure for uploaded import file", e)
-                  errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided data archive failed validation. Ensure the file is not tampered and that it matches the current Test Bed version [" + Constants.VersionNumber + "].")
+                  errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.validationFailed", "version" -> Constants.VersionNumber))
               }
               if (errorInformation.isEmpty) {
                 // Migration to latest version (if needed)
@@ -1827,7 +1855,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                   case e: Exception =>
                     deleteUploadFolder = true
                     logger.warn("Migration failure for uploaded import file ["+dataVersion+"]", e)
-                    errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided data archive is stated to be at version ["+dataVersion.toString+"] but failed migration to the current Test Bed version [" + Constants.VersionNumber + "].")
+                    errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.migrationFailed", "dataVersion" -> dataVersion.toString, "version" -> Constants.VersionNumber))
                 }
                 if (errorInformation.isEmpty) {
                   exportData = Some(XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(Files.newInputStream(xmlFile))))
@@ -1835,34 +1863,34 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                     if (exportData.get.getDomains != null && !exportData.get.getDomains.getDomain.isEmpty) {
                       if (exportData.get.getDomains.getDomain.size() > 1) {
                         deleteUploadFolder = true
-                        errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive includes multiple domains.")
+                        errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.multipleDomains"))
                       }
                     } else {
                       deleteUploadFolder = true
-                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive does not include a domain to process.")
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.noDomain"))
                     }
                   }
                   if (requireCommunity && errorInformation.isEmpty) {
                     if (exportData.get.getCommunities != null && !exportData.get.getCommunities.getCommunity.isEmpty) {
                       if (exportData.get.getCommunities.getCommunity.size() > 1) {
                         deleteUploadFolder = true
-                        errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive includes multiple communities.")
+                        errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.multipleCommunities"))
                       }
                     } else {
                       deleteUploadFolder = true
-                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive does not include a community to process.")
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.noCommunity"))
                     }
                   }
                   if (requireSettings && errorInformation.isEmpty) {
                     if (exportData.get.getSettings == null) {
                       deleteUploadFolder = true
-                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive does not include system settings to process.")
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.noSystemSettings"))
                     }
                   }
                   if (requireDeletions && errorInformation.isEmpty) {
                     if (exportData.get.getDeletions == null || (exportData.get.getDeletions.getDomain.isEmpty && exportData.get.getDeletions.getCommunity.isEmpty)) {
                       deleteUploadFolder = true
-                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, "The provided archive does not include any deletions to process.")
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.noDeletions"))
                     }
                   }
                 }
@@ -1873,7 +1901,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           case e: Exception =>
             deleteUploadFolder = true
             logger.error("An unexpected error occurred while processing the provided archive.", e)
-            errorInformation = Some(ErrorCodes.INVALID_REQUEST, "An error occurred while processing the provided archive.")
+            errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.processingFailed"))
         } finally {
           if (deleteUploadFolder && tempFolder.isDefined) {
             FileUtils.deleteQuietly(tempFolder.get.toFile)

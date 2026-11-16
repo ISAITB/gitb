@@ -15,4 +15,8 @@
 
 package models
 
-case class CommunityLabels(community: Long, labelType: Short, singularForm: String, pluralForm: String, fixedCase: Boolean)
+/**
+ * A custom label of a community. The language is the code of the language to which the label applies, with an empty
+ * language meaning all languages.
+ */
+case class CommunityLabels(community: Long, labelType: Short, singularForm: String, pluralForm: String, fixedCase: Boolean, language: String = "")

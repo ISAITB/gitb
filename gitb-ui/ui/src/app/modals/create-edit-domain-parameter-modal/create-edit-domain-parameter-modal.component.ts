@@ -75,9 +75,9 @@ export class CreateEditDomainParameterModalComponent extends BaseComponent imple
     }
 
 		if (this.domainParameter.id != undefined) {
-			this.title = 'Update parameter'
+			this.title = this.i18n.t('parameters.update')
     } else {
-			this.title = 'Create parameter'
+			this.title = this.i18n.t('parameters.create')
     }
   }
 
@@ -93,7 +93,7 @@ export class CreateEditDomainParameterModalComponent extends BaseComponent imple
     if (this.saveAllowed()) {
       this.validation.clearErrors()
       if (!Constants.VARIABLE_NAME_REGEX.test(this.domainParameter.name!)) {
-        this.validation.invalid('name', 'A parameter name must begin with a character followed by zero or more characters, digits, or one of [\'.\', \'_\', \'-\'].')
+        this.validation.invalid('name', this.i18n.t('parameters.nameInvalid'))
       } else {
         this.pending = true
         this.savePending = true
@@ -113,7 +113,7 @@ export class CreateEditDomainParameterModalComponent extends BaseComponent imple
               this.validation.applyError(data)
             } else {
               this.modalInstance.close()
-              this.popupService.success('Parameter updated.')
+              this.popupService.success(this.i18n.t('parameters.updated'))
             }
           }).add(() => {
             this.pending = false
@@ -135,7 +135,7 @@ export class CreateEditDomainParameterModalComponent extends BaseComponent imple
               this.validation.applyError(data)
             } else {
               this.modalInstance.close()
-              this.popupService.success('Parameter created.')
+              this.popupService.success(this.i18n.t('parameters.created'))
             }
           }).add(() => {
             this.pending = false
@@ -147,14 +147,14 @@ export class CreateEditDomainParameterModalComponent extends BaseComponent imple
   }
 
   delete() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this parameter?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('parameters.deleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.pending = true
       this.deletePending = true
       this.domainParameterService.deleteDomainParameter(this.domainParameter.id!, this.domainId)
       .subscribe(() => {
         this.modalInstance.close()
-        this.popupService.success('Parameter deleted.')
+        this.popupService.success(this.i18n.t('parameters.deleted'))
       }).add(() => {
         this.pending = false
         this.deletePending = false

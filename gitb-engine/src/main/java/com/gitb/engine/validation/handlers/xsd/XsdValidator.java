@@ -17,6 +17,8 @@ package com.gitb.engine.validation.handlers.xsd;
 
 import com.gitb.XmlSchemaVersion;
 import com.gitb.core.Configuration;
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.validation.ValidationHandler;
 import com.gitb.engine.validation.handlers.common.AbstractValidator;
 import com.gitb.engine.validation.handlers.common.XmlInputProvider;
@@ -75,6 +77,8 @@ public class XsdValidator extends AbstractValidator {
         BooleanType sortBySeverity = getAndConvert(inputs, SORT_BY_SEVERITY_ARGUMENT_NAME, DataType.BOOLEAN_DATA_TYPE, BooleanType.class);
         Optional<XmlSchemaVersion> schemaVersion = Optional.ofNullable(getAndConvert(inputs, SCHEMA_VERSION_ARGUMENT_NAME, DataType.STRING_DATA_TYPE, StringType.class))
                 .map(v -> XmlSchemaVersion.from(v.getValue()));
+        var sessionInput = inputs.get(HandlerUtils.SESSION_INPUT);
+        String sessionId = sessionInput == null ? null : (String) sessionInput.getValue();
         // Create error handler.
         XsdReportHandler handler = new XsdReportHandler(inputProvider.getContentAsString(), (showSchema == null || showSchema.getValue())?xsd:null);
         // Validate.
@@ -86,13 +90,15 @@ public class XsdValidator extends AbstractValidator {
                     schemaSource,
                     handler,
                     new XSDResolver(xsd.getImportTestSuite(), getTestCaseId(inputs), xsd.getImportPath()),
-                    schemaVersion.orElseGet(() -> XMLUtils.parseSchemaVersion(schemaSource))
+                    schemaVersion.orElseGet(() -> XMLUtils.parseSchemaVersion(schemaSource)),
+                    EngineTexts.locale(sessionId)
             );
         } catch (XMLStreamException | SAXException e) {
             // This case would only come up if the content cannot be parsed.
             throw new GITBEngineInternalError("Unable to read input as XML document.", e);
         }
         var report = handler.createReport();
+        report.setName(EngineTexts.text(EngineTexts.locale(sessionId), "report.xsd.name"));
         if (sortBySeverity != null && sortBySeverity.getValue()) {
             sortReport(report, false);
         }

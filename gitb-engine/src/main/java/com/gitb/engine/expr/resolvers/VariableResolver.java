@@ -233,6 +233,22 @@ public class VariableResolver implements XPathVariableResolver{
         return (NumberType)resolveVariable(variableExpression).convertTo(DataType.NUMBER_DATA_TYPE);
     }
 
+    /**
+     * Get the name of the container variable of a full-value variable reference, e.g. "TXT" for "$TXT{key}".
+     *
+     * @param variableExpression The value to check.
+     * @return The name, or null if the value is not (fully) a variable reference.
+     */
+    public static String containerName(String variableExpression) {
+        if (variableExpression != null && !variableExpression.isEmpty()) {
+            var matcher = VARIABLE_EXPRESSION_PATTERN.matcher(variableExpression);
+            if (matcher.matches()) {
+                return matcher.group(1);
+            }
+        }
+        return null;
+    }
+
     public static boolean isVariableReference(String variableExpression) {
 	    if (!StringUtils.isBlank(variableExpression)) {
             return VARIABLE_EXPRESSION_PATTERN.matcher(variableExpression).matches();

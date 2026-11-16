@@ -35,7 +35,7 @@ export abstract class TestStatusBase implements OnInit, TestStatusBaseApi {
   completedIgnored = 0
   failedIgnored = 0
   otherIgnored = 0
-  tooltipRequiredTestDescription = 'test cases'
+  tooltipIncludesGroups = false
   expanded = false
 
   protected constructor(private readonly eRef: ElementRef) {
@@ -75,7 +75,7 @@ export abstract class TestStatusBase implements OnInit, TestStatusBaseApi {
     this.hasIgnored = this.completedIgnored > 0 || this.failedIgnored > 0 || this.otherIgnored > 0
     // If we have more ignored test cases than we have optional test cases we know we have groups.
     if ((this.completedIgnored + this.failedIgnored + this.otherIgnored) != (this.counters.completedOptional + this.counters.failedOptional + this.counters.otherOptional)) {
-      this.tooltipRequiredTestDescription = 'test cases or groups'
+      this.tooltipIncludesGroups = true
     }
   }
 

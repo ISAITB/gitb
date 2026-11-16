@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {ActivatedRoute} from '@angular/router';
 import {ConformanceService} from 'src/app/services/conformance.service';
 import {DataService} from 'src/app/services/data.service';
@@ -31,6 +31,7 @@ import {CreateStatementSearchCriteria} from './create-statement-search-criteria'
 import {CheckboxOptionState} from '../../../components/checkbox-option-panel/checkbox-option-state';
 import {UsageTipService} from '../../../services/usage-tip.service';
 import {CheckBoxOptionPanelComponentApi} from '../../../components/checkbox-option-panel/check-box-option-panel-component-api';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-create-conformance-statement',
@@ -40,6 +41,7 @@ import {CheckBoxOptionPanelComponentApi} from '../../../components/checkbox-opti
     standalone: false
 })
 export class CreateConformanceStatementComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly i18n = inject(I18nService)
 
   systemId!: number
   organisationId!: number
@@ -64,8 +66,8 @@ export class CreateConformanceStatementComponent implements OnInit, AfterViewIni
   }
   statusOptions: CheckboxOption[][] = [
     [
-      {key: "selected", label: 'Selected statements', default: this.searchCriteria.selected},
-      {key: "unselected", label: 'Unselected statements', default: this.searchCriteria.unselected}
+      {key: "selected", label: this.i18n.t('statements.filter.selected'), default: this.searchCriteria.selected},
+      {key: "unselected", label: this.i18n.t('statements.filter.unselected'), default: this.searchCriteria.unselected}
     ]
   ]
   controlsWrapped = false
@@ -278,11 +280,7 @@ export class CreateConformanceStatementComponent implements OnInit, AfterViewIni
       this.systemService.defineConformanceStatements(this.systemId, this.selectedActorIds)
       .subscribe(() => {
         this.cancel()
-        if (this.selectedActorIds.size > 1) {
-          this.popupService.success("Conformance statements created.")
-        } else {
-          this.popupService.success("Conformance statement created.")
-        }
+        this.popupService.success(this.i18n.t('statements.create.created', {count: this.selectedActorIds.size}))
       }).add(() => {
         this.createPending = false
       })

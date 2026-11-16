@@ -19,7 +19,8 @@ import com.gitb.xml.export.{ReportType, SelfRegistrationRestriction => _, _}
 import config.Configurations
 import managers._
 import managers.`export`.ImportCompleteManager.{SandboxImportResultWithHash, logger}
-import managers.testsuite.TestSuitePaths
+import managers.testsuite.{TdlTexts, TestSuitePaths, TestSuiteTdlTexts}
+import managers.translations.Translations.FieldTranslations
 import managers.triggers.TriggerHelper
 import models.Enums.ImportItemType.ImportItemType
 import models.Enums.OverviewLevelType.OverviewLevelType
@@ -73,6 +74,9 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                                       repositoryUtils: RepositoryUtils,
                                       reportManager: ReportManager,
                                       userManager: UserManager,
+                                      translationOverrideManager: TranslationOverrideManager,
+                                      dataTranslationManager: DataTranslationManager,
+                                      i18nManager: I18nManager,
                                       dbConfigProvider: DatabaseConfigProvider)
                                      (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -296,7 +300,36 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     }
   }
 
-  private def processFromArchive[A](itemType: ImportItemType, data: A, itemId: String, ctx: ImportContext, importCallbacks: ImportCallbacks[A]): DBIO[_] = {
+  /**
+   * The translations of an entity as read from the archive (the archive is authoritative: those of the entity that are
+   * not listed are removed, apart from the fields to keep).
+   */
+  private case class ArchiveTranslations(entityType: String, translations: FieldTranslations, keepFields: Set[String], fixedEntityId: Option[String])
+
+  /**
+   * The translations of an entity read from its element in the archive (also when there are none, as the archive is
+   * authoritative for them).
+   *
+   * @param fixedEntityId The ID of the entity if it is not the (numeric) ID of the imported item.
+   */
+  private def archiveTranslations(entityType: String, element: com.gitb.xml.export.DataTranslations, keepFields: Set[String] = Set.empty, fixedEntityId: Option[String] = None): Option[ArchiveTranslations] = {
+    Some(ArchiveTranslations(entityType, ExportTranslations.fromXml(entityType, element), keepFields, fixedEntityId))
+  }
+
+  /**
+   * The action to record the translations of an entity read from the archive (nothing if there are none to process or
+   * the ID of the entity is not known).
+   */
+  private def importTranslationsAction(ctx: ImportContext, translations: Option[ArchiveTranslations], entityId: Option[String]): DBIO[_] = {
+    (translations, translations.flatMap(_.fixedEntityId).orElse(entityId.filter(id => id.nonEmpty && id.forall(_.isDigit)))) match {
+      case (Some(toRecord), Some(id)) =>
+        ctx.onSuccessCalls += (() => dataTranslationManager.changed(toRecord.entityType, Some(id)))
+        dataTranslationManager.setAllAction(toRecord.entityType, id, toRecord.translations, toRecord.keepFields)
+      case _ => DBIO.successful(())
+    }
+  }
+
+  private def processFromArchive[A](itemType: ImportItemType, data: A, itemId: String, ctx: ImportContext, importCallbacks: ImportCallbacks[A], translations: Option[ArchiveTranslations] = None): DBIO[_] = {
     var dbAction: Option[DBIO[_]] = None
     if (ctx.importItemMaps.sourceMap.contains(itemType)) {
       /*
@@ -336,11 +369,15 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   }
                   DBIO.successful(())
                 }
+                _ <- importTranslationsAction(ctx, translations, importItem.get.targetKey)
               } yield newId)
             } else {
               // Update - check also to see if this is one of the expected IDs.
               if (ctx.existingIds.map(itemType).contains(importItem.get.targetKey.get)) {
-                dbAction = Some(importCallbacks.fnUpdate.apply(data, importItem.get.targetKey.get, importItem.get))
+                dbAction = Some(for {
+                  updateResult <- importCallbacks.fnUpdate.apply(data, importItem.get.targetKey.get, importItem.get)
+                  _ <- importTranslationsAction(ctx, translations, importItem.get.targetKey)
+                } yield updateResult)
                 // Maintain also a reference of all processed XML IDs to DB IDs (per type)
                 var idMap = ctx.processedIdMap.get(itemType)
                 if (idMap.isEmpty) {
@@ -510,7 +547,11 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       Option(x.isStatementsListView).exists(_.booleanValue()), Option(x.isMessagesSplitView).exists(_.booleanValue()), communityId))
   }
 
-  private def toModelConformanceOverCertificateSettingsWithMessages(exportedSettings: com.gitb.xml.export.ConformanceOverviewCertificateSettings, communityId: Long, ctx: ImportContext): ConformanceOverviewCertificateWithMessages = {
+  /**
+   * The overview certificate settings with their messages, and the translations of the messages that are retained (in
+   * the same order).
+   */
+  private def toModelConformanceOverCertificateSettingsWithMessages(exportedSettings: com.gitb.xml.export.ConformanceOverviewCertificateSettings, communityId: Long, ctx: ImportContext): (ConformanceOverviewCertificateWithMessages, ConformanceOverviewCertificateTranslations) = {
     val settings = models.ConformanceOverviewCertificate(
       0L, Option(exportedSettings.getTitle), exportedSettings.isAddTitle, exportedSettings.isAddMessage, exportedSettings.isAddResultOverview,
       exportedSettings.isAddStatementList, exportedSettings.isAddStatementDetails, exportedSettings.isAddDetails, exportedSettings.isAddSignature,
@@ -518,6 +559,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       exportedSettings.isEnableSpecificationGroupLevel, exportedSettings.isEnableSpecificationLevel, communityId, exportedSettings.isAddOptionalTests
     )
     val messages = new ListBuffer[models.ConformanceOverviewCertificateMessage]
+    val messageTranslations = new ListBuffer[FieldTranslations]
     if (exportedSettings.getMessages != null) {
       exportedSettings.getMessages.getMessage.forEach { exportedMessage =>
         val messageType = toModelConformanceOverviewCertificateMessageType(exportedMessage.getMessageType)
@@ -553,10 +595,11 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           messages += models.ConformanceOverviewCertificateMessage(
             0L, messageType.id.toShort, exportedMessage.getMessage, domainId, groupId, specificationId, None, communityId
           )
+          messageTranslations += ExportTranslations.fromXml(DataTranslationManager.EntityConformanceOverviewCertificateMessage, exportedMessage.getDataTranslations)
         }
       }
     }
-    ConformanceOverviewCertificateWithMessages(settings, messages)
+    (ConformanceOverviewCertificateWithMessages(settings, messages), ConformanceOverviewCertificateTranslations(Map.empty, messageTranslations.toList))
   }
 
   private def toModelConformanceStatementDocumentationReportSettings(exportedSettings: com.gitb.xml.export.ConformanceStatementDocumentationReportSettings, communityId: Long): models.ConformanceStatementDocumentationReportSettings = {
@@ -587,7 +630,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
         Option(exportedTestCase.getDocumentation), exportedTestCase.getIdentifier,
         Option(exportedTestCase.isOptional).exists(_.booleanValue()), Option(exportedTestCase.isDisabled).exists(_.booleanValue()),
         Option(exportedTestCase.getTags), Option(exportedTestCase.getSpecReference), Option(exportedTestCase.getSpecDescription), Option(exportedTestCase.getSpecLink),
-        Option(exportedTestCase.getGroup).map(_.getId.hashCode)
+        Option(exportedTestCase.getGroup).map(_.getId.hashCode),
+        Option(exportedTestCase.isSuiteTranslations).exists(_.booleanValue())
       )
     }
     testCases.toList
@@ -622,8 +666,21 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
 
   private def toModelCustomLabel(data: com.gitb.xml.export.CustomLabel, communityId: Long): models.CommunityLabels = {
     models.CommunityLabels(communityId, labelTypeToModel(data.getLabelType),
-      data.getSingularForm, data.getPluralForm, data.isFixedCasing
+      data.getSingularForm, data.getPluralForm, data.isFixedCasing,
+      Option(data.getLanguage).map(_.trim.toLowerCase).getOrElse("")
     )
+  }
+
+  /**
+   * The key of a custom label: [community_id]_[label_type]_[language] (the language is empty for all languages).
+   */
+  private def customLabelKey(communityId: Long, labelType: Short, language: String): String = {
+    "%s_%s_%s".formatted(communityId, labelType, language)
+  }
+
+  private def parseCustomLabelKey(key: String): (Long, Short, String) = {
+    val parts = key.split("_", -1)
+    (parts(0).toLong, parts(1).toShort, if (parts.length > 2) parts(2) else "")
   }
 
   private def toModelOrganisationParameter(data: com.gitb.xml.export.OrganisationProperty, communityId: Long, modelId: Option[Long]): models.OrganisationParameters = {
@@ -976,6 +1033,37 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     exportedGroups
   }
 
+  /**
+   * The translations of the test case groups of an exported test suite. The archive is authoritative for them: all
+   * translations of the name and description of a group are replaced by those of the archive. Groups are created again
+   * when a test suite is saved, so these are recorded by the step that saves the test suite and its groups.
+   */
+  private def toGroupTexts(data: com.gitb.xml.export.TestSuite): Option[TestSuiteTdlTexts] = {
+    Option(data.getTestCaseGroups).map { groups =>
+      val groupTexts = groups.getTestCaseGroup.asScala.map { group =>
+        group.getIdentifier -> TdlTexts(
+          ExportTranslations.fromXml(DataTranslationManager.EntityTestCaseGroup, group.getDataTranslations),
+          Set(DataTranslationManager.FieldName, DataTranslationManager.FieldDescription)
+        )
+      }.toMap
+      TestSuiteTdlTexts(TdlTexts.empty, Map.empty, groupTexts, Map.empty, Map.empty)
+    }
+  }
+
+  /**
+   * The action to record the translations of the test cases of a test suite (the archive is authoritative for them).
+   *
+   * @param savedTestCases The saved test cases: identifier to (test case ID, whether it is new).
+   */
+  private def importTestCaseTranslations(ctx: ImportContext, testCases: List[com.gitb.xml.export.TestCase], savedTestCases: Map[String, (Long, Boolean)]): DBIO[_] = {
+    val actions = testCases.flatMap { testCase =>
+      savedTestCases.get(testCase.getIdentifier).map { saved =>
+        importTranslationsAction(ctx, archiveTranslations(DataTranslationManager.EntityTestCase, testCase.getDataTranslations), Some(saved._1.toString))
+      }
+    }
+    DBIO.seq(actions: _*)
+  }
+
   private def createSharedTestSuite(data: com.gitb.xml.export.TestSuite, ctx: ImportContext, item: ImportItem): DBIO[Long] = {
     val domainId = getDomainIdFromParentItem(item)
     // File system operations
@@ -997,7 +1085,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     val groups = toModelTestCaseGroups(data)
     val action = for {
       // Save test suite and test cases.
-      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = true), None, testCasesToUse, testSuitePaths, groups, updateActions)
+      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = true), None, testCasesToUse, testSuitePaths, groups, updateActions, toGroupTexts(data), ctx.onSuccessCalls)
+      _ <- importTestCaseTranslations(ctx, testCases, stepSaveTestSuite.updatedTestCases)
       _ <- {
         // Needed to map specifications to shared test suites.
         ctx.sharedTestSuiteInfo += (stepSaveTestSuite.testSuite.id -> (testCasesToUse, stepSaveTestSuite.updatedTestCases))
@@ -1063,7 +1152,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     val groups = toModelTestCaseGroups(data)
     val action = for {
       // Save test suite and test cases.
-      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = false), None, testCasesToUse, testSuitePaths, groups, updateActions)
+      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = false), None, testCasesToUse, testSuitePaths, groups, updateActions, toGroupTexts(data), ctx.onSuccessCalls)
+      _ <- importTestCaseTranslations(ctx, testCases, stepSaveTestSuite.updatedTestCases)
       _ <- {
         if (ctx.savedSpecificationActors.contains(specificationId)) {
           // Make all actor and specification updates.
@@ -1114,7 +1204,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       // Lookup existing test suite file (for later cleanup).
       existingTestSuiteFile <- PersistenceSchema.testSuites.filter(_.id === testSuiteId).map(x => x.filename).result.head
       // Update existing test suite and test cases.
-      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = true), Some(testSuiteId), testCasesToUse, testSuitePaths, groups, updateActions)
+      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = true), Some(testSuiteId), testCasesToUse, testSuitePaths, groups, updateActions, toGroupTexts(data), ctx.onSuccessCalls)
+      _ <- importTestCaseTranslations(ctx, testCases, stepSaveTestSuite.updatedTestCases)
       _ <- {
         // Needed to map specifications to shared test suites.
         ctx.sharedTestSuiteInfo += (stepSaveTestSuite.testSuite.id -> (testCasesToUse, stepSaveTestSuite.updatedTestCases))
@@ -1159,7 +1250,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       // Lookup existing test suite file (for later cleanup).
       existingTestSuiteFile <- PersistenceSchema.testSuites.filter(_.id === testSuiteId).map(x => x.filename).result.head
       // Update existing test suite and test cases.
-      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = false), Some(testSuiteId), testCasesToUse, testSuitePaths, groups, updateActions)
+      stepSaveTestSuite <- testSuiteManager.stepSaveTestSuiteAndTestCases(toModelTestSuite(data, domainId, testSuitePaths.testSuiteFolder.getName, testCases.nonEmpty, testSuitePaths.testSuiteDefinitionPath, shared = false), Some(testSuiteId), testCasesToUse, testSuitePaths, groups, updateActions, toGroupTexts(data), ctx.onSuccessCalls)
+      _ <- importTestCaseTranslations(ctx, testCases, stepSaveTestSuite.updatedTestCases)
       // Specification-related updates.
       _ <- if (ctx.savedSpecificationActors.contains(specificationId)) {
           testSuiteManager.stepUpdateTestSuiteSpecificationLinks(specificationId, testSuiteId, testCasesToUse,
@@ -1210,6 +1302,10 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       val fSystemConfigurations = loadIfApplicable(ctx.importTargets.hasSystemConfigurations,
         () => systemConfigurationManager.getEditableSystemConfigurationValues(onlyPersisted = true)
       )
+      // Translations
+      val fTranslationOverrides = loadIfApplicable(ctx.importTargets.hasTranslationOverrides,
+        () => DB.run(PersistenceSchema.translationOverrides.map(_.language).result)
+      )
       for {
         systemResources <- fSystemResources
         themes <- fThemes
@@ -1218,6 +1314,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
         defaultErrorTemplates <- fDefaultErrorTemplates
         systemAdministrators <- fSystemAdministrators
         systemConfigurations <- fSystemConfigurations
+        translationOverrides <- fTranslationOverrides
       } yield {
         var systemAdminOrganisationId: Option[Long] = None
         systemResources.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.SystemResource) += x.toString))
@@ -1230,6 +1327,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           systemAdminOrganisationId = admins.headOption.map(_.organization)
         })
         systemConfigurations.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.SystemConfiguration) += x.config.name))
+        translationOverrides.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.TranslationOverride) += x))
         (ctx, systemAdminOrganisationId)
       }
     } else {
@@ -1311,7 +1409,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   (data: com.gitb.xml.export.LandingPage, targetKey: String, _: ImportItem) => {
                     customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, Constants.DefaultCommunityId)
                   }
-                )
+                ),
+                archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
               )
             }
           }
@@ -1337,7 +1436,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   (data: com.gitb.xml.export.LegalNotice, targetKey: String, _: ImportItem) => {
                     customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, Constants.DefaultCommunityId)
                   }
-                )
+                ),
+                archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
               )
             }
           }
@@ -1363,7 +1463,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   (data: com.gitb.xml.export.ErrorTemplate, targetKey: String, _: ImportItem) => {
                     customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, Constants.DefaultCommunityId)
                   }
-                )
+                ),
+                archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
               )
             }
           }
@@ -1428,7 +1529,14 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
         _ <- {
           val dbActions = ListBuffer[DBIO[_]]()
           if (exportedSettings.getSystemConfigurations != null) {
+            // The translations of the welcome page travel with its texts (or, if there are none, with its message).
+            val welcomeTextsInArchive = exportedSettings.getSystemConfigurations.getConfig.asScala.exists(config => config.getName == Constants.WelcomeTexts && config.getValue != null)
             exportedSettings.getSystemConfigurations.getConfig.asScala.foreach { config =>
+              val welcomeTranslations = if (config.getName == Constants.WelcomeTexts || (config.getName == Constants.WelcomeMessage && !welcomeTextsInArchive)) {
+                archiveTranslations(DataTranslationManager.EntityWelcomePage, config.getDataTranslations, fixedEntityId = Some(DataTranslationManager.WelcomePageId))
+              } else {
+                None
+              }
               dbActions += processFromArchive(ImportItemType.SystemConfiguration, config, config.getName, ctx,
                 ImportCallbacks.set(
                   (data: com.gitb.xml.export.SystemConfiguration, _: ImportItem) => {
@@ -1437,7 +1545,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   (data: com.gitb.xml.export.SystemConfiguration, _: String, _: ImportItem) => {
                     handleSystemParameter(data, ctx)
                   }
-                )
+                ),
+                welcomeTranslations
               )
             }
           }
@@ -1447,16 +1556,91 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           processRemaining(ImportItemType.SystemConfiguration, ctx,
             (targetKey: String, _: ImportItem) => {
               if (systemConfigurationManager.isEditableSystemParameter(targetKey)) {
-                systemConfigurationManager.updateSystemParameterInternal(targetKey, None, applySetting = true)
+                if (targetKey == Constants.WelcomeTexts) {
+                  // Resetting the welcome page content also removes its translations.
+                  ctx.onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityWelcomePage, None))
+                  systemConfigurationManager.updateSystemParameterInternal(targetKey, None, applySetting = true)
+                    .andThen(dataTranslationManager.deleteAction(DataTranslationManager.EntityWelcomePage, List(DataTranslationManager.WelcomePageId)))
+                } else {
+                  systemConfigurationManager.updateSystemParameterInternal(targetKey, None, applySetting = true)
+                }
               } else {
                 DBIO.successful(())
               }
             }
           )
         }
+        // Translations
+        _ <- {
+          val dbActions = ListBuffer[DBIO[_]]()
+          if (exportedSettings.getTranslationOverrides != null) {
+            exportedSettings.getTranslationOverrides.getTranslationOverride.asScala.foreach { exportedOverride =>
+              dbActions += processFromArchive(ImportItemType.TranslationOverride, exportedOverride, exportedOverride.getLanguage, ctx,
+                ImportCallbacks.set(
+                  (data: com.gitb.xml.export.TranslationOverride, _: ImportItem) => {
+                    importTranslationOverride(data)
+                  },
+                  (data: com.gitb.xml.export.TranslationOverride, _: String, _: ImportItem) => {
+                    importTranslationOverride(data)
+                  }
+                )
+              )
+            }
+          }
+          toDBIO(dbActions)
+        }
+        _ <- {
+          processRemaining(ImportItemType.TranslationOverride, ctx,
+            (targetKey: String, _: ImportItem) => {
+              // The texts of a language added by an administrator go with its names.
+              for {
+                _ <- PersistenceSchema.translationOverrides.filter(_.language === targetKey).delete
+                _ <- PersistenceSchema.dataTranslations
+                  .filter(_.entityType === DataTranslationManager.EntityLanguage)
+                  .filter(_.entityId === targetKey)
+                  .delete
+              } yield ()
+            }
+          )
+        }
+        _ <- {
+          if (ctx.importTargets.hasTranslationOverrides) {
+            // Make the imported translations effective once the changes are committed.
+            ctx.onSuccessCalls += (() => {
+              translationOverrideManager.reload().flatMap(_ => dataTranslationManager.changed(DataTranslationManager.EntityLanguage, None))
+            })
+          }
+          DBIO.successful(())
+        }
       } yield ()
     } else {
       DBIO.successful(())
+    }
+  }
+
+  /**
+   * Record the texts of a language set by administrators and, for a language that is not built in, its names. Texts that
+   * are not valid for the language (or names that are not valid) are not imported.
+   */
+  private def importTranslationOverride(data: com.gitb.xml.export.TranslationOverride): DBIO[_] = {
+    val language = Option(data.getLanguage).map(_.trim.toLowerCase).getOrElse("")
+    if (!managers.translations.TranslationValidator.isValidLanguage(language) || StringUtils.isBlank(data.getContent)) {
+      DBIO.successful(())
+    } else {
+      val updatedAt = Option(data.getUpdatedAt).map(x => new java.sql.Timestamp(x.toGregorianCalendar.getTimeInMillis)).getOrElse(new java.sql.Timestamp(java.lang.System.currentTimeMillis()))
+      val names = Option(data.getNames).map(_.getTranslation.asScala.map(x => x.getLanguage -> x.getValue).toMap).getOrElse(Map.empty[String, String])
+      val namesAction = if (names.nonEmpty && !i18nManager.isBuiltInLanguage(language)) {
+        DataTranslationRegistry.prepare(DataTranslationManager.EntityLanguage, Map(DataTranslationManager.FieldName -> names)) match {
+          case Right(prepared) => dataTranslationManager.replaceAction(DataTranslationManager.EntityLanguage, language, prepared)
+          case Left(_) => DBIO.successful(())
+        }
+      } else {
+        DBIO.successful(())
+      }
+      for {
+        _ <- PersistenceSchema.translationOverrides.insertOrUpdate(models.TranslationOverrides(language, data.getContent, TranslationOverrideManager.baselineToJson(Option(data.getBaseline).map(_.getEntry.asScala.map(entry => entry.getKey -> entry.getValue).toList).getOrElse(List.empty)), updatedAt))
+        _ <- namesAction
+      } yield ()
     }
   }
 
@@ -1628,7 +1812,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 }
               })
             }
-          )
+          ),
+          archiveTranslations(DataTranslationManager.EntityDomain, exportedDomain.getDataTranslations)
         )
       }
       _ <- {
@@ -1753,7 +1938,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 (data: com.gitb.xml.export.TestSuite, _: String, item: ImportItem) => {
                   updateSharedTestSuite(data, ctx, item)
                 }
-              )
+              ),
+              archiveTranslations(DataTranslationManager.EntityTestSuite, exportedTestSuite.getDataTranslations)
             )
           }
         }
@@ -1777,7 +1963,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 (_: com.gitb.xml.export.SpecificationGroup, _: Any, _: ImportItem) => {
                   // No action.
                 }
-              )
+              ),
+              archiveTranslations(DataTranslationManager.EntitySpecificationGroup, exportedGroup.getDataTranslations)
             )
           }
         }
@@ -1822,7 +2009,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 (_: com.gitb.xml.export.Specification, _: Any, _: ImportItem) => {
                   // No action.
                 }
-              )
+              ),
+              archiveTranslations(DataTranslationManager.EntitySpecification, exportedSpecification.getDataTranslations)
             )
           }
         }
@@ -1883,7 +2071,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                       }
                       ctx.savedSpecificationActors(specificationId) += (data.getActorId -> targetKey.asInstanceOf[Long])
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityActor, exportedActor.getDataTranslations)
                 )
               }
             }
@@ -1971,7 +2160,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                                 Option(data.getAllowedValues), Option(data.getDependsOn), Option(data.getDependsOnValue), Option(data.getDefaultValue),
                                 Option(data.getDisplayOrder), ctx.onSuccessCalls)
                             }
-                          )
+                          ),
+                          archiveTranslations(DataTranslationManager.EntityEndpointParameter, exportedParameter.getDataTranslations)
                         )
                       }
                     }
@@ -2036,7 +2226,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.TestSuite, _: String, item: ImportItem) => {
                       updateTestSuite(data, ctx, item)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityTestSuite, exportedTestSuite.getDataTranslations)
                 )
               }
             }
@@ -2135,7 +2326,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
   private def loadExistingCommunityData(ctx: ImportContext, communityId: Long, domainId: Option[Long]): Future[ImportContext] = {
     // Labels
     val fLabels = loadIfApplicable(ctx.importTargets.hasCustomLabels,
-      () => DB.run(PersistenceSchema.communityLabels.filter(_.community === communityId).map(x => (x.community, x.labelType)).result)
+      () => DB.run(PersistenceSchema.communityLabels.filter(_.community === communityId).map(x => (x.community, x.labelType, x.language)).result)
     )
     // Organisation properties
     val fOrganisationProperties = loadIfApplicable(ctx.importTargets.hasOrganisationProperties,
@@ -2270,7 +2461,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       // Add the community
       ctx.existingIds.map(ImportItemType.Community) += communityId.toString
       // Add the community-related data
-      labels.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.CustomLabel) += s"${x._1}_${x._2}"))
+      labels.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.CustomLabel) += customLabelKey(x._1, x._2, x._3)))
       organisationProperties.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.OrganisationProperty) += x.toString))
       systemProperties.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.SystemProperty) += x.toString))
       landingPages.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.LandingPage) += x.toString))
@@ -2479,7 +2670,10 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                  */
                 val domainId = determineDomainIdForCommunityUpdate(exportedCommunity, targetCommunity, ctx)
                 communityManager.updateCommunityDomain(targetCommunity.get, domainId, ctx.onSuccessCalls)
-              })
+              }),
+              // The label of the latest conformance status is not exported and the translations of the property documentation are set below.
+              archiveTranslations(DataTranslationManager.EntityCommunity, exportedCommunity.getDataTranslations,
+                Set(DataTranslationManager.FieldLatestStatusLabel, DataTranslationManager.FieldOrganisationPropertyDocumentation, DataTranslationManager.FieldSystemPropertyDocumentation))
             )
           }
           // Certificate settings
@@ -2501,6 +2695,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                       Option(exportedCommunity.getConformanceCertificateSettings.getMessage), communityId.get, exportedCommunity.getConformanceCertificateSettings.isAddOptionalTests
                     )
                   )
+                  _ <- importTranslationsAction(ctx, archiveTranslations(DataTranslationManager.EntityConformanceCertificate, exportedCommunity.getConformanceCertificateSettings.getDataTranslations), communityId.map(_.toString))
                   _ <- {
                     if (exportedCommunity.getConformanceCertificateSettings.getSignature != null) {
                       // This case is added here for backwards compatibility. Signature settings are normally added directly under the community.
@@ -2525,9 +2720,14 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 communityManager.deleteConformanceOverviewCertificateSettings(communityId.get)
               } else {
                 // Update/Add
-                reportManager.updateConformanceOverviewCertificateSettingsInternal(
-                  toModelConformanceOverCertificateSettingsWithMessages(exportedCommunity.getConformanceOverviewCertificateSettings, communityId.get, ctx)
-                )
+                val (overviewSettings, overviewTranslations) = toModelConformanceOverCertificateSettingsWithMessages(exportedCommunity.getConformanceOverviewCertificateSettings, communityId.get, ctx)
+                ctx.onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityConformanceOverviewCertificate, None))
+                ctx.onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityConformanceOverviewCertificateMessage, None))
+                for {
+                  _ <- reportManager.updateConformanceOverviewCertificateSettingsInternal(overviewSettings, overviewTranslations)
+                  // The translations of the title (the archive is authoritative).
+                  _ <- importTranslationsAction(ctx, archiveTranslations(DataTranslationManager.EntityConformanceOverviewCertificate, exportedCommunity.getConformanceOverviewCertificateSettings.getDataTranslations), communityId.map(_.toString))
+                } yield ()
               }
             } else {
               DBIO.successful(())
@@ -2557,6 +2757,14 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
               for {
                 _ <- communityManager.upsertOrDeleteOrganisationPropertyDocumentation(communityId.get, Option(exportedCommunity.getOrganisationPropertyDocumentation))
                 _ <- communityManager.upsertOrDeleteSystemPropertyDocumentation(communityId.get, Option(exportedCommunity.getSystemPropertyDocumentation))
+                // The translations of the documentation follow it (also when the community itself is not updated).
+                _ <- {
+                  val documentationFields = Set(DataTranslationManager.FieldOrganisationPropertyDocumentation, DataTranslationManager.FieldSystemPropertyDocumentation)
+                  val documentationTranslations = ExportTranslations.fromXml(DataTranslationManager.EntityCommunity, exportedCommunity.getDataTranslations).view.filterKeys(documentationFields.contains).toMap
+                  ctx.onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(communityId.get.toString)))
+                  // A documentation without translations is cleared.
+                  dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityId.get.toString, documentationFields.map(field => field -> documentationTranslations.getOrElse(field, Map.empty[String, String])).toMap)
+                }
               } yield ()
             } else {
               DBIO.successful(())
@@ -2637,7 +2845,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.CustomLabel, item: ImportItem) => {
                       val communityId = item.parentItem.get.targetKey.get.toLong
                       val labelObject = toModelCustomLabel(data, communityId)
-                      val key = s"${communityId}_${labelObject.labelType}"
+                      val key = customLabelKey(communityId, labelObject.labelType, labelObject.language)
                       if (!hasExisting(ImportItemType.CustomLabel, key, ctx)) {
                         for {
                           _ <- communityManager.createCommunityLabel(labelObject)
@@ -2648,9 +2856,9 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                       }
                     },
                     (data: com.gitb.xml.export.CustomLabel, targetKey: String, item: ImportItem) => {
-                      val keyParts = StringUtils.split(targetKey, "_") // [community_id]_[label_type]
+                      val keyParts = parseCustomLabelKey(targetKey)
                       for {
-                        _ <- communityManager.deleteCommunityLabel(keyParts(0).toLong, keyParts(1).toShort)
+                        _ <- communityManager.deleteCommunityLabel(keyParts._1, keyParts._2, keyParts._3)
                         _ <- communityManager.createCommunityLabel(toModelCustomLabel(data, item.parentItem.get.targetKey.get.toLong))
                       } yield ()
                     }
@@ -2663,8 +2871,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           _ <- {
             processRemaining(ImportItemType.CustomLabel, ctx,
               (targetKey: String, _: ImportItem) => {
-                val keyParts = StringUtils.split(targetKey, "_") // [community_id]_[label_type]
-                communityManager.deleteCommunityLabel(keyParts(0).toLong, keyParts(1).toShort)
+                val keyParts = parseCustomLabelKey(targetKey)
+                communityManager.deleteCommunityLabel(keyParts._1, keyParts._2, keyParts._3)
               }
             )
           }
@@ -2681,7 +2889,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.OrganisationProperty, targetKey: String, item: ImportItem) => {
                       communityManager.updateOrganisationParameterInternal(toModelOrganisationParameter(data, item.parentItem.get.targetKey.get.toLong, Some(targetKey.toLong)), updateDisplayOrder = true, ctx.onSuccessCalls)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityOrganisationParameter, exportedProperty.getDataTranslations)
                 )
               }
             }
@@ -2707,7 +2916,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.SystemProperty, targetKey: String, item: ImportItem) => {
                       communityManager.updateSystemParameterInternal(toModelSystemParameter(data, item.parentItem.get.targetKey.get.toLong, Some(targetKey.toLong)), updateDisplayOrder = true, ctx.onSuccessCalls)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntitySystemParameter, exportedProperty.getDataTranslations)
                 )
               }
             }
@@ -2733,7 +2943,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.LandingPage, targetKey: String, item: ImportItem) => {
                       customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, item.parentItem.get.targetKey.get.toLong)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
                 )
               }
             }
@@ -2759,7 +2970,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.LegalNotice, targetKey: String, item: ImportItem) => {
                       customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, item.parentItem.get.targetKey.get.toLong)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
                 )
               }
             }
@@ -2785,7 +2997,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.ErrorTemplate, targetKey: String, item: ImportItem) => {
                       customContentManager.updateCustomContentInternal(targetKey.toLong, data.getName, Option(data.getDescription), data.getContent, data.isDefault, item.parentItem.get.targetKey.get.toLong)
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityCustomContent, exportedContent.getDataTranslations)
                 )
               }
             }
@@ -2837,7 +3050,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     (data: com.gitb.xml.export.TestFlag, targetKey: String, item: ImportItem) => {
                       testFlagManager.updateTestFlagInternal(toModelTestFlag(Some(targetKey.toLong), data, item.parentItem.get.targetKey.get.toLong))
                     }
-                  )
+                  ),
+                  archiveTranslations(DataTranslationManager.EntityTestFlag, exportedContent.getDataTranslations)
                 )
               }
             }
@@ -2967,7 +3181,9 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                         )
                       }
                     }
-                  )
+                  ),
+                  // Only organisation templates have translations (of the name of the template).
+                  if (exportedOrganisation.isTemplate) archiveTranslations(DataTranslationManager.EntityOrganisationTemplate, exportedOrganisation.getDataTranslations) else None
                 )
               }
             }
@@ -3392,9 +3608,9 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           importSettings.sandboxImport = true
           importPreviewManager.prepareImportPreview(archive, importSettings, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = false).flatMap { preparationResult =>
             val task = if (preparationResult._1.isDefined) {
-              logger.warn("Unable to process data archive ["+archive.getName+"]: " + preparationResult._1.get._2)
+              logger.warn("Unable to process data archive ["+archive.getName+"]: " + preparationResult._1.get._2.text)
               Future.successful {
-                SandboxImportResult.incomplete(preparationResult._1.get._2)
+                SandboxImportResult.incomplete(preparationResult._1.get._2.text)
               }
             } else {
               if (preparationResult._2.get.getCommunities != null && !preparationResult._2.get.getCommunities.getCommunity.isEmpty) {

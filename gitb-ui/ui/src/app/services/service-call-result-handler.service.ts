@@ -14,6 +14,7 @@
  */
 
 import {Injectable} from '@angular/core';
+import {I18nService} from './i18n.service';
 import {ServiceCallResult} from '../types/service-call-result';
 import {CodeEditorModalComponent} from '../components/code-editor-modal/code-editor-modal.component';
 import {DataService} from './data.service';
@@ -29,7 +30,8 @@ export class ServiceCallResultHandlerService {
   constructor(
     private readonly dataService: DataService,
     private readonly modalService: NgbModal,
-    private readonly errorService: ErrorService
+    private readonly errorService: ErrorService,
+    private readonly i18n: I18nService
   ) { }
 
   handleResult(result: ServiceCallResult) {
@@ -47,12 +49,12 @@ export class ServiceCallResultHandlerService {
         }
       }
       const alert: Alert = {
-        msg: "The service call succeeded. The editor below includes the service's response.",
+        msg: this.i18n.t('serviceCall.succeeded'),
         type: 'success'
       }
       const modal = this.modalService.open(CodeEditorModalComponent, { size: 'lg' })
       const modalInstance = modal.componentInstance as CodeEditorModalComponent
-      modalInstance.documentName = 'Service test result'
+      modalInstance.documentName = this.i18n.t('serviceCall.resultTitle')
       modalInstance.alert = alert
       modalInstance.editorOptions = {
         value: valueToShow,
@@ -63,10 +65,10 @@ export class ServiceCallResultHandlerService {
       }
     } else {
       const alert: Alert = {
-        msg: 'The service call failed. The editor below includes the errors collected during the call.',
+        msg: this.i18n.t('serviceCall.failed'),
         type: 'danger'
       }
-      this.errorService.popupErrorsArray(result.texts, "Service test result", result.contentType, alert)
+      this.errorService.popupErrorsArray(result.texts, this.i18n.t('serviceCall.resultTitle'), result.contentType, alert)
     }
   }
 

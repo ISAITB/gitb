@@ -1,11 +1,17 @@
-<app-form-section sectionTitle="Documentation" [collapsed]="true" [marginBefore]="true">
+<app-form-section [sectionTitle]="'common.term.documentation' | t" [collapsed]="true" [marginBefore]="true">
     <div class="row py-3">
         <div class="offset-1 col-10">
             <div class="mb-3">
                 <app-placeholder-selector [resources]="communityId != undefined" [systemResources]="dataService.isSystemAdmin" [community]="communityId"></app-placeholder-selector>
             </div>
             <div class="editorContainer">
-                <app-editor id="documentation" name="documentation" [ngModel]="documentation" [ngModelOptions]="{standalone: true}" (ngModelChange)="onDocumentationChange($event)"></app-editor>
+                @if (translatable) {
+                    <div class="translatableWrapper">
+                        <app-translatable-input type="rich" editorType="normal" id="documentation" name="documentation" [value]="documentation" (valueChange)="onDocumentationChange($event)" [translations]="translations" (translationsChange)="onTranslationsChange($event)"></app-translatable-input>
+                    </div>
+                } @else {
+                    <app-editor id="documentation" name="documentation" [ngModel]="documentation" [ngModelOptions]="{standalone: true}" (ngModelChange)="onDocumentationChange($event)"></app-editor>
+                }
                 <div app-tooltip class="col-auto ms-3" [tbTooltip]="tooltipText"></div>
             </div>
         </div>
@@ -16,19 +22,19 @@
                 <div class="btn-toolbar">
                     @if (showPdfPreview) {
                         <div class="btn-group" ngbDropdown>
-                            <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || documentation == undefined || documentation.length == 0" [pending]="pending" id="button-preview">Preview documentation</button>
+                            <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || documentation == undefined || documentation.length == 0" [pending]="pending" id="button-preview">{{ 'documentation.preview' | t }}</button>
                             <button id="button-preview-pdf" type="button" [disabled]="pending || documentation == undefined || documentation.length == 0" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                 <span class="caret"></span>
-                                <span class="sr-only visually-hidden">Preview documentation in PDF report</span>
+                                <span class="sr-only visually-hidden">{{ 'documentation.previewPdf' | t }}</span>
                             </button>
                             <div id="dropdown-preview-pdf" ngbDropdownMenu aria-labelledby="button-preview-pdf">
-                                <button ngbDropdownItem type="button" (click)="previewPdf.emit()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>Preview documentation in PDF report</button>
+                                <button ngbDropdownItem type="button" (click)="previewPdf.emit()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>{{ 'documentation.previewPdf' | t }}</button>
                             </div>
                         </div>
                     } @else {
-                        <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || documentation == undefined || documentation.length == 0" [pending]="pending">Preview documentation</button>
+                        <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || documentation == undefined || documentation.length == 0" [pending]="pending">{{ 'documentation.preview' | t }}</button>
                     }
-                    <button (click)="copyDocumentation()" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" type="button" class="btn btn-secondary" [disable]="documentation == undefined || documentation.length == 0">Copy to clipboard</button>
+                    <button (click)="copyDocumentation()" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" type="button" class="btn btn-secondary" [disable]="documentation == undefined || documentation.length == 0">{{ 'common.button.copyToClipboard' | t }}</button>
                 </div>
             </div>
         </div>

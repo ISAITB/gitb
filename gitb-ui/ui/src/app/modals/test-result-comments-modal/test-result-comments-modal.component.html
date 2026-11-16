@@ -1,6 +1,6 @@
 <div class="modal-header">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
-    <div class="modal-title">Test session comments</div>
+    <div class="modal-title">{{ 'testResults.comments.title' | t }}</div>
 </div>
 <form (ngSubmit)="saveComment()">
     <div class="modal-body">
@@ -15,24 +15,24 @@
                     <div class="col-auto">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="disableUserComment" name="disableUserComment" [(ngModel)]="disableUserComment">
-                            <label class="form-check-label" for="disableUserComment">Disable comment updates
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Prevent further comment updates by the owner of the test session. Note that the administrator's comment may still be modified."></div>
+                            <label class="form-check-label" for="disableUserComment">{{ 'testResults.comments.disableUpdates' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testResults.comments.disableUpdatesTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
                     <div class="col-auto">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="overrideResult" name="overrideResult" [(ngModel)]="overrideResult">
-                            <label class="form-check-label" for="overrideResult">Override test session result
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Override the test session result. Doing so may result in a change of status of the related conformance statement, enable generation of reports, and trigger webhook executions (if configured)."></div>
+                            <label class="form-check-label" for="overrideResult">{{ 'testResults.comments.overrideResult' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testResults.comments.overrideResultTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
                 </div>
                 <div [ngbCollapse]="!overrideResult" [animation]="true">
-                    <app-form-section sectionTitle="Test session result" [marginBefore]="true">
+                    <app-form-section [sectionTitle]="'testResults.comments.resultSection' | t" [marginBefore]="true">
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end" for="outputMessage">Result:</label>
+                            <label class="col-3 col-form-label text-end" for="outputMessage">{{ 'testResults.comments.result' | t }}</label>
                             <div class="col-5 col-lg-4 result-container">
                                 <div class="btn-group result w-100" ngbDropdown>
                                     <button id="button-result" ngbDropdownToggle type="button" class="form-control w-100 d-flex align-items-center" aria-controls="dropdown-result">
@@ -47,14 +47,14 @@
                                     </div>
                                 </div>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The test session result to apply. Note that changing this may change the status of the related conformance statement."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'testResults.comments.resultTooltip' | t"></div>
                         </div>
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end" for="outputMessage">Result message:</label>
+                            <label class="col-3 col-form-label text-end" for="outputMessage">{{ 'testResults.comments.resultMessage' | t }}</label>
                             <div class="col-8">
                                 <textarea ctrlEnterSubmit id="outputMessage" name="outputMessage" [(ngModel)]="forcedOutputMessage" class="form-control"></textarea>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The result message presented as part of the test session's execution diagram. If empty, no message will be displayed."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'testResults.comments.resultMessageTooltip' | t"></div>
                         </div>
                     </app-form-section>
                 </div>
@@ -65,7 +65,7 @@
                     <div class="row comments-disabled-message">
                         <div class="col-12">
                             <div class="alert alert-info rounded mb-0">
-                                <span>Further comment updates have been disabled for this test session.</span>
+                                <span>{{ 'testResults.comments.updatesDisabled' | t }}</span>
                             </div>
                         </div>
                     </div>
@@ -82,7 +82,7 @@
                 <div class="row">
                     <div class="col-12">
                         <div class="alert alert-info rounded mb-0">
-                            <span>No comments has been made for this test session.</span>
+                            <span>{{ 'testResults.comments.none' | t }}</span>
                         </div>
                     </div>
                 </div>
@@ -96,11 +96,11 @@
                             <span><i [class]="comment.admin?Constants.BUTTON_ICON.USER_ADMIN:Constants.BUTTON_ICON.ORGANISATION" class="fa-lg"></i></span>
                         </div>
                         <div class="comment-header-author">
-                            {{ comment.admin?'Administrator':ownerNameToDisplay }}
+                            {{ comment.admin ? ('testResults.comments.administrator' | t) : ownerNameToDisplay }}
                         </div>
                         @if (comment.admin && comments?.resultForced != undefined) {
-                            <div class="comment-header-result me-2" [ngbTooltip]="'The test session result has been manually overwritten by the administrator.'" container="body">
-                                <app-tag [background]="'#FFFFFF'" [label]="dataService.iconForTestResult(comments?.resultForced, true)" [icon]="true" [value]="`${dataService.tooltipForTestResult(comments?.resultForced)} (forced)`"></app-tag>
+                            <div class="comment-header-result me-2" [ngbTooltip]="'testResults.comments.forcedTooltip' | t" container="body">
+                                <app-tag [background]="'#FFFFFF'" [label]="dataService.iconForTestResult(comments?.resultForced, true)" [icon]="true" [value]="'testResults.comments.forcedResult' | t:{result: dataService.tooltipForTestResult(comments?.resultForced)}"></app-tag>
                             </div>
                         }
                         <div class="comment-header-timestamp">
@@ -120,21 +120,21 @@
     <div class="modal-footer button-container">
         @if (editMode && ((editingAdminComment && this.comments?.adminComment != undefined) || (!editingAdminComment && this.comments?.userComment != undefined))) {
             <div class="btn-toolbar btn-toolbar-delete">
-                <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteComment()" [disable]="savePending" [pending]="deletePending">Delete</button>
+                <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteComment()" [disable]="savePending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
             </div>
         }
         <div class="btn-toolbar">
             @if (editMode) {
-                <button [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" type="button" (click)="cancelEdit()">Cancel</button>
-                <button [labelIcon]="Constants.BUTTON_ICON.SAVE" [pending]="savePending" [disable]="!saveEnabled()" class="btn btn-secondary" type="button" (click)="saveComment()">Save comment</button>
+                <button [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" type="button" (click)="cancelEdit()">{{ 'common.button.cancel' | t }}</button>
+                <button [labelIcon]="Constants.BUTTON_ICON.SAVE" [pending]="savePending" [disable]="!saveEnabled()" class="btn btn-secondary" type="button" (click)="saveComment()">{{ 'testResults.comments.saveComment' | t }}</button>
             } @else {
-                <button [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" type="button" (click)="close()">Close</button>
+                <button [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" type="button" (click)="close()">{{ 'common.button.close' | t }}</button>
                 @if (commentsEditable) {
                     @if (sessionOwner === dataService.vendor?.id && comments?.userCommentAllowed !== false) {
-                        <button [labelIcon]="(comments?.userComment == undefined)?Constants.BUTTON_ICON.NEW:Constants.BUTTON_ICON.EDIT" class="btn btn-secondary" type="button" (click)="editUserComment()">{{(comments?.userComment == undefined)?'Add comment':'Edit comment'}}</button>
+                        <button [labelIcon]="(comments?.userComment == undefined)?Constants.BUTTON_ICON.NEW:Constants.BUTTON_ICON.EDIT" class="btn btn-secondary" type="button" (click)="editUserComment()">{{ ((comments?.userComment == undefined) ? 'testResults.comments.addComment' : 'testResults.comments.editComment') | t }}</button>
                     }
                     @if (dataService.isCommunityAdmin || dataService.isSystemAdmin) {
-                        <button [labelIcon]="(comments?.adminComment == undefined)?Constants.BUTTON_ICON.NEW:Constants.BUTTON_ICON.EDIT" class="btn btn-secondary" type="button" (click)="editAdminComment()">{{(comments?.adminComment == undefined)?'Add administrator comment':'Edit administrator comment'}}</button>
+                        <button [labelIcon]="(comments?.adminComment == undefined)?Constants.BUTTON_ICON.NEW:Constants.BUTTON_ICON.EDIT" class="btn btn-secondary" type="button" (click)="editAdminComment()">{{ ((comments?.adminComment == undefined) ? 'testResults.comments.addAdminComment' : 'testResults.comments.editAdminComment') | t }}</button>
                     }
                 }
             }

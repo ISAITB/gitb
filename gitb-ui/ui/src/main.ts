@@ -15,12 +15,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {enableProdMode, importProvidersFrom, provideZoneChangeDetection} from '@angular/core';
+import {enableProdMode, importProvidersFrom, inject, provideAppInitializer, provideZoneChangeDetection} from '@angular/core';
 
 import { AppModule } from './app/app.module';
 import { environment } from './environments/environment';
 
 import {AppComponent} from './app/app.component';
+import {AppStartupService} from './app/services/app-startup.service';
 import {bootstrapApplication} from '@angular/platform-browser';
 
 if (environment.production) {
@@ -30,6 +31,8 @@ if (environment.production) {
 bootstrapApplication(AppComponent, {
   providers: [
     provideZoneChangeDetection(),
-    importProvidersFrom(AppModule)
+    importProvidersFrom(AppModule),
+    // The configuration and UI texts must be available before anything (including error notifications) is presented.
+    provideAppInitializer(() => inject(AppStartupService).initialise())
   ]
 }).catch(err => console.error(err));

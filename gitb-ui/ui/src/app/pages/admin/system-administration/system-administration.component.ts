@@ -16,6 +16,7 @@
 import {ChangeDetectionStrategy, Component, EventEmitter, OnDestroy, OnInit, ViewChild} from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
 import {CustomContentState} from 'src/app/types/custom-content-state';
+import {compareText} from 'src/app/services/i18n.service';
 import {Constants} from 'src/app/common/constants';
 import {UserService} from 'src/app/services/user.service';
 import {DataService} from 'src/app/services/data.service';
@@ -31,6 +32,11 @@ import {OrganisationService} from 'src/app/services/organisation.service';
 import {Organisation} from 'src/app/types/organisation.type';
 import {ConfirmationDialogService} from 'src/app/services/confirmation-dialog.service';
 import {ConfigStatus} from './config-status';
+import {LanguageSettings} from 'src/app/types/language-settings';
+import {TranslationOverrideService} from 'src/app/services/translation-override.service';
+import {TranslationLanguageOverview} from 'src/app/types/translation-override';
+import {languageOption} from 'src/app/common/languages';
+import {LanguageItem} from 'src/app/types/language-item';
 import {finalize, forkJoin, map, mergeMap, Observable, of, Subscription, switchMap, tap} from 'rxjs';
 import {Theme} from 'src/app/types/theme';
 import {EmailSettings} from 'src/app/types/email-settings';
@@ -63,6 +69,7 @@ import {ReportSettings} from 'src/app/types/report-settings';
 import {REPORT_TYPE_INFOS} from 'src/app/types/report-type-info';
 import {TimeZoneInfo} from 'src/app/types/time-zone-info';
 import {WelcomeTexts} from 'src/app/types/welcome-texts';
+import {DataTranslations} from 'src/app/types/data-translations';
 import {ConfigurationValue} from 'src/app/types/configuration-value';
 import {WELCOME_TEXT_INFOS} from 'src/app/types/welcome-text-info';
 import {ConfigurationEntryComponentApi} from './configuration-entry/configuration-entry-component-api';
@@ -80,17 +87,36 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   @ViewChild("themesTable") themesTable?: TableApi
   @ViewChild("reportSettingsEntry") reportSettingsEntry?: ConfigurationEntryComponentApi
   @ViewChild("demoAccountEntry") demoAccountEntry?: ConfigurationEntryComponentApi
+  @ViewChild("welcomePageEntry") welcomePageEntry?: ConfigurationEntryComponentApi
   @ViewChild("emailSettingsEntry") emailSettingsEntry?: ConfigurationEntryComponentApi
   @ViewChild("restApiEntry") restApiEntry?: ConfigurationEntryComponentApi
+  @ViewChild("languageSettingsEntry") languageSettingsEntry?: ConfigurationEntryComponentApi
+
+  /** The configuration entries, ordered by their translated title (see ngOnInit). */
+  configEntries: {id: string, titleKey: string}[] = [
+    {id: 'welcomePage', titleKey: 'admin.systemSettings.welcomePageTitle'},
+    {id: 'demoAccount', titleKey: 'admin.systemSettings.demoAccountTitle'},
+    {id: 'emailSettings', titleKey: 'admin.systemSettings.emailSettingsTitle'},
+    {id: 'languageSettings', titleKey: 'admin.systemSettings.languageSettingsTitle'},
+    {id: 'retention', titleKey: 'admin.systemSettings.retentionTitle'},
+    {id: 'reportSettings', titleKey: 'admin.systemSettings.reportSettingsTitle'},
+    {id: 'restApi', titleKey: 'admin.systemSettings.restApiTitle'},
+    {id: 'selfRegistration', titleKey: 'admin.systemSettings.selfRegistrationTitle'},
+    {id: 'startupWizard', titleKey: 'admin.systemSettings.startupWizardTitle'},
+    {id: 'softwareCheck', titleKey: 'admin.systemSettings.softwareCheckTitle'},
+    {id: 'testServiceCallbacks', titleKey: 'admin.systemSettings.testServiceCallbacksTitle'},
+    {id: 'sessionTimeouts', titleKey: 'admin.systemSettings.sessionTimeoutsTitle'},
+    {id: 'usageTips', titleKey: 'admin.systemSettings.usageTipsTitle'}
+  ]
 
   adminStatus = {status: Constants.STATUS.NONE}
   themeStatus = {status: Constants.STATUS.NONE}
 
   adminColumns: TableColumnDefinition[] = []
   themeColumns: TableColumnDefinition[] = [
-    { field: 'key', title: 'Key' },
-    { field: 'description', title: 'Description' },
-    TableColumns.flag('active', Constants.BUTTON_ICON.ACTIVE, 'Active theme')
+    { field: 'key', title: this.i18n.t('common.term.key') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    TableColumns.flag('active', Constants.BUTTON_ICON.ACTIVE, this.i18n.t('admin.systemSettings.activeTheme'))
   ]
 
   admins: User[] = []
@@ -116,6 +142,25 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   accountRetentionPeriodStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false}
   accountRetentionPeriodEnabled = false
   accountRetentionPeriodValue?: number
+
+  // Language settings
+  languageSettingsStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false, deferredExpand: true }
+  languageSettings: LanguageSettings = { defaultLanguage: 'en', availableLanguages: ['en'], supportDataTranslations: true, highlightMissingTranslations: true }
+  languageSettingsDataLoaded = false
+  // The language settings in effect (as opposed to the selection being edited).
+  appliedLanguageSettings: LanguageSettings = { defaultLanguage: 'en', availableLanguages: ['en'], supportDataTranslations: true, highlightMissingTranslations: true }
+  // The status of the translations of the languages (loaded when the entry is expanded).
+  translationOverview: TranslationLanguageOverview[] = []
+  languageItems: LanguageItem[] = []
+  // The languages for which texts exist as reported by the translations management (these may be ahead of the configuration).
+  private translationLanguages: string[] = []
+  languageDefaultSelectConfig!: MultiSelectConfig<LanguageItem>
+  languageAvailableSelectConfig!: MultiSelectConfig<LanguageItem>
+  // Incremented whenever the selection controls are re-created.
+  languageControlsVersion = 0
+  languageResetPending = false
+  languageValidation = new ValidationState()
+  private languageValidationShown = false
 
   // Software version status check
   softwareVersionCheckStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false}
@@ -192,10 +237,14 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   userSelectConfig!: MultiSelectConfig<UserBasic>
 
   // Welcome page
-  welcomePageStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false}
+  welcomePageStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false, deferredExpand: true }
   welcomePageMessage?: string
   welcomePageTexts: WelcomeTexts = {}
   welcomeTextInfos = WELCOME_TEXT_INFOS
+  // The translations of the welcome message and texts (field to language to text).
+  welcomeTranslations: DataTranslations = {}
+  welcomeTranslationsLoaded = false
+  private readonly noTranslations: Record<string, string> = {}
   // Whether the welcome page form sections are shown and, on Save, whether the current values are
   // persisted (checked) or the persisted settings are deleted (unchecked). Initialised from whether
   // content is currently customised, but toggling it alone does not persist anything until saved.
@@ -213,21 +262,21 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   emailTestToAddress?: string
   emailSettings: EmailSettings = { enabled: false }
   emailSslProtocols: SslProtocol[] = [
-    { id: 1, value: 'SSLv2Hello', label: 'SSL v2' },
-    { id: 2, value: 'SSLv3', label: 'SSL v3' },
-    { id: 3, value: 'TLSv1', label: 'TLS v1' },
-    { id: 4, value: 'TLSv1.1', label: 'TLS v1.1' },
-    { id: 5, value: 'TLSv1.2', label: 'TLS v1.2' },
-    { id: 6, value: 'TLSv1.3', label: 'TLS v1.3' }
+    { id: 1, value: 'SSLv2Hello', label: 'SSL v2' }, // i18n-ignore
+    { id: 2, value: 'SSLv3', label: 'SSL v3' }, // i18n-ignore
+    { id: 3, value: 'TLSv1', label: 'TLS v1' }, // i18n-ignore
+    { id: 4, value: 'TLSv1.1', label: 'TLS v1.1' }, // i18n-ignore
+    { id: 5, value: 'TLSv1.2', label: 'TLS v1.2' }, // i18n-ignore
+    { id: 6, value: 'TLSv1.3', label: 'TLS v1.3' } // i18n-ignore
   ]
   emailAttachmentTypes: MimeType[] = [
-    { id: 1, value: 'text/plain', label: 'Text (text/plain)' },
-    { id: 2, value: 'image/gif', label: 'GIF (image/gif)' },
-    { id: 3, value: 'image/png', label: 'PNG (image/png)' },
-    { id: 4, value: 'image/jpeg', label: 'JPEG (image/jpeg)' },
-    { id: 5, value: 'application/pdf', label: 'PDF (application/pdf)' },
-    { id: 6, value: 'application/xml', label: 'XML (application/xml)' },
-    { id: 7, value: 'text/xml', label: 'XML (text/xml)' }
+    { id: 1, value: 'text/plain', label: this.i18n.t('admin.systemSettings.attachmentTypeText') },
+    { id: 2, value: 'image/gif', label: 'GIF (image/gif)' }, // i18n-ignore
+    { id: 3, value: 'image/png', label: 'PNG (image/png)' }, // i18n-ignore
+    { id: 4, value: 'image/jpeg', label: 'JPEG (image/jpeg)' }, // i18n-ignore
+    { id: 5, value: 'application/pdf', label: 'PDF (application/pdf)' }, // i18n-ignore
+    { id: 6, value: 'application/xml', label: 'XML (application/xml)' }, // i18n-ignore
+    { id: 7, value: 'text/xml', label: 'XML (text/xml)' } // i18n-ignore
   ]
   emailSslProtocolsSelectConfig!: MultiSelectConfig<SslProtocol>
   emailAttachmentTypeSelectConfig!: MultiSelectConfig<MimeType>
@@ -263,6 +312,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     public readonly routingService: RoutingService,
     private readonly popupService: PopupService,
     private readonly systemConfigurationService: SystemConfigurationService,
+    private readonly translationService: TranslationOverrideService,
     private readonly communityService: CommunityService,
     private readonly communityResourceService: CommunityResourceService,
     private readonly organisationService: OrganisationService,
@@ -289,16 +339,17 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   ngOnInit(): void {
+    this.configEntries.sort((a, b) => compareText(this.i18n.t(a.titleKey), this.i18n.t(b.titleKey)))
     this.prepareForShutdown = this.dataService.configuration.preparingForShutdown
     // Keep the switch in sync if the mode is toggled from elsewhere (another admin, or another tab of this one).
     this.preparingForShutdownSubscription = this.dataService.onPreparingForShutdown$.subscribe(() => {
       this.prepareForShutdown = this.dataService.configuration.preparingForShutdown
     })
-    this.adminColumns.push({ field: 'name', title: 'Name' })
+    this.adminColumns.push({ field: 'name', title: this.i18n.t('common.term.name') })
     if (this.dataService.configuration.ssoEnabled) {
-      this.adminColumns.push({ field: 'email', title: 'Email' })
+      this.adminColumns.push({ field: 'email', title: this.i18n.t('common.term.email') })
     } else {
-      this.adminColumns.push({ field: 'email', title: 'Username' })
+      this.adminColumns.push({ field: 'email', title: this.i18n.t('common.term.username') })
     }
     this.adminColumns.push(TableColumns.userStatus())
     this.resourceActions = this.createResourceActions()
@@ -330,6 +381,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
             this.sessionTimeoutStatus.enabled = this.sessionTimeoutSettings.enabled
             this.sessionTimeoutStatus.fromEnv = configItem.environment
             this.sessionTimeoutStatus.fromDefault = configItem.default
+            break
+          case Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS:
+            // Language settings.
+            this.initialiseLanguageSettings(configItem)
             break
           case Constants.SYSTEM_CONFIG.SOFTWARE_VERSION_CHECK:
             // Software version status check.
@@ -472,6 +527,191 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     this.emailSettings.allowedAttachmentTypes = event.values.active.map((value) => value.value)
   }
 
+  private initialiseLanguageSettings(settings: SystemConfiguration|undefined) {
+    if (settings?.parameter != undefined) {
+      // Settings stored before the data translation flags existed have them enabled.
+      this.languageSettings = { supportDataTranslations: true, highlightMissingTranslations: true, ...JSON.parse(settings.parameter) }
+      this.appliedLanguageSettings = { ...this.languageSettings, availableLanguages: [...this.languageSettings.availableLanguages] }
+      this.languageSettingsStatus.enabled = this.languageSettings.availableLanguages.length > 1
+      this.languageSettingsStatus.fromDefault = settings.default
+      this.languageSettingsStatus.fromEnv = settings.environment
+    }
+    if (this.languageItems.length == 0) {
+      // The languages that can be offered are those for which translations exist, plus those already configured.
+      const codes = new Set<string>(this.dataService.configuration.supportedLanguages)
+      this.translationLanguages.forEach(code => codes.add(code))
+      this.languageSettings.availableLanguages.forEach(code => codes.add(code))
+      codes.add(this.languageSettings.defaultLanguage)
+      const currentLanguage = this.i18n.language
+      this.languageItems = [...codes].map(code => ({
+        id: 0,
+        code: code,
+        // Option text: the code and the name in the current language (matched when searching).
+        label: languageOption(code, currentLanguage).text,
+        // Option hint: the name in the language itself.
+        ownName: languageOption(code, currentLanguage).hint
+      })).sort((a, b) => a.label.localeCompare(b.label, currentLanguage)).map((item, index) => ({...item, id: index}))
+      this.languageControlsVersion += 1
+      this.languageDefaultSelectConfig = {
+        name: 'defaultLanguage',
+        textField: 'label',
+        textDecorator: (item) => item.ownName,
+        singleSelection: true,
+        singleSelectionPersistent: true,
+        showAsFormControl: true,
+        filterLabel: this.i18n.t('admin.systemSettings.selectDefaultLanguage'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
+        noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
+        replaceSelectedItems: new EventEmitter(),
+        initialValues: this.selectedLanguageItems([this.languageSettings.defaultLanguage]),
+        loader: () => of(this.languageItems)
+      }
+      this.languageAvailableSelectConfig = {
+        name: 'availableLanguages',
+        textField: 'label',
+        textDecorator: (item) => item.ownName,
+        showAsFormControl: true,
+        filterLabel: this.i18n.t('admin.systemSettings.selectAvailableLanguages'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
+        noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
+        countLabel: this.i18n.t('admin.systemSettings.languagesCountLabel'),
+        enableSelectAll: true,
+        replaceSelectedItems: new EventEmitter(),
+        initialValues: this.selectedLanguageItems(this.languageSettings.availableLanguages),
+        loader: () => of(this.languageItems)
+      }
+    } else {
+      // The selections are replaced as a whole, which is not supported by the controls (that only remove selected items).
+      this.languageItems = []
+      this.initialiseLanguageSettings(undefined)
+    }
+  }
+
+  /**
+   * Load the status of the translations, so that everything is available before the entry is presented.
+   */
+  expandingLanguageSettings() {
+    if (this.languageSettingsDataLoaded) {
+      this.languageSettingsEntry?.expand()
+    } else {
+      this.translationService.getOverview().subscribe(overview => {
+        this.translationOverview = overview
+        this.translationLanguages = overview.map(item => item.language)
+        this.languageItems = []
+        this.initialiseLanguageSettings(undefined)
+        this.languageSettingsDataLoaded = true
+        this.languageSettingsEntry?.expand()
+      })
+    }
+  }
+
+  /**
+   * The languages for which texts exist have changed (e.g. a language was added): offer them in the language selections.
+   */
+  translationLanguagesChanged(languages: string[]) {
+    this.translationLanguages = languages
+    this.languageItems = []
+    this.initialiseLanguageSettings(undefined)
+  }
+
+  private selectedLanguageItems(codes: string[]): LanguageItem[] {
+    return this.languageItems.filter(item => codes.includes(item.code))
+  }
+
+  defaultLanguageSelected(event: FilterUpdate<LanguageItem>) {
+    const selected = event.values.active[0]
+    if (selected) {
+      this.languageSettings.defaultLanguage = selected.code
+      if (!this.languageSettings.availableLanguages.includes(selected.code)) {
+        // The default language must always be available.
+        this.languageSettings.availableLanguages = [...this.languageSettings.availableLanguages, selected.code]
+        // Re-create the controls to reflect the added available language.
+        this.languageItems = []
+        this.initialiseLanguageSettings(undefined)
+      }
+      if (this.languageValidationShown) {
+        this.validateLanguageSettings()
+      }
+    }
+  }
+
+  availableLanguagesSelected(event: FilterUpdate<LanguageItem>) {
+    this.languageSettings.availableLanguages = event.values.active.map(item => item.code)
+    if (this.languageValidationShown) {
+      this.validateLanguageSettings()
+    }
+  }
+
+  /**
+   * The available languages must include the default language (which also means that there is at least one).
+   */
+  private validateLanguageSettings(): boolean {
+    this.languageValidation.clearErrors()
+    const valid = this.languageSettings.availableLanguages.includes(this.languageSettings.defaultLanguage)
+    if (!valid) {
+      this.languageValidationShown = true
+      this.languageValidation.invalid('availableLanguages', this.i18n.t('admin.systemSettings.availableLanguagesInvalid'))
+    }
+    return valid
+  }
+
+  saveLanguageSettings() {
+    if (this.validateLanguageSettings()) {
+      if (this.languageSettings.defaultLanguage != this.appliedLanguageSettings.defaultLanguage) {
+        // Texts entered by users are stored in the default language and are not converted when it changes.
+        this.confirmationDialogService.confirmed(
+          this.i18n.t('admin.systemSettings.defaultLanguageChangeConfirmTitle'),
+          this.i18n.t('admin.systemSettings.defaultLanguageChangeConfirmMessage'),
+          this.i18n.t('common.button.confirm'),
+          this.i18n.t('common.button.cancel'),
+          Constants.BUTTON_ICON.CONFIRM
+        ).subscribe(() => this.saveLanguageSettingsInternal())
+      } else {
+        this.saveLanguageSettingsInternal()
+      }
+    }
+  }
+
+  private saveLanguageSettingsInternal() {
+    this.languageValidationShown = false
+    this.languageSettingsStatus.pending = true
+    this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS, JSON.stringify(this.languageSettings))
+      .subscribe((appliedValue) => {
+        this.initialiseLanguageSettings(appliedValue)
+        this.languageSettingsStatus.collapsed = true
+        this.popupService.success(this.i18n.t('admin.systemSettings.languageSettingsUpdated'))
+      }).add(() => {
+        this.languageSettingsStatus.pending = false
+      })
+  }
+
+  resetLanguageSettings() {
+    if (this.dataService.configuration.environmentDefaultLanguage != this.appliedLanguageSettings.defaultLanguage) {
+      // The reset changes the default language (see saveLanguageSettings).
+      this.confirmationDialogService.confirmed(
+        this.i18n.t('admin.systemSettings.resetLanguagesConfirmTitle'),
+        this.i18n.t('admin.systemSettings.defaultLanguageChangeConfirmMessage'),
+        this.i18n.t('common.button.confirm'),
+        this.i18n.t('common.button.cancel'),
+        Constants.BUTTON_ICON.CONFIRM
+      ).subscribe(() => this.resetLanguageSettingsInternal())
+    } else {
+      this.resetLanguageSettingsInternal()
+    }
+  }
+
+  private resetLanguageSettingsInternal() {
+    this.languageResetPending = true
+    this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS)
+      .subscribe((appliedValue) => {
+        this.initialiseLanguageSettings(appliedValue)
+        this.languageSettingsStatus.collapsed = true
+        this.popupService.success(this.i18n.t('admin.systemSettings.languageSettingsReset'))
+      }).add(() => {
+        this.languageResetPending = false
+      })
+  }
+
   private initialiseSoftwareVersionCheckSettings(settings: SystemConfiguration|undefined) {
     if (settings != undefined) {
       if (settings.parameter != undefined) {
@@ -509,9 +749,9 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         singleSelection: true,
         singleSelectionPersistent: true,
         showAsFormControl: true,
-        filterLabel: 'Select time zone...',
-        searchPlaceholder: 'Search time zones...',
-        noItemsMessage: 'No time zones available.',
+        filterLabel: this.i18n.t('admin.systemSettings.selectTimeZone'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchTimeZones'),
+        noItemsMessage: this.i18n.t('admin.systemSettings.noTimeZonesAvailableMessage'),
         loader: () => of(this.timeZones!),
         // Separate the "UTC" entry (id 0), always listed first, from the rest of the zones.
         placeholderItemIds: new Set([0])
@@ -786,7 +1026,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       .subscribe(() => {
         this.sessionTimeoutStatus.collapsed = true
         this.sessionTimeoutStatus.enabled = true
-        this.popupService.success('Updated session timeout settings.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.sessionTimeoutUpdated'))
       }).add(() => {
         this.sessionTimeoutStatus.pending = false
       })
@@ -795,7 +1035,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       .subscribe(() => {
         this.sessionTimeoutStatus.collapsed = true
         this.sessionTimeoutStatus.enabled = false
-        this.popupService.success('Disabled session timeout settings.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.sessionTimeoutDisabled'))
       }).add(() => {
         this.sessionTimeoutStatus.pending = false
       })
@@ -804,14 +1044,14 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
 
   saveAccountRetentionPeriod() {
     if (this.accountRetentionPeriodEnabled && this.accountRetentionPeriodValue != undefined) {
-      this.confirmationDialogService.confirmedDangerous("Delete inactive accounts", "Enabling the retention period will immediately delete inactive user accounts. Are you sure you want to proceed?", "Enable", "Cancel", Constants.BUTTON_ICON.DELETE)
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('admin.systemSettings.deleteInactiveAccountsTitle'), this.i18n.t('admin.systemSettings.deleteInactiveAccountsMessage'), this.i18n.t('common.button.enable'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
       .subscribe(() => {
         this.accountRetentionPeriodStatus.pending = true
         this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.ACCOUNT_RETENTION_PERIOD, this.accountRetentionPeriodValue!.toString())
         .subscribe(() => {
           this.accountRetentionPeriodStatus.collapsed = true
           this.accountRetentionPeriodStatus.enabled = true
-          this.popupService.success('Updated inactive account retention period.')
+          this.popupService.success(this.i18n.t('admin.systemSettings.retentionPeriodUpdated'))
         }).add(() => {
           this.accountRetentionPeriodStatus.pending = false
         })
@@ -822,7 +1062,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       .subscribe(() => {
         this.accountRetentionPeriodStatus.collapsed = true
         this.accountRetentionPeriodStatus.enabled = false
-        this.popupService.success('Disabled inactive account retention period.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.retentionPeriodDisabled'))
       }).add(() => {
         this.accountRetentionPeriodStatus.pending = false
       })
@@ -837,7 +1077,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.selfRegistrationStatus.collapsed = true
         this.selfRegistrationStatus.enabled = true
         this.dataService.configuration.registrationEnabled = true
-        this.popupService.success('Enabled self-registration.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationEnabled'))
       }).add(() => {
         this.selfRegistrationStatus.pending = false
       })
@@ -847,7 +1087,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.selfRegistrationStatus.collapsed = true
         this.selfRegistrationStatus.enabled = false
         this.dataService.configuration.registrationEnabled = false
-        this.popupService.success('Disabled self-registration.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationDisabled'))
       }).add(() => {
         this.selfRegistrationStatus.pending = false
       })
@@ -860,10 +1100,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     let message: string
     if (this.startupWizardEnabled) {
       valueToSave = "true"
-      message = "Enabled startup configuration wizard."
+      message = this.i18n.t('admin.systemSettings.startupWizardEnabled')
     } else {
       valueToSave = "false"
-      message = "Disabled startup configuration wizard."
+      message = this.i18n.t('admin.systemSettings.startupWizardDisabled')
     }
     this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.STARTUP_WIZARD, valueToSave).subscribe(() => {
       this.startupWizardStatus.collapsed = true
@@ -881,9 +1121,9 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     this.usageTipsStatus.pending = true
     let message: string
     if (this.usageTipsValue?.enabled) {
-      message = "Enabled usage tips."
+      message = this.i18n.t('admin.systemSettings.usageTipsEnabled')
     } else {
-      message = "Disabled usage tips."
+      message = this.i18n.t('admin.systemSettings.usageTipsDisabled')
     }
     this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.USAGE_TIPS, JSON.stringify(this.usageTipsValue)).subscribe(() => {
       this.usageTipsStatus.collapsed = true
@@ -910,7 +1150,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.restApiStatus.collapsed = true
         this.restApiStatus.enabled = this.restApiEnabled
         this.dataService.configuration.automationApiEnabled = this.restApiEnabled
-        this.popupService.success('Updated REST API settings.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.restApiUpdated'))
       }).add(() => {
         this.restApiStatus.pending = false
       })
@@ -935,14 +1175,14 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   updateRestApiAdminKey() {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the value for the administration API key?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.systemSettings.updateAdminApiKeyMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.updateRestApiAdminKeyPending = true
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.REST_API_ADMIN_KEY)
       .subscribe((data) => {
         if (data?.parameter) {
           this.restApiAdminKey = data.parameter
-          this.popupService.success("API key updated.")
+          this.popupService.success(this.i18n.t('admin.systemSettings.apiKeyUpdated'))
         }
       }).add(() => {
         this.updateRestApiAdminKeyPending = false
@@ -951,14 +1191,14 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   updateRestApiDevelopmentKey() {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the value for the development API key?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.systemSettings.updateDevelopmentApiKeyMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.updateRestApiDevelopmentKeyPending = true
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.REST_API_DEVELOPMENT_KEY)
       .subscribe((data) => {
         if (data?.parameter) {
           this.restApiDevelopmentKey = data.parameter
-          this.popupService.success("API key updated.")
+          this.popupService.success(this.i18n.t('admin.systemSettings.apiKeyUpdated'))
         }
       }).add(() => {
         this.updateRestApiDevelopmentKeyPending = false
@@ -979,7 +1219,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.demoAccountStatus.collapsed = true
         this.dataService.configuration.demosEnabled = true
         this.dataService.configuration.demosAccount = this.demoAccount!.id!
-        this.popupService.success('Enabled demo account.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.demoAccountEnabled'))
       }).add(() => {
         this.demoAccountStatus.pending = false
       })
@@ -996,13 +1236,43 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.demoAccountStatus.collapsed = true
         this.dataService.configuration.demosEnabled = false
         this.dataService.configuration.demosAccount = -1
-        this.popupService.success('Disabled demo account.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.demoAccountDisabled'))
         setTimeout(() => {
           this.communitySelectConfig.clearItems?.emit()
         })
       }).add(() => {
         this.demoAccountStatus.pending = false
       })
+    }
+  }
+
+  welcomeTranslationsOf(field: string): Record<string, string> {
+    return this.welcomeTranslations[field] ?? this.noTranslations
+  }
+
+  setWelcomeTranslations(field: string, translations: Record<string, string>) {
+    this.welcomeTranslations = { ...this.welcomeTranslations, [field]: translations }
+  }
+
+  /** Load the translations of the welcome page content (when its entry is expanded, and again after a reset). */
+  private loadWelcomeTranslations(done?: () => void) {
+    if (this.dataService.dataTranslationsSupported) {
+      this.systemConfigurationService.getWelcomeTranslations().subscribe(data => {
+        this.welcomeTranslations = data
+      }).add(() => {
+        this.welcomeTranslationsLoaded = true
+        done?.()
+      })
+    } else {
+      done?.()
+    }
+  }
+
+  expandingWelcomePage() {
+    if (this.welcomeTranslationsLoaded) {
+      this.welcomePageEntry?.expand()
+    } else {
+      this.loadWelcomeTranslations(() => this.welcomePageEntry?.expand())
     }
   }
 
@@ -1033,18 +1303,23 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       { name: Constants.SYSTEM_CONFIG.WELCOME_HIDDEN },
       { name: Constants.SYSTEM_CONFIG.WELCOME_TEXTS }
     ]
-    this.systemConfigurationService.updateConfigurationValues(values)
+    const translations = (this.welcomePageOverride && this.dataService.dataTranslationsSupported) ? this.welcomeTranslations : undefined
+    this.systemConfigurationService.updateConfigurationValues(values, translations)
     .subscribe((appliedValues) => {
+      if (!this.welcomePageOverride) {
+        // Reset: the translations were removed and the built-in texts apply again.
+        this.loadWelcomeTranslations()
+      }
       if (this.welcomePageOverride) {
         this.welcomePageStatus.enabled = true
         this.welcomePageStatus.fromDefault = false
         this.welcomePageStatus.fromEnv = false
-        this.popupService.success('Welcome page content set.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.welcomePageSet'))
       } else {
         if (appliedValues) {
           this.applyWelcomePageConfigs(appliedValues)
         }
-        this.popupService.success('Welcome page content reset to default.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.welcomePageReset'))
       }
       this.welcomePageStatus.collapsed = true
     }).add(() => {
@@ -1142,11 +1417,11 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     let proceed = true
     if (this.softwareVersionCheckSettings.enabled) {
       if (!this.isValidAbsoluteHttpUrl(this.softwareVersionCheckSettings.jws)) {
-        this.softwareVersionCheckValidation.apply("softwareCheckJws", "The value provided must be a valid absolute HTTP or HTTPS URL.")
+        this.softwareVersionCheckValidation.apply("softwareCheckJws", this.i18n.t('admin.systemSettings.invalidHttpUrl'))
         proceed = false
       }
       if (!this.isValidAbsoluteHttpUrl(this.softwareVersionCheckSettings.jwks)) {
-        this.softwareVersionCheckValidation.apply("softwareCheckJwks", "The value provided must be a valid absolute HTTP or HTTPS URL.")
+        this.softwareVersionCheckValidation.apply("softwareCheckJwks", this.i18n.t('admin.systemSettings.invalidHttpUrl'))
         proceed = false
       }
     }
@@ -1156,7 +1431,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         .subscribe((appliedValue) => {
           this.initialiseSoftwareVersionCheckSettings(appliedValue)
           this.softwareVersionCheckStatus.collapsed = true
-          this.popupService.success('Updated software check settings.')
+          this.popupService.success(this.i18n.t('admin.systemSettings.softwareCheckUpdated'))
         }).add(() => {
         this.softwareVersionCheckStatus.pending = false
       })
@@ -1169,7 +1444,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       .subscribe((appliedValue) => {
         this.initialiseSoftwareVersionCheckSettings(appliedValue)
         this.softwareVersionCheckStatus.collapsed = true
-        this.popupService.success('Software check settings reset to default.')
+        this.popupService.success(this.i18n.t('admin.systemSettings.softwareCheckReset'))
       }).add(() => {
       this.softwareVersionCheckResetPending = false
     })
@@ -1183,7 +1458,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         .subscribe((appliedValue) => {
           this.initialiseReportSettings(appliedValue)
           this.reportSettingsStatus.collapsed = true
-          this.popupService.success('Updated report and display settings.')
+          this.popupService.success(this.i18n.t('admin.systemSettings.reportSettingsUpdated'))
           // Apply the date formats immediately for the Test Bed administrator making the change, rather than
           // waiting for the server to push the update back over the SSE channel (see DataService.updateConfiguration).
           if (this.reportSettings.dateFormats?.date != undefined && this.reportSettings.dateFormats?.dateTime != undefined) {
@@ -1204,7 +1479,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
           this.initialiseTestServiceCallbacksSettings(appliedValue)
           this.testServiceCallbacksStatus.collapsed = true
           this.dataService.configuration.testServiceCallbacksApiKeysEnabled = this.testServiceCallbacksSettings.apiKeysEnabled
-          this.popupService.success('Updated test engine callback settings.')
+          this.popupService.success(this.i18n.t('admin.systemSettings.testServiceCallbacksUpdated'))
         }).add(() => {
         this.testServiceCallbacksStatus.pending = false
       })
@@ -1219,7 +1494,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.initialiseEmailSettings(appliedValue)
       this.applyEmailSettingsToCurrentConfiguration()
       this.emailSettingsStatus.collapsed = true
-      this.popupService.success('Updated email settings.')
+      this.popupService.success(this.i18n.t('admin.systemSettings.emailSettingsUpdated'))
     }).add(() => {
       this.emailSettingsStatus.pending = false
     })
@@ -1232,7 +1507,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.initialiseEmailSettings(appliedValue)
       this.applyEmailSettingsToCurrentConfiguration()
       this.emailSettingsStatus.collapsed = true
-      this.popupService.success('Email settings reset to default.')
+      this.popupService.success(this.i18n.t('admin.systemSettings.emailSettingsReset'))
     }).add(() => {
       this.emailResetPending = false
     })
@@ -1245,12 +1520,12 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.testEmailSettings(emailSettingsToPost, this.emailTestToAddress)
       .subscribe((result) => {
         if (result.success) {
-          this.popupService.success("Test email sent successfully.")
+          this.popupService.success(this.i18n.t('admin.systemSettings.testEmailSent'))
         } else {
           let content = this.dataService.errorArrayToString(result.messages)
           const modal = this.modalService.open(CodeEditorModalComponent, { size: 'lg' })
           const modalInstance = modal.componentInstance as CodeEditorModalComponent
-          modalInstance.documentName = 'Error message(s)'
+          modalInstance.documentName = this.i18n.t('admin.systemSettings.errorMessages')
           modalInstance.editorOptions = {
             value: content,
             readOnly: true,
@@ -1302,7 +1577,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.dataService.togglePrepareForShutdown(flagValue)
       setTimeout(() => {
         // Show with delay to allow the persistent warning notification to be shown or hidden.
-        this.popupService.success(`Shutdown preparation mode ${flagValue?'enabled':'disabled'}.`)
+        this.popupService.success(flagValue ? this.i18n.t('admin.systemSettings.shutdownModeEnabled') : this.i18n.t('admin.systemSettings.shutdownModeDisabled'))
       }, 500)
     })
   }
@@ -1320,10 +1595,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         clearItems: new EventEmitter(),
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
-        filterLabel: 'Select community...',
+        filterLabel: this.i18n.t('admin.systemSettings.selectCommunity'),
         filterLabelIcon: Constants.BUTTON_ICON.COMMUNITY,
-        noItemsMessage: 'No communities available.',
-        searchPlaceholder: 'Search community...',
+        noItemsMessage: this.i18n.t('admin.systemSettings.noCommunitiesAvailableMessage'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchCommunity'),
         loader: () => of(this.communities)
       }
       this.organisationSelectConfig = {
@@ -1333,10 +1608,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         singleSelectionPersistent: true,
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
-        filterLabel: 'Select organisation...',
+        filterLabel: this.i18n.t('admin.systemSettings.selectOrganisation'),
         filterLabelIcon: Constants.BUTTON_ICON.ORGANISATION,
-        noItemsMessage: 'No organisations available.',
-        searchPlaceholder: 'Search organisation...',
+        noItemsMessage: this.i18n.t('admin.systemSettings.noOrganisationsAvailableMessage'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchOrganisation'),
         loader: () => of(this.organisations)
       }
       this.userSelectConfig = {
@@ -1346,10 +1621,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         singleSelectionPersistent: true,
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
-        filterLabel: 'Select user...',
+        filterLabel: this.i18n.t('admin.systemSettings.selectUser'),
         filterLabelIcon: Constants.BUTTON_ICON.USER,
-        noItemsMessage: 'No valid users available.',
-        searchPlaceholder: 'Search users...',
+        noItemsMessage: this.i18n.t('admin.systemSettings.noValidUsersAvailableMessage'),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchUsers'),
         loader: () => of(this.users)
       }
       let user$: Observable<User | undefined | null>
@@ -1425,7 +1700,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         textField: 'label',
         initialValues: this.parseSslProtocols(this.emailSettings.sslProtocols),
         showAsFormControl: true,
-        filterLabel: 'Select protocols...',
+        filterLabel: this.i18n.t('admin.systemSettings.selectProtocols'),
         loader: () => of(this.emailSslProtocols)
       }
       this.emailAttachmentTypeSelectConfig = {
@@ -1433,7 +1708,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         textField: 'label',
         initialValues: this.parseAttachmentTypes(this.emailSettings.allowedAttachmentTypes),
         showAsFormControl: true,
-        filterLabel: 'Select attachment types...',
+        filterLabel: this.i18n.t('admin.systemSettings.selectAttachmentTypes'),
         loader: () => of(this.emailAttachmentTypes)
       }
       this.emailSettingsDataLoaded = true
@@ -1452,13 +1727,13 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         name: 'restApiEndpoints',
         textField: 'path',
         textDecorator: (item) => item.method.toUpperCase(),
-        filterLabel: 'Add limit for specific operation...',
+        filterLabel: this.i18n.t('admin.systemSettings.addOperationLimit'),
         filterLabelIcon: Constants.BUTTON_ICON.NEW,
         squashItemsWithSameText: false,
-        noItemsMessage: 'All operations have been configured',
+        noItemsMessage: this.i18n.t('admin.systemSettings.allOperationsConfiguredMessage'),
         replaceItems: new EventEmitter<RestApiEndpointDescriptionWithId[]>(),
         replaceSelectedItems: new EventEmitter<RestApiEndpointDescriptionWithId[]>(),
-        searchPlaceholder: 'Search operations...',
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchOperations'),
         enableSelectAll: true,
         loader: () => this.getAvailableRestApiEndpoints()
       }
@@ -1536,7 +1811,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   buildTimeZoneInfos(): TimeZoneInfo[] {
     // Exclude a bare "UTC" if the browser already reports it, to avoid a duplicate entry.
     const zoneIds = Intl.supportedValuesOf('timeZone').filter((zoneId) => zoneId != 'UTC').sort()
-    const utcInfo: TimeZoneInfo = { id: 0, zoneId: 'UTC', label: 'Coordinated Universal Time - UTC', offset: 'UTC+00:00' }
+    const utcInfo: TimeZoneInfo = { id: 0, zoneId: 'UTC', label: this.i18n.t('admin.systemSettings.utcTimeZone'), offset: 'UTC+00:00' }
     const otherInfos = zoneIds.map((zoneId, index) => {
       return { id: index + 1, zoneId: zoneId, label: zoneId, offset: this.offsetForZone(zoneId) }
     })

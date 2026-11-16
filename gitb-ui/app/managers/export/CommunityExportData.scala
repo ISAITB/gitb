@@ -15,8 +15,13 @@
 
 package managers.`export`
 
+import managers.translations.Translations.EntityTranslations
 import models._
 
+/**
+ * @param translations The translations of the exported entities of the community: entity type to entity ID to field to
+ *                     language to text.
+ */
 case class CommunityExportData(community: Option[Communities],
                                userPreferences: UserPreferenceDefaults,
                                userPreferenceMap: Option[Map[Long, UserPreferences]],
@@ -45,5 +50,6 @@ case class CommunityExportData(community: Option[Communities],
                                systemParameterValueMap: Option[Map[Long, List[models.SystemParameterValues]]],
                                systemStatementsMap: Option[Map[Long, List[(models.Specifications, models.Actors)]]], // System ID to [specification, actor]
                                systemConfigurationsMap: Option[Map[String, List[models.Configs]]] , // [Actor ID]_[Endpoint ID]_[System ID]_[Endpoint parameter ID]
-                               systemSettings: Option[SystemSettingsExportData]
+                               systemSettings: Option[SystemSettingsExportData],
+                               translations: Map[String, EntityTranslations[String]] = Map.empty
                               )

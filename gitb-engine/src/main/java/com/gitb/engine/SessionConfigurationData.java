@@ -86,4 +86,28 @@ public class SessionConfigurationData {
         return settings;
     }
 
+    /**
+     * @return The locale (language) of the session, or null if none was provided.
+     */
+    public String getLocale() {
+        return getLocale(settings);
+    }
+
+    /**
+     * Get the locale (language) from a settings configuration.
+     *
+     * @param settings The settings (may be null).
+     * @return The locale or null if none was provided.
+     */
+    public static String getLocale(ActorConfiguration settings) {
+        if (settings != null) {
+            return settings.getConfig().stream()
+                    .filter(config -> LOCALE.equals(config.getName()) && config.getValue() != null && !config.getValue().isBlank())
+                    .map(config -> config.getValue().trim())
+                    .findFirst()
+                    .orElse(null);
+        }
+        return null;
+    }
+
 }

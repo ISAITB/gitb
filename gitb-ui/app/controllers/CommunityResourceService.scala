@@ -20,7 +20,7 @@ import controllers.util.ParameterExtractor.{optionalBodyParameter, requiredBodyP
 import controllers.util._
 import exceptions.ErrorCodes
 import managers.{AuthorizationManager, CommunityResourceManager}
-import models.Constants
+import models.{Constants, I18nMessage}
 import org.apache.commons.io.FileUtils
 import play.api.mvc._
 import utils.JsonUtil
@@ -57,7 +57,7 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
       val fileToStore = files(ParameterNames.FILE).file
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(List(fileToStore))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         val paramMap = ParameterExtractor.paramMap(request)
@@ -68,7 +68,7 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
       }
     } else {
       Future.successful {
-        ResponseConstructor.constructBadRequestResponse(500, "No file provided for the resource.")
+        ResponseConstructor.constructBadRequestResponse(500, I18nMessage("error.communityResource.noFile"))
       }
     }
   }
@@ -96,7 +96,7 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
         if (files.contains(ParameterNames.FILE)) {
           val fileToStore = Some(files(ParameterNames.FILE).file)
           if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(List(fileToStore.get))) {
-            Future.successful((None, Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan."))))
+            Future.successful((None, Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file")))))
           } else {
             Future.successful((fileToStore, None))
           }
@@ -141,7 +141,7 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
       val fileToStore = files(ParameterNames.FILE).file
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(List(fileToStore))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         val paramMap = ParameterExtractor.paramMap(request)
@@ -152,7 +152,7 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
       }
     } else {
       Future.successful {
-        ResponseConstructor.constructBadRequestResponse(500, "No file provided for the resource.")
+        ResponseConstructor.constructBadRequestResponse(500, I18nMessage("error.communityResource.noFile"))
       }
     }
   }

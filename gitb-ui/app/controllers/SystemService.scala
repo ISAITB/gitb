@@ -19,7 +19,7 @@ import config.Configurations
 import controllers.util._
 import exceptions._
 import managers._
-import models.Systems
+import models.{I18nMessage, Systems}
 import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.io.FileUtils
 import play.api.libs.json.Json
@@ -34,7 +34,8 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
                                authorizedAction: AuthorizedAction, cc:
                                ControllerComponents, systemManager: SystemManager,
                                authorizationManager: AuthorizationManager,
-                               communityLabelManager: CommunityLabelManager)
+                               communityLabelManager: CommunityLabelManager,
+                               i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteSystem(systemId:Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -59,7 +60,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
       }
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         systemManager.registerSystemWrapper(userId, system, otherSystem, values, Some(files), copySystemParameters, copyStatementParameters).map { _ =>
@@ -90,7 +91,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
       }
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
         val userId = ParameterExtractor.extractUserId(request)
@@ -112,7 +113,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
           }
         } else {
           communityLabelManager.getLabel(request, models.Enums.LabelType.System).map { systemLabel =>
-            throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, systemLabel + " with ID '" + systemId + "' not found.")
+            throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, I18nMessage.of("error.system.notFound", "system" -> systemLabel, "id" -> ("'" + systemId + "'")))
           }
         }
       }
@@ -150,7 +151,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
         case Some(actorIds) =>
           if (actorIds.isEmpty) {
             Future.successful {
-              ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, "'ids' parameter should be non-empty")
+              ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, I18nMessage("error.system.idsParameterEmpty"))
             }
           } else {
             systemManager.deleteConformanceStatementsWrapper(sutId, actorIds).map { _ =>
@@ -159,7 +160,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
           }
         case None =>
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, "'ids' parameter is missing")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, I18nMessage("error.system.idsParameterMissing"))
           }
       }
 		}
@@ -178,7 +179,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
             inline = false
           )
         } else {
-          ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "Parameter was not found")
+          ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.common.parameterNotFound"))
         }
       }
     }
@@ -254,7 +255,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
   def getSystemParameterValues(systemId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewSystemsById(request, Some(List(systemId))).flatMap { _ =>
       val onlySimple = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SIMPLE)
-      systemManager.getSystemParameterValues(systemId, onlySimple).map { values =>
+      systemManager.getSystemParameterValues(systemId, onlySimple, language = Some(i18nManager.resolveLanguage(request))).map { values =>
         val json: String = JsonUtil.jsSystemParametersWithValues(values, includeValues = true).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -263,7 +264,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
 
   def checkSystemParameterValues(systemId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewSystemsById(request, Some(List(systemId))).flatMap { _ =>
-      systemManager.getSystemParameterValues(systemId).map { values =>
+      systemManager.getSystemParameterValues(systemId, language = Some(i18nManager.resolveLanguage(request))).map { values =>
         val valuesWithValidPrerequisites = PrerequisiteUtil.withValidPrerequisites(values)
         val json: String = JsonUtil.jsSystemParametersWithValues(valuesWithValidPrerequisites, includeValues = false).toString
         ResponseConstructor.constructJsonResponse(json)
@@ -280,7 +281,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
           inline = false
         )
       } else {
-        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "Property was not found")
+        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.common.propertyNotFound"))
       }
     }
   }

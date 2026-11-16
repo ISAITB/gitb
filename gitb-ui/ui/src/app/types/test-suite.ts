@@ -15,6 +15,7 @@
 
 import {SpecificationReferenceInfo} from './specification-reference-info';
 import {TestSuiteMinimalInfo} from './test-suite-minimal-info';
+import {DataTranslations} from './data-translations';
 
 export interface TestSuite extends TestSuiteMinimalInfo, SpecificationReferenceInfo {
 
@@ -26,5 +27,6 @@ export interface TestSuite extends TestSuiteMinimalInfo, SpecificationReferenceI
     shared: boolean
     order: number
     modificationDate?: string
+    translations?: DataTranslations
 
 }

@@ -14,6 +14,8 @@
  */
 
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { currentLanguage } from 'src/app/services/i18n.service';
+import { upperCase } from 'src/app/common/languages';
 
 @Component({
     selector: 'app-menu-group',
@@ -31,7 +33,7 @@ export class MenuGroupComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.label) {
-      this.label = this.label.toUpperCase()
+      this.label = upperCase(this.label, currentLanguage())
     }
   }
 

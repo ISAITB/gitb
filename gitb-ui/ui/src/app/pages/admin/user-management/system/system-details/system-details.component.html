@@ -1,7 +1,7 @@
 <div class="page users detail">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">{{dataService.labelSystem()}} details</div>
+            <div class="card-title">{{ 'admin.systems.detailsTitle' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form (ngSubmit)="update()">
@@ -18,14 +18,14 @@
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
                     @if (!readonly) {
-                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="!saveEnabled()" [pending]="savePending">Update</button>
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="!saveEnabled()" [pending]="savePending">{{ 'common.button.update' | t }}</button>
                     }
-                    <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MANAGE_TESTS" [navTarget]="manageSystemTestsTarget()">Manage tests</a>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancel()">Back</button>
+                    <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MANAGE_TESTS" [navTarget]="manageSystemTestsTarget()">{{ 'admin.systems.manageTests' | t }}</a>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancel()">{{ 'common.button.back' | t }}</button>
                 </div>
                 @if (showDelete) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="delete()" [disable]="!loaded || savePending" [pending]="deletePending">Delete</button>
+                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="delete()" [disable]="!loaded || savePending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
                     </div>
                 }
             </div>

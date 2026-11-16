@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, HostListener, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, HostListener, Input, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {Constants} from '../../common/constants';
@@ -26,6 +27,8 @@ import {Constants} from '../../common/constants';
     standalone: false
 })
 export class CopyEnabledTextComponent {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() value: string|undefined
   hovering = false
@@ -47,7 +50,7 @@ export class CopyEnabledTextComponent {
 
   copy() {
     this.dataService.copyToClipboard(this.value).subscribe(() => {
-      this.popupService.success('Value copied to clipboard.')
+      this.popupService.success(this.i18n.t('common.valueCopied'))
     })
   }
 

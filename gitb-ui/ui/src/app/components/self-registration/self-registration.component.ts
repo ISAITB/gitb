@@ -46,11 +46,11 @@ export class SelfRegistrationComponent extends BaseComponent implements OnInit, 
   communityColumns: TableColumnDefinition[] = [
     {
       field: 'communityName',
-      title: 'Name'
+      title: this.i18n.t('common.term.name')
     },
     {
       field: 'communityDescription',
-      title: 'Description'
+      title: this.i18n.t('common.term.description')
     }
   ]
   refreshSignal = new EventEmitter<{props?: CustomProperty[], asterisks: boolean}>()

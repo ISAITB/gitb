@@ -16,6 +16,7 @@
 import { Injectable } from '@angular/core';
 import { ROUTES } from '../common/global';
 import { RestService } from './rest.service';
+import { DataTranslations } from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -33,24 +34,28 @@ export class ParameterService {
     })
   }
 
-  updateParameter(parameterId: number, name: string, testKey: string, description: string|undefined, use: string, kind: string, adminOnly: boolean, notForTests: boolean, hidden: boolean, allowedValues: string|undefined, dependsOn: string|undefined, dependsOnValue: string|undefined, defaultValue: string|undefined, endpointId: number) {
+  updateParameter(parameterId: number, name: string, testKey: string, description: string|undefined, use: string, kind: string, adminOnly: boolean, notForTests: boolean, hidden: boolean, allowedValues: string|undefined, dependsOn: string|undefined, dependsOnValue: string|undefined, defaultValue: string|undefined, endpointId: number, translations?: DataTranslations) {
+    const data: any = {
+      name: name,
+      test_key: testKey,
+      description: description,
+      use: use,
+      kind: kind,
+      admin_only: adminOnly,
+      not_for_tests: notForTests,
+      hidden: hidden,
+      allowedValues: allowedValues,
+      dependsOn: dependsOn,
+      dependsOnValue: dependsOnValue,
+      defaultValue: defaultValue,
+      endpoint_id: endpointId
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
+    }
     return this.restService.post<void>({
       path: ROUTES.controllers.ParameterService.updateParameter(parameterId).url,
-      data: {
-        name: name,
-        test_key: testKey,
-        description: description,
-        use: use,
-        kind: kind,
-        admin_only: adminOnly,
-        not_for_tests: notForTests,
-        hidden: hidden,
-        allowedValues: allowedValues,
-        dependsOn: dependsOn,
-        dependsOnValue: dependsOnValue,
-        defaultValue: defaultValue,
-        endpoint_id: endpointId
-      },
+      data: data,
       authenticate: true
     })
   }

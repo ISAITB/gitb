@@ -1,121 +1,131 @@
 <div class="row">
-    <label class="col-3 col-form-label text-end" for="parameterName">* {{nameLabel}}:</label>
-    <div class="col-7"><input ngbAutofocus id="parameterName" name="parameterName" [(ngModel)]="parameter.name" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation.get('name')"></div>
+    <label class="col-3 col-form-label text-end" for="parameterName">* {{ 'parameters.fieldLabel' | t:{label: nameLabel} }}</label>
+    <div class="col-7">
+        @if (translatable) {
+            <app-translatable-input type="text" id="parameterName" name="parameterName" [maxlength]="254" [(value)]="parameter.name" [(translations)]="nameTranslations" [invalid]="validation.get('name')"></app-translatable-input>
+        } @else {
+            <input ngbAutofocus id="parameterName" name="parameterName" [(ngModel)]="parameter.name" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation.get('name')">
+        }
+    </div>
     @if (hasKey) {
-        <div app-tooltip class="col-auto" tbTooltip="This will be displayed as a label for the property in data collection forms."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.nameTooltipWithKey' | t"></div>
     } @else {
-        <div app-tooltip class="col-auto" [tbTooltip]="'An identifier for the parameter within the current '+dataService.labelEndpointLower()+'. This is displayed to users in the conformance statement detail screen and used within test cases to refer to the parameter.'"></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.nameTooltip' | t"></div>
     }
 </div>
 @if (hasKey) {
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end" for="parameterKey">* Key:</label>
+        <label class="col-3 col-form-label text-end" for="parameterKey">* {{ 'common.label.key' | t }}</label>
         <div class="col-7"><input id="parameterKey" name="parameterKey" [(ngModel)]="parameter.testKey" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation.get('key')"></div>
-        <div app-tooltip class="col-auto" tbTooltip="An identifier used to distinguish this property and refer to it from within test cases (if included in tests)."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.keyTooltip' | t"></div>
     </div>
 }
 <div class="row mt-3">
-    <label class="col-3 col-form-label text-end" for="parameterDescription">Description:</label>
+    <label class="col-3 col-form-label text-end" for="parameterDescription">{{ 'common.label.description' | t }}</label>
     <div class="col-7">
-        <textarea ctrlEnterSubmit id="parameterDescription" name="parameterDescription" [(ngModel)]="parameter.desc" [ngModelOptions]="{standalone: true}" class="form-control"></textarea>
+        @if (translatable) {
+            <app-translatable-input type="textarea" id="parameterDescription" name="parameterDescription" [(value)]="parameter.desc" [(translations)]="descriptionTranslations"></app-translatable-input>
+        } @else {
+            <textarea ctrlEnterSubmit id="parameterDescription" name="parameterDescription" [(ngModel)]="parameter.desc" [ngModelOptions]="{standalone: true}" class="form-control"></textarea>
+        }
     </div>
     @if (hasKey) {
-        <div app-tooltip class="col-auto" tbTooltip="This text will be included in a tooltip displayed for this property in data collection forms to explain its purpose."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.descriptionTooltipWithKey' | t"></div>
     } @else {
-        <div app-tooltip class="col-auto" tbTooltip="This is presented to users when requesting a value for this parameter to explain its purpose."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.descriptionTooltip' | t"></div>
     }
 </div>
 <div class="row mt-3 pt-1">
-    <legend class="col-3 col-form-label text-end pt-0">* Value type:</legend>
+    <legend class="col-3 col-form-label text-end pt-0">* {{ 'parameters.valueType' | t }}</legend>
     <div class="col-7">
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_1" value="SIMPLE">
-            <label class="form-check-label" for="kind_1">Simple
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A plain text value."></div>
+            <label class="form-check-label" for="kind_1">{{ 'parameters.kindSimple' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindSimpleTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_2" value="BINARY">
-            <label class="form-check-label" for="kind_2">Binary
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A file."></div>
+            <label class="form-check-label" for="kind_2">{{ 'parameters.kindBinary' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindBinaryTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_3" value="SECRET">
-            <label class="form-check-label" for="kind_3">Secret
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A secret text value such as a password."></div>
+            <label class="form-check-label" for="kind_3">{{ 'parameters.kindSecret' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindSecretTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_4" value="MULTILINE_TEXT">
-            <label class="form-check-label" for="kind_4">Multiline text
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A text value provided through a textarea."></div>
+            <label class="form-check-label" for="kind_4">{{ 'parameters.kindMultilineText' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindMultilineTextTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_5" value="CODE">
-            <label class="form-check-label" for="kind_5">Code
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A text value provided as code through a code editor."></div>
+            <label class="form-check-label" for="kind_5">{{ 'parameters.kindCode' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindCodeTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_6" value="RICH_TEXT">
-            <label class="form-check-label" for="kind_6">Rich text
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A text value provided as rich text through a rich text editor."></div>
+            <label class="form-check-label" for="kind_6">{{ 'parameters.kindRichText' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindRichTextTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_7" value="RADIO_BUTTON" (change)="radioButtonSelected()">
-            <label class="form-check-label" for="kind_7">Radio buttons
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A selection of one value from a list of preset values, displayed as radio buttons."></div>
+            <label class="form-check-label" for="kind_7">{{ 'parameters.kindRadioButton' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindRadioButtonTooltip' | t"></div>
             </label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="kind" [(ngModel)]="parameter.kind" [ngModelOptions]="{standalone: true}" id="kind_8" value="CHECKBOX">
-            <label class="form-check-label" for="kind_8">Checkboxes
-                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A selection of one or more values from a list of preset values, displayed as checkboxes. Without preset values this is a single checkbox with a true or false value."></div>
+            <label class="form-check-label" for="kind_8">{{ 'parameters.kindCheckbox' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.kindCheckboxTooltip' | t"></div>
             </label>
         </div>
     </div>
 </div>
 <div class="row mt-3 pt-1">
-    <legend class="col-3 col-form-label text-end pt-0">* Properties:</legend>
+    <legend class="col-3 col-form-label text-end pt-0">* {{ 'parameters.properties' | t }}</legend>
     <div class="col-8">
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="checkbox" id="use" name="use" [(ngModel)]="parameter.use" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="'R'" [falseValue]="'O'">
-            <label class="form-check-label" for="use">Required</label>
+            <label class="form-check-label" for="use">{{ 'common.term.required' | t }}</label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="checkbox" id="adminOnly" name="adminOnly" [(ngModel)]="parameter.adminOnly" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="false" [falseValue]="true">
-            <label class="form-check-label" for="adminOnly">Editable by users</label>
+            <label class="form-check-label" for="adminOnly">{{ 'parameters.editableByUsers' | t }}</label>
         </div>
         <div class="form-check form-check-inline">
             <input class="form-check-input" type="checkbox" id="notForTests" name="notForTests" [(ngModel)]="parameter.notForTests" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="false" [falseValue]="true">
-            <label class="form-check-label" for="notForTests">Included in tests</label>
+            <label class="form-check-label" for="notForTests">{{ 'parameters.includedInTests' | t }}</label>
         </div>
         @if (!hideInExport && Utils.isSimpleLikeKind(parameter.kind)) {
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="inExports" name="inExports" [(ngModel)]="parameter.inExports" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="inExports">Included in exports</label>
+                <label class="form-check-label" for="inExports">{{ 'parameters.includedInExports' | t }}</label>
             </div>
         }
         @if (parameter.adminOnly) {
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="notVisible" name="hidden" [(ngModel)]="parameter.hidden" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="notVisible">Hidden</label>
+                <label class="form-check-label" for="notVisible">{{ 'common.term.hidden' | t }}</label>
             </div>
         }
         @if (!hideInRegistration && !parameter.hidden) {
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="inSelfRegistration" name="inSelfRegistration" [(ngModel)]="parameter.inSelfRegistration" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="inSelfRegistration">Requested in self-registration</label>
+                <label class="form-check-label" for="inSelfRegistration">{{ 'parameters.requestedInSelfRegistration' | t }}</label>
             </div>
         }
     </div>
 </div>
 @if (dependsOnTargets.length > 0) {
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end" for="depends">Depends on:</label>
+        <label class="col-3 col-form-label text-end" for="depends">{{ 'parameters.dependsOn' | t }}</label>
         <div class="col-3">
             <select id="depends" name="depends" class="form-select" [(ngModel)]="parameter.dependsOn" [ngModelOptions]="{standalone: true}" (change)="dependsOnChanged()">
                 <option value=""></option>
@@ -130,13 +140,13 @@
                     @if (isLoneCheckboxTarget(dependsOnTargetsMap[parameter.dependsOn])) {
                         <div>
                             <select name="dependsOnValue" [(ngModel)]="parameter.dependsOnValue" [ngModelOptions]="{standalone: true}" class="form-select">
-                                <option value="true">Checked (true)</option>
-                                <option value="false">Not checked (false)</option>
+                                <option value="true">{{ 'parameters.dependsOnChecked' | t }}</option>
+                                <option value="false">{{ 'parameters.dependsOnNotChecked' | t }}</option>
                             </select>
                         </div>
                     } @else if (!dependsOnTargetsMap[parameter.dependsOn].hasPresetValues) {
                         <div>
-                            <input type="text" class="form-control" name="dependsOnValue" [(ngModel)]="parameter.dependsOnValue" [ngModelOptions]="{standalone: true}" placeholder="Property value"/>
+                            <input type="text" class="form-control" name="dependsOnValue" [(ngModel)]="parameter.dependsOnValue" [ngModelOptions]="{standalone: true}" [placeholder]="'parameters.dependsOnValuePlaceholder' | t"/>
                         </div>
                     } @else {
                         <div>
@@ -151,17 +161,17 @@
             }
             @if (!(parameter.dependsOn && parameter.dependsOn != '')) {
                 <div>
-                    <input type="text" readonly="readonly" class="form-control" placeholder="Property value"/>
+                    <input type="text" readonly="readonly" class="form-control" [placeholder]="'parameters.dependsOnValuePlaceholder' | t"/>
                 </div>
             }
         </div>
-        <div app-tooltip class="col-auto" tbTooltip="Define another simple property as a prerequisite. To do so select another property and define the value that is must have. If the prerequisite property's value does not match the provided value, then the current property is hidden and never considered as required."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'parameters.dependsOnTooltip' | t"></div>
     </div>
 }
 <div [ngbCollapse]="!Utils.isSimpleLikeKind(parameter.kind)" [animation]="true">
     <div class="pt-3">
         <div class="row pt-1">
-            <label class="col-3 col-form-label text-end pt-0" [attr.for]="parameter.kind == 'RADIO_BUTTON' ? null : 'hasPresetValues'">@if (parameter.kind == 'RADIO_BUTTON') {* }Preset values:</label>
+            <label class="col-3 col-form-label text-end pt-0" [attr.for]="parameter.kind == 'RADIO_BUTTON' ? null : 'hasPresetValues'">@if (parameter.kind == 'RADIO_BUTTON') {* }{{ 'parameters.presetValues' | t }}</label>
             <div class="col-8">
                 <div [class.form-check]="parameter.kind != 'RADIO_BUTTON'">
                     @if (parameter.kind != 'RADIO_BUTTON') {
@@ -177,11 +187,11 @@
             <div class="col-8 offset-3">
                 @if (parameter.presetValues!.length > 0) {
                     <div class="form-table table-container rounded">
-                        <table class="table table-directive extra-padding">
+                        <table class="table table-directive tight-spacing">
                             <thead>
                                 <tr>
-                                    <th>* Value</th>
-                                    <th>* Label</th>
+                                    <th class="td-share">* {{ 'common.term.value' | t }}</th>
+                                    <th class="td-share">* {{ 'common.term.label' | t }}</th>
                                     <th class="th-min"></th>
                                     @if (parameter.presetValues!.length > 1) {
                                         <th class="th-min"></th>
@@ -189,7 +199,7 @@
                                 </tr>
                             </thead>
                             <tbody class="presetTable" cdkDropList cdkDropListLockAxis="y" (cdkDropListDropped)="dropPreset($event)">
-                                @for (presetValue of parameter.presetValues; track index; let index = $index) {
+                                @for (presetValue of parameter.presetValues; track presetValue; let index = $index) {
                                     <tr
                                         class="drag-table-row"
                                         cdkDrag
@@ -198,13 +208,21 @@
                                         cdkDragPreviewContainer="parent"
                                         [cdkDragDisabled]="parameter.presetValues!.length == 1"
                                     >
-                                        <td class="drag-preview"><div class="cell-content"><input [attr.id]="'presetValue-'+index" [name]="'presetValue-'+index" class="form-control" type="text" [(ngModel)]="presetValue.value" [ngModelOptions]="{standalone: true}"/></div></td>
-                                        <td><div class="cell-content"><input class="form-control" type="text" [name]="'presetValueLabel-'+index" [(ngModel)]="presetValue.label" [ngModelOptions]="{standalone: true}"/></div></td>
-                                        <td><div class="cell-content"><button class="btn btn-secondary" type="button" (click)="removePresetValue(index)" tooltipClass="shortTooltip" ngbTooltip="Delete" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button></div></td>
+                                        <td class="drag-preview td-share"><div class="cell-content"><input [attr.id]="'presetValue-'+index" [name]="'presetValue-'+index" class="form-control" type="text" [(ngModel)]="presetValue.value" [ngModelOptions]="{standalone: true}"/></div></td>
+                                        <td class="td-share">
+                                            <div class="cell-content">
+                                                @if (translatable) {
+                                                    <app-translatable-input type="text" [name]="'presetValueLabel-'+index" [maxlength]="254" [(value)]="presetValue.label" [translations]="presetValue.translations ?? {}" (translationsChange)="presetValue.translations = $event"></app-translatable-input>
+                                                } @else {
+                                                    <input class="form-control" type="text" [name]="'presetValueLabel-'+index" [(ngModel)]="presetValue.label" [ngModelOptions]="{standalone: true}"/>
+                                                }
+                                            </div>
+                                        </td>
+                                        <td><div class="cell-content"><button class="btn btn-secondary" type="button" (click)="removePresetValue(index)" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.delete' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button></div></td>
                                         @if (parameter.presetValues!.length > 1) {
                                             <td class="drag-handle">
                                                 <div class="cell-content">
-                                                    <button cdkDragHandle #pop="ngbTooltip" (mousedown)="mouseDownOnDragButton(pop)" (mouseout)="mouseOutOnDragButton(pop)" class="btn btn-secondary" type="button" tooltipClass="shortTooltip" container="body" ngbTooltip="Reorder" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
+                                                    <button cdkDragHandle #pop="ngbTooltip" (mousedown)="mouseDownOnDragButton(pop)" (mouseout)="mouseOutOnDragButton(pop)" class="btn btn-secondary" type="button" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.reorder' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
                                                 </div>
                                             </td>
                                         }
@@ -218,18 +236,18 @@
         </div>
         <div class="row">
             <div class="col-8 offset-3">
-                <button class="btn btn-secondary" type="button" (click)="addPresetValue()" tooltipClass="shortTooltip" ngbTooltip="Add" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+                <button class="btn btn-secondary" type="button" (click)="addPresetValue()" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
             </div>
         </div>
     </div>
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end" [class.pt-0]="loneCheckbox" for="defaultValue">Default value:</label>
+        <label class="col-3 col-form-label text-end" [class.pt-0]="loneCheckbox" for="defaultValue">{{ 'parameters.defaultValue' | t }}</label>
         <div class="col-7">
             @if (loneCheckbox) {
                 <div class="form-check">
                     <input class="form-check-input" id="defaultValue" name="defaultValue" type="checkbox" [ngModel]="parameter.defaultValue == 'true'" (ngModelChange)="loneCheckboxDefaultChanged($event)" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="defaultValue">Checked
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="defaultValueTooltip"></div>
+                    <label class="form-check-label" for="defaultValue">{{ 'parameters.defaultValueChecked' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'parameters.defaultValueTooltip' | t"></div>
                     </label>
                 </div>
             } @else if (parameter.kind == 'CHECKBOX') {

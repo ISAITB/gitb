@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, OnDestroy, OnInit, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, Component, OnDestroy, OnInit, QueryList, ViewChildren, ChangeDetectionStrategy, inject} from '@angular/core';
 import {RoutingService} from '../../services/routing.service';
 import {HealthCardInfo} from '../../types/health-card-info';
 import {HealthStatus} from '../../types/health-status';
@@ -35,6 +35,7 @@ import {MultiSelectConfig} from '../../components/multi-select-filter/multi-sele
 import {Domain} from '../../types/domain';
 import {FilterUpdate} from '../../components/test-filter/filter-update';
 import {UsageTipService} from '../../services/usage-tip.service';
+import {I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-service-health-dashboard',
@@ -46,6 +47,8 @@ import {UsageTipService} from '../../services/usage-tip.service';
 export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private refreshRequestedSubscription?: Subscription
+
+  private readonly i18n = inject(I18nService)
 
   @ViewChildren("serviceCard") serviceCards?: QueryList<ServiceHealthCardComponentApi>;
   @ViewChildren("testServiceCard") testServiceCards?: QueryList<ServiceHealthCardComponentApi>;
@@ -86,12 +89,12 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
     this.domainSelectConfig = {
       name: 'domains',
       textField: 'fname',
-      filterLabel: `All ${this.dataService.labelDomainsLower()}`,
+      filterLabel: this.i18n.t('health.dashboard.allDomains'),
       filterLabelIcon: Constants.BUTTON_ICON.DOMAIN,
       singleSelection: true,
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
-      searchPlaceholder: `Search ${this.dataService.labelDomainsLower()}...`,
+      searchPlaceholder: this.i18n.t('health.dashboard.searchDomains'),
       loader: () => this.conformanceService.getDomains()
     }
     /*
@@ -100,49 +103,55 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
     if (this.dataService.isSystemAdmin) {
       this.cards.push({
         type: HealthCardService.SOFTWARE_VERSION,
-        title: "Software version updates",
+        title: this.i18n.t('health.dashboard.cardSoftwareVersion'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkSoftwareVersion()
       })
       this.cards.push({
         type: HealthCardService.USER_INTERFACE,
-        title: "User interface communications",
+        title: this.i18n.t('health.dashboard.cardUserInterface'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkUserInterfaceCommunication()
       })
       this.cards.push({
         type: HealthCardService.UI_SERVICE_COMMUNICATION,
-        title: "Test engine communications",
+        title: this.i18n.t('health.dashboard.cardTestEngineCommunications'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkTestEngineCommunication()
       })
       this.cards.push({
         type: HealthCardService.HANDLER_CALLBACKS,
-        title: "Test engine callbacks",
+        title: this.i18n.t('health.dashboard.cardTestEngineCallbacks'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkTestEngineCallbacks()
       })
       this.cards.push({
         type: HealthCardService.TEST_SERVICE_CALLBACKS,
-        title: "Test service callbacks",
+        title: this.i18n.t('health.dashboard.cardTestServiceCallbacks'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkTestServiceCallbacks()
       })
       this.cards.push({
+        type: HealthCardService.TRANSLATIONS,
+        title: this.i18n.t('health.dashboard.cardTranslations'),
+        info: this.emptyHealthInfo(),
+        checkFunction: () => this.healthCheckService.checkTranslations()
+      })
+      this.cards.push({
         type: HealthCardService.ANTIVIRUS,
-        title: "Antivirus scanning service",
+        title: this.i18n.t('health.dashboard.cardAntivirus'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkAntivirusService()
       })
       this.cards.push({
         type: HealthCardService.SMTP_SERVICE,
-        title: "Email (SMTP) service",
+        title: this.i18n.t('health.dashboard.cardEmail'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkEmailService()
       })
       this.cards.push({
         type: HealthCardService.TSA_SERVICE,
-        title: "Trusted timestamp service",
+        title: this.i18n.t('health.dashboard.cardTimestamp'),
         info: this.emptyHealthInfo(),
         checkFunction: () => this.healthCheckService.checkTrustedTimestampService()
       })
@@ -247,7 +256,7 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
     this.updateTestServiceStatus()
   }
 
-  private updateOverview(cards: HealthCardInfo[], overview: HealthOverview, serviceLabel: string): HealthStatus {
+  private updateOverview(cards: HealthCardInfo[], overview: HealthOverview, core: boolean): HealthStatus {
     let errorCount = 0
     let warningCount = 0
     let infoCount = 0
@@ -265,19 +274,19 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
       }
     })
     if (errorCount > 0) {
-      overview.message = `One or more ${serviceLabel} service checks reported failures. Click the relevant cards for more details.`
+      overview.message = core ? this.i18n.t('health.dashboard.coreFailures') : this.i18n.t('health.dashboard.customFailures')
       overview.status = HealthStatus.ERROR
     } else if (warningCount > 0) {
-      overview.message = `One or more ${serviceLabel} service checks reported warnings. Click the relevant cards for more details.`
+      overview.message = core ? this.i18n.t('health.dashboard.coreWarnings') : this.i18n.t('health.dashboard.customWarnings')
       overview.status = HealthStatus.WARNING
     } else if (infoCount > 0) {
-      overview.message = `All ${serviceLabel} services are working correctly with additional information available. Click the relevant cards for more details.`
+      overview.message = core ? this.i18n.t('health.dashboard.coreInfo') : this.i18n.t('health.dashboard.customInfo')
       overview.status = HealthStatus.INFO
     } else if (okCount == cards.length) {
-      overview.message = `All ${serviceLabel} services are working correctly. Click the relevant cards for more details.`
+      overview.message = core ? this.i18n.t('health.dashboard.coreOk') : this.i18n.t('health.dashboard.customOk')
       overview.status = HealthStatus.OK
     } else {
-      overview.message = `It was not possible to determine the ${serviceLabel} service health status.`
+      overview.message = core ? this.i18n.t('health.dashboard.coreUnknown') : this.i18n.t('health.dashboard.customUnknown')
       overview.status = HealthStatus.INFO
     }
     return overview.status
@@ -294,12 +303,12 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
   }
 
   private updateStatus() {
-    this.updateOverview(this.cards, this.coreServiceOverview, "core")
+    this.updateOverview(this.cards, this.coreServiceOverview, true)
     this.updateMenuIndicator()
   }
 
   private updateTestServiceStatus() {
-    this.updateOverview(this.testServiceCardData, this.testServiceOverview, "custom test")
+    this.updateOverview(this.testServiceCardData, this.testServiceOverview, false)
     this.updateMenuIndicator()
   }
 
@@ -321,7 +330,7 @@ export class ServiceHealthDashboardComponent implements OnInit, AfterViewInit, O
   private emptyHealthInfo(): HealthInfo {
     return {
       status: HealthStatus.UNKNOWN,
-      summary: 'The custom test service has not been tested.',
+      summary: this.i18n.t('health.dashboard.notTested'),
       details: ''
     }
   }

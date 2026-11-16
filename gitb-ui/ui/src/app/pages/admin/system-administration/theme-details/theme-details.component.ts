@@ -86,7 +86,7 @@ export class ThemeDetailsComponent extends BaseThemeFormComponent implements OnI
     if (this.theme.custom && !this.saveDisabled()) {
       let proceedObservable: Observable<boolean>
       if (this.theme.active) {
-        proceedObservable = this.confirmationDialogService.confirm("Confirm update", "You are about to save changes to the currently active theme. Are you sure you want to proceed?", "Save", "Cancel", Constants.BUTTON_ICON.SAVE)
+        proceedObservable = this.confirmationDialogService.confirm(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.systemSettings.saveActiveThemeMessage'), this.i18n.t('common.button.save'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SAVE)
       } else {
         proceedObservable = of(true)
       }
@@ -101,7 +101,7 @@ export class ThemeDetailsComponent extends BaseThemeFormComponent implements OnI
             if (this.isErrorDescription(error)) {
               this.validation.applyError(error)
             } else {
-              this.popupService.success("Theme updated.")
+              this.popupService.success(this.i18n.t('admin.systemSettings.themeUpdated'))
               if (this.theme.active) {
                 this.dataService.refreshCss()
               }
@@ -118,7 +118,7 @@ export class ThemeDetailsComponent extends BaseThemeFormComponent implements OnI
 
   activate() {
     if (!this.activateDisabled()) {
-      this.confirmationDialogService.confirm("Confirm activation", "You are about to change the currently active theme. Are you sure you want to proceed?", "Activate", "Cancel", Constants.BUTTON_ICON.ACTIVATE)
+      this.confirmationDialogService.confirm(this.i18n.t('admin.systemSettings.confirmActivationTitle'), this.i18n.t('admin.systemSettings.confirmActivationMessage'), this.i18n.t('common.button.activate'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.ACTIVATE)
       .subscribe((proceed) => {
         if (proceed) {
           this.activatePending = true
@@ -136,7 +136,7 @@ export class ThemeDetailsComponent extends BaseThemeFormComponent implements OnI
               this.validation.applyError(error)
             } else {
               this.theme.active = true
-              this.popupService.success("Theme activated.")
+              this.popupService.success(this.i18n.t('admin.systemSettings.themeActivated'))
               this.dataService.refreshCss()
               this.afterSave()
             }
@@ -152,16 +152,16 @@ export class ThemeDetailsComponent extends BaseThemeFormComponent implements OnI
   delete() {
     let message: string
     if (this.theme.active) {
-      message = "This is the currently active theme. Are you sure you want to delete it?"
+      message = this.i18n.t('admin.systemSettings.deleteActiveThemeMessage')
     } else {
-      message = "Are you sure you want to delete this theme?"
+      message = this.i18n.t('admin.systemSettings.deleteThemeMessage')
     }
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", message, "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), message, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.systemConfigurationService.deleteTheme(this.themeId)
       .subscribe(() => {
-        this.popupService.success("Theme deleted.")
+        this.popupService.success(this.i18n.t('admin.systemSettings.themeDeleted'))
         if (this.theme.active) {
           this.dataService.refreshCss()
         }

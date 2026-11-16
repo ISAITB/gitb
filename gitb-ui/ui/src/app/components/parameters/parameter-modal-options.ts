@@ -27,5 +27,7 @@ export interface ParameterModalOptions {
     modalTitle?: string
     reservedKeys?: string[]
     confirmMessage?: string
+    /** Whether the name, description and labels of allowed values can be translated (if data translations are supported). */
+    translatable?: boolean
 
 }

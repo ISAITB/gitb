@@ -1,0 +1,1 @@
+Kontrolli lubamiseks minge [süsteemihalduse vaatesse](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) ja kontrollige tarkvarauuenduste kontrolli seadeid.

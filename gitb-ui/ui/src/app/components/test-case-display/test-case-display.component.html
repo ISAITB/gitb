@@ -60,14 +60,14 @@
                         }
                         @if (testCase.updateTime) {
                             <div class="testCaseUpdateTimeContainer">
-                                <app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" tooltipText="Last execution time" [value]="testCase.updateTime"></app-tag>
+                                <app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" [tooltipText]="'testResults.lastExecutionTime' | t" [value]="testCase.updateTime"></app-tag>
                             </div>
                         }
                         @if (testCase.sessionId != undefined || (testCase.hasDocumentation && showViewDocumentation) || showExportTestCase(testCase) || showExecute || editTarget) {
                             <div class="btn-toolbar" (click)="$event.stopPropagation()">
                                 @if (testCase.sessionId != undefined || showExportTestCase(testCase)) {
                                     <app-checkbox-option-panel #optionButton
-                                                               label="Options"
+                                                               [label]="'common.term.options' | t"
                                                                [icon]="Constants.BUTTON_ICON.ACTIONS"
                                                                placement="left"
                                                                [referenceItem]="testCase"
@@ -79,13 +79,13 @@
                                                                (opening)="optionsOpening(testCase)"></app-checkbox-option-panel>
                                 }
                                 @if (testCase.hasDocumentation && showViewDocumentation) {
-                                    <button type="button" class="btn btn-secondary" (click)="showTestCaseDocumentation(testCase)" [icon]="true" [pending]="viewDocumentationPending[testCase.id]" tooltipClass="shortTooltip" container="body"  ngbTooltip="Documentation" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
+                                    <button type="button" class="btn btn-secondary" (click)="showTestCaseDocumentation(testCase)" [icon]="true" [pending]="viewDocumentationPending[testCase.id]" tooltipClass="shortTooltip" container="body"  [ngbTooltip]="'common.term.documentation' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
                                 }
                                 @if (editTarget) {
-                                    <a class="btn btn-secondary" [navTarget]="editTarget(testCase)" tooltipClass="shortTooltip" container="body"  ngbTooltip="Edit" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EDIT"></i></a>
+                                    <a class="btn btn-secondary" [navTarget]="editTarget(testCase)" tooltipClass="shortTooltip" container="body"  [ngbTooltip]="'common.button.edit' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EDIT"></i></a>
                                 }
                                 @if (showExecute) {
-                                    <button class="btn btn-primary" (click)="onTestSelect(testCase)" [pending]="testCase.executionPending" [icon]="true" tooltipClass="shortTooltip" container="body" ngbTooltip="Run" [disabled]="testCase.disabled" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
+                                    <button class="btn btn-primary" (click)="onTestSelect(testCase)" [pending]="testCase.executionPending" [icon]="true" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.run' | t" [disabled]="testCase.disabled" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
                                 }
                             </div>
                         }

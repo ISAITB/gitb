@@ -94,7 +94,7 @@
         <#if data.includeDetails?? && data.includeDetails>
             <div class="section details">
                 <div class="section-title">
-                    <div>Overview</div>
+                    <div>${t('report.common.overview')}</div>
                 </div>
                 <div class="section-content">
                     <div class="columns">
@@ -167,12 +167,12 @@
                         <div class="column <#if data.includeTestStatus?? && data.includeTestStatus>left<#else>single</#if>">
                             <table>
                                 <tr>
-                                    <td class="cell-label">Report date:</td>
+                                    <td class="cell-label">${t('report.common.reportDate')}</td>
                                     <td class="cell-value">${data.reportDate}</td>
                                 </tr>
                                 <#if data.includeTestStatus?? && data.includeTestStatus>
                                     <tr>
-                                        <td class="cell-label">Status:</td>
+                                        <td class="cell-label">${t('report.common.status')}</td>
                                         <td class="cell-value"><div class="value-inline result background-${data.overallStatus}">${printResult(data.overallStatus)}</div></td>
                                     </tr>
                                 </#if>
@@ -182,11 +182,11 @@
                             <div class="column right">
                                 <table>
                                     <tr>
-                                        <td class="cell-label">Statement results:</td>
+                                        <td class="cell-label">${t('report.overview.statementResults')}</td>
                                         <td class="cell-value">${data.statementStatus}</td>
                                     </tr>
                                     <tr>
-                                        <td class="cell-label">Statement ratio:</td>
+                                        <td class="cell-label">${t('report.overview.statementRatio')}</td>
                                         <td class="cell-value">${coverageBlock(data.completedStatements, data.failedStatements, data.undefinedStatements, 350)}</td>
                                     </tr>
                                 </table>
@@ -199,7 +199,7 @@
         <#if data.includeConformanceItems && data.conformanceItems??>
             <div id="conformance-items" class="section conformance-items">
                 <div class="section-title">
-                    <div>Conformance statements</div>
+                    <div>${t('report.overview.conformanceStatements')}</div>
                 </div>
                 <div class="section-content">
                     <div class="conformance-items">
@@ -216,7 +216,7 @@
                     <#assign index = statement?counter>
                     <page-before/>
                     <div id="statement-${index}" class="statement-report">
-                        <@common.subTitle text="Conformance Statement Report #"+index link="conformance-items"/>
+                        <@common.subTitle text=tRaw('report.overview.statementReportTitle', 'index', index) link="conformance-items"/>
                     </div>
                     <#if statement??>
                         <@common.statementOverview data=statement labelDomain=data.labelDomain labelSpecification=data.labelSpecification labelSpecificationGroup=data.labelSpecificationGroup labelSpecificationInGroup=data.labelSpecificationInGroup labelActor=data.labelActor labelOrganisation=data.labelOrganisation labelSystem=data.labelSystem includeTestStatus=true organisation=data.organisation system=data.system  reportDate="" includeOptionalTests=data.includeOptionalTests/>

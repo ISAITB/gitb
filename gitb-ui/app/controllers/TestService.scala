@@ -24,7 +24,7 @@ import controllers.util._
 import exceptions.ErrorCodes
 import managers._
 import managers.triggers.TriggerHelper
-import models.{SessionConfigurationData, TestResultComments, TypedActorConfiguration}
+import models.{I18nMessage, SessionConfigurationData, TestResultComments, TypedActorConfiguration}
 import org.apache.commons.io.FileUtils
 import org.apache.pekko.actor.ActorSystem
 import play.api.mvc._
@@ -44,17 +44,18 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
                              testResultManager: TestResultManager,
                              testExecutionManager: TestExecutionManager,
                              conformanceManager: ConformanceManager,
-                             triggerHelper: TriggerHelper)
+                             triggerHelper: TriggerHelper,
+                             i18nManager: I18nManager)
                             (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
-  private def getTestCasePresentationByDomain(testId:String, domainId: Long): Future[GetTestCaseDefinitionResponse] = {
-    getSessionConfigurationData(domainId).flatMap { configData =>
+  private def getTestCasePresentationByDomain(testId:String, domainId: Long, locale: String): Future[GetTestCaseDefinitionResponse] = {
+    getSessionConfigurationData(domainId, locale).flatMap { configData =>
       testbedClient.getTestCaseDefinition(testId, None, configData)
     }
   }
 
-  def getTestCasePresentationByStatement(testId:String, sessionId: Option[String], actorId: Long, systemId: Long): Future[GetTestCaseDefinitionResponse] = {
-    getSessionConfigurationData(systemId, actorId, onlySimple = true).flatMap { configData =>
+  def getTestCasePresentationByStatement(testId:String, sessionId: Option[String], actorId: Long, systemId: Long, locale: String): Future[GetTestCaseDefinitionResponse] = {
+    getSessionConfigurationData(systemId, actorId, onlySimple = true, locale).flatMap { configData =>
       testbedClient.getTestCaseDefinition(testId, sessionId, configData)
     }
   }
@@ -66,7 +67,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canViewTestCase(request, testId).flatMap { _ =>
       val actorId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ACTOR).toLong
       val systemId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SYSTEM).toLong
-      getTestCasePresentationByStatement(testId, None, actorId, systemId).map { response =>
+      getTestCasePresentationByStatement(testId, None, actorId, systemId, i18nManager.resolveLanguage(request)).map { response =>
         val json = JacksonUtil.serializeTestCasePresentation(response.getTestcase)
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -79,7 +80,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
   def getTestCaseDefinitionByDomain(testId:String): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestCase(request, testId).flatMap { _ =>
       val domainId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.DOMAIN).toLong
-      getTestCasePresentationByDomain(testId, domainId).map { response =>
+      getTestCasePresentationByDomain(testId, domainId, i18nManager.resolveLanguage(request)).map { response =>
         val json = JacksonUtil.serializeTestCasePresentation(response.getTestcase)
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -106,7 +107,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     if (Configurations.PREPARE_FOR_SHUTDOWN) {
       Future.successful {
         authorizationManager.markRequestAsAuthorized(request)
-        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, "Test Bed is preparing for shutdown.")
+        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, I18nMessage("error.testBed.preparingForShutdown"))
       }
     } else {
       authorizationManager.canExecuteTestCase(request, testId).flatMap { _ =>
@@ -117,7 +118,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def getSessionConfigurationData(domainId: Long): Future[SessionConfigurationData] = {
+  private def getSessionConfigurationData(domainId: Long, locale: String): Future[SessionConfigurationData] = {
     testExecutionManager.loadDomainParametersByDomainId(domainId, onlySimple = true).map { domainParameters =>
       SessionConfigurationData(
         statementParameters = None,
@@ -126,12 +127,12 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
         systemParameters = None,
         testServiceParameters = None,
         predefinedVariables = None,
-        settings = Some(TypedActorConfiguration.fromSettings())
+        settings = Some(TypedActorConfiguration.fromSettings(Some(locale)))
       )
     }
   }
 
-  private def getSessionConfigurationData(systemId: Long, actorId: Long, onlySimple: Boolean): Future[SessionConfigurationData] = {
+  private def getSessionConfigurationData(systemId: Long, actorId: Long, onlySimple: Boolean, locale: String): Future[SessionConfigurationData] = {
     testExecutionManager.loadConformanceStatementParameters(systemId, actorId, onlySimple).zip(
       testExecutionManager.loadDomainParametersByActorId(actorId, onlySimple).zip(
         testExecutionManager.loadOrganisationParameters(systemId, onlySimple).zip(
@@ -148,7 +149,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
         systemParameters = Some(x._2._2._2._1),
         testServiceParameters = x._2._2._2._2,
         predefinedVariables = None,
-        settings = Some(TypedActorConfiguration.fromSettings())
+        settings = Some(TypedActorConfiguration.fromSettings(Some(locale)))
       )
     }
   }
@@ -160,7 +161,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canExecuteTestSession(request, sessionId).flatMap { _ =>
       val systemId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SYSTEM_ID).toLong
       val actorId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ACTOR_ID).toLong
-      getSessionConfigurationData(systemId, actorId, onlySimple = false).flatMap { config =>
+      getSessionConfigurationData(systemId, actorId, onlySimple = false, i18nManager.resolveLanguage(request)).flatMap { config =>
         testbedClient.configure(sessionId, config, None).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }
@@ -174,7 +175,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     var response: Result = null
     // Check for viruses in the uploaded file(s)
     if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(_._2.file))) {
-      response = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Provided file failed virus scan.")
+      response = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.common.providedFileVirusFound"))
     }
     if (response == null) {
       val inputs = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.INPUTS)
@@ -247,7 +248,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     if (Configurations.PREPARE_FOR_SHUTDOWN) {
       Future.successful {
         authorizationManager.markRequestAsAuthorized(request)
-        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, "Test Bed is preparing for shutdown.")
+        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, I18nMessage("error.testBed.preparingForShutdown"))
       }
     } else {
       authorizationManager.canExecuteTestSession(request, sessionId).flatMap { _ =>
@@ -305,7 +306,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     if (Configurations.PREPARE_FOR_SHUTDOWN) {
       Future.successful {
         authorizationManager.markRequestAsAuthorized(request)
-        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, "Test Bed is preparing for shutdown.")
+        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, I18nMessage("error.testBed.preparingForShutdown"))
       }
     } else {
       authorizationManager.canExecuteTestSession(request, sessionId).flatMap { _ =>
@@ -322,7 +323,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     if (Configurations.PREPARE_FOR_SHUTDOWN) {
       Future.successful {
         authorizationManager.markRequestAsAuthorized(request)
-        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, "Test Bed is preparing for shutdown.")
+        ResponseConstructor.constructErrorResponse(ErrorCodes.PREPARING_FOR_SHUTDOWN, I18nMessage("error.testBed.preparingForShutdown"))
       }
     } else {
       val testCaseIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.TEST_CASE_IDS)
@@ -332,7 +333,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
       val forceSequentialExecution = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SEQUENTIAL).getOrElse("false").toBoolean
       if (testCaseIds.isDefined && testCaseIds.get.nonEmpty) {
         authorizationManager.canExecuteTestCases(request, testCaseIds.get, specId, systemId, actorId).flatMap { _ =>
-          testExecutionManager.startHeadlessTestSessions(testCaseIds.get, systemId, actorId, None, None, forceSequentialExecution, None).map { _ =>
+          testExecutionManager.startHeadlessTestSessions(testCaseIds.get, systemId, actorId, None, None, forceSequentialExecution, None, i18nManager.resolveLanguage(request)).map { _ =>
             ResponseConstructor.constructEmptyResponse
           }
         }

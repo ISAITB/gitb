@@ -37,7 +37,7 @@
     <td class="td-min centered">
         <div class="cell-content">
             <app-checkbox-option-panel #optionButton
-                                       label="Options"
+                                       [label]="'common.term.options' | t"
                                        [icon]="Constants.BUTTON_ICON.ACTIONS"
                                        placement="left"
                                        [optionProvider]="optionsFactory"
@@ -77,6 +77,15 @@
         <ng-template [ngTemplateOutlet]="cellContent" [ngTemplateOutletContext]="{$implicit: item, col: col}"></ng-template>
     }
 </ng-template>
+<ng-template #iconContent let-item="item" let-col="col">
+    <span>
+    @if (col.iconTooltipFn != undefined) {
+        <i [ngClass]="col.iconFn!(item.data)" [style.color]="col.iconColourFn ? col.iconColourFn!(item.data) : null" tooltipClass="shortTooltip" [ngbTooltip]="col.iconTooltipFn!(item.data)"></i>
+    } @else {
+        <i [ngClass]="col.iconFn!(item.data)" [style.color]="col.iconColourFn ? col.iconColourFn!(item.data) : null"></i>
+    }
+    </span>
+</ng-template>
 <ng-template #cellContent let-item let-col="col">
     @if (col.marker && col.iconFn) {
         @if (col.iconFn!(item.data)) {
@@ -87,18 +96,23 @@
         @if (pill) {
             <app-value-pill [text]="pill.text" [variant]="pill.variant ?? 'neutral'" [tooltip]="pill.tooltip"></app-value-pill>
         }
+    } @else if (col.pillsFn) {
+        <div class="d-flex align-items-center gap-2">
+            @for (pill of col.pillsFn!(item.data); track $index) {
+                <app-value-pill [text]="pill.text" [variant]="pill.variant ?? 'neutral'" [tooltip]="pill.tooltip"></app-value-pill>
+            }
+        </div>
     } @else if (col.iconFn) {
         <div class="d-flex align-items-center gap-2">
-            <span>
-            @if (col.iconTooltipFn != undefined) {
-                <i [ngClass]="col.iconFn!(item.data)" [style.color]="col.iconColourFn ? col.iconColourFn!(item.data) : null" tooltipClass="shortTooltip" [ngbTooltip]="col.iconTooltipFn!(item.data)"></i>
-            } @else {
-                <i [ngClass]="col.iconFn!(item.data)" [style.color]="col.iconColourFn ? col.iconColourFn!(item.data) : null"></i>
+            @if (!col.iconAfter) {
+                <ng-template [ngTemplateOutlet]="iconContent" [ngTemplateOutletContext]="{item: item, col: col}"></ng-template>
             }
-            </span>
-        @if (col.iconLabelFn) {
-            <span>{{col.iconLabelFn!(item.data)}}</span>
-        }
+            @if (col.iconLabelFn) {
+                <span>{{col.iconLabelFn!(item.data)}}</span>
+            }
+            @if (col.iconAfter) {
+                <ng-template [ngTemplateOutlet]="iconContent" [ngTemplateOutletContext]="{item: item, col: col}"></ng-template>
+            }
         </div>
     } @else {
         @if (item.data != undefined && col.tag === true) {

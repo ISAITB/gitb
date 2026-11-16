@@ -16,6 +16,8 @@
 package com.gitb.engine.validation.handlers.edi;
 
 import com.gitb.core.Configuration;
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.validation.ValidationHandler;
 import com.gitb.engine.validation.handlers.common.AbstractValidator;
 import com.gitb.tr.TestStepReportType;
@@ -48,7 +50,8 @@ public class EDIValidator extends AbstractValidator {
         StringType document  = new StringType(stringContent);
 
         //create error handler
-        var reportHandler = new EDIReportHandler(document);
+        var sessionInput = inputs.get(HandlerUtils.SESSION_INPUT);
+        var reportHandler = new EDIReportHandler(document, EngineTexts.locale(sessionInput == null ? null : (String) sessionInput.getValue()));
 
         String[] parsedInvoice= stringContent.split("\\r?\\n");
 
@@ -174,21 +177,21 @@ public class EDIValidator extends AbstractValidator {
                     break;
 
                 default:
-                    reportHandler.addError(lead + " is not a valid Segment Type !");
+                    reportHandler.addText("edi.invalidSegmentType", lead);
                     break;
             }
         }
 
         if(!una ) {
-            reportHandler.addError("Missing UNA Filed");
+            reportHandler.addText("edi.missingField", "UNA");
         }
 
         if(!unb) {
-            reportHandler.addError("Missing UNB Filed");
+            reportHandler.addText("edi.missingField", "UNB");
         }
 
         if(!unz) {
-            reportHandler.addError("Missing UNZ Filed");
+            reportHandler.addText("edi.missingField", "UNZ");
         }
 
         return reportHandler.createReport();
@@ -200,9 +203,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"UNH ,UNH"},{""},{"INVOIC","D","96A","UN","A14051"}});
 
         if(result < 0) {
-            String description = "Line starting with \"UNH\" can not be validated.\n" +
-                    "An example correct usage:  UNH +0001+INVOIC:D:96A:UN:A14051'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "UNH", "UNH +0001+INVOIC:D:96A:UN:A14051'");
             return false;
         }
         return true;
@@ -214,9 +215,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"BGM"},{"380,395"},{"",",7,9,"},{"AP"}});
 
         if(result < 0) {
-            String description = "Line starting with \"BGM\" can not be validated.\n" +
-                    "An example correct usage:  BGM+380::+12345678:9+AP'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "BGM", "BGM+380::+12345678:9+AP'");
             return false;
         }
         return true;
@@ -228,9 +227,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"DTM"},{"137,131,171,134,140,50","","102"}});
 
         if(result < 0) {
-            String description = "Line starting with \"DTM\" can not be validated.\n" +
-                    "An example correct usage:  DTM+137:19980610:102'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "DTM", "DTM+137:19980610:102'");
             return false;
         }
         return true;
@@ -242,9 +239,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"PAI"},{"","",",1,20,21,31,55,","","","10"}});
 
         if(result < 0) {
-            String description = "Line starting with \"PAI\" can not be validated.\n" +
-                    "An example correct usage:  PAI+::31::10'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "PAI", "PAI+::31::10'");
             return false;
         }
         return true;
@@ -256,10 +251,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"FTX"},{"AAI,AAB,REG,ABL"}});
 
         if(result < 0) {
-            String description = "Line starting with \"FTX\" can not be validated.\n" +
-                    "An example correct usage:  FTX+AAI+++On 01.04.99 change to EURO'\n" +
-                    "or: FTX+CHG++31::10+Price deterioration in the rubber industry";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "FTX", "FTX+AAI+++On 01.04.99 change to EURO'", "FTX+CHG++31::10+Price deterioration in the rubber industry");
             return false;
         }
         return true;
@@ -273,9 +265,7 @@ public class EDIValidator extends AbstractValidator {
                         {},{},{},{"DE,BE,ES,FR,GB,IT,NL,PT,US"}});
 
         if(result < 0) {
-            String description = "Line starting with \"NAD\" can not be validated.\n" +
-                    "An example correct usage:  NAD+BY+22334455::91+Street:P.O. Box:Postcode:Place+König Buyer+++++DE'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "NAD", "NAD+BY+22334455::91+Street:P.O. Box:Postcode:Place+König Buyer+++++DE'");
             return false;
         }
         return true;
@@ -287,9 +277,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"RFF"},{"ADE,VA,FC,XA,AAK,ACD,ACW,AHL,ON,PP"}});
 
         if(result < 0) {
-            String description = "Line starting with \"RFF\" can not be validated.\n" +
-                    "An example correct usage:  RFF+ADE:77477447'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "RFF", "RFF+ADE:77477447'");
             return false;
         }
         return true;
@@ -301,9 +289,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"CTA"},{"AD,PD,IC,NT"}});
 
         if(result < 0) {
-            String description = "Line starting with \"CTA\" can not be validated.\n" +
-                    "An example correct usage:  CTA+AD+:Heinz Tester'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "CTA", "CTA+AD+:Heinz Tester'");
             return false;
         }
         return true;
@@ -316,9 +302,7 @@ public class EDIValidator extends AbstractValidator {
                         {"3","DEM,GBP,FRF,USD,EUR","3,4,11"}});
 
         if(result < 0) {
-            String description = "Line starting with \"CUX\" can not be validated.\n" +
-                    "An example correct usage:  CUX+2:EUR:4+3:GBP:3+1.44568'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "CUX", "CUX+2:EUR:4+3:GBP:3+1.44568'");
             return false;
         }
         return true;
@@ -330,9 +314,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"PAT"},{",1,22,"}});
 
         if(result < 0) {
-            String description = "Line starting with \"PAT\" can not be validated.\n" +
-                    "An example correct usage:  PAT+1'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "PAT", "PAT+1'");
             return false;
         }
         return true;
@@ -344,9 +326,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"PCD"},{"7,12"}});
 
         if(result < 0) {
-            String description = "Line starting with \"PCD\" can not be validated.\n" +
-                    "An example correct usage:  PCD+12:2.00'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "PCD", "PCD+12:2.00'");
             return false;
         }
         return true;
@@ -358,9 +338,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"MOA"},{"124,125,77,79,109,176,8,52,203"}});
 
         if(result < 0) {
-            String description = "Line starting with \"MOA\" can not be validated.\n" +
-                    "An example correct usage:  MOA+77:348.00:4'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "MOA", "MOA+77:348.00:4'");
             return false;
         }
         return true;
@@ -372,9 +350,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"LIN"},{""},{""},{"","IN"}});
 
         if(result < 0) {
-            String description = "Line starting with \"LIN\" can not be validated.\n" +
-                    "An example correct usage:  LIN+1++4711:IN'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "LIN", "LIN+1++4711:IN'");
             return false;
         }
         return true;
@@ -386,9 +362,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"PIA"},{""},{"","SA","",""},{"","DR","",""},{"","EC","",""}});
 
         if(result < 0) {
-            String description = "Line starting with \"PIA\" can not be validated.\n" +
-                    "An example correct usage:  PIA+1+5822:SA'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "PIA", "PIA+1+5822:SA'");
             return false;
         }
         return true;
@@ -400,9 +374,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"IMD"},{""},{""},{"","","","",""}});
 
         if(result < 0) {
-            String description = "Line starting with \"IMD\" can not be validated.\n" +
-                    "An example correct usage:  IMD+++:::Wing:'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "IMD", "IMD+++:::Wing:'");
             return false;
         }
         return true;
@@ -414,9 +386,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"QTY"},{"12,20,47,48,61,119,121,124","","PCE,KGM,MTR,LTR,NPR"}});
 
         if(result < 0) {
-            String description = "Line starting with \"QTY\" can not be validated.\n" +
-                    "An example correct usage:  QTY+12:15:PCE'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "QTY", "QTY+12:15:PCE'");
             return false;
         }
         return true;
@@ -428,10 +398,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"ALI"},{"BE,DE,ES,FR,GB,IT,NL,PT,US"},{""},{"69"}});
 
         if(result < 0) {
-            String description = "Line starting with \"ALI\" can not be validated.\n" +
-                    "An example correct usage:  ALI+DE++'\n" +
-                    "or: ALI+DE'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "ALI", "ALI+DE++'", "ALI+DE'");
             return false;
         }
         return true;
@@ -443,9 +410,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"GIN"},{"BN"},{""}});
 
         if(result < 0) {
-            String description = "Line starting with \"GIN\" can not be validated.\n" +
-                    "An example correct usage:  GIN+BN+87654321'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "GIN", "GIN+BN+87654321'");
             return false;
         }
         return true;
@@ -457,9 +422,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"PRI"},{"AAA","","","CON,AAK,AAL,CP","","PCE,KGM,MTR,LTR,NPR"}});
 
         if(result < 0) {
-            String description = "Line starting with \"PRI\" can not be validated.\n" +
-                    "An example correct usage:  PRI+AAA:1980::CON:100:PCE'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "PRI", "PRI+AAA:1980::CON:100:PCE'");
             return false;
         }
         return true;
@@ -471,10 +434,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"TAX"},{"7"},{"VAT"}});
 
         if(result < 0) {
-            String description = "Line starting with \"TAX\" can not be validated.\n" +
-                    "An example correct usage:  TAX+7+VAT+++:::16.00+'\n" +
-                    "or: TAX+7+VAT:::+++:::16.00:+'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "TAX", "TAX+7+VAT+++:::16.00+'", "TAX+7+VAT:::+++:::16.00:+'");
             return false;
         }
         return true;
@@ -486,9 +446,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"LOC"},{"11"}});
 
         if(result < 0) {
-            String description = "Line starting with \"LOC\" can not be validated.\n" +
-                    "An example correct usage:  LOC+11+Gate ABC123:::second gate back glass door left'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "LOC", "LOC+11+Gate ABC123:::second gate back glass door left'");
             return false;
         }
         return true;
@@ -500,9 +458,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"UNS"},{"S"}});
 
         if(result < 0) {
-            String description = "Line starting with \"UNS\" can not be validated.\n" +
-                    "An example correct usage:  UNS+S'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "UNS", "UNS+S'");
             return false;
         }
         return true;
@@ -514,9 +470,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"UNT"}});
 
         if(result < 0) {
-            String description = "Line starting with \"UNT\" can not be validated.\n" +
-                    "An example correct usage:  UNT+147+0001'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "UNT", "UNT+147+0001'");
             return false;
         }
         return true;
@@ -528,9 +482,7 @@ public class EDIValidator extends AbstractValidator {
                 new String[][]{{"CNT"}});
 
         if(result < 0) {
-            String description = "Line starting with \"CNT\" can not be validated.\n" +
-                    "An example correct usage: CNT+31:1'";
-            reportHandler.addError(result, description);
+            reportHandler.addSegmentError(result, "CNT", "CNT+31:1'");
             return false;
         }
         return true;

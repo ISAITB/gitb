@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, OnInit, Output, ViewChild} from '@angular/core';
+import {AfterViewInit, ChangeDetectionStrategy, Component, EventEmitter, HostListener, inject, Input, OnInit, Output, ViewChild} from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {Constants} from '../../common/constants';
 import {CustomContentTypes} from '../../common/custom-content-types';
 import {TableColumns} from '../../common/table-columns';
@@ -42,6 +43,8 @@ import {TableApi} from '../table/table-api';
 })
 export class CustomContentTabComponent implements OnInit, AfterViewInit {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() state!: CustomContentState
   @Input() communityId!: number
   @Output() pageSizeChanged = new EventEmitter<void>()
@@ -53,14 +56,14 @@ export class CustomContentTabComponent implements OnInit, AfterViewInit {
   contentRefreshing = false
   typeOptions: CheckboxOption[][] = [
     CustomContentTypes.ALL.map((type) => {
-      return { key: String(type), label: CustomContentTypes.label(type)+'s', default: true, iconClass: CustomContentTypes.icon(type) }
+      return { key: String(type), label: CustomContentTypes.labelPlural(type), default: true, iconClass: CustomContentTypes.icon(type) }
     })
   ]
   columns: TableColumnDefinition[] = []
   private readonly baseColumns: TableColumnDefinition[] = [
-    { field: 'name', title: 'Name' },
-    { field: 'description', title: 'Description' },
-    TableColumns.valuePill('type', 'Type', (type: number) => type ? { text: CustomContentTypes.label(type) } : undefined)
+    { field: 'name', title: this.i18n.t('common.term.name') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    TableColumns.valuePill('type', this.i18n.t('admin.customContent.type'), (type: number) => type ? { text: CustomContentTypes.label(type) } : undefined)
   ]
 
   constructor(
@@ -74,7 +77,7 @@ export class CustomContentTabComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
-    this.columns = [...this.baseColumns, TableColumns.flag('default', Constants.BUTTON_ICON.DEFAULT, this.testBedDefaultsView ? 'Test Bed default.' : 'Community default.')]
+    this.columns = [...this.baseColumns, TableColumns.flag('default', Constants.BUTTON_ICON.DEFAULT, this.i18n.t(this.testBedDefaultsView ? 'admin.customContent.testBedDefault' : 'admin.customContent.communityDefault'))]
   }
 
   ngAfterViewInit(): void {

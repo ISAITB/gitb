@@ -21,6 +21,10 @@
     display: flex;
     min-height: 35px;
 }
+// Applied by the invalid directive on the component's host element.
+:host(.is-invalid) .filterControl {
+    border-color: @bs-input-border-color-invalid;
+}
 .filterControl {
     display: flex;
     flex-grow: 1;

@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {map, Observable, of} from 'rxjs';
 import {CheckboxOption} from '../checkbox-option-panel/checkbox-option';
 import {ConformanceService} from '../../services/conformance.service';
@@ -28,6 +28,7 @@ import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Constants} from '../../common/constants';
 import {NavigationTarget} from '../../types/navigation-target';
 import {Utils} from '../../common/utils';
+import {I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-statement-options-button',
@@ -36,6 +37,7 @@ import {Utils} from '../../common/utils';
   templateUrl: './statement-options-button.component.html'
 })
 export class StatementOptionsButtonComponent<T extends ConformanceIds> implements StatementOptionsButtonApi<T> {
+  private readonly i18n = inject(I18nService)
 
   @Input() item!: T
   @Input() organisationId?: number
@@ -108,38 +110,38 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
         this.showBadgeOptions = showBadgeOptions
         const optionState: CheckboxOption[][] = []
         const reportOptions: CheckboxOption[] = []
-        reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_PDF, label: 'Download report', default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF});
+        reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_PDF, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF});
         if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-          reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_XML, label: 'Download report as XML', default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML});
+          reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_XML, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML});
         }
         optionState.push(reportOptions)
         const viewOptions: CheckboxOption[] = []
         if (this.item.systemId != undefined && this.item.systemId >= 0) {
-          viewOptions.push({key: StatementOptionsButtonComponent.VIEW_SYSTEM, label: `View ${this.dataService.labelSystemLower()}`, default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.systemTarget()})
+          viewOptions.push({key: StatementOptionsButtonComponent.VIEW_SYSTEM, label: this.i18n.t('common.button.viewSystem'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.systemTarget()})
         }
         if (this.organisationId != undefined && this.organisationId >= 0) {
-          viewOptions.push({key: StatementOptionsButtonComponent.VIEW_ORGANISATION, label: `View ${this.dataService.labelOrganisationLower()}`, default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.organisationTarget()})
+          viewOptions.push({key: StatementOptionsButtonComponent.VIEW_ORGANISATION, label: this.i18n.t('common.button.viewOrganisation'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.organisationTarget()})
         }
         if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
           if (this.communityId != undefined && this.communityId >= 0) {
-            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_COMMUNITY, label: 'View community', default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToCommunity(this.communityId)})
+            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_COMMUNITY, label: this.i18n.t('common.button.viewCommunity'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToCommunity(this.communityId)})
           }
           if (this.item.actorId != undefined && this.item.actorId >= 0) {
-            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_ACTOR, label: `View ${this.dataService.labelActorLower()}`, default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToActor(this.item.domainId, this.item.specificationId, this.item.actorId)})
+            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_ACTOR, label: this.i18n.t('common.button.viewActor'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToActor(this.item.domainId, this.item.specificationId, this.item.actorId)})
           }
           if (this.item.specificationId != undefined && this.item.specificationId >= 0) {
-            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_SPECIFICATION, label: `View ${this.dataService.labelSpecificationLower()}`, default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToSpecification(this.item.domainId, this.item.specificationId)})
+            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_SPECIFICATION, label: this.i18n.t('common.button.viewSpecification'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToSpecification(this.item.domainId, this.item.specificationId)})
           }
           if (this.item.domainId != undefined && this.item.domainId >= 0 && (this.dataService.isSystemAdmin || (this.dataService.isCommunityAdmin && this.dataService.community?.domain != undefined))) {
-            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_DOMAIN, label: `View ${this.dataService.labelDomainLower()}`, default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToDomain(this.item.domainId)})
+            viewOptions.push({key: StatementOptionsButtonComponent.VIEW_DOMAIN, label: this.i18n.t('common.button.viewDomain'), default: true, iconClass: Constants.BUTTON_ICON.GO, target: this.routingService.linkToDomain(this.item.domainId)})
           }
           if (viewOptions.length > 0) {
             optionState.push(viewOptions)
           }
           if (showBadgeOptions) {
             optionState.push([
-              {key: StatementOptionsButtonComponent.COPY_BADGE_URL, label: 'Copy badge URL', default: true, iconClass: Constants.BUTTON_ICON.COPY_LINK},
-              {key: StatementOptionsButtonComponent.PREVIEW_BADGE, label: 'Preview badge', default: true, iconClass: Constants.BUTTON_ICON.PREVIEW}
+              {key: StatementOptionsButtonComponent.COPY_BADGE_URL, label: this.i18n.t('statements.detail.copyBadgeUrl'), default: true, iconClass: Constants.BUTTON_ICON.COPY_LINK},
+              {key: StatementOptionsButtonComponent.PREVIEW_BADGE, label: this.i18n.t('statements.detail.previewBadge'), default: true, iconClass: Constants.BUTTON_ICON.PREVIEW}
             ])
           }
         }

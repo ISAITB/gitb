@@ -23,4 +23,7 @@ export interface TagData {
     flag2?: boolean
 
     id?: number
+
+    /** The name and description in other languages (field `name` or `description` to language to text); only for tags that are translatable (those of test cases). */
+    translations?: Record<string, Record<string, string>>
 }

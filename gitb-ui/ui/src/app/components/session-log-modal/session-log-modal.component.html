@@ -1,5 +1,5 @@
 <div class="modal-header">
-	<div class="modal-title">Test session log</div>
+	<div class="modal-title">{{ 'sessionLog.title' | t }}</div>
 </div>
 <div class="modal-body">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
@@ -7,8 +7,8 @@
 </div>
 <div class="modal-footer">
 	<div class="btn-toolbar">
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">Close</button>
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">Copy to clipboard</button>
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">Download</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">{{ 'common.button.close' | t }}</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">{{ 'common.button.copyToClipboard' | t }}</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">{{ 'common.button.download' | t }}</button>
 	</div>
 </div>

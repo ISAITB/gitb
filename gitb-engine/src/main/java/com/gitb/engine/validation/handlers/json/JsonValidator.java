@@ -18,6 +18,7 @@ package com.gitb.engine.validation.handlers.json;
 import com.gitb.core.AnyContent;
 import com.gitb.core.Configuration;
 import com.gitb.core.ValueEmbeddingEnumeration;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.engine.validation.ValidationHandler;
@@ -105,7 +106,9 @@ public class JsonValidator extends AbstractValidator {
         // Proceed with validation.
         InputInfo inputInfo = prepareInput(content, supportYaml, supportJson);
         List<Message> messages = validateAgainstSetOfSchemas(inputInfo, schemas, schemaCombinationApproach, testCaseId, sessionId);
-        return createReport(new ReportSpecs(messages, inputInfo, schemas, showSchemas));
+        var report = createReport(new ReportSpecs(messages, inputInfo, schemas, showSchemas));
+        report.setName(EngineTexts.text(EngineTexts.locale(sessionId), "report.json.name"));
+        return report;
     }
 
     protected String getInputArgumentName() {
@@ -251,7 +254,7 @@ public class JsonValidator extends AbstractValidator {
             var registryConfig = SchemaRegistryConfig.builder()
                     .cacheRefs(false)
                     .pathType(PathType.JSON_POINTER)
-                    .locale(Locale.ENGLISH)
+                    .locale(EngineTexts.locale(sessionId))
                     .messageSource(new ResourceBundleMessageSource("com.gitb.i18n.jsv-messages"))
                     .build();
             var registryBuilder = SchemaRegistry.builder()

@@ -48,20 +48,20 @@ export class ConformanceOverviewReportFormComponent extends CommunityXmlReportFo
       previewFileNamePdf: "conformance_overview.pdf",
       supportsOptionalTests: true,
       previewFileNameXml: "conformance_overview.xml",
-      previewTitleXml: "Conformance overview report preview",
+      previewTitleXml: this.i18n.t('admin.reports.overviewReportPreviewTitle'),
       reportType: this.Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_REPORT,
       previewOptions: [
         [
-          { label: "XML report (aggregate level)", isXml: true, data: { level: "all" } },
-          { label: `XML report (${this.dataService.labelDomain()} level)`, isXml: true, data: { level: "domain" } },
-          { label: `XML report (${this.dataService.labelSpecificationGroup()} level)`, isXml: true, data: { level: "group" } },
-          { label: `XML report (${this.dataService.labelSpecification()} level)`, isXml: true, data: { level: "specification" } }
+          { label: this.i18n.t('admin.reports.xmlReportAggregateLevel'), isXml: true, data: { level: "all" } },
+          { label: this.i18n.t('admin.reports.xmlReportDomainLevel'), isXml: true, data: { level: "domain" } },
+          { label: this.i18n.t('admin.reports.xmlReportGroupLevel'), isXml: true, data: { level: "group" } },
+          { label: this.i18n.t('admin.reports.xmlReportSpecificationLevel'), isXml: true, data: { level: "specification" } }
         ],
         [
-          { label: "PDF report (aggregate level)", isXml: false, data: { level: "all" } },
-          { label: `PDF report (${this.dataService.labelDomain()} level)`, isXml: false, data: { level: "domain" } },
-          { label: `PDF report (${this.dataService.labelSpecificationGroup()} level)`, isXml: false, data: { level: "group" } },
-          { label: `PDF report (${this.dataService.labelSpecification()} level)`, isXml: false, data: { level: "specification" } }
+          { label: this.i18n.t('admin.reports.pdfReportAggregateLevel'), isXml: false, data: { level: "all" } },
+          { label: this.i18n.t('admin.reports.pdfReportDomainLevel'), isXml: false, data: { level: "domain" } },
+          { label: this.i18n.t('admin.reports.pdfReportGroupLevel'), isXml: false, data: { level: "group" } },
+          { label: this.i18n.t('admin.reports.pdfReportSpecificationLevel'), isXml: false, data: { level: "specification" } }
         ]
       ]
     }

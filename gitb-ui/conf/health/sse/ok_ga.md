@@ -1,0 +1,1 @@
+Tá cumarsáid an chomhéadain úsáideora **ag obair i gceart**. Ciallaíonn sé seo gur féidir leis an gcomhpháirt `gitb-ui` teagmhais a bhrú chuig a feidhmchlár tosaigh (atá ag rith i mbrabhsálaí an úsáideora) trí theagmhais arna seoladh ag an bhfreastalaí a úsáid, rud a cheadaíonn d'úsáideoirí seisiúin thástála a rith go hidirghníomhach tríd an gcomhéadan úsáideora.

@@ -20,7 +20,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 public class ReportSpecs {
@@ -44,6 +46,9 @@ public class ReportSpecs {
     // getDateTimeFormatter() whenever either is set, so repeat report-date formatting calls do not
     // re-parse the pattern each time. DateTimeFormatter is immutable/thread-safe, so caching is safe.
     private DateTimeFormatter dateTimeFormatter;
+    // The function that translates the texts of the report (key and parameters to text). The report templates only
+    // refer to translation keys, so a translator is needed to present any text. Without one, keys are shown as they are.
+    private BiFunction<String, Map<String, Object>, String> translator;
 
     private ReportSpecs() {}
 
@@ -101,6 +106,15 @@ public class ReportSpecs {
         this.dateTimeFormat = dateTimeFormat;
         this.dateTimeFormatter = null;
         return this;
+    }
+
+    public ReportSpecs withTranslator(BiFunction<String, Map<String, Object>, String> translator) {
+        this.translator = translator;
+        return this;
+    }
+
+    public BiFunction<String, Map<String, Object>, String> getTranslator() {
+        return translator;
     }
 
     public Function<String, String> getResourceResolver() {

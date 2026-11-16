@@ -13,9 +13,10 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
 import {CheckboxOption} from '../checkbox-option-panel/checkbox-option';
 import {ColumnId, EXTRA_COLUMNS_FORM_ORDER, isOwnCase, SessionColumnCase, SessionColumnsService, WHAT_COLUMNS, WHO_COLUMNS} from '../../services/session-columns.service';
+import {I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-session-column-preferences',
@@ -24,6 +25,7 @@ import {ColumnId, EXTRA_COLUMNS_FORM_ORDER, isOwnCase, SessionColumnCase, Sessio
   standalone: false
 })
 export class SessionColumnPreferencesComponent implements OnChanges {
+  private readonly i18n = inject(I18nService)
 
   @Input() columnCase: SessionColumnCase = SessionColumnCase.Own
   @Input() isSystemAdmin = false
@@ -76,11 +78,11 @@ export class SessionColumnPreferencesComponent implements OnChanges {
     this.whoInvalid = !isOwnCase(this.columnCase) && !applicableWho.some(id => activeSet.has(id))
 
     if (this.whatInvalid && this.whoInvalid) {
-      this.errorMessage = `Select at least one of: ${applicableWhat.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')}, and at least one of: ${applicableWho.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')}.`
+      this.errorMessage = this.i18n.t('sessions.columns.selectAtLeastOneOfBoth', {what: applicableWhat.map(id => this.sessionColumnsService.columnLabel(id)).join(', '), who: applicableWho.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')})
     } else if (this.whatInvalid) {
-      this.errorMessage = `Select at least one of: ${applicableWhat.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')}.`
+      this.errorMessage = this.i18n.t('sessions.columns.selectAtLeastOneOf', {columns: applicableWhat.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')})
     } else if (this.whoInvalid) {
-      this.errorMessage = `Select at least one of: ${applicableWho.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')}.`
+      this.errorMessage = this.i18n.t('sessions.columns.selectAtLeastOneOf', {columns: applicableWho.map(id => this.sessionColumnsService.columnLabel(id)).join(', ')})
     } else {
       this.errorMessage = ''
     }

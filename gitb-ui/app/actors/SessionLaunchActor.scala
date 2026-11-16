@@ -225,7 +225,7 @@ class SessionLaunchActor @Inject() (reportManager: ReportManager,
           state.setStartedTestSession(testSessionId)
           if (LOGGER.isDebugEnabled()) LOGGER.debug("Launching test session [{}] for test case [{}]. {}", testSessionId, testCaseDefinition.getId, state.statusText())
           queueTask(() => {
-            reportManager.createTestReport(testSessionId, state.system(), testCaseId.toString, state.actor(), testCaseDefinition).flatMap { _ =>
+            reportManager.createTestReport(testSessionId, state.system(), testCaseId.toString, state.actor(), testCaseDefinition, state.locale()).flatMap { _ =>
               testbedBackendClient.start(testSessionId).map { _ =>
                 triggerHelper.publishTriggerEvent(new TestSessionStartedEvent(state.community(), testSessionId))
                 TaskCompleted(None)

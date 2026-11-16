@@ -23,7 +23,7 @@ import config.Configurations
 import controllers.HealthCheckService.HealthCheckType.HealthCheckType
 import controllers.HealthCheckService._
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
-import managers.{AuthorizationManager, DomainParameterManager, SystemConfigurationManager, TestbedBackendClient}
+import managers._
 import models.Enums.ServiceHealthStatusType.ServiceHealthStatusType
 import models.Enums.{ReleaseMessageSeverity, ServiceHealthStatusType, TestServiceType}
 import models.health.ReleaseMessage
@@ -33,7 +33,6 @@ import org.apache.pekko.NotUsed
 import org.apache.pekko.stream.scaladsl.Source
 import org.apache.pekko.util.ByteString
 import org.slf4j.LoggerFactory
-import play.api.http.HeaderNames.CACHE_CONTROL
 import play.api.http.HttpEntity
 import play.api.libs.json.Json
 import play.api.libs.ws.WSClient
@@ -57,8 +56,8 @@ object HealthCheckService {
 
   private case class TestEngineCheckResult(success: Boolean, message: String, error: Option[String] = None) {
 
-    def errorToUse(): String = {
-      error.flatMap(x => if (StringUtils.isBlank(x)) None else Some(x)).getOrElse("No error to report.")
+    def errorToUse(noErrorText: String): String = {
+      error.flatMap(x => if (StringUtils.isBlank(x)) None else Some(x)).getOrElse(noErrorText)
     }
 
   }
@@ -71,7 +70,7 @@ object HealthCheckService {
 
   object HealthCheckType extends Enumeration(1) {
     type HealthCheckType = Value
-    val AntivirusService, EmailService, TrustedTimestampService, UserInterfaceCommunication, TestEngineCallbacks, TestEngineCommunication, SoftwareVersion, TestServiceCallbacks = Value
+    val AntivirusService, EmailService, TrustedTimestampService, UserInterfaceCommunication, TestEngineCallbacks, TestEngineCommunication, SoftwareVersion, TestServiceCallbacks, Translations = Value
   }
 
   private val currentStatusMap = new AtomicReference[Map[HealthCheckType, CachedHealthStatus]](
@@ -83,7 +82,8 @@ object HealthCheckService {
       HealthCheckType.TestEngineCallbacks -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown),
       HealthCheckType.TestEngineCommunication -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown),
       HealthCheckType.SoftwareVersion -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown),
-      HealthCheckType.TestServiceCallbacks -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown)
+      HealthCheckType.TestServiceCallbacks -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown),
+      HealthCheckType.Translations -> CachedHealthStatus(None, ServiceHealthStatusType.Unknown)
     )
   )
 
@@ -97,10 +97,28 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
                                    systemConfigurationManager: SystemConfigurationManager,
                                    domainParameterManager: DomainParameterManager,
                                    ws: WSClient,
-                                   testbedClient: TestbedBackendClient)
+                                   testbedClient: TestbedBackendClient,
+                                   i18nManager: I18nManager,
+                                   translationOverrideManager: TranslationOverrideManager)
                                   (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   private val LOGGER = LoggerFactory.getLogger(classOf[HealthCheckService])
+
+  /**
+   * The language in which to report: the one requested via the optional "locale" query parameter, otherwise the one
+   * selected in the user's browser (cookie) or accepted by it, otherwise the instance's default.
+   */
+  private def languageOf(request: RequestHeader): String = {
+    request.getQueryString("locale").filter(StringUtils.isNotBlank).getOrElse(i18nManager.resolveLanguage(request))
+  }
+
+  private def text(language: String, key: String, params: Map[String, Any] = Map.empty): String = {
+    i18nManager.internal(language, "health." + key, params)
+  }
+
+  private def markdown(language: String, path: String): String = {
+    i18nManager.resource(language, path)
+  }
 
   private def updateHealthStatus(checkType: HealthCheckType, status: ServiceHealthStatusType): Unit = {
     var done = false
@@ -158,14 +176,16 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
       } else {
         LOGGER.debug("Calculating status")
         // Recalculate status
+        val language = languageOf(request)
         val checks = List(
-          checkAntivirusServiceInternal(),
-          checkTrustedTimestampServiceInternal(),
-          checkEmailServiceInternal(),
-          checkSoftwareVersionInternal(),
-          checkTestEngineCallbacksInternal(),
-          checkTestEngineCommunicationInternal(),
-          checkTestServiceCallbacksInternal()
+          checkAntivirusServiceInternal(language),
+          checkTrustedTimestampServiceInternal(language),
+          checkEmailServiceInternal(language),
+          checkSoftwareVersionInternal(language),
+          checkTestEngineCallbacksInternal(language),
+          checkTestEngineCommunicationInternal(language),
+          checkTestServiceCallbacksInternal(language),
+          checkTranslationsInternal(language)
         )
         Future.sequence(checks).map { _ =>
           determineCachedOverallStatus()
@@ -185,13 +205,13 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkAntivirusService(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkAntivirusServiceInternal().map { healthInfo =>
+      checkAntivirusServiceInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkAntivirusServiceInternal(): Future[ServiceHealthInfo] = {
+  private def checkAntivirusServiceInternal(language: String): Future[ServiceHealthInfo] = {
     Future.successful {
       if (Configurations.ANTIVIRUS_SERVER_ENABLED) {
         try {
@@ -199,27 +219,27 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           Using.resource(new ByteArrayInputStream("TEST".getBytes(StandardCharsets.UTF_8))) { stream =>
             virusScanner.scan(stream)
             ServiceHealthInfo(ServiceHealthStatusType.Ok,
-              "The antivirus scanning service is enabled and working correctly.",
-              readClasspathResource("health/antivirus/ok.md").formatted(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
+              text(language, "antivirus.summary.ok"),
+              markdown(language, "health/antivirus/ok.md").formatted(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
             )
           }
         } catch {
           case e: Exception =>
             val errors = errorsToString(systemConfigurationManager.extractFailureDetails(e))
-            ServiceHealthInfo(ServiceHealthStatusType.Error, "The antivirus scanning service is not working correctly.",
-              readClasspathResource("health/antivirus/error.md").formatted(errors, Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
+            ServiceHealthInfo(ServiceHealthStatusType.Error, text(language, "antivirus.summary.error"),
+              markdown(language, "health/antivirus/error.md").formatted(errors, Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
             )
         }
       } else {
         if (Configurations.TESTBED_MODE == Constants.DevelopmentMode) {
           ServiceHealthInfo(ServiceHealthStatusType.Info,
-            "The antivirus scanning service is disabled.",
-            readClasspathResource("health/antivirus/info.md")
+            text(language, "antivirus.summary.disabled"),
+            markdown(language, "health/antivirus/info.md")
           )
         } else {
           ServiceHealthInfo(ServiceHealthStatusType.Warning,
-            "The antivirus scanning service is disabled.",
-            readClasspathResource("health/antivirus/warning.md")
+            text(language, "antivirus.summary.disabled"),
+            markdown(language, "health/antivirus/warning.md")
           )
         }
       }
@@ -230,13 +250,13 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkEmailService(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkEmailServiceInternal().map { healthInfo =>
+      checkEmailServiceInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkEmailServiceInternal(): Future[ServiceHealthInfo] = {
+  private def checkEmailServiceInternal(language: String): Future[ServiceHealthInfo] = {
     if (Configurations.EMAIL_ENABLED) {
       systemConfigurationManager.testEmailSettings(EmailSettings.fromEnvironment(), UUID.randomUUID().toString+"@itb.ec.europa.eu").map { errors =>
         if (errors.isEmpty) {
@@ -244,22 +264,22 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           val contactFormText = if (Configurations.EMAIL_CONTACT_FORM_ENABLED.getOrElse(false)) {
             ""
           } else {
-            "Note that the **email contact form** is currently disabled. You could consider enabling this to allow email-based support for users from within the Test Bed."
+            text(language, "email.contactFormDisabledNote")
           }
           ServiceHealthInfo(ServiceHealthStatusType.Ok,
-            "The email (SMTP) service is enabled and working correctly.",
-            readClasspathResource("health/email/ok.md").formatted(contactFormText, Configurations.EMAIL_SMTP_HOST.get, Configurations.EMAIL_SMTP_PORT.get)
+            text(language, "email.summary.ok"),
+            markdown(language, "health/email/ok.md").formatted(contactFormText, Configurations.EMAIL_SMTP_HOST.get, Configurations.EMAIL_SMTP_PORT.get)
           )
         } else {
           // Error
           val contactFormText = if (Configurations.EMAIL_CONTACT_FORM_ENABLED.getOrElse(false)) {
-            "enabled"
+            text(language, "common.enabled")
           } else {
-            "disabled"
+            text(language, "common.disabled")
           }
           ServiceHealthInfo(ServiceHealthStatusType.Error,
-            "The email (SMTP) service is not working correctly.",
-            readClasspathResource("health/email/error.md").formatted(errorsToString(errors.get), contactFormText)
+            text(language, "email.summary.error"),
+            markdown(language, "health/email/error.md").formatted(errorsToString(errors.get), contactFormText)
           )
         }
       }
@@ -268,14 +288,14 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
         if (Configurations.TESTBED_MODE == Constants.DevelopmentMode) {
           // Info
           ServiceHealthInfo(ServiceHealthStatusType.Info,
-            "The email (SMTP) service is disabled.",
-            readClasspathResource("health/email/info_dev.md")
+            text(language, "email.summary.disabled"),
+            markdown(language, "health/email/info_dev.md")
           )
         } else {
           // Info
           ServiceHealthInfo(ServiceHealthStatusType.Info,
-            "The email (SMTP) service is disabled.",
-            readClasspathResource("health/email/info_prod.md")
+            text(language, "email.summary.disabled"),
+            markdown(language, "health/email/info_prod.md")
           )
         }
       }
@@ -286,19 +306,19 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkTrustedTimestampService(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkTrustedTimestampServiceInternal().map { healthInfo =>
+      checkTrustedTimestampServiceInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkTrustedTimestampServiceInternal(): Future[ServiceHealthInfo] = {
+  private def checkTrustedTimestampServiceInternal(language: String): Future[ServiceHealthInfo] = {
     Future.successful{
       if (Configurations.TSA_SERVER_ENABLED) {
         // The settings are shown in the texts (never the credentials).
         val timeout = Configurations.TSA_SERVER_TIMEOUT.toString
-        val authentication = if (Configurations.TSA_SERVER_AUTH_ENABLED) "enabled" else "disabled"
-        val policy = Configurations.TSA_SERVER_POLICY_OID.map(oid => s"`$oid`").getOrElse("not set (the default policy of the service is applied)")
+        val authentication = text(language, if (Configurations.TSA_SERVER_AUTH_ENABLED) "tsa.authentication.enabled" else "tsa.authentication.disabled")
+        val policy = Configurations.TSA_SERVER_POLICY_OID.map(oid => s"`$oid`").getOrElse(text(language, "tsa.policy.notSet"))
         try {
           val tsaClient = new ValidationTimeStamp(Configurations.tsaSettings())
           val tokenBytes = Using.resource(new ByteArrayInputStream("TEST".getBytes(StandardCharsets.UTF_8))) { stream =>
@@ -311,33 +331,33 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           if (Configurations.SIGNATURE_LT_ENABLED && !ValidationTimeStamp.containsSignerCertificate(tokenBytes)) {
             // Working but, without the certificate of the TSA, long-term validation data cannot be added for the timestamp.
             ServiceHealthInfo(ServiceHealthStatusType.Warning,
-              "The trusted timestamp service does not provide its certificate in the timestamps.",
-              readClasspathResource("health/tsa/warning_no_tsa_certificate.md").formatted(Configurations.TSA_SERVER_URL, timeout, authentication, policy)
+              text(language, "tsa.summary.warningNoCertificate"),
+              markdown(language, "health/tsa/warning_no_tsa_certificate.md").formatted(Configurations.TSA_SERVER_URL, timeout, authentication, policy)
             )
           } else {
             ServiceHealthInfo(ServiceHealthStatusType.Ok,
-              "The trusted timestamp service is enabled and working correctly.",
-              readClasspathResource("health/tsa/ok.md").formatted(Configurations.TSA_SERVER_URL, timeout, authentication, policy)
+              text(language, "tsa.summary.ok"),
+              markdown(language, "health/tsa/ok.md").formatted(Configurations.TSA_SERVER_URL, timeout, authentication, policy)
             )
           }
         } catch {
           case e: Exception =>
             val errors = errorsToString(systemConfigurationManager.extractFailureDetails(e))
             ServiceHealthInfo(ServiceHealthStatusType.Error,
-              "The trusted timestamp service is not working correctly.",
-              readClasspathResource("health/tsa/error.md").formatted(errors, Configurations.TSA_SERVER_URL, timeout, authentication, policy)
+              text(language, "tsa.summary.error"),
+              markdown(language, "health/tsa/error.md").formatted(errors, Configurations.TSA_SERVER_URL, timeout, authentication, policy)
             )
         }
       } else if (Configurations.SIGNATURE_LT_ENABLED) {
         // Long-term validation data (PAdES B-LT) is configured but cannot be added without trusted timestamps.
         ServiceHealthInfo(ServiceHealthStatusType.Warning,
-          "The trusted timestamp service is disabled but long-term validation data is configured for signatures.",
-          readClasspathResource("health/tsa/warning_lt_without_tsa.md")
+          text(language, "tsa.summary.warningLtWithoutTsa"),
+          markdown(language, "health/tsa/warning_lt_without_tsa.md")
         )
       } else {
         ServiceHealthInfo(ServiceHealthStatusType.Info,
-          "The trusted timestamp service is disabled.",
-          readClasspathResource("health/tsa/info.md")
+          text(language, "tsa.summary.disabled"),
+          markdown(language, "health/tsa/info.md")
         )
       }
     }.andThen {
@@ -348,8 +368,8 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
   def checkUserInterfaceCommunicationErrorDetails(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).map { _ =>
       val healthInfo = ServiceHealthInfo(ServiceHealthStatusType.Error,
-        "User interface communications are not working correctly.",
-        readClasspathResource("health/sse/error_unreachable.md").formatted(Configurations.TESTBED_HOME_LINK, Configurations.PUBLIC_CONTEXT_ROOT, Configurations.WEB_CONTEXT_ROOT)
+        text(languageOf(request), "sse.summary.unreachable"),
+        markdown(languageOf(request), "health/sse/error_unreachable.md").formatted(Configurations.TESTBED_HOME_LINK, Configurations.PUBLIC_CONTEXT_ROOT, Configurations.WEB_CONTEXT_ROOT)
       )
       updateHealthStatus(HealthCheckType.UserInterfaceCommunication, healthInfo.status)
       ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
@@ -359,8 +379,8 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
   def checkUserInterfaceCommunicationBufferedDetails(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).map { _ =>
       val healthInfo = ServiceHealthInfo(ServiceHealthStatusType.Error,
-        "User interface communications are being delayed.",
-        readClasspathResource("health/sse/error_buffered.md")
+        text(languageOf(request), "sse.summary.buffered"),
+        markdown(languageOf(request), "health/sse/error_buffered.md")
       )
       updateHealthStatus(HealthCheckType.UserInterfaceCommunication, healthInfo.status)
       ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
@@ -370,8 +390,8 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
   def checkUserInterfaceCommunicationSuccessDetails(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).map { _ =>
       val healthInfo = ServiceHealthInfo(ServiceHealthStatusType.Ok,
-        "User interface communications are working correctly.",
-        readClasspathResource("health/sse/ok.md")
+        text(languageOf(request), "sse.summary.ok"),
+        markdown(languageOf(request), "health/sse/ok.md")
       )
       updateHealthStatus(HealthCheckType.UserInterfaceCommunication, healthInfo.status)
       ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
@@ -400,31 +420,31 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkTestEngineCallbacks(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkTestEngineCallbacksInternal().map { healthInfo =>
+      checkTestEngineCallbacksInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkTestEngineCallbacksInternal(): Future[ServiceHealthInfo] = {
+  private def checkTestEngineCallbacksInternal(language: String): Future[ServiceHealthInfo] = {
     testbedClient.healthCheck("callbacks").map { callbackUrl =>
       if (callbackUrl.startsWith("http://localhost") || callbackUrl.startsWith("https://localhost")) {
         ServiceHealthInfo(ServiceHealthStatusType.Info,
-          "Test engine callbacks are limited to localhost calls.",
-          readClasspathResource("health/callbacks/info.md").formatted(callbackUrl)
+          text(language, "callbacks.summary.localhost"),
+          markdown(language, "health/callbacks/info.md").formatted(callbackUrl)
         )
       } else {
         ServiceHealthInfo(ServiceHealthStatusType.Ok,
-          "Test engine callbacks appear to be working correctly.",
-          readClasspathResource("health/callbacks/ok.md").formatted(callbackUrl)
+          text(language, "callbacks.summary.ok"),
+          markdown(language, "health/callbacks/ok.md").formatted(callbackUrl)
         )
       }
     }.recover {
       case e: Exception =>
         val errors = errorsToString(systemConfigurationManager.extractFailureDetails(e))
         ServiceHealthInfo(ServiceHealthStatusType.Error,
-          "Test engine callbacks are not working correctly.",
-          readClasspathResource("health/callbacks/error.md").formatted(errors)
+          text(language, "callbacks.summary.error"),
+          markdown(language, "health/callbacks/error.md").formatted(errors)
         )
     }.andThen {
       case Success(value) => updateHealthStatus(HealthCheckType.TestEngineCallbacks, value.status)
@@ -433,40 +453,78 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkTestServiceCallbacks(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkTestServiceCallbacksInternal().map { healthInfo =>
+      checkTestServiceCallbacksInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def enabledOrDisabled(flag: Boolean): String = {
-    if (flag) "**enabled**" else "**disabled**"
+  def checkTranslations(): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
+      checkTranslationsInternal(languageOf(request)).map { healthInfo =>
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
+      }
+    }
   }
 
-  private def checkTestServiceCallbacksInternal(): Future[ServiceHealthInfo] = {
+  /**
+   * Check the translations of the active languages (the default and available ones): problems are texts with errors
+   * (which are not used), replaced texts for which the default text changed, texts for unknown keys and missing texts.
+   */
+  private def checkTranslationsInternal(language: String): Future[ServiceHealthInfo] = {
+    val activeLanguages = (i18nManager.defaultLanguage() :: i18nManager.availableLanguages()).distinct.filter(_ != utils.PseudoLocale.Language).toSet
+    translationOverrideManager.getOverview(Some(activeLanguages)).map { overview =>
+      val affected = overview.filter(x => x.invalid + x.changed + x.orphans + x.missing > 0)
+      if (affected.isEmpty) {
+        ServiceHealthInfo(ServiceHealthStatusType.Ok,
+          text(language, "translations.summary.ok"),
+          markdown(language, "health/translations/ok.md")
+        )
+      } else {
+        val languageList = affected.map { x =>
+          val issues = List("errors" -> x.invalid, "changed" -> x.changed, "orphans" -> x.orphans, "missing" -> x.missing)
+            .filter(_._2 > 0)
+            .map(issue => text(language, "translations.issue.%s".formatted(issue._1), Map("count" -> issue._2)))
+          "- **%s (%s)**: %s\n".formatted(i18nManager.languageNameIn(x.language, language), x.language, issues.mkString("; "))
+        }.mkString
+        ServiceHealthInfo(ServiceHealthStatusType.Warning,
+          text(language, "translations.summary.issues"),
+          markdown(language, "health/translations/warning.md").formatted(languageList)
+        )
+      }
+    }.andThen {
+      case Success(value) => updateHealthStatus(HealthCheckType.Translations, value.status)
+    }
+  }
+
+  private def enabledOrDisabled(language: String, flag: Boolean): String = {
+    if (flag) "**%s**".formatted(text(language, "common.enabled")) else "**%s**".formatted(text(language, "common.disabled"))
+  }
+
+  private def checkTestServiceCallbacksInternal(language: String): Future[ServiceHealthInfo] = {
     Future.successful {
       val callbacksEnabled = Configurations.TEST_SERVICE_CALLBACKS_SOAP_ENABLED || Configurations.TEST_SERVICE_CALLBACKS_REST_ENABLED
-      val restStatus = enabledOrDisabled(Configurations.TEST_SERVICE_CALLBACKS_REST_ENABLED)
-      val soapStatus = enabledOrDisabled(Configurations.TEST_SERVICE_CALLBACKS_SOAP_ENABLED)
+      val restStatus = enabledOrDisabled(language, Configurations.TEST_SERVICE_CALLBACKS_REST_ENABLED)
+      val soapStatus = enabledOrDisabled(language, Configurations.TEST_SERVICE_CALLBACKS_SOAP_ENABLED)
       if (!callbacksEnabled) {
         ServiceHealthInfo(ServiceHealthStatusType.Ok,
-          "Callbacks from custom test services are disabled.",
-          readClasspathResource("health/testServiceCallbacks/ok_disabled.md")
+          text(language, "testServiceCallbacks.summary.disabled"),
+          markdown(language, "health/testServiceCallbacks/ok_disabled.md")
         )
       } else if (Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED) {
         ServiceHealthInfo(ServiceHealthStatusType.Ok,
-          "Callbacks from custom test services are enabled and require the use of valid API keys.",
-          readClasspathResource("health/testServiceCallbacks/ok_enabled.md").formatted(restStatus, soapStatus)
+          text(language, "testServiceCallbacks.summary.enabledWithKeys"),
+          markdown(language, "health/testServiceCallbacks/ok_enabled.md").formatted(restStatus, soapStatus)
         )
       } else if (Configurations.TESTBED_MODE == Constants.DevelopmentMode) {
         ServiceHealthInfo(ServiceHealthStatusType.Info,
-          "Callbacks from custom test services are enabled but API keys are not required.",
-          readClasspathResource("health/testServiceCallbacks/info.md").formatted(restStatus, soapStatus)
+          text(language, "testServiceCallbacks.summary.enabledWithoutKeys"),
+          markdown(language, "health/testServiceCallbacks/info.md").formatted(restStatus, soapStatus)
         )
       } else {
         ServiceHealthInfo(ServiceHealthStatusType.Warning,
-          "Callbacks from custom test services are enabled but API keys are not required.",
-          readClasspathResource("health/testServiceCallbacks/warning.md").formatted(restStatus, soapStatus)
+          text(language, "testServiceCallbacks.summary.enabledWithoutKeys"),
+          markdown(language, "health/testServiceCallbacks/warning.md").formatted(restStatus, soapStatus)
         )
       }
     }.andThen {
@@ -476,13 +534,17 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkTestEngineCommunication(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkTestEngineCommunicationInternal().map { healthInfo =>
+      checkTestEngineCommunicationInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkTestEngineCommunicationInternal(): Future[ServiceHealthInfo] = {
+  private def checkTestEngineCommunicationInternal(language: String): Future[ServiceHealthInfo] = {
+    val successText = text(language, "engine.result.success")
+    val failureText = text(language, "engine.result.failure")
+    val unknownText = text(language, "engine.result.unknown")
+    val noError = text(language, "engine.noError")
     /*
      * Things to check:
      * - Mismatch between WEB_CONTENT_ROOT (gitb-ui) and REPOSITORY_ROOT_URL (gitb-srv)
@@ -493,44 +555,44 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
     testbedClient.healthCheck("engine").map { result =>
       val testEngineResult = JsonUtil.parseJsTestEngineHealthCheckResponse(result)
       // If we are here it means that gitb-ui got a response from gitb-srv.
-      val uiToSrv = TestEngineCheckResult(success = true, "success")
+      val uiToSrv = TestEngineCheckResult(success = true, successText)
       // Test gitb-srv to gitb-ui (callbacks)
       val srvToUiCallback = testEngineResult.items.find(result => result.name == "tbs").map { x =>
-        TestEngineCheckResult(x.status, if (x.status) "success" else "failure", x.message)
-      }.getOrElse(TestEngineCheckResult(success = false, "unknown"))
+        TestEngineCheckResult(x.status, if (x.status) successText else failureText, x.message)
+      }.getOrElse(TestEngineCheckResult(success = false, unknownText))
       // Test gitb-srv to gitb-ui (lookups)
       val srvToUiLookup = testEngineResult.items.find(result => result.name == "repo").map { x =>
-        TestEngineCheckResult(x.status, if (x.status) "success" else "failure", x.message)
-      }.getOrElse(TestEngineCheckResult(success = false, "unknown"))
+        TestEngineCheckResult(x.status, if (x.status) successText else failureText, x.message)
+      }.getOrElse(TestEngineCheckResult(success = false, unknownText))
       if (uiToSrv.success && srvToUiCallback.success && srvToUiLookup.success) {
         ServiceHealthInfo(ServiceHealthStatusType.Ok,
-          "Test engine communications are working correctly.",
-          readClasspathResource("health/engine/ok.md")
+          text(language, "engine.summary.ok"),
+          markdown(language, "health/engine/ok.md")
         )
       } else {
         ServiceHealthInfo(ServiceHealthStatusType.Error,
-          "Test engine communications are not working correctly.",
-          readClasspathResource("health/engine/error.md").formatted(
-            uiToSrv.message, uiToSrv.errorToUse(),
-            srvToUiCallback.message, srvToUiCallback.errorToUse(),
-            srvToUiLookup.message, srvToUiLookup.errorToUse(),
+          text(language, "engine.summary.error"),
+          markdown(language, "health/engine/error.md").formatted(
+            uiToSrv.message, uiToSrv.errorToUse(noError),
+            srvToUiCallback.message, srvToUiCallback.errorToUse(noError),
+            srvToUiLookup.message, srvToUiLookup.errorToUse(noError),
             Configurations.WEB_CONTEXT_ROOT, testEngineResult.repositoryUrl,
-            hmacKeysMatchMessage(testEngineResult.hmacHash)
+            hmacKeysMatchMessage(language, testEngineResult.hmacHash)
           )
         )
       }
     }.recover {
       case e: Exception =>
-        val uiToSrv = TestEngineCheckResult(success = false, "failure", Some(errorsToString(systemConfigurationManager.extractFailureDetails(e))))
-        val srvToUi = TestEngineCheckResult(success = false, "unknown")
+        val uiToSrv = TestEngineCheckResult(success = false, failureText, Some(errorsToString(systemConfigurationManager.extractFailureDetails(e))))
+        val srvToUi = TestEngineCheckResult(success = false, unknownText)
         ServiceHealthInfo(ServiceHealthStatusType.Error,
-          "Test engine communications are not working correctly.",
-          readClasspathResource("health/engine/error.md").formatted(
-            uiToSrv.message, uiToSrv.errorToUse(),
-            srvToUi.message, srvToUi.errorToUse(),
-            srvToUi.message, srvToUi.errorToUse(),
-            Configurations.WEB_CONTEXT_ROOT, "N/A",
-            "can't be checked"
+          text(language, "engine.summary.error"),
+          markdown(language, "health/engine/error.md").formatted(
+            uiToSrv.message, uiToSrv.errorToUse(noError),
+            srvToUi.message, srvToUi.errorToUse(noError),
+            srvToUi.message, srvToUi.errorToUse(noError),
+            Configurations.WEB_CONTEXT_ROOT, text(language, "engine.notAvailable"),
+            text(language, "engine.hmacCannotBeChecked")
           )
         )
     }.andThen {
@@ -540,13 +602,13 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
 
   def checkSoftwareVersion(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCheckCoreServiceHealth(request).flatMap { _ =>
-      checkSoftwareVersionInternal().map { healthInfo =>
+      checkSoftwareVersionInternal(languageOf(request)).map { healthInfo =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsServiceHealthInfo(healthInfo).toString)
       }
     }
   }
 
-  private def checkSoftwareVersionInternal(): Future[ServiceHealthInfo] = {
+  private def checkSoftwareVersionInternal(language: String): Future[ServiceHealthInfo] = {
     val task = if (Configurations.SOFTWARE_VERSION_CHECK_ENABLED) {
       for {
         jwsContent <- ws.url(Configurations.SOFTWARE_VERSION_CHECK_INFO_URL)
@@ -564,15 +626,15 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
             // Some error in the lookup occurred.
             val details = new StringBuilder()
             if (jwsContent.status >= 400) {
-              details.append("Status retrieval: GET to %s resulted in status %s\n".formatted(Configurations.SOFTWARE_VERSION_CHECK_INFO_URL, jwsContent.status))
+              details.append(text(language, "software.lookup.status", Map("url" -> Configurations.SOFTWARE_VERSION_CHECK_INFO_URL, "status" -> jwsContent.status))).append('\n')
             }
             if (jwksContent.status >= 400) {
-              details.append("Key retrieval: GET to %s resulted in status %s\n".formatted(Configurations.SOFTWARE_VERSION_CHECK_JWKS_URL, jwksContent.status))
+              details.append(text(language, "software.lookup.key", Map("url" -> Configurations.SOFTWARE_VERSION_CHECK_JWKS_URL, "status" -> jwksContent.status))).append('\n')
             }
             details.deleteCharAt(details.length() - 1)
             ServiceHealthInfo(ServiceHealthStatusType.Warning,
-              "The software version information could not be retrieved.",
-              readClasspathResource("health/software/warning_lookup.md").formatted(details)
+              text(language, "software.summary.lookupFailed"),
+              markdown(language, "health/software/warning_lookup.md").formatted(details)
             )
           } else {
             // Load the JWS
@@ -591,7 +653,7 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
             if (verified) {
               // Extract software information
               val softwareInfo = JsonUtil.parseJsSoftwareVersionInfo(Json.parse(jwsObject.getPayload().toString()))
-              val releaseNoteContent = softwareInfo.latest.releaseNotes.map(x => " (see [release notes](%s))".formatted(x)).getOrElse("")
+              val releaseNoteContent = softwareInfo.latest.releaseNotes.map(x => " " + text(language, "software.releaseNotesLink", Map("url" -> x))).getOrElse("")
               val releaseDateContent = DateTimeFormatter.ofPattern(Configurations.DATE_FORMAT_DATE).format(ZonedDateTime.ofInstant(softwareInfo.latest.releaseDate, ZoneOffset.UTC))
               // Parse current release's timestamp
               val currentBuildTime = LocalDateTime.parse(Configurations.BUILD_TIMESTAMP, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")).toInstant(ZoneOffset.UTC)
@@ -606,25 +668,25 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
                 }
                 if (reports.exists(_.nonEmpty)) {
                   ServiceHealthInfo(ServiceHealthStatusType.Warning,
-                    "There are known issues affecting the Test Bed release you are using.",
-                    readClasspathResource("health/software/warning_reports.md").formatted(Constants.VersionNumber, buildReleaseReportList(reports.get), softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
+                    text(language, "software.summary.knownIssues"),
+                    markdown(language, "health/software/warning_reports.md").formatted(Constants.VersionNumber, buildReleaseReportList(language, reports.get), softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
                   )
                 } else {
                   ServiceHealthInfo(ServiceHealthStatusType.Info,
-                    "A new Test Bed release is available.",
-                    readClasspathResource("health/software/info.md").formatted(softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
+                    text(language, "software.summary.newRelease"),
+                    markdown(language, "health/software/info.md").formatted(softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
                   )
                 }
               } else {
                 ServiceHealthInfo(ServiceHealthStatusType.Ok,
-                  "The Test Bed software is up to date.",
-                  readClasspathResource("health/software/ok.md").formatted(softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
+                  text(language, "software.summary.upToDate"),
+                  markdown(language, "health/software/ok.md").formatted(softwareInfo.latest.releaseNumber, releaseDateContent, releaseNoteContent)
                 )
               }
             } else {
               ServiceHealthInfo(ServiceHealthStatusType.Warning,
-                "The software version information could not be verified.",
-                readClasspathResource("health/software/warning_integrity.md")
+                text(language, "software.summary.notVerified"),
+                markdown(language, "health/software/warning_integrity.md")
               )
             }
           }
@@ -634,8 +696,8 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
     } else {
       Future.successful {
         ServiceHealthInfo(ServiceHealthStatusType.Info,
-          "The software version check is disabled.",
-          readClasspathResource("health/software/info_disabled.md")
+          text(language, "software.summary.disabled"),
+          markdown(language, "health/software/info_disabled.md")
         )
       }
     }
@@ -644,32 +706,32 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
         LOGGER.warn("Unexpected error while checking the software version status", e)
         val errors = errorsToString(systemConfigurationManager.extractFailureDetails(e))
         ServiceHealthInfo(ServiceHealthStatusType.Warning,
-          "The software update information could not be retrieved.",
-          readClasspathResource("health/software/warning_failure.md").formatted(errors)
+          text(language, "software.summary.failure"),
+          markdown(language, "health/software/warning_failure.md").formatted(errors)
         )
     }.andThen {
       case Success(value) => updateHealthStatus(HealthCheckType.SoftwareVersion, value.status)
     }
   }
 
-  private def buildReleaseReportList(reports: Iterable[ReleaseMessage]): String = {
+  private def buildReleaseReportList(language: String, reports: Iterable[ReleaseMessage]): String = {
     val msg = new StringBuilder()
     reports.foreach { report =>
-      msg.append("- **[%s severity]** %s%s\n".formatted(
-          report.messageSeverity.getOrElse(ReleaseMessageSeverity.Low),
+      msg.append("- **[%s]** %s%s\n".formatted(
+          text(language, "software.severity", Map("severity" -> report.messageSeverity.getOrElse(ReleaseMessageSeverity.Low))),
           Strings.CS.removeEnd(report.message, "."),
-          report.moreInformation.map(x => " (see [details](%s)).".formatted(x)).getOrElse(".")
+          report.moreInformation.map(x => " " + text(language, "software.detailsLink", Map("url" -> x))).getOrElse(".")
         )
       )
     }
     msg.toString()
   }
 
-  private def hmacKeysMatchMessage(receivedHash: String): String = {
+  private def hmacKeysMatchMessage(language: String, receivedHash: String): String = {
     if (HmacUtils.getHashedKey == receivedHash) {
-      "match"
+      text(language, "engine.hmacMatch")
     } else {
-      "do not match"
+      text(language, "engine.hmacMismatch")
     }
   }
 
@@ -687,41 +749,36 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
     buffer.toString()
   }
 
-  private def readClasspathResource(path: String): String = {
-    val stream = getClass.getClassLoader.getResourceAsStream(path)
-    if (stream == null) throw new RuntimeException(s"Resource not found: $path")
-    scala.io.Source.fromInputStream(stream).mkString
-  }
-
-  private def serviceTypeName(serviceType: Short): String = {
+  private def serviceTypeName(language: String, serviceType: Short): String = {
     if (serviceType == TestServiceType.MessagingService.id) {
-      "messaging"
+      text(language, "customTestService.type.messaging")
     } else if (serviceType == TestServiceType.ProcessingService.id) {
-      "processing"
+      text(language, "customTestService.type.processing")
     } else {
-      "validation"
+      text(language, "customTestService.type.validation")
     }
   }
 
-  private def possibleServiceSteps(serviceType: Short): String = {
+  private def possibleServiceSteps(language: String, serviceType: Short): String = {
     if (serviceType == TestServiceType.MessagingService.id) {
-      "`send`, `receive`, `interact` and `btxn`"
+      text(language, "customTestService.steps.messaging")
     } else if (serviceType == TestServiceType.ProcessingService.id) {
-      "`process` and `bptxn`"
+      text(language, "customTestService.steps.processing")
     } else {
-      "`verify`"
+      text(language, "customTestService.steps.validation")
     }
   }
 
   def testTestServiceById(domainId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageTestServices(request, domainId).flatMap { _ =>
       val serviceId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ID).toLong
+      val language = languageOf(request)
       domainParameterManager.testTestServiceById(serviceId, domainId).map { result =>
         val healthInfo = if (result._1.success) {
           ServiceHealthInfo(ServiceHealthStatusType.Ok,
-            "The custom test service is available.",
-            readClasspathResource("health/customTestService/ok.md").formatted(
-              serviceTypeName(result._2.service.serviceType),
+            text(language, "customTestService.summary.ok"),
+            markdown(language, "health/customTestService/ok.md").formatted(
+              serviceTypeName(language, result._2.service.serviceType),
               result._2.parameter.name,
               result._2.parameter.value.getOrElse("-"),
               result._1.errorMessages.map(x => errorsToString(x)).getOrElse("-"),
@@ -729,12 +786,12 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           )
         } else {
           ServiceHealthInfo(ServiceHealthStatusType.Error,
-            "The custom test service is unavailable.",
-            readClasspathResource("health/customTestService/error.md").formatted(
-              serviceTypeName(result._2.service.serviceType),
+            text(language, "customTestService.summary.error"),
+            markdown(language, "health/customTestService/error.md").formatted(
+              serviceTypeName(language, result._2.service.serviceType),
               result._2.parameter.name,
               result._1.errorMessages.map(x => errorsToString(x)).getOrElse("-"),
-              possibleServiceSteps(result._2.service.serviceType),
+              possibleServiceSteps(language, result._2.service.serviceType),
               result._2.parameter.name,
               result._2.parameter.value.getOrElse("-")
             )

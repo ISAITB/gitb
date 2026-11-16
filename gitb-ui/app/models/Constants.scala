@@ -44,6 +44,7 @@ object Constants {
   val UsageTips = "usage_tips"
   val TestServiceCallbacks = "test_service_callbacks"
   val ReportSettings = "report_settings"
+  val LanguageSettings = "language_settings"
 
   // env variables
   val EnvironmentTheme = "THEME"

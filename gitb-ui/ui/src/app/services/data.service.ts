@@ -55,6 +55,8 @@ import {ConformanceTestCaseGroup} from '../pages/organisation/conformance-statem
 import {MenuItemStatusChange} from '../types/menu-item-status-change';
 import {MenuItem} from '../types/menu-item.enum';
 import {MenuItemStatus} from '../types/menu-item-status.enum';
+import {currentLanguage, I18nParams, I18nService} from './i18n.service';
+import {registerEndonymProvider} from '../common/languages';
 
 @Injectable({
   providedIn: 'root'
@@ -100,6 +102,8 @@ export class DataService {
   // ID of the service health popup notification so that ServiceHealthDashboardComponent can close it
   public healthNotificationId: string|null = null
 
+  private languageSettingsChangeSource = new Subject<void>()
+  public onLanguageSettingsChange$ = this.languageSettingsChangeSource.asObservable()
   private onBannerChangeSource = new Subject<string>()
   public onBannerChange$ = this.onBannerChangeSource.asObservable()
   private onPageChangeSource = new Subject<PageChange>()
@@ -132,6 +136,7 @@ export class DataService {
   triggerEventToDataTypeMap?: {[key: number]: { [key: number]: boolean } }
 
   private static STORAGE_TESTS = "com.itb.tests"
+  private static STORAGE_TESTS_LANGUAGE = "com.itb.tests.language"
   private static STORAGE_LOCATION = "com.itb.location"
   private static STORAGE_USER = "com.itb.user"
   private static STORAGE_USER_OPTIONAL = "com.itb.userOptional"
@@ -139,10 +144,13 @@ export class DataService {
   private static COOKIE_REQUESTED_URL = "ITB_REQUESTED_URL"
 
   constructor(
-    private readonly cookieService: CookieService
+    private readonly cookieService: CookieService,
+    private readonly i18n: I18nService
   ) {
     this.configuration = this.emptyAppConfiguration()
     this.destroy()
+    this.i18n.registerLabelParamsProvider(() => this.labelParams())
+    registerEndonymProvider(() => this.configuration?.languageEndonyms ?? {})
   }
 
   destroy(full?: boolean) {
@@ -205,9 +213,18 @@ export class DataService {
       conformanceStatementReportMaxTestCases: (this.configuration?.conformanceStatementReportMaxTestCases != undefined)?this.configuration!.conformanceStatementReportMaxTestCases:100,
       headerNameAuthenticationCookiePath: (this.configuration?.headerNameAuthenticationCookiePath != undefined)?this.configuration!.headerNameAuthenticationCookiePath:"ITB-PATH",
       welcomePageTitle: (this.configuration?.welcomePageTitle != undefined)?this.configuration!.welcomePageTitle:'',
+      welcomePageTitleDefault: this.configuration?.welcomePageTitleDefault ?? true,
       preparingForShutdown: this.configuration?.preparingForShutdown,
       dateFormat: this.configuration?.dateFormat??'dd/MM/yyyy',
-      dateTimeFormat: this.configuration?.dateTimeFormat??'dd/MM/yyyy HH:mm:ss'
+      dateTimeFormat: this.configuration?.dateTimeFormat??'dd/MM/yyyy HH:mm:ss',
+      defaultLanguage: this.configuration?.defaultLanguage??'en',
+      availableLanguages: this.configuration?.availableLanguages??['en'],
+      supportedLanguages: this.configuration?.supportedLanguages??['en'],
+      languageEndonyms: this.configuration?.languageEndonyms??{},
+      fixedCaseLanguages: this.configuration?.fixedCaseLanguages??[],
+      environmentDefaultLanguage: this.configuration?.environmentDefaultLanguage??'en',
+      supportDataTranslations: this.configuration?.supportDataTranslations??true,
+      highlightMissingTranslations: this.configuration?.highlightMissingTranslations??true
     }
   }
 
@@ -294,10 +311,10 @@ export class DataService {
         role = this.user.role
         if (full) {
           organisation = this.vendor.fname
-          community = this.community.fname
+          community = this.translatedCommunityText('fullName', this.community.fname)
         } else {
           organisation = this.vendor.sname
-          community = this.community.sname
+          community = this.translatedCommunityText('shortName', this.community.sname)
         }
       }
     } else {
@@ -312,15 +329,46 @@ export class DataService {
     }
     let description: string
     if (role == Constants.USER_ROLE.SYSTEM_ADMIN) {
-      description = 'Test Bed administrator'
+      description = this.i18n.t('enum.roleDescription.systemAdmin')
     } else if (role == Constants.USER_ROLE.COMMUNITY_ADMIN) {
-      description = 'Community administrator (' + community + ')'
+      description = this.i18n.t('enum.roleDescription.communityAdmin', {communityName: community})
     } else if (role == Constants.USER_ROLE.VENDOR_ADMIN) {
-      description = 'Administrator of '+organisation+' ('+community+')'
+      description = this.i18n.t('enum.roleDescription.organisationAdmin', {organisationName: organisation, communityName: community})
     } else {
-      description = 'User of '+organisation+' ('+community+')'
+      description = this.i18n.t('enum.roleDescription.organisationUser', {organisationName: organisation, communityName: community})
     }
     return description
+  }
+
+  /**
+   * The name of a user role (see Constants.USER_ROLE).
+   */
+  userRoleLabel(role: number): string {
+    switch (role) {
+      case Constants.USER_ROLE.VENDOR_ADMIN: return this.i18n.t('enum.userRole.organisationAdmin')
+      case Constants.USER_ROLE.VENDOR_USER: return this.i18n.t('enum.userRole.organisationUser')
+      case Constants.USER_ROLE.DOMAIN_USER: return this.i18n.t('enum.userRole.domainUser')
+      case Constants.USER_ROLE.SYSTEM_ADMIN: return this.i18n.t('enum.userRole.systemAdmin')
+      case Constants.USER_ROLE.COMMUNITY_ADMIN: return this.i18n.t('enum.userRole.communityAdmin')
+      default: throw new Error('Unknown user role ['+role+']')
+    }
+  }
+
+  /**
+   * The roles that can be selected for the users of an organisation.
+   */
+  vendorUserRoles(): IdLabel[] {
+    return [
+      {id: Constants.USER_ROLE.VENDOR_ADMIN, label: this.userRoleLabel(Constants.USER_ROLE.VENDOR_ADMIN)},
+      {id: Constants.USER_ROLE.VENDOR_USER, label: this.userRoleLabel(Constants.USER_ROLE.VENDOR_USER)}
+    ]
+  }
+
+  /**
+   * The label of the option to view the latest (live) conformance status as opposed to a conformance snapshot.
+   */
+  latestConformanceStatusLabel(): string {
+    return this.i18n.t('enum.latestConformanceStatus')
   }
 
   setVendor(vendor: Organisation) {
@@ -328,7 +376,24 @@ export class DataService {
     this.currentLandingPageContent = vendor.landingPages?.content
   }
 
+  /** The text of the cached community (its name) in the current language: its translation if there is one, otherwise the text itself. */
+  translatedCommunityText(field: string, text: string): string {
+    return this.community?.translations?.[field]?.[currentLanguage()] ?? text
+  }
+
+  /**
+   * The test flags to cache: their names are replaced by their translation in the current language (the language does not
+   * change without reloading the application). The translations sent with the flags concern the name that is presented.
+   */
+  private presentTestFlags(flags: TestFlagForUser[]|undefined): TestFlagForUser[]|undefined {
+    return flags?.map(flag => {
+      const translated = flag.translations?.['name']?.[currentLanguage()]
+      return translated == undefined ? flag : { ...flag, name: translated }
+    })
+  }
+
   setCommunity(community: Community) {
+    community.testFlags = this.presentTestFlags(community.testFlags)
     this.community = community
     if (community?.labels) {
       this.setupLabels(community.labels)
@@ -345,7 +410,7 @@ export class DataService {
   }
 
   setAllCommunityTestFlags(data: CommunityTestFlags[]) {
-    this.allCommunityTestFlags = data
+    this.allCommunityTestFlags = data.map(entry => ({ communityId: entry.communityId, flags: this.presentTestFlags(entry.flags)! }))
   }
 
   /**
@@ -393,7 +458,8 @@ export class DataService {
    * used elsewhere (e.g. `cacheCommunityTags`). A no-op if the given community isn't the one currently
    * cached (own community, or - for the Test Bed administrator - not part of the all-communities cache).
    */
-  updateCachedTestFlagsForCommunity(communityId: number, flags: TestFlagForUser[]) {
+  updateCachedTestFlagsForCommunity(communityId: number, flagsToCache: TestFlagForUser[]) {
+    const flags = this.presentTestFlags(flagsToCache)!
     if (this.isSystemAdmin) {
       if (this.allCommunityTestFlags != undefined) {
         const existingIndex = this.allCommunityTestFlags.findIndex(c => c.communityId == communityId)
@@ -408,17 +474,30 @@ export class DataService {
     }
   }
 
+  /**
+   * The labels to use in the current language: for each label type the custom label defined for the language, otherwise
+   * the one defined for all languages, otherwise the built-in term of the translations.
+   */
   createLabels(customLabels?: TypedLabelConfig[]): {[key: number]: TypedLabelConfig} {
     let labels:{[key: number]: TypedLabelConfig} = {}
     if (customLabels) {
-      for (let label of customLabels)
-        labels[label.labelType] = {
-          labelType: label.labelType,
-          singularForm: label.singularForm,
-          pluralForm: label.pluralForm,
-          fixedCase: label.fixedCase,
-          custom: true
+      const language = this.i18n.language
+      for (let label of customLabels) {
+        if (label.language && label.language != language) {
+          // A label for another language.
+          continue
         }
+        if (label.language || labels[label.labelType] == undefined) {
+          // Labels for the language take precedence over the ones for all languages.
+          labels[label.labelType] = {
+            labelType: label.labelType,
+            singularForm: label.singularForm,
+            pluralForm: label.pluralForm,
+            fixedCase: label.fixedCase,
+            custom: true
+          }
+        }
+      }
     }
     this.setDefaultLabel(labels, Constants.LABEL_TYPE.DOMAIN)
     this.setDefaultLabel(labels, Constants.LABEL_TYPE.SPECIFICATION)
@@ -433,17 +512,67 @@ export class DataService {
 
   setupLabels(customLabels?: TypedLabelConfig[]) {
     this.labels = this.createLabels(customLabels)
+    this.i18n.invalidateLabelParams()
+  }
+
+  /**
+   * The terms used for the label types when no custom label is defined. These are provided by the translations.
+   */
+  /**
+   * Whether data entered by users can be translated: this is supported (by the language settings) and there is more
+   * than one available language.
+   */
+  get dataTranslationsSupported(): boolean {
+    return (this.configuration?.supportDataTranslations ?? true) && (this.configuration?.availableLanguages?.length ?? 1) > 1
+  }
+
+  /** Whether inputs for translatable data highlight that translations are missing. */
+  get highlightMissingTranslations(): boolean {
+    return this.configuration?.highlightMissingTranslations ?? true
+  }
+
+  /**
+   * Whether the built-in label terms of a language keep their case within sentences (e.g. German nouns).
+   */
+  hasFixedCaseTerms(language: string): boolean {
+    return (this.configuration?.fixedCaseLanguages ?? []).includes(language)
+  }
+
+  defaultLabel(labelType: number): TypedLabelConfig {
+    const name = Constants.LABEL_TYPE_KEY[labelType]
+    return {
+      labelType: labelType,
+      singularForm: this.i18n.t('label.'+name+'.singular'),
+      pluralForm: this.i18n.t('label.'+name+'.plural'),
+      fixedCase: this.hasFixedCaseTerms(this.i18n.language),
+      custom: false
+    }
   }
 
   setDefaultLabel(labels: {[key:number]: TypedLabelConfig}, labelType: number) {
-    if (labels[labelType] == undefined)
-      labels[labelType] = {
-        labelType: labelType,
-        singularForm: Constants.LABEL_DEFAULT[labelType].singularForm,
-        pluralForm: Constants.LABEL_DEFAULT[labelType].pluralForm,
-        fixedCase: Constants.LABEL_DEFAULT[labelType].fixedCase,
-        custom: false
-      }
+    if (labels[labelType] == undefined) {
+      labels[labelType] = this.defaultLabel(labelType)
+    }
+  }
+
+  /**
+   * The parameters made automatically available to all translated messages: for each label type the
+   * singular, plural and lower-case forms (e.g. {organisation}, {organisationLower}, {organisations},
+   * {organisationsLower}). Translations decide whether to use them (see the localisation conventions).
+   */
+  private labelParams(): I18nParams {
+    if (this.labels == undefined) {
+      this.labels = this.createLabels()
+    }
+    const params: I18nParams = {}
+    for (const type of Object.keys(Constants.LABEL_TYPE_KEY)) {
+      const name = Constants.LABEL_TYPE_KEY[Number(type)]
+      params[name] = this.getLabelSingular(Number(type))
+      params[name+'Lower'] = this.getLabelLowerSingular(Number(type))
+      params[name+'s'] = this.getLabelPlural(Number(type))
+      params[name+'sLower'] = this.getLabelLowerPlural(Number(type))
+    }
+    return params
   }
 
   private getLabelSingular(type: number) {
@@ -460,7 +589,7 @@ export class DataService {
     if (this.labels![type].fixedCase) {
       return this.labels![type].singularForm
     } else {
-      return this.labels![type].singularForm.toLowerCase()
+      return this.labels![type].singularForm.toLocaleLowerCase(this.i18n.language)
     }
   }
 
@@ -478,7 +607,7 @@ export class DataService {
     if (this.labels![type].fixedCase) {
       return this.labels![type].pluralForm
     } else {
-      return this.labels![type].pluralForm.toLowerCase()
+      return this.labels![type].pluralForm.toLocaleLowerCase(this.i18n.language)
     }
   }
 
@@ -634,14 +763,14 @@ export class DataService {
   userStatus(ssoStatus?: number): string {
     if (this.configuration.ssoEnabled) {
       if (ssoStatus == Constants.USER_SSO_STATUS.NOT_MIGRATED) {
-        return 'Not migrated'
+        return this.i18n.t('enum.userStatus.notMigrated')
       } else if (ssoStatus == Constants.USER_SSO_STATUS.NOT_LINKED) {
-        return 'Inactive'
+        return this.i18n.t('enum.userStatus.inactive')
       } else {
-        return 'Active'
+        return this.i18n.t('enum.userStatus.active')
       }
     } else {
-      return 'Active'
+      return this.i18n.t('enum.userStatus.active')
     }
   }
 
@@ -873,13 +1002,13 @@ export class DataService {
   tooltipForTestResult(result?: string): string {
     let text: string
     if (result == Constants.TEST_CASE_RESULT.SUCCESS) {
-      text = "Success"
+      text = this.i18n.t('enum.testResult.success')
     } else if (result == Constants.TEST_CASE_RESULT.FAILURE) {
-      text = "Failure"
+      text = this.i18n.t('enum.testResult.failure')
     } else if (result == Constants.TEST_CASE_RESULT.WARNING) {
-      text = "Warning"
+      text = this.i18n.t('enum.testResult.warning')
     } else {
-      text = "Incomplete"
+      text = this.i18n.t('enum.testResult.incomplete')
     }
     return text
   }
@@ -1010,33 +1139,33 @@ export class DataService {
 
   triggerEventTypeLabel(eventType: number): string {
     switch (eventType) {
-      case Constants.TRIGGER_EVENT_TYPE.ORGANISATION_CREATED: return this.labelOrganisation() + ' created'
-      case Constants.TRIGGER_EVENT_TYPE.ORGANISATION_UPDATED: return this.labelOrganisation() + ' updated'
-      case Constants.TRIGGER_EVENT_TYPE.SYSTEM_CREATED: return this.labelSystem() + ' created'
-      case Constants.TRIGGER_EVENT_TYPE.SYSTEM_UPDATED: return this.labelSystem() + ' updated'
-      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_CREATED: return 'Conformance statement created'
-      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_UPDATED: return 'Conformance statement updated'
-      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_SUCCEEDED: return 'Conformance statement succeeded'
-      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_STARTED: return 'Test session started'
-      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_SUCCEEDED: return 'Test session succeeded'
-      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_FAILED: return 'Test session failed'
+      case Constants.TRIGGER_EVENT_TYPE.ORGANISATION_CREATED: return this.i18n.t('enum.triggerEvent.organisationCreated')
+      case Constants.TRIGGER_EVENT_TYPE.ORGANISATION_UPDATED: return this.i18n.t('enum.triggerEvent.organisationUpdated')
+      case Constants.TRIGGER_EVENT_TYPE.SYSTEM_CREATED: return this.i18n.t('enum.triggerEvent.systemCreated')
+      case Constants.TRIGGER_EVENT_TYPE.SYSTEM_UPDATED: return this.i18n.t('enum.triggerEvent.systemUpdated')
+      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_CREATED: return this.i18n.t('enum.triggerEvent.conformanceStatementCreated')
+      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_UPDATED: return this.i18n.t('enum.triggerEvent.conformanceStatementUpdated')
+      case Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_SUCCEEDED: return this.i18n.t('enum.triggerEvent.conformanceStatementSucceeded')
+      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_STARTED: return this.i18n.t('enum.triggerEvent.testSessionStarted')
+      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_SUCCEEDED: return this.i18n.t('enum.triggerEvent.testSessionSucceeded')
+      case Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_FAILED: return this.i18n.t('enum.triggerEvent.testSessionFailed')
       default: throw new Error('Unknown trigger event type ['+eventType+']')
     }
   }
 
   triggerDataTypes(): IdLabel[] {
     return [
-      {id: Constants.TRIGGER_DATA_TYPE.COMMUNITY, label: 'Community'},
+      {id: Constants.TRIGGER_DATA_TYPE.COMMUNITY, label: this.i18n.t('enum.triggerDataType.community')},
       {id: Constants.TRIGGER_DATA_TYPE.ORGANISATION, label: this.labelOrganisation()},
       {id: Constants.TRIGGER_DATA_TYPE.SYSTEM, label: this.labelSystem()},
       {id: Constants.TRIGGER_DATA_TYPE.SPECIFICATION, label: this.labelSpecification()},
       {id: Constants.TRIGGER_DATA_TYPE.ACTOR, label: this.labelActor()},
-      {id: Constants.TRIGGER_DATA_TYPE.TEST_SESSION, label: 'Test session'},
-      {id: Constants.TRIGGER_DATA_TYPE.TEST_REPORT, label: 'Test report'},
-      {id: Constants.TRIGGER_DATA_TYPE.ORGANISATION_PARAMETER, label: this.labelOrganisation() + ' properties'},
-      {id: Constants.TRIGGER_DATA_TYPE.SYSTEM_PARAMETER, label: this.labelSystem() + ' properties'},
-      {id: Constants.TRIGGER_DATA_TYPE.DOMAIN_PARAMETER, label: this.labelDomain() + ' properties'},
-      {id: Constants.TRIGGER_DATA_TYPE.STATEMENT_PARAMETER, label: 'Conformance statement properties'}
+      {id: Constants.TRIGGER_DATA_TYPE.TEST_SESSION, label: this.i18n.t('enum.triggerDataType.testSession')},
+      {id: Constants.TRIGGER_DATA_TYPE.TEST_REPORT, label: this.i18n.t('enum.triggerDataType.testReport')},
+      {id: Constants.TRIGGER_DATA_TYPE.ORGANISATION_PARAMETER, label: this.i18n.t('enum.triggerDataType.organisationProperties')},
+      {id: Constants.TRIGGER_DATA_TYPE.SYSTEM_PARAMETER, label: this.i18n.t('enum.triggerDataType.systemProperties')},
+      {id: Constants.TRIGGER_DATA_TYPE.DOMAIN_PARAMETER, label: this.i18n.t('enum.triggerDataType.domainProperties')},
+      {id: Constants.TRIGGER_DATA_TYPE.STATEMENT_PARAMETER, label: this.i18n.t('enum.triggerDataType.statementProperties')}
     ]
   }
 
@@ -1273,14 +1402,22 @@ export class DataService {
 	setTestsToExecute(tests: ConformanceTestCase[]) {
     if (sessionStorage) {
       sessionStorage.setItem(DataService.STORAGE_TESTS, JSON.stringify(tests))
+      // The texts of the tests are in the language in use when they were recorded.
+      sessionStorage.setItem(DataService.STORAGE_TESTS_LANGUAGE, currentLanguage())
     } else {
       this.tests = tests
     }
   }
 
+  /** The language of the texts of the tests to execute (undefined if not known or not recorded in the session). */
+  getTestsToExecuteLanguage(): string|undefined {
+    return sessionStorage?.getItem(DataService.STORAGE_TESTS_LANGUAGE) ?? undefined
+  }
+
   clearTestsToExecute() {
     if (sessionStorage) {
       sessionStorage.removeItem(DataService.STORAGE_TESTS)
+      sessionStorage.removeItem(DataService.STORAGE_TESTS_LANGUAGE)
     }
     this.tests = undefined
   }
@@ -2002,8 +2139,8 @@ export class DataService {
 
   triggerExpressionTypeLabel(expressionType: number): string {
     switch (expressionType) {
-      case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.TEST_CASE_IDENTIFIER: return 'Test case'
-      case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.TEST_SUITE_IDENTIFIER: return 'Test suite'
+      case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.TEST_CASE_IDENTIFIER: return this.i18n.t('common.term.testCase')
+      case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.TEST_SUITE_IDENTIFIER: return this.i18n.t('common.term.testSuite')
       case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.ACTOR_IDENTIFIER: return this.labelActor()
       case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.SPECIFICATION_NAME: return this.labelSpecification()
       case Constants.TRIGGER_FIRE_EXPRESSION_TYPE.SYSTEM_NAME: return this.labelSystem()
@@ -2036,9 +2173,9 @@ export class DataService {
 
   testServiceTypeLabel(serviceType: number) {
     switch (serviceType) {
-      case Constants.TEST_SERVICE_TYPE.MESSAGING: return 'Messaging'
-      case Constants.TEST_SERVICE_TYPE.PROCESSING: return 'Processing'
-      case Constants.TEST_SERVICE_TYPE.VALIDATION: return 'Validation'
+      case Constants.TEST_SERVICE_TYPE.MESSAGING: return this.i18n.t('enum.testServiceType.messaging')
+      case Constants.TEST_SERVICE_TYPE.PROCESSING: return this.i18n.t('enum.testServiceType.processing')
+      case Constants.TEST_SERVICE_TYPE.VALIDATION: return this.i18n.t('enum.testServiceType.validation')
       default: throw new Error('Unknown service type ['+serviceType+']')
     }
   }
@@ -2053,8 +2190,8 @@ export class DataService {
 
   testServiceAuthTokenPasswordType(passwordType: number) {
     switch (passwordType) {
-      case Constants.TEST_SERVICE_AUTH_TOKEN_PASSWORD_TYPE.DIGEST: return 'Digest'
-      case Constants.TEST_SERVICE_AUTH_TOKEN_PASSWORD_TYPE.TEXT: return 'Text'
+      case Constants.TEST_SERVICE_AUTH_TOKEN_PASSWORD_TYPE.DIGEST: return this.i18n.t('enum.testServicePasswordType.digest')
+      case Constants.TEST_SERVICE_AUTH_TOKEN_PASSWORD_TYPE.TEXT: return this.i18n.t('enum.testServicePasswordType.text')
       default: throw new Error('Unknown service auth token password type ['+passwordType+']')
     }
   }
@@ -2181,6 +2318,9 @@ export class DataService {
     if (changedKeys.includes('preparingForShutdown')) {
       this.togglePrepareForShutdown(this.configuration.preparingForShutdown)
     }
+    if (changedKeys.includes('defaultLanguage') || changedKeys.includes('availableLanguages')) {
+      this.languageSettingsChangeSource.next()
+    }
   }
 
   /**
@@ -2212,6 +2352,7 @@ export class DataService {
       const cleanTags = tags.map(tag => {
         const copy = {...tag} as TagData;
         delete copy.id;
+        delete copy.translations; // Translations of tags travel separately with the entity's translations.
         return copy;
       })
       return JSON.stringify(cleanTags);

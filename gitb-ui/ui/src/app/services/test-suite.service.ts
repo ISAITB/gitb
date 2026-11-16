@@ -22,6 +22,7 @@ import {RestService} from './rest.service';
 import {ErrorDescription} from '../types/error-description';
 import {Id} from '../types/id';
 import {SearchResult} from '../types/search-result';
+import {DataTranslations} from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -32,8 +33,11 @@ export class TestSuiteService {
     private readonly restService: RestService
   ) { }
 
-	searchTestSuites(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined) {
+	searchTestSuites(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, translate?: boolean) {
 		const data: any = {}
+		if (translate) {
+			data['translate'] = true
+		}
 		if (domainIds && domainIds.length > 0) {
 		  data["domain_ids"] = domainIds.join(',')
 		}
@@ -53,9 +57,12 @@ export class TestSuiteService {
 		})
 	}
 
-	searchTestSuitesInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined) {
+	searchTestSuitesInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, translate?: boolean) {
 		const data: any = {
 			domain_id: domainId
+		}
+		if (translate) {
+			data['translate'] = true
 		}
 		if (specificationIds && specificationIds.length > 0) {
 		  data["specification_ids"] = specificationIds.join(',')
@@ -119,7 +126,7 @@ export class TestSuiteService {
 		})
 	}
 
-	updateTestCaseMetadata(testCaseId: number, name: string, description?: string, documentation?: string, optional?:boolean, disabled?:boolean, tags?: string, specReference?: string, specDescription?: string, specLink?:string) {
+	updateTestCaseMetadata(testCaseId: number, name: string, description?: string, documentation?: string, optional?:boolean, disabled?:boolean, tags?: string, specReference?: string, specDescription?: string, specLink?:string, translations?: DataTranslations) {
 		return this.restService.post<void>({
 			path: ROUTES.controllers.TestSuiteService.updateTestCaseMetadata(testCaseId).url,
 			data: {
@@ -131,13 +138,14 @@ export class TestSuiteService {
 				tags: tags,
 				specReference: specReference,
 				specDescription: specDescription,
-				specLink: specLink
+				specLink: specLink,
+				translations: translations ? JSON.stringify(translations) : undefined
 			},
 			authenticate: true
 		})
 	}
 
-	updateTestSuiteMetadata(testSuiteId: number, name: string, description: string|undefined, documentation:string|undefined, version: string, order: number, specReference?: string, specDescription?: string, specLink?:string) {
+	updateTestSuiteMetadata(testSuiteId: number, name: string, description: string|undefined, documentation:string|undefined, version: string, order: number, specReference?: string, specDescription?: string, specLink?:string, translations?: DataTranslations) {
 		return this.restService.post<void>({
 			path: ROUTES.controllers.TestSuiteService.updateTestSuiteMetadata(testSuiteId).url,
 			data: {
@@ -148,7 +156,8 @@ export class TestSuiteService {
         order: order,
 				specReference: specReference,
 				specDescription: specDescription,
-				specLink: specLink
+				specLink: specLink,
+				translations: translations ? JSON.stringify(translations) : undefined
 			},
 			authenticate: true
 		})

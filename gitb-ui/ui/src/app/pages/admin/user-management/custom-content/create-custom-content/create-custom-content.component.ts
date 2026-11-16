@@ -43,8 +43,6 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
 
   communityId!: number
   type!: number
-  typeLabel!: string
-  typeLabelLower!: string
   content: Partial<CustomContent> = {
     default: false
   }
@@ -66,20 +64,23 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
     private readonly htmlService: HtmlService
   ) { super() }
 
+  /** The text of a message that has its own wording per content type. */
+  msg(name: string) {
+    return this.i18n.t(CustomContentTypes.messageKey(this.type, name))
+  }
+
   ngAfterViewInit(): void {
     this.dataService.focus('name')
   }
 
   ngOnInit(): void {
     this.type = Number(this.route.snapshot.data['contentType'])
-    this.typeLabel = CustomContentTypes.label(this.type)
-    this.typeLabelLower = CustomContentTypes.labelLower(this.type)
     if (this.route.snapshot.paramMap.has(Constants.NAVIGATION_PATH_PARAM.COMMUNITY_ID)) {
       this.communityId = Number(this.route.snapshot.paramMap.get(Constants.NAVIGATION_PATH_PARAM.COMMUNITY_ID))
-      this.tooltipForDefaultCheck = 'Check this to make this '+this.typeLabelLower+' the default one assumed for the community\'s '+this.dataService.labelOrganisationsLower()+'.'
+      this.tooltipForDefaultCheck = this.msg('communityDefaultTooltip')
     } else {
       this.communityId = Constants.DEFAULT_COMMUNITY_ID
-      this.tooltipForDefaultCheck = 'Check this to make this '+this.typeLabelLower+' the default one assumed for all communities.'
+      this.tooltipForDefaultCheck = this.msg('testBedDefaultTooltip')
     }
     if (this.communityId == Constants.DEFAULT_COMMUNITY_ID) {
       this.routingService.systemConfigurationBreadcrumbs()
@@ -88,8 +89,8 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
     }
     if (this.type == Constants.CUSTOM_CONTENT_TYPE.ERROR_TEMPLATE) {
       this.placeholders = [
-        { key: Constants.PLACEHOLDER__ERROR_DESCRIPTION, value: "The error message text (a text value that may be empty)." },
-        { key: Constants.PLACEHOLDER__ERROR_ID, value: "The error identifier (used to trace the error in the logs)." }
+        { key: Constants.PLACEHOLDER__ERROR_DESCRIPTION, value: this.i18n.t('placeholders.errorDescription') },
+        { key: Constants.PLACEHOLDER__ERROR_ID, value: this.i18n.t('placeholders.errorId') }
       ]
     }
     const base = this.route.snapshot.data['base'] as CustomContent|undefined
@@ -97,7 +98,16 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
       this.content.name = base.name
       this.content.description = base.description
       this.content.content = base.content
+      this.content.translations = base.translations
     }
+  }
+
+  get contentTranslations(): Record<string, string> {
+    return this.content.translations?.['content'] ?? {}
+  }
+
+  set contentTranslations(translations: Record<string, string>) {
+    this.content.translations = { ...(this.content.translations ?? {}), content: translations }
   }
 
   saveDisabled() {
@@ -107,7 +117,7 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
   createCustomContent() {
     if (!this.saveDisabled()) {
       if (this.content.default) {
-        this.confirmationDialogService.confirmed("Confirm default", "You are about to change the default "+this.typeLabelLower+". Are you sure?", "Change", "Cancel", Constants.BUTTON_ICON.SAVE)
+        this.confirmationDialogService.confirmed(this.i18n.t('admin.customContent.confirmDefaultTitle'), this.msg('confirmDefaultMessage'), this.i18n.t('common.button.change'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.SAVE)
           .subscribe(() => {
             this.doCreate()
           })
@@ -129,14 +139,14 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
   doCreate() {
     this.validation.clearErrors()
     this.savePending = true
-    this.customContentService.createCustomContent(this.type, this.content.name!, this.content.description, this.content.content, this.content.default!, this.communityId)
+    this.customContentService.createCustomContent(this.type, this.content.name!, this.content.description, this.content.content, this.content.default!, this.communityId, this.dataService.dataTranslationsSupported ? this.content.translations : undefined)
     .subscribe((data) => {
       if (this.isErrorDescription(data)) {
         this.validation.applyError(data)
       } else {
         this.clearCachedLandingPageIfNeeded()
         this.cancelCreateCustomContent()
-        this.popupService.success(this.typeLabel+' created.')
+        this.popupService.success(this.msg('created'))
       }
     }).add(() => {
       this.savePending = false
@@ -157,12 +167,12 @@ export class CreateCustomContentComponent extends BaseComponent implements OnIni
       const modalInstance = modal.componentInstance as PreviewLandingPageComponent
       modalInstance.previewContent = this.content.content!
     } else if (this.type == Constants.CUSTOM_CONTENT_TYPE.LEGAL_NOTICE) {
-      this.htmlService.showHtml('Legal Notice', this.content.content!)
+      this.htmlService.showHtml(this.i18n.t('admin.customContent.legalNoticePreviewTitle'), this.content.content!)
     } else {
       const error: ErrorData = {
-        statusText: 'Internal server error',
+        statusText: this.i18n.t('admin.customContent.sampleErrorStatus'),
         error: {
-          error_description: 'This is a sample error description message.',
+          error_description: this.i18n.t('admin.customContent.sampleErrorDescription'),
           error_id: '0123456789'
         },
         template: this.content.content

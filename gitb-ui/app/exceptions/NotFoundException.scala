@@ -15,8 +15,18 @@
 
 package exceptions
 
-case class NotFoundException(error:Int, msg:String) extends Exception(msg:String){
+import models.I18nMessage
+
+case class NotFoundException(error:Int, msg:String, i18nMessage: Option[I18nMessage] = None) extends Exception(msg:String){
   def getError: Int = {
     return error
   }
+}
+
+object NotFoundException {
+
+  def apply(error: Int, message: I18nMessage): NotFoundException = {
+    new NotFoundException(error, message.text, Some(message))
+  }
+
 }

@@ -27,6 +27,7 @@ import {Organisation} from '../types/organisation.type';
 import {CustomContent} from '../types/custom-content';
 import {ErrorDescription} from '../types/error-description';
 import {DataService} from './data.service';
+import {I18nService} from './i18n.service';
 import {CodeEditorModalComponent} from '../components/code-editor-modal/code-editor-modal.component';
 import {Alert} from '../types/alert.type';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
@@ -42,7 +43,8 @@ export class ErrorService {
     private readonly confirmationDialogService: ConfirmationDialogService,
     private readonly modalService: NgbModal,
     private readonly baseRestService: BaseRestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly i18n: I18nService
   ) { }
 
   customErrorHandler(title: string|undefined, message: string, error: string|ErrorData|ErrorDataArrayBuffer): Observable<any> {
@@ -67,9 +69,9 @@ export class ErrorService {
   }
 
   private fromHttpErrorResponse(error: HttpErrorResponse) {
-    let message = 'Error occurred during internal service call'
+    let message = this.i18n.t('error.internalServiceCall')
     if (error.error?.error?.message != undefined) {
-      message += ': '+error.error.error.message
+      message = this.i18n.t('error.internalServiceCallDetails', {message: error.error.error.message})
     }
     return message
   }
@@ -108,15 +110,17 @@ export class ErrorService {
               }
             } catch (e) {
               if (error.status > 0) {
-                errorInfoToUse.error_description = `An unexpected error occurred while communicating with the server (HTTP status ${error.status}).`
+                errorInfoToUse.error_description = this.i18n.t('error.unexpectedWithStatus', {status: error.status})
               } else {
-                errorInfoToUse.error_description = "An unexpected error occurred."
+                errorInfoToUse.error_description = this.i18n.t('error.unexpected')
               }
             }
             errorObj = {
               error: {
                 error_code: errorInfoToUse.error_code,
                 error_description: errorInfoToUse.error_description,
+                error_key: errorInfoToUse.error_key,
+                error_params: errorInfoToUse.error_params,
                 error_id: errorInfoToUse.error_id
               }
             }
@@ -126,7 +130,7 @@ export class ErrorService {
           } else if (this.isErrorDataArrayBuffer(error)) {
             errorObj = {
               error: {
-                error_description: 'An error occurred while processing binary data'
+                error_description: this.i18n.t('error.binaryData')
               }
             }
           } else {
@@ -187,7 +191,7 @@ export class ErrorService {
         if (error.error && error.error.error_id) {
           error.template =
             '<p>'+Constants.PLACEHOLDER__ERROR_DESCRIPTION+'</p>' +
-            '<span><b>Error reference: </b>'+Constants.PLACEHOLDER__ERROR_ID+'</span>'
+            '<span><b>'+this.i18n.t('error.reference')+' </b>'+Constants.PLACEHOLDER__ERROR_ID+'</span>'
         } else {
           error.template = '<span>'+Constants.PLACEHOLDER__ERROR_DESCRIPTION+'</span>'
         }
@@ -212,7 +216,7 @@ export class ErrorService {
     }
     let titleToUse = title
     if (titleToUse == undefined) {
-      titleToUse = 'Error message(s)'
+      titleToUse = this.i18n.t('error.messages')
     }
     const modal = this.modalService.open(CodeEditorModalComponent, { size: 'lg' })
     const modalInstance = modal.componentInstance as CodeEditorModalComponent
@@ -228,10 +232,22 @@ export class ErrorService {
     }
   }
 
+  /**
+   * The text of a notification that may be needed before (or without) the UI texts being loaded, e.g. when the session
+   * is found to be invalid while the application starts: if the texts are not available, built-in English is used.
+   */
+  private textOrBuiltIn(key: string, builtIn: string): string {
+    return this.i18n.has(key) ? this.i18n.t(key) : builtIn
+  }
+
   showInvalidSessionNotification(): Observable<boolean> {
     if (!this.errorCurrentlyDisplayed) {
       this.errorCurrentlyDisplayed = true
-      return this.confirmationDialogService.notified("Invalid session", "Your current session is invalid. You will now return to the login screen to reconnect.", "Close", Constants.BUTTON_ICON.CANCEL).pipe(
+      return this.confirmationDialogService.notified(
+        this.textOrBuiltIn('error.invalidSessionTitle', 'Invalid session'), // i18n-ignore
+        this.textOrBuiltIn('error.invalidSessionMessage', 'Your current session is invalid. You will now return to the login screen to reconnect.'), // i18n-ignore
+        this.textOrBuiltIn('common.button.close', 'Close'), // i18n-ignore
+        Constants.BUTTON_ICON.CANCEL).pipe(
         mergeMap(() => {
           this.errorCurrentlyDisplayed = false
           return of(true)
@@ -245,7 +261,11 @@ export class ErrorService {
   showUnauthorisedAccessError(): Observable<boolean> {
     if (!this.errorCurrentlyDisplayed) {
       this.errorCurrentlyDisplayed = true
-      return this.confirmationDialogService.notified("Access forbidden", "You don't have access to view this information. Close this popup to return to the home page.", "Close", Constants.BUTTON_ICON.CANCEL).pipe(
+      return this.confirmationDialogService.notified(
+        this.textOrBuiltIn('error.accessForbiddenTitle', 'Access forbidden'), // i18n-ignore
+        this.textOrBuiltIn('error.accessForbiddenMessage', 'You don\'t have access to view this information. Close this popup to return to the home page.'), // i18n-ignore
+        this.textOrBuiltIn('common.button.close', 'Close'), // i18n-ignore
+        Constants.BUTTON_ICON.CANCEL).pipe(
         mergeMap(() => {
           this.errorCurrentlyDisplayed = false
           return of(true)

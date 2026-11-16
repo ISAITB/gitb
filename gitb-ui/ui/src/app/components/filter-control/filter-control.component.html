@@ -1,19 +1,19 @@
 @if (showRefresh || showClear) {
     <div class="btn-group" ngbDropdown>
-        <button type="button" [labelIcon]="Constants.BUTTON_ICON.FILTER" class="btn btn-secondary" [pending]="pending" (click)="doToggle()">Filter...</button>
+        <button type="button" [labelIcon]="Constants.BUTTON_ICON.FILTER" class="btn btn-secondary" [pending]="pending" (click)="doToggle()">{{ 'filter.filter' | t }}</button>
         <button id="button-filters" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
             <span class="caret"></span>
-            <span class="sr-only visually-hidden">Search</span>
+            <span class="sr-only visually-hidden">{{ 'common.button.search' | t }}</span>
         </button>
         <div id="dropdown-filters" ngbDropdownMenu aria-labelledby="button-filters">
             @if (showRefresh) {
-                <button ngbDropdownItem type="button" (click)="doRefresh()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>Refresh</button>
+                <button ngbDropdownItem type="button" (click)="doRefresh()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'common.button.refresh' | t }}</button>
             }
             @if (showClear) {
-                <button ngbDropdownItem type="button" (click)="doClear()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.FILTER_CLEAR"></i>Clear</button>
+                <button ngbDropdownItem type="button" (click)="doClear()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.FILTER_CLEAR"></i>{{ 'common.button.clear' | t }}</button>
             }
         </div>
     </div>
 } @else {
-    <button type="button" class="btn btn-secondary" (click)="doToggle()"><app-collapsing-icon [isCollapsed]="!visible"></app-collapsing-icon>Search</button>
+    <button type="button" class="btn btn-secondary" (click)="doToggle()"><app-collapsing-icon [isCollapsed]="!visible"></app-collapsing-icon>{{ 'common.button.search' | t }}</button>
 }

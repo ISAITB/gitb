@@ -15,6 +15,7 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
 import models.Domain
 import utils.CryptoUtil
 
@@ -23,7 +24,8 @@ case class CreateDomainRequest(
                                 fullName: String,
                                 description: Option[String],
                                 reportMetadata: Option[String],
-                                apiKey: Option[String]) {
+                                apiKey: Option[String],
+                                translations: FieldTranslations = Map.empty) {
 
   def toDomain(): Domain = {
     Domain(0, shortName, fullName, description, reportMetadata, apiKey.getOrElse(CryptoUtil.generateApiKey()), None)

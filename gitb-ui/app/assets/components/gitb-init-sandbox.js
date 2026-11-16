@@ -20,6 +20,8 @@ $(document).ready(function() {
         $("#fileInputControl").trigger("click")
     }
     let contextPath = document.getElementById('ctx-div').textContent;
+    // The texts presented by this script are provided by the page (in the user's language).
+    const initForm = $("#initForm")
     const submitHandler = function (event) {
         event.preventDefault()
         if (!$("#buttonImport").prop("disabled")) {
@@ -41,17 +43,21 @@ $(document).ready(function() {
                 cache: false,
                 success: function (e) {
                     importFinished = true
-                    $("#initFormAlerts").html("<div class='alert alert-success fade show alert-dismissible' role='alert'><span>Archive successfully imported. Close this dialog to proceed.</span><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>")
+                    $("#initFormAlerts").html($("<div class='alert alert-success fade show alert-dismissible' role='alert'><span></span><button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>"))
+                    $("#initFormAlerts span").text(initForm.data("text-success"))
+                    $("#initFormAlerts button").attr("aria-label", initForm.data("initForm"))
                     $("#initDataIcon").removeClass("hidden")
                     $("#initDataSpinner").addClass("hidden")
                     $("#buttonNoImport").prop("disabled", false)
                 },
                 error: function (e) {
-                    let message = "An error occurred while importing the archive."
+                    let message = initForm.data("text-error")
                     if (e && e.responseJSON && e.responseJSON.error_description) {
                         message = e.responseJSON.error_description
                     }
-                    $("#initFormAlerts").html("<div class='alert alert-danger fade show alert-dismissible' role='alert'><span>"+message+"</span><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>")
+                    $("#initFormAlerts").html($("<div class='alert alert-danger fade show alert-dismissible' role='alert'><span></span><button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>"))
+                    $("#initFormAlerts span").text(message)
+                    $("#initFormAlerts button").attr("aria-label", initForm.data("text-close"))
                     $("#initDataIcon").removeClass("hidden")
                     $("#initDataSpinner").addClass("hidden")
                     $("#buttonImport").prop("disabled", false)

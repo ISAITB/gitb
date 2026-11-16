@@ -17,6 +17,7 @@ package controllers.util
 
 import config.Configurations
 import exceptions.{ErrorCodes, InvalidRequestException}
+import models.I18nMessage
 import org.apache.commons.lang3.StringUtils
 import org.slf4j.LoggerFactory
 import play.api.libs.json._
@@ -140,7 +141,7 @@ object InputSanitizer {
             // A whitelist rule is defined for the parameter - value must match
             if (!Configurations.INPUT_SANITIZER_PARAMETER_WHITELIST_EXPRESSIONS(parameterNameValue._1).pattern.matcher(parameterNameValue._2).matches()) {
               logger.warn("Parameter [" + parameterNameValue._1 + "] failed whitelist validation against [" + Configurations.INPUT_SANITIZER_PARAMETER_WHITELIST_EXPRESSIONS(parameterNameValue._1).regex + "]")
-              throwError("A provided value was blocked due to unexpected content ["+parameterKey+"].")
+              throwError(I18nMessage.of("error.request.blockedUnexpected", "key" -> parameterKey))
             }
           } else {
             if (logger.isDebugEnabled) {
@@ -149,7 +150,7 @@ object InputSanitizer {
             // The default blacklist applies - value must not match
             if (Configurations.INPUT_SANITIZER_DEFAULT_BLACKLIST_EXPRESSION.pattern.matcher(parameterNameValue._2).matches()) {
               logger.warn("Parameter ["+parameterNameValue._1+"] failed default blacklist validation")
-              throwError("A provided value was blocked due to potentially harmful content ["+parameterKey+"].")
+              throwError(I18nMessage.of("error.request.blockedHarmful", "key" -> parameterKey))
             }
           }
         }
@@ -157,7 +158,7 @@ object InputSanitizer {
     }
   }
 
-  private def throwError(message: String): Unit = {
+  private def throwError(message: I18nMessage): Unit = {
     throw InvalidRequestException(ErrorCodes.INVALID_PARAM, message)
   }
 

@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {RoutingService} from 'src/app/services/routing.service';
 import {BreadcrumbItem} from './breadcrumb-item';
 import {DataService} from 'src/app/services/data.service';
@@ -40,6 +41,7 @@ export class BreadcrumbComponent implements OnInit, OnDestroy {
   homeCrumb!: BreadcrumbItem
   breadcrumbSubscription?: Subscription
   hasOverflow = false
+  private readonly i18n = inject(I18nService)
 
   Constants = Constants
 
@@ -51,7 +53,7 @@ export class BreadcrumbComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.homeCrumb = {
-      label: 'Home',
+      label: this.i18n.t('common.term.home'),
       type: BreadcrumbType.home,
       action: () => this.routingService.toHome(),
       target: this.routingService.linkToHome()

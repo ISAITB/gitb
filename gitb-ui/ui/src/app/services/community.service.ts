@@ -19,6 +19,7 @@ import {DataService} from './data.service';
 import {ROUTES} from '../common/global';
 import {SelfRegistrationOption} from '../types/self-registration-option.type';
 import {Community} from '../types/community';
+import {DataTranslations} from '../types/data-translations';
 import {OrganisationParameter} from '../types/organisation-parameter';
 import {SystemParameter} from '../types/system-parameter';
 import {Parameter} from '../types/parameter';
@@ -45,8 +46,11 @@ export class CommunityService {
 
   constructor(private readonly restService: RestService, private readonly dataService: DataService) { }
 
-  getCommunities(communityIds?: number[], skipDefault?: boolean) {
+  getCommunities(communityIds?: number[], skipDefault?: boolean, translate?: boolean) {
     let params: any = {}
+    if (translate) {
+      params.translate = true
+    }
     if (skipDefault !== undefined) {
       params.skipDefault = skipDefault
     }
@@ -135,13 +139,16 @@ export class CommunityService {
     })
   }
 
-  getOrganisationParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean) {
+  getOrganisationParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean) {
     let params: any = {}
     if (forFiltering !== undefined) {
       params.filtering = forFiltering
     }
     if (onlyPublic !== undefined) {
       params.public = onlyPublic
+    }
+    if (forEditing) {
+      params.edit = true
     }
     return this.restService.get<OrganisationParameter[]>({
       path: ROUTES.controllers.CommunityService.getOrganisationParameters(communityId).url,
@@ -157,13 +164,16 @@ export class CommunityService {
     })
   }
 
-  getSystemParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean) {
+  getSystemParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean) {
     let params: any = {}
     if (forFiltering !== undefined) {
       params.filtering = forFiltering
     }
     if (onlyPublic !== undefined) {
       params.public = onlyPublic
+    }
+    if (forEditing) {
+      params.edit = true
     }
     return this.restService.get<SystemParameter[]>({
       path: ROUTES.controllers.CommunityService.getSystemParameters(communityId).url,
@@ -184,10 +194,22 @@ export class CommunityService {
     })
   }
 
-  updatePropertyDocumentation(communityId: number, type: 'organisation'|'system', documentation: string|undefined) {
-    const data = {
+  /** The documentation as recorded (not translated) with its translations (by language) for editing. */
+  getPropertyDocumentationForEdit(communityId: number, type: 'organisation'|'system') {
+    return this.restService.get<{documentation?: string, translations?: DataTranslations}>({
+      path: ROUTES.controllers.CommunityService.getPropertyDocumentationForEdit(communityId).url,
+      authenticate: true,
+      params: { type: type }
+    })
+  }
+
+  updatePropertyDocumentation(communityId: number, type: 'organisation'|'system', documentation: string|undefined, translations?: Record<string, string>) {
+    const data: any = {
       type: type,
       documentation: documentation
+    }
+    if (translations !== undefined) {
+      data.translations = JSON.stringify({ [type == 'organisation' ? 'organisationPropertyDocumentation' : 'systemPropertyDocumentation']: translations })
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.updatePropertyDocumentation(communityId).url,
@@ -204,7 +226,7 @@ export class CommunityService {
     allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean,
-    domainId: number|undefined, userPreferences: UserPreferences, tags: string|undefined) {
+    domainId: number|undefined, userPreferences: UserPreferences, tags: string|undefined, translations?: DataTranslations) {
     const data: any = {
       community_sname: shortName,
       community_fname: fullName,
@@ -262,6 +284,7 @@ export class CommunityService {
       data.allow_automation_api = allowAutomationApi
     }
     if (domainId != undefined) data.domain_id = domainId
+    if (translations != undefined) data.translations = JSON.stringify(translations)
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.createCommunity().url,
       data: data,
@@ -277,7 +300,7 @@ export class CommunityService {
     allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean,
-    domainId: number|undefined, userPreferences: UserPreferences, forceUserPreferenceUpdate: boolean, tags: string|undefined) {
+    domainId: number|undefined, userPreferences: UserPreferences, forceUserPreferenceUpdate: boolean, tags: string|undefined, translations?: DataTranslations) {
     const data: any = {
       community_sname: shortName,
       community_fname: fullName,
@@ -337,6 +360,7 @@ export class CommunityService {
       data.allow_automation_api = allowAutomationApi
     }
     if (domainId != undefined) data.domain_id = domainId
+    if (translations != undefined) data.translations = JSON.stringify(translations)
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.updateCommunity(communityId).url,
       data: data,
@@ -393,8 +417,14 @@ export class CommunityService {
 
   deleteSystemParameter(parameterId: number) {
     return this.restService.delete<void>({
-      path: ROUTES.controllers.CommunityService.deleteSystemParameter(parameterId).url
+      path: ROUTES.controllers.CommunityService.deleteSystemParameter(parameterId).url,
+      authenticate: true
     })
+  }
+
+  /** The translations of a property definition to send (only if data translations are supported). */
+  private parameterTranslations(parameter: Parameter): string|undefined {
+    return this.dataService.dataTranslationsSupported && parameter.translations != undefined ? JSON.stringify(parameter.translations) : undefined
   }
 
   createOrganisationParameter(parameter: Parameter, communityId: number) {
@@ -413,7 +443,8 @@ export class CommunityService {
       dependsOn: parameter.dependsOn,
       dependsOnValue: parameter.dependsOnValue,
       defaultValue: parameter.defaultValue,
-      community_id: communityId
+      community_id: communityId,
+      translations: this.parameterTranslations(parameter)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.createOrganisationParameter().url,
@@ -437,7 +468,8 @@ export class CommunityService {
       dependsOn: parameter.dependsOn,
       dependsOnValue: parameter.dependsOnValue,
       defaultValue: parameter.defaultValue,
-      community_id: communityId
+      community_id: communityId,
+      translations: this.parameterTranslations(parameter)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.createSystemParameter().url,
@@ -463,7 +495,8 @@ export class CommunityService {
       dependsOn: parameter.dependsOn,
       dependsOnValue: parameter.dependsOnValue,
       defaultValue: parameter.defaultValue,
-      community_id: communityId
+      community_id: communityId,
+      translations: this.parameterTranslations(parameter)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.updateOrganisationParameter(parameter.id).url,
@@ -488,7 +521,8 @@ export class CommunityService {
       dependsOn: parameter.dependsOn,
       dependsOnValue: parameter.dependsOnValue,
       defaultValue: parameter.defaultValue,
-      community_id: communityId
+      community_id: communityId,
+      translations: this.parameterTranslations(parameter)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.updateSystemParameter(parameter.id).url,

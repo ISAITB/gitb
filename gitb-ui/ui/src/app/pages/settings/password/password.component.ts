@@ -57,9 +57,9 @@ export class PasswordComponent extends BaseComponent implements OnInit, AfterVie
     if (!this.saveDisabled()) {
       this.validation.clearErrors()
       if (!this.isDifferent(this.passwordChangeData.currentPassword, this.passwordChangeData.newPassword)) {
-        this.validation.invalid('new', 'The password you provided is the same as the current one.')
+        this.validation.invalid('new', this.i18n.t('password.sameAsCurrent'))
       } else if (!this.isComplexPassword(this.passwordChangeData.newPassword)) {
-        this.validation.invalid('new', 'The new password does not match required complexity rules. It must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one digit and one symbol.')
+        this.validation.invalid('new', this.i18n.t('password.complexityRulesNew'))
       } else {
         // Proceed.
         this.spinner = true
@@ -68,7 +68,7 @@ export class PasswordComponent extends BaseComponent implements OnInit, AfterVie
           if (this.isErrorDescription(data)) {
             this.validation.applyError(data)
           } else {
-            this.popupService.success('Your password has been updated.')
+            this.popupService.success(this.i18n.t('password.updated'))
             this.passwordChangeData = {}
             this.currentPasswordFocusChange.emit(true)
           }

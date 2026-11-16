@@ -1,0 +1,1 @@
+Om de controle in te schakelen, gaat u naar het [scherm voor systeembeheer](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) en controleert u de instellingen voor de controle op softwareupdates.

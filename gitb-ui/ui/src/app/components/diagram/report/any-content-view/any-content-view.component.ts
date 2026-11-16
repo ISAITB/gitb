@@ -141,7 +141,7 @@ export class AnyContentViewComponent extends ReportSupport implements OnInit {
       })
     } catch (e) {
       this.openPending = false
-      this.confirmationDialogService.confirmed('Unable to open editor', 'It is not possible to display this content as text in an editor, only download it as a file.', 'Download', 'Cancel', Constants.BUTTON_ICON.DOWNLOAD)
+      this.confirmationDialogService.confirmed(this.i18n.t('diagram.content.unableToOpenTitle'), this.i18n.t('diagram.content.unableToOpenMessage'), this.i18n.t('common.button.download'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DOWNLOAD)
       .subscribe(() => {
         this.download()
       })
@@ -202,7 +202,7 @@ export class AnyContentViewComponent extends ReportSupport implements OnInit {
 
   copy() {
     this.dataService.copyToClipboard(this.value).subscribe(() => {
-      this.popupService.success('Value copied to clipboard.')
+      this.popupService.success(this.i18n.t('common.valueCopied'))
     })
   }
 

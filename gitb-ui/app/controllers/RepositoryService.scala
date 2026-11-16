@@ -16,13 +16,13 @@
 package controllers
 
 import com.gitb.tbs.TestStepStatus
-import com.gitb.utils.{XMLDateTimeUtils, XMLUtils}
+import com.gitb.utils.{TranslationBundles, XMLDateTimeUtils, XMLUtils}
 import com.gitb.xml.export.Export
 import config.Configurations
 import controllers.dto.ExportDemoCertificateInfo
 import controllers.util.ParameterExtractor.requiredBodyParameter
 import controllers.util._
-import exceptions.{ErrorCodes, ServiceCallException}
+import exceptions.{ErrorCodes, InvalidRequestException, ServiceCallException}
 import jakarta.xml.bind.JAXBElement
 import managers._
 import managers.export._
@@ -64,7 +64,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
                                    importCompleteManager: ImportCompleteManager,
                                    repositoryUtils: RepositoryUtils,
                                    systemConfigurationManager: SystemConfigurationManager,
-                                   serverEventManager: ServerEventManager)
+                                   serverEventManager: ServerEventManager,
+                                   i18nManager: I18nManager)
                                   (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
 	private final val logger = LoggerFactory.getLogger(classOf[RepositoryService])
@@ -97,7 +98,9 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         }
       }
       testSuiteLookup.map { testSuite =>
-        if (testSuite.isEmpty) {
+        if (testSuite.isDefined && codec.decode(filePath).startsWith(TranslationBundles.RESERVED_PREFIX)) {
+          serveReservedTestSuiteResource(testSuite.get, codec.decode(filePath))
+        } else if (testSuite.isEmpty) {
           NotFound("Resource not found")
         } else {
           repositoryUtils.lookupTestSuiteResource(testSuite.get.domain, testSuite.get, codec.decode(filePath)).map { path =>
@@ -111,6 +114,45 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
 	}
 
+  /**
+   * Serve the reserved resources requested by the test engine (see TranslationBundles):
+   * - "_gitb/testsuite": the test suite's definition.
+   * - "_gitb/translations/[locale]/[path]": the texts of a translation bundle resolved for a locale (properties format).
+   * - "_gitb/localised/[locale]/[path]": the variant of a file that best matches a locale.
+   */
+  private def serveReservedTestSuiteResource(testSuite: TestSuites, path: String): Result = {
+    def parseLocalePath(prefix: String): Option[(String, String)] = {
+      val remainder = path.substring(prefix.length)
+      val separatorIndex = remainder.indexOf('/')
+      if (separatorIndex > 0 && separatorIndex < remainder.length - 1) Some((remainder.substring(0, separatorIndex), remainder.substring(separatorIndex + 1))) else None
+    }
+    def readResource(resourcePath: String): java.util.Optional[Array[Byte]] = {
+      repositoryUtils.lookupTestSuiteResource(testSuite.domain, testSuite, resourcePath) match {
+        case Some(file) if Files.isRegularFile(file) => java.util.Optional.of(Files.readAllBytes(file))
+        case _ => java.util.Optional.empty[Array[Byte]]()
+      }
+    }
+    if (path == TranslationBundles.RESERVED_TEST_SUITE) {
+      repositoryUtils.lookupTestSuiteDefinition(testSuite.domain, testSuite).map { definition =>
+        Ok.sendFile(definition.toFile, inline = true)
+      }.getOrElse(NotFound("Resource not found"))
+    } else if (path.startsWith(TranslationBundles.RESERVED_TRANSLATIONS)) {
+      parseLocalePath(TranslationBundles.RESERVED_TRANSLATIONS).flatMap { case (locale, bundlePath) =>
+        val texts = TranslationBundles.load(bundlePath, locale, (resourcePath: String) => readResource(resourcePath))
+        if (texts.isPresent) Some(Ok(TranslationBundles.serialise(texts.get)).as("text/plain; charset=utf-8")) else None
+      }.getOrElse(NotFound("Resource not found"))
+    } else if (path.startsWith(TranslationBundles.RESERVED_LOCALISED)) {
+      parseLocalePath(TranslationBundles.RESERVED_LOCALISED).flatMap { case (locale, filePath) =>
+        TranslationBundles.localisedPaths(filePath, locale).asScala
+          .flatMap(candidate => repositoryUtils.lookupTestSuiteResource(testSuite.domain, testSuite, candidate))
+          .find(file => Files.isRegularFile(file))
+          .map(file => Ok.sendFile(file.toFile, inline = true))
+      }.getOrElse(NotFound("Resource not found"))
+    } else {
+      NotFound("Resource not found")
+    }
+  }
+
   def healthCheck(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestSuiteResource(request, "test").map { _ =>
       Ok("OK")
@@ -119,18 +161,18 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def getTestResult(sessionId: String): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageTestSession(request, sessionId, requireAdmin = false, requireOwnTestSessionIfNotAdmin = false).flatMap { _ =>
-      getTestResultInternal(sessionId, isAdmin = false)
+      getTestResultInternal(sessionId, isAdmin = false, i18nManager.resolveLanguage(request))
     }
   }
 
   def getTestResultAdmin(sessionId: String): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageTestSession(request, sessionId, requireAdmin = true, requireOwnTestSessionIfNotAdmin = false).flatMap { _ =>
-      getTestResultInternal(sessionId, isAdmin = true)
+      getTestResultInternal(sessionId, isAdmin = true, i18nManager.resolveLanguage(request))
     }
   }
 
-  private def getTestResultInternal(sessionId: String, isAdmin: Boolean): Future[Result] = {
-    testResultManager.getTestResult(sessionId).flatMap { result =>
+  private def getTestResultInternal(sessionId: String, isAdmin: Boolean, language: String): Future[Result] = {
+    testResultManager.getTestResult(sessionId, Some(language)).flatMap { result =>
       if (result.isDefined) {
         // Load also logs.
         testResultManager.getTestSessionLog(sessionId, isExpected = true).flatMap { logContents =>
@@ -308,6 +350,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     val contentType = request.headers.get("Accept").getOrElse(Constants.MimeTypeXML)
     val suffix = if (contentType == Constants.MimeTypePDF) ".pdf" else ".xml"
     val reportPath = getReportTempFile(suffix)
+    val language = reportLanguageFromQuery(request)
     authorizationManager.canViewTestResultForSession(request, sessionId).flatMap { _ =>
       var path: String = if (stepReportPath.startsWith(sessionId)) {
         // Backwards compatibility.
@@ -317,7 +360,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         stepReportPath
       }
       path = codec.decode(path)
-      reportManager.generateTestStepReport(reportPath, sessionId, path, contentType, ParameterExtractor.extractOptionalUserId(request)).map(sendReportFile)
+      reportManager.generateTestStepReport(reportPath, sessionId, path, contentType, ParameterExtractor.extractOptionalUserId(request), language).map(sendReportFile)
     }.recover {
       case e: Exception =>
         if (Files.exists(reportPath)) {
@@ -325,6 +368,24 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         }
         throw e
     }
+  }
+
+  /**
+   * The language in which to produce a report, as requested (optional 'locale' parameter) in the query string of the request.
+   */
+  private def reportLanguageFromQuery(request: Request[AnyContent]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))
+  }
+
+  /**
+   * The language in which to produce a report, as requested (optional 'locale' parameter) in the body of the request.
+   */
+  private def reportLanguageFromBody(request: Request[AnyContent]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalBodyParameter(ParameterExtractor.paramMap(request), ParameterNames.LOCALE))
+  }
+
+  private def reportLanguageFromBody(paramMap: Option[Map[String, Seq[String]]]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.LOCALE))
   }
 
   private def sendReportFile(reportFile: ReportFileInfo): Result = {
@@ -349,9 +410,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     val contentType = request.headers.get(Constants.AcceptHeader).getOrElse(Constants.MimeTypeXML)
     val suffix = if (contentType == Constants.MimeTypePDF) ".pdf" else ".xml"
     val reportPath = getReportTempFile(suffix)
+    val language = reportLanguageFromQuery(request)
     authorizationManager.canViewTestResultForSession(request, session).flatMap { userInfo =>
       authorizationManager.isTestBedOrCommunityAdmin(userInfo).flatMap { adminView =>
-        reportManager.generateTestCaseReport(reportPath, session, contentType, None, ParameterExtractor.extractOptionalUserId(request), adminView).map(sendReportFile)
+        reportManager.generateTestCaseReport(reportPath, session, contentType, None, ParameterExtractor.extractOptionalUserId(request), adminView, language).map(sendReportFile)
       }
     }.recover {
       case e: Exception =>
@@ -362,15 +424,15 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def exportConformanceOverviewCertificateInternal(settings: Option[ConformanceOverviewCertificateWithMessages], communityId: Long, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long]): Future[Result] = {
+  private def exportConformanceOverviewCertificateInternal(settings: Option[ConformanceOverviewCertificateWithMessages], communityId: Long, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], language: String): Future[Result] = {
     val reportPath = getReportTempFile(".pdf")
-    reportManager.generateConformanceOverviewCertificate(reportPath, settings, systemId, domainId, groupId, specificationId, communityId, snapshotId)
+    reportManager.generateConformanceOverviewCertificate(reportPath, settings, systemId, domainId, groupId, specificationId, communityId, snapshotId, language)
       .map(sendReportFile)
       .recover {
         case e: Exception =>
           FileUtils.deleteQuietly(reportPath.toFile)
           logger.warn("Error while generating conformance certificate preview", e)
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Preview failed. Please check your configuration and try again.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.report.previewFailed"))
     }
   }
 
@@ -382,7 +444,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val groupId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.GROUP_ID)
       val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
       systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
-        exportConformanceOverviewCertificateInternal(None, communityId, systemId, domainId, groupId, specificationId, snapshotId)
+        exportConformanceOverviewCertificateInternal(None, communityId, systemId, domainId, groupId, specificationId, snapshotId, reportLanguageFromBody(request))
       }
     }
   }
@@ -397,7 +459,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
       val jsSettings = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SETTINGS)
       val settings = jsSettings.map(JsonUtil.parseJsConformanceOverviewCertificateWithMessages(_, communityId))
-      exportConformanceOverviewCertificateInternal(settings, communityId, systemId, domainId, groupId, specificationId, snapshotId)
+      exportConformanceOverviewCertificateInternal(settings, communityId, systemId, domainId, groupId, specificationId, snapshotId, reportLanguageFromBody(request))
     }
   }
 
@@ -418,7 +480,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
             systemManager.getCommunityIdOfSystem(systemId)
           }
         }
-        result <- reportManager.generateConformanceOverviewReport(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId).map(sendReportFile)
+        result <- reportManager.generateConformanceOverviewReport(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId, reportLanguageFromBody(request)).map(sendReportFile)
       } yield result
       task.recover {
         case e: Exception =>
@@ -445,7 +507,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
         systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
           val reportPath = getReportTempFile(".pdf")
-          reportManager.generateConformanceOverviewReportInXML(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId)
+          reportManager.generateConformanceOverviewReportInXML(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId, reportLanguageFromBody(request))
             .map(sendReportFile)
             .recover {
               case e: Exception =>
@@ -466,7 +528,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
       val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
       val reportPath = getReportTempFile(".pdf")
-      reportManager.generateConformanceOverviewReportInXML(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId).map(sendReportFile)
+      reportManager.generateConformanceOverviewReportInXML(reportPath, systemId, domainId, groupId, specificationId, communityId, snapshotId, reportLanguageFromBody(request)).map(sendReportFile)
         .recover {
           case e: Exception =>
             FileUtils.deleteQuietly(reportPath.toFile)
@@ -483,7 +545,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val withTestSteps = ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TESTS).getOrElse(false)
       systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
         val reportPath = getReportTempFile(".pdf")
-        reportManager.generateConformanceStatementReportInXML(reportPath, withTestSteps, actorId, systemId, communityId, snapshotId)
+        reportManager.generateConformanceStatementReportInXML(reportPath, withTestSteps, actorId, systemId, communityId, snapshotId, reportLanguageFromBody(request))
           .map(sendReportFile)
           .recover {
             case e: Exception =>
@@ -502,7 +564,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
       val systemId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SYSTEM_ID).toLong
       val reportPath = getReportTempFile(".xml")
-      reportManager.generateConformanceStatementReportInXML(reportPath, withTestSteps, actorId, systemId, communityId, snapshotId)
+      reportManager.generateConformanceStatementReportInXML(reportPath, withTestSteps, actorId, systemId, communityId, snapshotId, reportLanguageFromBody(request))
         .map(sendReportFile)
         .recover {
           case e: Exception =>
@@ -517,7 +579,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     val systemId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SYSTEM_ID).toLong
     for {
       _ <- authorizationManager.canViewConformanceStatementReport(request, systemId, snapshotId)
-      labels <- communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request))
+      labels <- communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request), reportLanguageFromBody(request))
       communityId <- {
         if (snapshotId.isDefined) {
           conformanceManager.getConformanceSnapshot(snapshotId.get).map(_.community)
@@ -529,7 +591,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
         val includeTests = ParameterExtractor.requiredBodyParameter(request, ParameterNames.TESTS).toBoolean
         val reportPath = getReportTempFile(".pdf")
-        reportManager.generateConformanceStatementReport(reportPath, includeTests, actorId, systemId, labels, communityId, snapshotId)
+        reportManager.generateConformanceStatementReport(reportPath, includeTests, actorId, systemId, labels, communityId, snapshotId, reportLanguageFromBody(request))
           .map(sendReportFile)
           .recover {
             case e: Exception =>
@@ -546,7 +608,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canViewConformanceStatementReport(request, systemId).flatMap { _ =>
       systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
         val reportPath = getReportTempFile(".pdf")
-        reportManager.generateConformanceStatementDocumentationReport(reportPath, actorId, systemId, communityId)
+        reportManager.generateConformanceStatementDocumentationReport(reportPath, actorId, systemId, communityId, reportLanguageFromBody(request))
           .map(sendReportFile)
           .recover {
             case e: Exception =>
@@ -557,9 +619,9 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def exportConformanceCertificateInternal(settings: Option[ConformanceCertificateInfo], communityId: Long, systemId: Long, actorId: Long, snapshotId: Option[Long]): Future[Result] = {
+  private def exportConformanceCertificateInternal(settings: Option[ConformanceCertificateInfo], communityId: Long, systemId: Long, actorId: Long, snapshotId: Option[Long], language: String): Future[Result] = {
     val reportPath = getReportTempFile(".pdf")
-    reportManager.generateConformanceCertificate(reportPath, settings, actorId, systemId, communityId, snapshotId)
+    reportManager.generateConformanceCertificate(reportPath, settings, actorId, systemId, communityId, snapshotId, language)
       .map(sendReportFile)
       .recover {
         case e: Exception =>
@@ -573,6 +635,12 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val certificateSettings = JsonUtil.parseJsConformanceOverviewCertificateWithMessages(exportInfo.jsSettings, communityId)
       val reportIdentifier = ParameterExtractor.optionalLongBodyParameter(exportInfo.paramMap, ParameterNames.ID)
       val reportLevel = OverviewLevelType.withName(ParameterExtractor.requiredBodyParameter(exportInfo.paramMap, ParameterNames.LEVEL))
+      // The texts provided with their translations are presented in the language of the demo report.
+      val language = reportLanguageFromBody(exportInfo.paramMap)
+      val translations = JsonUtil.parseJsConformanceOverviewCertificateTranslations(ParameterExtractor.optionalBodyParameter(exportInfo.paramMap, ParameterNames.TRANSLATIONS)).fold(
+        error => throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage(error)),
+        identity
+      )
       for {
         keystore <- {
           // Get the keystore (if needed) to use for the signature
@@ -586,14 +654,23 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
           if (!exportInfo.reportSettings.customPdfs) {
             // Get the message (if needed) for the specific level
             val customMessage = certificateSettings.messageToUse(reportLevel, reportIdentifier)
+            val messageTranslations = customMessage.flatMap { message =>
+              val index = certificateSettings.messages.toList.indexWhere(_ eq message)
+              translations.messages.lift(index)
+            }.getOrElse(Map.empty)
+            val texts = DataTranslationManager.CertificateTexts(
+              translations.settings.get(DataTranslationManager.FieldTitle).flatMap(_.get(language)),
+              messageTranslations.get(DataTranslationManager.FieldMessage).flatMap(_.get(language))
+            )
             Future.successful {
-              Some(certificateSettings.settings.toConformanceCertificateInfo(customMessage, keystore))
+              val info = certificateSettings.settings.toConformanceCertificateInfo(customMessage, keystore)
+              Some(info.copy(title = texts.titleFor(info.title), message = texts.messageFor(info.message)))
             }
           } else {
             Future.successful(None)
           }
         }
-        _ <- reportManager.generateDemoConformanceOverviewCertificate(exportInfo.reportPath, exportInfo.reportSettings, exportInfo.stylesheetPath, settingsToUse, communityId, reportLevel)
+        _ <- reportManager.generateDemoConformanceOverviewCertificate(exportInfo.reportPath, exportInfo.reportSettings, exportInfo.stylesheetPath, settingsToUse, communityId, reportLevel, language)
       } yield ()
     })
   }
@@ -604,7 +681,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
     authorizationManager.canViewOwnConformanceCertificateReport(request, systemId, snapshotId).flatMap { _ =>
       systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
-        exportConformanceCertificateInternal(None, communityId, systemId, actorId, snapshotId)
+        exportConformanceCertificateInternal(None, communityId, systemId, actorId, snapshotId, reportLanguageFromBody(request))
       }
     }
   }
@@ -631,7 +708,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
           }
         }).getOrElse(Future.successful(None))
       }
-      result <- exportConformanceCertificateInternal(settings, communityId, systemId, actorId, snapshotId)
+      result <- exportConformanceCertificateInternal(settings, communityId, systemId, actorId, snapshotId, reportLanguageFromBody(request))
     } yield result
   }
 
@@ -666,8 +743,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       result <- {
         if (stylesheetInfo._1.isEmpty) {
           reportGenerator.apply(ExportDemoCertificateInfo(reportSettings, stylesheetInfo._2, jsSettings, reportPath, paramMap)).flatMap { _ =>
-            communityLabelManager.getLabels(communityId).map { labels =>
-              val ctx = reportManager.getDemoReportNameContext(labels)
+            communityLabelManager.getLabels(communityId, reportLanguageFromBody(paramMap)).map { labels =>
+              val ctx = reportManager.getDemoReportNameContext(labels, reportLanguageFromBody(paramMap))
               Ok.sendFile(
                 content = reportPath.toFile,
                 fileName = _ => Some(reportManager.resolveReportFileName(reportType, reportSettings.fileNameExpression, ctx, "pdf")),
@@ -695,6 +772,13 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   def exportDemoConformanceCertificateReport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     exportDemoCertificateReport(communityId, request, ReportType.ConformanceStatementCertificate, exportInfo => {
       val certificateSettings = JsonUtil.parseJsConformanceCertificateSettings(exportInfo.jsSettings, communityId)
+      // The texts provided with their translations are presented in the language of the demo report.
+      val language = reportLanguageFromBody(exportInfo.paramMap)
+      val translations = JsonUtil.parseJsConformanceCertificateTranslations(ParameterExtractor.optionalBodyParameter(exportInfo.paramMap, ParameterNames.TRANSLATIONS)).fold(
+        error => throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage(error)),
+        identity
+      )
+      val texts = DataTranslationManager.CertificateTexts(translations.get(DataTranslationManager.FieldTitle).flatMap(_.get(language)), translations.get(DataTranslationManager.FieldMessage).flatMap(_.get(language)))
       for {
         keystore <- {
           if (certificateSettings.includeSignature) {
@@ -706,13 +790,14 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         settingsToUse <- {
           if (!exportInfo.reportSettings.customPdfs) {
             Future.successful {
-              Some(certificateSettings.toConformanceCertificateInfo(keystore))
+              val info = certificateSettings.toConformanceCertificateInfo(keystore)
+              Some(info.copy(title = texts.titleFor(info.title), message = texts.messageFor(info.message)))
             }
           } else {
             Future.successful(None)
           }
         }
-        _ <- reportManager.generateDemoConformanceCertificate(exportInfo.reportPath, exportInfo.reportSettings, exportInfo.stylesheetPath, settingsToUse, communityId)
+        _ <- reportManager.generateDemoConformanceCertificate(exportInfo.reportPath, exportInfo.reportSettings, exportInfo.stylesheetPath, settingsToUse, communityId, language)
       } yield ()
     })
   }
@@ -720,26 +805,26 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   def exportDemoTestStepReport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     exportDemoReport(request, communityId, ReportType.TestStepReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val settings = ParameterExtractor.extractCommunityReportSettings(paramMap, communityId)
-      reportManager.generateDemoTestStepReport(reportPath, settings, xsltPath).map(_ => ())
+      reportManager.generateDemoTestStepReport(reportPath, settings, xsltPath, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoTestStepReportInXML(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    exportDemoReportInXML(request, communityId, ReportType.TestStepReport, (reportPath: Path, xsltPath: Option[Path], _: Option[Map[String, Seq[String]]]) => {
-      reportManager.generateDemoTestStepReportInXML(reportPath, xsltPath).map(_ => ())
+    exportDemoReportInXML(request, communityId, ReportType.TestStepReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
+      reportManager.generateDemoTestStepReportInXML(reportPath, xsltPath, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoTestCaseReport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     exportDemoReport(request, communityId, ReportType.TestCaseReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val settings = ParameterExtractor.extractCommunityReportSettings(paramMap, communityId)
-      reportManager.generateDemoTestCaseReport(reportPath, settings, xsltPath).map(_ => ())
+      reportManager.generateDemoTestCaseReport(reportPath, settings, xsltPath, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoTestCaseReportInXML(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    exportDemoReportInXML(request, communityId, ReportType.TestCaseReport, (reportPath: Path, xsltPath: Option[Path], _: Option[Map[String, Seq[String]]]) => {
-      reportManager.generateDemoTestCaseReportInXML(reportPath, xsltPath).map(_ => ())
+    exportDemoReportInXML(request, communityId, ReportType.TestCaseReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
+      reportManager.generateDemoTestCaseReportInXML(reportPath, xsltPath, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
@@ -747,14 +832,14 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     exportDemoReport(request, communityId, ReportType.ConformanceOverviewReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val level = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.LEVEL).map(OverviewLevelType.withName).getOrElse(OverviewLevelType.OrganisationLevel)
       val settings = ParameterExtractor.extractCommunityReportSettings(paramMap, communityId)
-      reportManager.generateDemoConformanceOverviewReport(reportPath, settings, xsltPath, communityId, level).map(_ => ())
+      reportManager.generateDemoConformanceOverviewReport(reportPath, settings, xsltPath, communityId, level, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoConformanceOverviewReportInXML(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     exportDemoReportInXML(request, communityId, ReportType.ConformanceOverviewReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val level = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.LEVEL).map(OverviewLevelType.withName).getOrElse(OverviewLevelType.OrganisationLevel)
-      reportManager.generateDemoConformanceOverviewReportInXML(reportPath, xsltPath, communityId, level).map(_ => ())
+      reportManager.generateDemoConformanceOverviewReportInXML(reportPath, xsltPath, communityId, level, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
@@ -762,14 +847,14 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     exportDemoReport(request, communityId, ReportType.ConformanceStatementReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val settings = ParameterExtractor.extractCommunityReportSettings(paramMap, communityId)
       val withTestSteps = ParameterExtractor.optionalBooleanBodyParameter(paramMap, ParameterNames.TESTS).getOrElse(false)
-      reportManager.generateDemoConformanceStatementReport(reportPath, settings, xsltPath, withTestSteps, communityId).map(_ => ())
+      reportManager.generateDemoConformanceStatementReport(reportPath, settings, xsltPath, withTestSteps, communityId, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoConformanceStatementReportInXML(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     exportDemoReportInXML(request, communityId, ReportType.ConformanceStatementReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val withTestSteps = ParameterExtractor.optionalBooleanBodyParameter(paramMap, ParameterNames.TESTS).getOrElse(false)
-      reportManager.generateDemoConformanceStatementReportInXML(reportPath, xsltPath, withTestSteps, communityId).map(_ => ())
+      reportManager.generateDemoConformanceStatementReportInXML(reportPath, xsltPath, withTestSteps, communityId, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
@@ -778,7 +863,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val reportSettings = ParameterExtractor.extractCommunityReportSettings(paramMap, communityId)
       val jsSettings = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SETTINGS)
       val settings = JsonUtil.parseJsConformanceStatementDocumentationReportSettings(jsSettings, communityId)
-      reportManager.generateDemoConformanceStatementDocumentationReport(reportPath, reportSettings, xsltPath, settings, communityId).map(_ => ())
+      reportManager.generateDemoConformanceStatementDocumentationReport(reportPath, reportSettings, xsltPath, settings, communityId, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
@@ -786,19 +871,19 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     exportDemoReportInXML(request, communityId, ReportType.ConformanceStatementDocumentationReport, (reportPath: Path, xsltPath: Option[Path], paramMap: Option[Map[String, Seq[String]]]) => {
       val jsSettings = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SETTINGS)
       val settings = JsonUtil.parseJsConformanceStatementDocumentationReportSettings(jsSettings, communityId)
-      reportManager.generateDemoConformanceStatementDocumentationReportInXML(reportPath, xsltPath, settings, communityId).map(_ => ())
+      reportManager.generateDemoConformanceStatementDocumentationReportInXML(reportPath, xsltPath, settings, communityId, reportLanguageFromBody(paramMap)).map(_ => ())
     })
   }
 
   def exportDemoTestCaseDocumentationReport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    exportDemoDocumentationReport(communityId, request, ReportType.TestCaseDocumentationReport, (reportPath, reportSettings) => {
-      reportManager.generateDemoTestCaseDocumentationReport(reportPath, communityId, reportSettings)
+    exportDemoDocumentationReport(communityId, request, ReportType.TestCaseDocumentationReport, (reportPath, reportSettings, language) => {
+      reportManager.generateDemoTestCaseDocumentationReport(reportPath, communityId, reportSettings, language)
     })
   }
 
   def exportDemoTestSuiteDocumentationReport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    exportDemoDocumentationReport(communityId, request, ReportType.TestSuiteDocumentationReport, (reportPath, reportSettings) => {
-      reportManager.generateDemoTestSuiteDocumentationReport(reportPath, communityId, reportSettings)
+    exportDemoDocumentationReport(communityId, request, ReportType.TestSuiteDocumentationReport, (reportPath, reportSettings, language) => {
+      reportManager.generateDemoTestSuiteDocumentationReport(reportPath, communityId, reportSettings, language)
     })
   }
 
@@ -806,16 +891,17 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
    * Generic handler for demo/preview PDF-only report types that have no stylesheet or external
    * service configuration option (only a naming expression and, optionally, a signature setting).
    */
-  private def exportDemoDocumentationReport(communityId: Long, request: RequestWithAttributes[AnyContent], reportType: ReportType, generator: (Path, CommunityReportSettings) => Future[Unit]): Future[Result] = {
+  private def exportDemoDocumentationReport(communityId: Long, request: RequestWithAttributes[AnyContent], reportType: ReportType, generator: (Path, CommunityReportSettings, String) => Future[Unit]): Future[Result] = {
     val reportPath = getReportTempFile(".pdf")
     val task = for {
       paramMap <- Future.successful(ParameterExtractor.paramMap(request))
       _ <- authorizationManager.canManageCommunity(request, communityId)
       reportSettings <- Future.successful(ParameterExtractor.extractCommunityReportSettings(paramMap, communityId))
-      _ <- generator(reportPath, reportSettings)
-      labels <- communityLabelManager.getLabels(communityId)
+      language = reportLanguageFromBody(paramMap)
+      _ <- generator(reportPath, reportSettings, language)
+      labels <- communityLabelManager.getLabels(communityId, language)
     } yield {
-      val ctx = reportManager.getDemoReportNameContext(labels)
+      val ctx = reportManager.getDemoReportNameContext(labels, language)
       Ok.sendFile(
         content = reportPath.toFile,
         fileName = _ => Some(reportManager.resolveReportFileName(reportType, reportSettings.fileNameExpression, ctx, "pdf")),
@@ -859,8 +945,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         if (stylesheetInfo._1.isEmpty) {
           handler.apply(reportPath, stylesheetInfo._2, paramMap).flatMap { _ =>
             val fileNameOverride = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.FILE_NAME_EXPRESSION)
-            communityLabelManager.getLabels(communityId).map { labels =>
-              val ctx = reportManager.getDemoReportNameContext(labels)
+            communityLabelManager.getLabels(communityId, reportLanguageFromBody(paramMap)).map { labels =>
+              val ctx = reportManager.getDemoReportNameContext(labels, reportLanguageFromBody(paramMap))
               Ok.sendFile(
                 content = reportPath.toFile,
                 fileName = _ => Some(reportManager.resolveReportFileName(reportType, fileNameOverride, ctx, "pdf")),
@@ -901,7 +987,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   private def handleDemoReportGeneralError(e: Exception, reportPath: Path): Result = {
     FileUtils.deleteQuietly(reportPath.toFile)
     logger.warn("Error while generating PDF report", e)
-    ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Preview failed. Please check your configuration and try again.")
+    ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.report.previewFailed"))
   }
 
   private def exportDemoReportInXML(request: RequestWithAttributes[AnyContent], communityId: Long, reportType: ReportType, handler: (Path, Option[Path], Option[Map[String, Seq[String]]]) => Future[Unit]): Future[Result] = {
@@ -935,8 +1021,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         if (stylesheetInfo._1.isEmpty) {
           handler.apply(reportPath, stylesheetInfo._2, paramMap).flatMap { _ =>
             val fileNameOverride = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.FILE_NAME_EXPRESSION)
-            communityLabelManager.getLabels(communityId).map { labels =>
-              val ctx = reportManager.getDemoReportNameContext(labels)
+            communityLabelManager.getLabels(communityId, reportLanguageFromBody(paramMap)).map { labels =>
+              val ctx = reportManager.getDemoReportNameContext(labels, reportLanguageFromBody(paramMap))
               Ok.sendFile(
                 content = reportPath.toFile,
                 fileName = _ => Some(reportManager.resolveReportFileName(reportType, fileNameOverride, ctx, "xml")),
@@ -955,7 +1041,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       case e: Exception =>
         FileUtils.deleteQuietly(reportPath.toFile)
         logger.warn("Error while generating XML report", e)
-        ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Preview failed. Please check your configuration and try again.")
+        ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.report.previewFailed"))
     }.andThen { _ =>
       if (request.body.asMultipartFormData.isDefined) {
         request.body.asMultipartFormData.get.files.foreach { file => FileUtils.deleteQuietly(file.ref) }
@@ -989,21 +1075,29 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   def updateConformanceCertificateSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings) => {
+    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings, jsTranslations) => {
       val certificateSettings = JsonUtil.parseJsConformanceCertificateSettings(jsSettings, communityId)
-      reportManager.updateConformanceCertificateSettings(certificateSettings, reportSettings, stylesheet)
+      val translations = JsonUtil.parseJsConformanceCertificateTranslations(jsTranslations).fold(
+        error => throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage(error)),
+        identity
+      )
+      reportManager.updateConformanceCertificateSettings(certificateSettings, reportSettings, stylesheet, translations)
     })
   }
 
   def updateConformanceOverviewCertificateSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings) => {
+    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings, jsTranslations) => {
       val certificateSettings = JsonUtil.parseJsConformanceOverviewCertificateWithMessages(jsSettings, communityId)
-      reportManager.updateConformanceOverviewCertificateSettings(certificateSettings, reportSettings, stylesheet)
+      val translations = JsonUtil.parseJsConformanceOverviewCertificateTranslations(jsTranslations).fold(
+        error => throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage(error)),
+        identity
+      )
+      reportManager.updateConformanceOverviewCertificateSettings(certificateSettings, reportSettings, stylesheet, translations)
     })
   }
 
   def updateConformanceStatementDocumentationReportSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings) => {
+    handleUpdateCertificateSettings(communityId, request, (reportSettings, stylesheet, jsSettings, _) => {
       val settings = JsonUtil.parseJsConformanceStatementDocumentationReportSettings(jsSettings, communityId)
       reportManager.updateConformanceStatementDocumentationReportSettings(settings, reportSettings, stylesheet).map { result =>
         serverEventManager.publishCommunityUpdate(communityId, Json.obj("statementDocumentationReportEnabled" -> settings.enabled))
@@ -1012,7 +1106,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     })
   }
 
-  private def handleUpdateCertificateSettings(communityId: Long, request: RequestWithAttributes[AnyContent], certificateSettingsHandler: (CommunityReportSettings, Option[Option[Path]], String) => Future[Unit]): Future[Result] = {
+  private def handleUpdateCertificateSettings(communityId: Long, request: RequestWithAttributes[AnyContent], certificateSettingsHandler: (CommunityReportSettings, Option[Option[Path]], String, Option[String]) => Future[Unit]): Future[Result] = {
     val task = for {
       _ <- authorizationManager.canUpdateConformanceCertificateSettings(request, communityId)
       paramMap <- Future.successful(ParameterExtractor.paramMap(request))
@@ -1039,7 +1133,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       result <- {
         if (stylesheetInfo._1.isEmpty) {
           val jsSettings = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SETTINGS)
-          certificateSettingsHandler.apply(reportSettings, stylesheetInfo._2, jsSettings).map { _ =>
+          val jsTranslations = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)
+          certificateSettingsHandler.apply(reportSettings, stylesheetInfo._2, jsSettings, jsTranslations).map { _ =>
             ResponseConstructor.constructEmptyResponse
           }
         } else {
@@ -1098,15 +1193,17 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
 	def getTestCaseDefinition(testId: String): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestCase(request, testId).flatMap { _ =>
-      testCaseManager.getTestCase(testId).flatMap { tc =>
-        if (tc.isDefined) {
-          val testCaseId = testId.toLong
+      val testCaseId = testId.toLong
+      testCaseManager.getTestCaseDefinitionInfo(testCaseId).flatMap { info =>
+        if (info.isDefined) {
           testCaseManager.getDomainOfTestCase(testCaseId).map { domainId =>
-            repositoryUtils.lookupTestCaseDefinition(domainId, tc.get.path).map { path =>
+            repositoryUtils.lookupTestCaseDefinition(domainId, info.get.path).map { path =>
               if (logger.isDebugEnabled) {
                 logger.debug("Reading test case [{}] definition from the file [{}]", testId, path)
               }
+              // Let the engine know whether it needs the test suite's definition (suite-level translation bundles).
               Ok.sendFile(path.toFile, inline = true)
+                .withHeaders(TranslationBundles.SUITE_TRANSLATIONS_HEADER -> info.get.testSuiteHasTranslations.toString)
             }.getOrElse(NotFound)
           }
         } else {
@@ -1118,12 +1215,12 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def exportTestCaseDocumentationReport(testCaseId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestCase(request, testCaseId.toString).flatMap { _ =>
-      testCaseManager.getTestCaseDocumentation(testCaseId).flatMap { documentation =>
+      testCaseManager.getTestCaseDocumentationByIds(List(testCaseId), Some(reportLanguageFromQuery(request))).map(_.get(testCaseId)).flatMap { documentation =>
         if (documentation.isDefined) {
           val userId = ParameterExtractor.extractUserId(request)
           val reportPath = getReportTempFile(".pdf")
           communityManager.getUserCommunityId(userId).flatMap { communityId =>
-            reportManager.generateTestCaseDocumentationReport(reportPath, communityId, documentation.get, testCaseId).map { reportInfo =>
+            reportManager.generateTestCaseDocumentationReport(reportPath, communityId, documentation.get, testCaseId, reportLanguageFromQuery(request)).map { reportInfo =>
               Ok.sendFile(
                 content = reportInfo.file.toFile,
                 fileName = _ => Some(reportInfo.fileName),
@@ -1146,12 +1243,12 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def exportTestSuiteDocumentationReport(testSuiteId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestSuite(request, testSuiteId).flatMap { _ =>
-      testSuiteManager.getTestSuiteDocumentation(testSuiteId).flatMap { documentation =>
+      testSuiteManager.getTestSuiteDocumentationByIds(List(testSuiteId), Some(reportLanguageFromQuery(request))).map(_.get(testSuiteId)).flatMap { documentation =>
         if (documentation.isDefined) {
           val userId = ParameterExtractor.extractUserId(request)
           val reportPath = getReportTempFile(".pdf")
           communityManager.getUserCommunityId(userId).flatMap { communityId =>
-            reportManager.generateTestSuiteDocumentationReport(reportPath, communityId, documentation.get, testSuiteId).map { reportInfo =>
+            reportManager.generateTestSuiteDocumentationReport(reportPath, communityId, documentation.get, testSuiteId, reportLanguageFromQuery(request)).map { reportInfo =>
               Ok.sendFile(
                 content = reportInfo.file.toFile,
                 fileName = _ => Some(reportInfo.fileName),
@@ -1179,7 +1276,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
       val actorIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.ACTOR_IDS)
       val testSuiteIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.TEST_SUITE_IDS)
-      testCaseManager.searchTestCases(domainIds, specificationIds, groupIds, actorIds, testSuiteIds).map { testCases =>
+      val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+      testCaseManager.searchTestCases(domainIds, specificationIds, groupIds, actorIds, testSuiteIds, language).map { testCases =>
         val json = JsonUtil.jsTestCasesList(testCases).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1193,8 +1291,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
       val actorIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.ACTOR_IDS)
       val testSuiteIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.TEST_SUITE_IDS)
-
-      testCaseManager.searchTestCases(Some(List(domainId)), specificationIds, groupIds, actorIds, testSuiteIds).map { testCases =>
+      val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+      testCaseManager.searchTestCases(Some(List(domainId)), specificationIds, groupIds, actorIds, testSuiteIds, language).map { testCases =>
         val json = JsonUtil.jsTestCasesList(testCases).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1307,13 +1405,13 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
               if (result._4.isDefined) {
                 FileUtils.deleteQuietly(result._4.get.toFile)
               }
-              ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "An error occurred while processing the provided archive.")
+              ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.archiveProcessingFailed"))
           }
         }
       }
     } else {
       Future.successful {
-        ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "No archive was provided")
+        ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.noArchive"))
       }
     }
   }
@@ -1448,7 +1546,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         }
       } else {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "An unexpected failure occurred during the import process.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.unexpectedFailure"))
         }
       }
     }.flatten.andThen { _ =>
@@ -1528,8 +1626,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
             } else {
               // Unsuccessful.
               Future.successful {
-                val message = importResult.errorMessage.getOrElse("An error occurred while processing the archive")
-                ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, message)
+                importResult.errorMessage match {
+                  case Some(message) => ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, message)
+                  case None => ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.archiveProcessingFailedGeneric"))
+                }
               }
             }
           }.andThen { _ =>
@@ -1537,7 +1637,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
           }
         case None =>
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, "[" + ParameterNames.FILE + "] parameter is missing.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, I18nMessage.of("error.parameter.missing", "parameter" -> ParameterNames.FILE))
           }
       }
     }
@@ -1551,7 +1651,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val archiveFile = archiveFolder.resolve("test_data.zip")
       val userId = ParameterExtractor.extractUserId(request)
       authorizationManager.isTestBedOrCommunityAdmin(userInfo).flatMap { adminView =>
-        reportManager.generateTestSessionDataArchive(archiveFile, session, None, Some(userId), adminView)
+        reportManager.generateTestSessionDataArchive(archiveFile, session, None, Some(userId), adminView, reportLanguageFromQuery(request))
       }.map { resultingReport =>
         if (resultingReport.isDefined) {
           Ok.sendFile(

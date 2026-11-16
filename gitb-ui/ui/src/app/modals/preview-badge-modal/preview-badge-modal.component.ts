@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {PreviewByIds} from './preview-by-ids';
 import {PreviewByFile} from './preview-by-file';
 import {PreviewForStatus} from './preview-for-status';
@@ -32,6 +33,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export class PreviewBadgeModalComponent implements OnInit {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() config!: PreviewByIds|PreviewForStatus|PreviewByFile
   @Input() forReport? = false
 
@@ -45,13 +48,13 @@ export class PreviewBadgeModalComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.headerText = "Badge preview"
+    this.headerText = this.i18n.t('badges.previewTitle')
     this.getBadgeBlob().subscribe((data) => {
       if (data) {
         const reader = new FileReader();
         reader.onload = () => {
           const pathForBadge = reader.result as string
-          this.html = "<div class='badgePreviewContainer'><img alt='badge' class='badgePreview' src='"+pathForBadge+"'></div>"
+          this.html = "<div class='badgePreviewContainer'><img alt='"+this.i18n.t('badges.previewAlt')+"' class='badgePreview' src='"+pathForBadge+"'></div>"
         }
         reader.readAsDataURL(data)
       }

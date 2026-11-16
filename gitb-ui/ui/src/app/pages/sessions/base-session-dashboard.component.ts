@@ -41,6 +41,8 @@ import {CheckboxOptionState} from '../../components/checkbox-option-panel/checkb
 import {SessionColumnCase, SessionColumnsService} from '../../services/session-columns.service';
 import {BaseComponent} from '../base-component.component';
 import {Utils} from '../../common/utils';
+import {currentLanguage} from '../../services/i18n.service';
+import {languageNameIn, upperCase} from '../../common/languages';
 
 /** The full state of a session dashboard page, persisted so that returning here via a "View XYZ"
  * Back control restores filters, paging, sort and the previously expanded session. */
@@ -487,12 +489,26 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
       actorId: testResult.actor?.id,
       systemId: testResult.system?.id,
       organizationId: testResult.organization?.id,
-      communityId: testResult.organization?.community
+      communityId: testResult.organization?.community,
+      languageDisplay: this.sessionLanguageDisplay(testResult.result.locale)
     }
     if (completed) {
       this.applyCompletedDataToTestSession(result as TestResultForDisplay, testResult)
     }
     return result as TestResultForDisplay
+  }
+
+  /**
+   * The language to present for a session, or undefined if it should not be shown: when the instance has a single
+   * language, or the session's language (none meaning the default one) is the language in use.
+   */
+  private sessionLanguageDisplay(locale: string|undefined): {code: string, name: string}|undefined {
+    const configuration = this.dataService.configuration
+    if ((configuration?.availableLanguages?.length ?? 1) <= 1) return undefined
+    const uiLanguage = currentLanguage()
+    const code = locale ?? configuration?.defaultLanguage ?? 'en'
+    if (code == uiLanguage) return undefined
+    return { code: upperCase(code, uiLanguage), name: languageNameIn(code, uiLanguage) }
   }
 
   private newTestResultForDisplay(testResult: TestResultReport, completed: boolean) {
@@ -533,11 +549,11 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
   }
 
   stopAll() {
-    this.confirmationDialogService.confirmedDangerous('Confirm termination', 'Are you certain you want to terminate all active sessions?', 'Terminate', 'Cancel', Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('sessions.dashboard.terminateConfirmTitle'), this.i18n.t('sessions.dashboard.terminateAllConfirmMessage'), this.i18n.t('sessions.dashboard.terminateOk'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.stopAllPending = true
       this.stopAllOperation().subscribe(() => {
         this.applyFilters()
-        this.popupService.success('Test sessions terminated.')
+        this.popupService.success(this.i18n.t('sessions.dashboard.sessionsTerminated'))
       }).add(() => {
         this.stopAllPending = false
       })
@@ -583,13 +599,13 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     return (session: TestResultForDisplay) => {
       const options: CheckboxOption[][] = []
       const reportOptions: CheckboxOption[] = []
-      reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_PDF_OPTION, label: "Download report", default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF })
+      reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_PDF_OPTION, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF })
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-        reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_XML_OPTION, label: "Download report as XML", default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML })
+        reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_XML_OPTION, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML })
       }
       options.push(reportOptions)
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        options.push([{ key:  BaseSessionDashboardComponent.EXPORT_DATA_OPTION, label: "Download test data", default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP }])
+        options.push([{ key:  BaseSessionDashboardComponent.EXPORT_DATA_OPTION, label: this.i18n.t('testExecution.downloadTestData'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP }])
       }
       return of(options)
     }
@@ -693,18 +709,18 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
 
   protected getExportFieldInfoForCompletedTests(): FieldInfo[] {
     return [
-      { header: 'Session', field: 'session' },
+      { header: this.i18n.t('common.term.session'), field: 'session' },
       { header: this.dataService.labelDomain(), field: 'domain' },
       { header: this.dataService.labelSpecification(), field: 'specification' },
       { header: this.dataService.labelActor(), field: 'actor' },
-      { header: 'Test suite', field: 'testSuite' },
-      { header: 'Test case', field: 'testCase' },
+      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite' },
+      { header: this.i18n.t('common.term.testCase'), field: 'testCase' },
       { header: this.dataService.labelOrganisation(), field: 'organization' },
       { header: this.dataService.labelSystem(), field: 'system' },
-      { header: 'Start time', field: 'startTime' },
-      { header: 'End time', field: 'endTime' },
-      { header: 'Result', field: 'result' },
-      { header: 'Obsolete', field: 'obsolete' }
+      { header: this.i18n.t('common.term.startTime'), field: 'startTime' },
+      { header: this.i18n.t('common.term.endTime'), field: 'endTime' },
+      { header: this.i18n.t('common.term.result'), field: 'result' },
+      { header: this.i18n.t('common.term.obsolete'), field: 'obsolete' }
     ]
   }
 
@@ -727,27 +743,27 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
 
   protected getExportFieldInfoForActiveTests(): FieldInfo[] {
     return [
-      { header: 'Session', field: 'session' },
+      { header: this.i18n.t('common.term.session'), field: 'session' },
       { header: this.dataService.labelDomain(), field: 'domain' },
       { header: this.dataService.labelSpecification(), field: 'specification' },
       { header: this.dataService.labelActor(), field: 'actor' },
-      { header: 'Test suite', field: 'testSuite' },
-      { header: 'Test case', field: 'testCase' },
+      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite' },
+      { header: this.i18n.t('common.term.testCase'), field: 'testCase' },
       { header: this.dataService.labelOrganisation(), field: 'organization' },
       { header: this.dataService.labelSystem(), field: 'system' },
-      { header: 'Start time', field: 'startTime' }
+      { header: this.i18n.t('common.term.startTime'), field: 'startTime' }
     ]
   }
 
   private addCustomPropertiesToExportFields(data: TestResultData, fields: FieldInfo[]) {
     if (data.orgParameters !== undefined) {
       for (let param of data.orgParameters) {
-        fields.push({ header: this.dataService.labelOrganisation() + ' ('+param+')', field: 'organization_'+param})
+        fields.push({ header: this.i18n.t('sessions.dashboard.exportOrganisationProperty', {property: param}), field: 'organization_'+param})
       }
     }
     if (data.sysParameters !== undefined) {
       for (let param of data.sysParameters) {
-        fields.push({ header: this.dataService.labelSystem() + ' ('+param+')', field: 'system_'+param})
+        fields.push({ header: this.i18n.t('sessions.dashboard.exportSystemProperty', {property: param}), field: 'system_'+param})
       }
     }
   }
@@ -777,10 +793,10 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
   }
 
   deleteObsolete() {
-    this.confirmationDialogService.confirmedDangerous('Confirm delete', 'Are you sure you want to delete all obsolete test results?', 'Delete', 'Cancel', Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('sessions.dashboard.deleteObsoleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.deletePending = true
       this.deleteObsoleteOperation().subscribe(() => {
-        this.popupService.success('Obsolete test results scheduled for deletion.')
+        this.popupService.success(this.i18n.t('sessions.dashboard.obsoleteScheduled'))
       }).add(() => {
         this.deletePending = false
       })
@@ -829,21 +845,16 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
         testsToDelete.push(test.session)
       }
     }
-    let msg: string
-    if (testsToDelete.length == 1) {
-      msg = 'Are you sure you want to delete the selected test result?'
-    } else {
-      msg = 'Are you sure you want to delete the selected test results?'
-    }
-    this.confirmationDialogService.confirmedDangerous('Confirm delete', msg, 'Delete', 'Cancel', Constants.BUTTON_ICON.DELETE)
+    const msg = this.i18n.t('sessions.dashboard.deleteSelectedConfirmMessage', {count: testsToDelete.length})
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), msg, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
       .subscribe(() => {
         this.deleteSessionsPending = true
         this.conformanceService.deleteTestResults(testsToDelete)
           .subscribe((result) => {
             if (result?.scheduled) {
-              this.popupService.success('Test results scheduled for deletion.')
+              this.popupService.success(this.i18n.t('sessions.dashboard.resultsScheduledForDeletion'))
             } else {
-              this.popupService.success('Test results deleted.')
+              this.popupService.success(this.i18n.t('sessions.dashboard.resultsDeleted'))
             }
             this.getCompletedTests(this.currentCompletedPagingInfo())
           }).add(() => {
@@ -874,7 +885,7 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     this.reportService.getTestResult(session.session).subscribe((result) => {
       if (result == undefined) {
         // Session was deleted
-        this.popupService.warning("The test session has been deleted by an administrator.")
+        this.popupService.warning(this.i18n.t('sessions.dashboard.deletedByAdmin'))
         this.applyFilters()
         this.sessionRefreshCompleteEmitter.emit(result)
       } else {
@@ -901,11 +912,11 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
   }
 
   stopSession(session: TestResultForDisplay) {
-    this.confirmationDialogService.confirmedDangerous('Confirm termination', 'Are you certain you want to terminate this session?', 'Terminate', 'Cancel', Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('sessions.dashboard.terminateConfirmTitle'), this.i18n.t('sessions.dashboard.terminateConfirmMessage'), this.i18n.t('sessions.dashboard.terminateOk'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       session.deletePending = true
       this.testService.stop(session.session).subscribe(() => {
         this.applyFilters()
-        this.popupService.success('Test session terminated.')
+        this.popupService.success(this.i18n.t('sessions.dashboard.sessionTerminated'))
       }).add(() => {
         session.deletePending = false
       })
@@ -931,7 +942,7 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
         const currentState = session.diagramState!
         if (result.result.endTime) {
           // Session completed
-          this.popupService.info("The test session has completed.")
+          this.popupService.info(this.i18n.t('sessions.dashboard.sessionCompleted'))
           this.applyCompletedDataToTestSession(session, result)
         }
         this.diagramLoaderService.updateStatusOfSteps(session, currentState.stepsOfTests[session.session], data)

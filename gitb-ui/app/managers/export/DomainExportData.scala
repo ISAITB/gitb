@@ -15,8 +15,12 @@
 
 package managers.`export`
 
+import managers.translations.Translations.EntityTranslations
 import models._
 
+/**
+ * @param translations The translations of the exported entities: entity type to entity ID to field to language to text.
+ */
 case class DomainExportData(domain: Option[Domain],
                             sharedTestSuites: Option[Seq[TestSuites]],
                             specificationGroups: Option[List[SpecificationGroups]],
@@ -32,5 +36,6 @@ case class DomainExportData(domain: Option[Domain],
                             testServices: Option[List[TestService]],
                             specificationDocumentation: Option[Map[Long, String]],
                             actorDocumentation: Option[Map[Long, String]],
-                            actorPropertyDocumentation: Option[Map[Long, String]]
+                            actorPropertyDocumentation: Option[Map[Long, String]],
+                            translations: Map[String, EntityTranslations[String]] = Map.empty
                            )

@@ -1,0 +1,154 @@
+<div class="modal-header">
+    <div class="modal-title">{{ title }}</div>
+    @if (language != undefined) {
+        <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
+    }
+</div>
+<div class="modal-body" appFileDropTarget>
+    @if (view == 'report') {
+        <div class="btn-toolbar align-items-center">
+            <app-text-filter name="translationFilter" [width]="300" [placeholder]="'admin.translations.report.searchPlaceholder' | t" [(ngModel)]="filterText" (apply)="applyReportFilter()"></app-text-filter>
+            @if (filterChoices.length > 1) {
+                <div class="btn-group" ngbDropdown>
+                    <button id="button-translation-filter" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-translation-filter">
+                        <i class="me-2" [class]="Constants.BUTTON_ICON.FILTER"></i>{{ selectedFilterLabel }}
+                    </button>
+                    <div id="dropdown-translation-filter" ngbDropdownMenu>
+                        @for (choice of filterChoices; track choice.value) {
+                            <button ngbDropdownItem type="button" (click)="selectFilter(choice.value)">{{ choice.label }}</button>
+                        }
+                    </div>
+                </div>
+            }
+            @if (builtInLanguage && hasOverride) {
+                <div class="form-check form-switch mb-0 ms-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="showDefaultTexts" name="showDefaultTexts" [(ngModel)]="showDefaultTexts" (ngModelChange)="defaultTextsToggled()">
+                    <label class="form-check-label" for="showDefaultTexts">{{ 'admin.translations.report.showBuiltIn' | t }}</label>
+                </div>
+            }
+        </div>
+        <div class="card mt-3 mb-0">
+            <div #reportTable table-directive
+                 [columns]="reportColumns"
+                 [data]="reportPage"
+                 [noDataMessage]="'admin.translations.report.noTexts' | t"
+                 [loadingStatus]="reportStatus"
+                 [supportPaging]="true"
+                 (pageNavigation)="showReportPage($event)">
+            </div>
+        </div>
+    } @else if (uploadStep == 'form') {
+        <form>
+            @if (language == undefined) {
+                <div class="row">
+                    <label class="col-3 col-form-label text-end" for="translationLanguageCode">* {{ 'admin.translations.upload.languageCode' | t }}</label>
+                    <div class="col-xl-2 col-lg-3 col-sm-4 col-5 invalid-feedback-overflow">
+                        @let codeValidation = validation.get('languageCode') | async;
+                        <div class="input-group" [class.has-validation]="codeValidation?.invalid == true && codeValidation?.feedback != undefined">
+                            <input id="translationLanguageCode" name="translationLanguageCode" type="text" class="form-control" maxlength="3" ngbAutofocus [(ngModel)]="languageCode" (ngModelChange)="languageCodeChanged()" (blur)="languageCodeBlurred()" [invalid]="validation.get('languageCode')">
+                            <button type="button" class="btn btn-secondary" [pending]="searchingName" [icon]="true" [disabled]="languageCode.trim().length == 0" (click)="searchName()" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'admin.translations.upload.languageNameSearchTooltip' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                                <i [class]="Constants.BUTTON_ICON.VIEW"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.translations.upload.languageCodeTooltip' | t"></div>
+                </div>
+                <div class="row mt-3">
+                    <label class="col-3 col-form-label text-end" for="translationLanguageName">* {{ 'admin.translations.upload.languageName' | t }}</label>
+                    <div class="col-7">
+                        <input id="translationLanguageName" name="translationLanguageName" type="text" class="form-control" maxlength="100" [(ngModel)]="languageNameInput" (ngModelChange)="languageNameChanged()" [invalid]="validation.get('languageName')">
+                    </div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.translations.upload.languageNameTooltip' | t"></div>
+                </div>
+                <div class="row mt-3">
+                    <label class="col-3 col-form-label text-end" for="translationNames">{{ 'admin.translations.upload.names' | t }}</label>
+                    <div class="col-7">
+                        <app-translatable-input [alwaysEnabled]="true" id="translationNames" name="translationNames" [maxlength]="100" [(value)]="defaultLanguageName" [(translations)]="nameTranslations" [exclude]="[normalisedCode]"></app-translatable-input>
+                    </div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.translations.upload.namesTooltip' | t"></div>
+                </div>
+            }
+            <div class="row" [class.mt-3]="language == undefined">
+                <label class="col-3 col-form-label text-end" for="translationFile">* {{ 'admin.translations.upload.file' | t }}</label>
+                <div class="col-7">
+                    <app-file-select id="translationFile" [placeholder]="'admin.translations.upload.filePlaceholder' | t"
+                        [fileName]="file?.name"
+                        [accepts]="['.properties', 'text/plain']"
+                        [validation]="validation.get('file')"
+                        (onUpload)="selectFile($event)"
+                        [maxSize]="-1">
+                    </app-file-select>
+                </div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.translations.upload.fileTooltip' | t"></div>
+            </div>
+        </form>
+    } @else if (result) {
+        <div class="alert mb-0" [class.alert-danger]="result.blocking" [class.alert-warning]="!result.blocking && hasWarnings" [class.alert-success]="!result.blocking && !hasWarnings">
+            @if (result.blocking) {
+                {{ 'admin.translations.result.blocking' | t }}
+            } @else if (hasWarnings) {
+                {{ 'admin.translations.result.warnings' | t }}
+            } @else {
+                {{ 'admin.translations.result.valid' | t }}
+            }
+        </div>
+        @if (resultItems.length > 0) {
+            @for (version of [resultVersion]; track version) {
+                <div class="mt-3">
+                    <app-tar-report [reports]="resultItems" [supportPaging]="true"></app-tar-report>
+                </div>
+            }
+        }
+    }
+</div>
+<div class="modal-footer button-container">
+    @if (view == 'report') {
+        @if (showDelete) {
+            <div class="btn-toolbar btn-toolbar-delete">
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-outline-danger" (click)="deleteProvided()" [pending]="deletePending" [disable]="downloadPending || deleteBlocked">{{ (builtInLanguage ? 'admin.translations.deleteProvided' : 'admin.translations.deleteLanguage') | t }}</button>
+                @if (deleteBlocked) {
+                    <div app-tooltip class="col-auto ms-2" [tbTooltip]="'admin.translations.deleteLanguageBlockedTooltip' | t"></div>
+                }
+            </div>
+        }
+        <div class="btn-toolbar">
+            <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" (click)="close()" [disable]="deletePending">{{ 'common.button.close' | t }}</button>
+            @if (!builtInLanguage) {
+                <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.EDIT" (click)="editName()" [disable]="deletePending || downloadPending">{{ 'admin.translations.editName' | t }}</button>
+            }
+            @if (hasOverride) {
+                <div class="btn-group" ngbDropdown>
+                    <button id="button-translation-download" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-translation-download" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" [pending]="downloadPending" [disabled]="downloadPending || deletePending">
+                        {{ 'common.button.download' | t }}
+                    </button>
+                    <div id="dropdown-translation-download" ngbDropdownMenu>
+                        @if (builtInLanguage) {
+                            <button ngbDropdownItem type="button" (click)="download('builtin')">{{ 'admin.translations.fileType.builtin' | t }}</button>
+                        }
+                        <button ngbDropdownItem type="button" (click)="download('override')">{{ 'admin.translations.fileType.override' | t }}</button>
+                        <button ngbDropdownItem type="button" (click)="download('effective')">{{ 'admin.translations.fileType.effective' | t }}</button>
+                    </div>
+                </div>
+            } @else {
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download('builtin')" [pending]="downloadPending">{{ 'common.button.download' | t }}</button>
+            }
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.UPLOAD" class="btn btn-secondary" (click)="showUpload()" [disable]="deletePending">{{ 'admin.translations.uploadOverride' | t }}</button>
+        </div>
+    } @else if (uploadStep == 'form') {
+        <div class="btn-toolbar">
+            @if (language != undefined) {
+                <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" (click)="backToReport()" [disable]="applying">{{ 'common.button.back' | t }}</button>
+            } @else {
+                <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" (click)="close()" [disable]="applying">{{ 'common.button.cancel' | t }}</button>
+            }
+            <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" (click)="apply()" [disable]="!canSubmit" [pending]="applying">{{ 'common.button.apply' | t }}</button>
+        </div>
+    } @else {
+        <div class="btn-toolbar">
+            <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" (click)="backToForm()" [disable]="applying">{{ 'common.button.back' | t }}</button>
+            @if (result == undefined || !result.blocking) {
+                <button type="button" class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" (click)="confirm()" [disable]="result == undefined" [pending]="applying">{{ 'common.button.confirm' | t }}</button>
+            }
+        </div>
+    }
+</div>

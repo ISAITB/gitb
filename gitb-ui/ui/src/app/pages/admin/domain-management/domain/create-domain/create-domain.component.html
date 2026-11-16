@@ -1,7 +1,7 @@
 <div class="page domains create">
 	<div class="card mb-0">
 		<div class="card-header">
-			<div class="card-title">Create {{dataService.labelDomainLower()}}</div>
+			<div class="card-title">{{ 'admin.domain.create' | t }}</div>
 		</div>
 		<form (ngSubmit)="createDomain()">
 			<div class="card-body">
@@ -9,8 +9,8 @@
 			</div>
 			<div class="card-footer">
 				<div class="btn-toolbar">
-					<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="saveDisabled()" [pending]="pending">Save</button>
-					<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Cancel</button>
+					<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="saveDisabled()" [pending]="pending">{{ 'common.button.save' | t }}</button>
+					<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
 				</div>
 			</div>
 		</form>

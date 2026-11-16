@@ -9,33 +9,33 @@
                     <div>
                         @if (showDomainOption || dataService.isSystemAdmin) {
                             <div class="row pt-2">
-                                <legend class="col-3 col-form-label text-end pt-0">* Data to import:</legend>
+                                <legend class="col-3 col-form-label text-end pt-0">* {{ 'admin.import.dataToImportLabel' | t }}</legend>
                                 <div class="col-9">
                                     @if (showDomainOption) {
                                         <div class="form-check form-check-inline">
                                             <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_domain" [value]="'domain'" (change)="resetSettings()">
-                                            <label class="form-check-label" for="choice_domain">{{dataService.labelDomain()}} configuration
-                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Import data linked to conformance testing scenarios, including '+dataService.labelSpecificationsLower()+' and configured test suites.'"></div>
+                                            <label class="form-check-label" for="choice_domain">{{ 'admin.import.domainConfiguration' | t }}
+                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.domainOptionTooltip' | t"></div>
                                             </label>
                                         </div>
                                     }
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_community" [value]="'community'" (change)="resetSettings()">
-                                        <label class="form-check-label" for="choice_community">Community configuration
-                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Import data linked to a community. This may also include the community\'s '+dataService.labelDomainLower()+' configuration.'"></div>
+                                        <label class="form-check-label" for="choice_community">{{ 'admin.import.communityConfiguration' | t }}
+                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.communityOptionTooltip' | t"></div>
                                         </label>
                                     </div>
                                     @if (dataService.isSystemAdmin) {
                                         <div class="form-check form-check-inline">
                                             <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_system" [value]="'settings'" (change)="resetSettings()">
-                                            <label class="form-check-label" for="choice_system">System settings
-                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Import system settings to apply for the entire Test Bed instance.'"></div>
+                                            <label class="form-check-label" for="choice_system">{{ 'admin.import.systemSettings' | t }}
+                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.systemSettingsOptionTooltip' | t"></div>
                                             </label>
                                         </div>
                                         <div class="form-check form-check-inline">
                                             <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_deletions" [value]="'deletions'" (change)="resetSettings()">
-                                            <label class="form-check-label" for="choice_deletions">Deletions
-                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Import definitions of items to delete. These items are top-level information such as communities and '+dataService.labelDomainsLower()+' that cannot be removed via regular imports.'"></div>
+                                            <label class="form-check-label" for="choice_deletions">{{ 'admin.import.deletions' | t }}
+                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.deletionsOptionTooltip' | t"></div>
                                             </label>
                                         </div>
                                     }
@@ -46,14 +46,14 @@
                             <div>
                                 @if (exportType == 'domain') {
                                     <div class="row" [class.pt-3]="showDomainOption || dataService.isSystemAdmin">
-                                        <label class="col-3 col-form-label text-end" for="domain">* Target {{dataService.labelDomainLower()}}:</label>
+                                        <label class="col-3 col-form-label text-end" for="domain">* {{ 'admin.import.targetDomainLabel' | t }}</label>
                                         <div class="col-8 col-sm-7 col-md-6">
                                             @if (dataService.isSystemAdmin) {
                                                 <div class="row row-cols-auto align-items-center gx-3">
                                                     <div class="col-auto">
                                                         <div class="form-check">
                                                             <input [disabled]="domains.length == 0" class="form-check-input" type="checkbox" id="newDomain" name="newDomain" [(ngModel)]="newTarget">
-                                                            <label class="form-check-label" for="newDomain">New {{dataService.labelDomainLower()}}?</label>
+                                                            <label class="form-check-label" for="newDomain">{{ 'admin.import.newDomainLabel' | t }}</label>
                                                         </div>
                                                     </div>
                                                     <div class="flex-grow-1">
@@ -66,18 +66,18 @@
                                                 <input name="domain" class="form-control" id="domain" [(ngModel)]="domain.fname" readonly="readonly"/>
                                             }
                                         </div>
-                                        <div app-tooltip class="col-auto" [tbTooltip]="'The '+dataService.labelDomainLower()+' for which data will be imported.'"></div>
+                                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.targetDomainTooltip' | t"></div>
                                     </div>
                                 } @else if (exportType == 'community') {
                                     <div class="row" [class.pt-3]="showDomainOption || dataService.isSystemAdmin">
-                                        <label class="col-3 col-form-label text-end" for="community">* Target community:</label>
+                                        <label class="col-3 col-form-label text-end" for="community">* {{ 'admin.import.targetCommunityLabel' | t }}</label>
                                         <div class="col-8 col-sm-7 col-md-6">
                                             @if (dataService.isSystemAdmin) {
                                                 <div class="row row-cols-auto align-items-center gx-3">
                                                     <div class="col-auto">
                                                         <div class="form-check">
                                                             <input [disabled]="communities.length == 0" class="form-check-input" type="checkbox" id="newCommunity" name="newCommunity" [(ngModel)]="newTarget">
-                                                            <label class="form-check-label" for="newCommunity">New community?</label>
+                                                            <label class="form-check-label" for="newCommunity">{{ 'admin.import.newCommunityLabel' | t }}</label>
                                                         </div>
                                                     </div>
                                                     <div class="flex-grow-1">
@@ -88,7 +88,7 @@
                                                 <input name="community" class="form-control" id="community" [(ngModel)]="community.fname" readonly="readonly"/>
                                             }
                                         </div>
-                                        <div app-tooltip class="col-auto" tbTooltip="The community for which data will be imported."></div>
+                                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.targetCommunityTooltip' | t"></div>
                                     </div>
                                 }
                                 @if (exportType != "settings" && dataService.isSystemAdmin) {
@@ -97,72 +97,72 @@
                                             <div class="col-7 col-sm-6 offset-3">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" id="shortNameCheck" name="shortNameCheck" [(ngModel)]="replaceName">
-                                                    <label class="form-check-label" for="shortNameCheck">Replace name defined in archive?
-                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="You can specify a replacement name that will override the one defined in the archive. This could be useful if you are importing this as a copy."></div>
+                                                    <label class="form-check-label" for="shortNameCheck">{{ 'admin.import.replaceNameLabel' | t }}
+                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.replaceNameTooltip' | t"></div>
                                                     </label>
                                                 </div>
                                             </div>
                                         </div>
                                         <div [ngbCollapse]="!replaceName" [animation]="true">
                                             <div class="row pt-3">
-                                                <label class="col-3 col-form-label text-end" for="shortName">* Short name:</label>
+                                                <label class="col-3 col-form-label text-end" for="shortName">* {{ 'common.label.shortName' | t }}</label>
                                                 <div class="col-7 col-sm-6">
                                                     <input id="shortName" name="shortName" [(ngModel)]="settings.shortNameReplacement" class="form-control" type="text">
                                                 </div>
-                                                <div app-tooltip class="col-auto" [tbTooltip]="'A short name used in selection lists and tabular displays where space is limited.'"></div>
+                                                <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.shortNameTooltip' | t"></div>
                                             </div>
                                             <div class="row pt-3">
-                                                <label class="col-3 col-form-label text-end" for="fullName">* Full name:</label>
+                                                <label class="col-3 col-form-label text-end" for="fullName">* {{ 'common.label.fullName' | t }}</label>
                                                 <div class="col-7 col-sm-6">
                                                     <input id="fullName" name="fullName" [(ngModel)]="settings.fullNameReplacement" class="form-control" type="text">
                                                 </div>
-                                                <div app-tooltip class="col-auto" [tbTooltip]="'The full name used in reports and detail screens.'"></div>
+                                                <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.fullNameTooltip' | t"></div>
                                             </div>
                                         </div>
                                     </div>
                                 }
                                 <div class="row pt-3">
-                                    <label class="col-3 col-form-label text-end">* Data archive:</label>
+                                    <label class="col-3 col-form-label text-end">* {{ 'admin.import.archiveLabel' | t }}</label>
                                     <div class="col-8 col-sm-7 col-md-6">
                                         <app-file-select
                                             (onUpload)="uploadArchive($event)"
                                             [accepts]="['application/zip']"
-                                            [placeholder]="'Drop or browse for data archive ...'"
+                                            [placeholder]="'admin.import.archivePlaceholder' | t"
                                             [fileName]="archiveData?.name"
                                             [maxSize]="52428800"
                                             [reset]="resetEmitter"
                                             [validation]="validation.get('archive')"
                                         ></app-file-select>
                                     </div>
-                                    <div app-tooltip class="col-auto" tbTooltip="The archive containing the data to import."></div>
+                                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.archiveTooltip' | t"></div>
                                 </div>
                                 <div class="row pt-3">
-                                    <label class="col-3 col-form-label text-end" for="encryptionPassword">* Archive password:</label>
+                                    <label class="col-3 col-form-label text-end" for="encryptionPassword">* {{ 'admin.import.passwordLabel' | t }}</label>
                                     <div class="col-8 col-sm-4">
                                         <app-secret-input inputId="encryptionPassword" inputName="encryptionPassword" name="encryptionPasswordSecret" [(ngModel)]="settings.encryptionKey"></app-secret-input>
                                     </div>
-                                    <div app-tooltip class="col-auto" tbTooltip="Provide the password that was used to encrypt the export archive."></div>
+                                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.import.passwordTooltip' | t"></div>
                                 </div>
                                 @if (exportType != "deletions") {
                                     <div class="row pt-3">
-                                        <legend class="col-3 col-form-label text-end pt-0">* Default import actions:</legend>
+                                        <legend class="col-3 col-form-label text-end pt-0">* {{ 'admin.import.defaultActionsLabel' | t }}</legend>
                                         <div class="col-9">
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="checkbox" id="createNewData" name="createNewData" [(ngModel)]="settings.createNewData">
-                                                <label class="form-check-label" for="createNewData">Create new data found in the archive
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="When set, the data that is present in the provided archive that cannot be matched against existing data will be flagged for creation. Don't select this if you only want to process data that already exists."></div>
+                                                <label class="form-check-label" for="createNewData">{{ 'admin.import.createNewData' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.createNewDataTooltip' | t"></div>
                                                 </label>
                                             </div>
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="checkbox" id="deleteUnmatchedData" name="deleteUnmatchedData" [(ngModel)]="settings.deleteUnmatchedData">
-                                                <label class="form-check-label" for="deleteUnmatchedData">Delete unmatched existing data
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="When set, the data that exists but that is not matched against data from the provided archive, will be flagged for deletion. Don't select this if you want to leave such data unchanged."></div>
+                                                <label class="form-check-label" for="deleteUnmatchedData">{{ 'admin.import.deleteUnmatchedData' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.deleteUnmatchedDataTooltip' | t"></div>
                                                 </label>
                                             </div>
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="checkbox" id="updateMatchingData" name="updateMatchingData" [(ngModel)]="settings.updateMatchingData">
-                                                <label class="form-check-label" for="updateMatchingData">Update matched data
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="When set, all existing data that is matched against data from the provided archive will have their information updated. Don't select this to skip updating such data and only process additions and deletions."></div>
+                                                <label class="form-check-label" for="updateMatchingData">{{ 'admin.import.updateMatchingData' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.import.updateMatchingDataTooltip' | t"></div>
                                                 </label>
                                             </div>
                                         </div>
@@ -175,11 +175,11 @@
                     <div>
                         @if (importItemGroups == undefined || importItemGroups.length == 0) {
                             <div class="alert alert-info mt-2 rounded mb-0">
-                                <span>No import actions could be determined based on the contents of the provided archive.</span>
+                                <span>{{ 'admin.import.noActions' | t }}</span>
                             </div>
                         } @else {
                             <div class="alert alert-info mt-2 rounded">
-                                <span>The items below represent the detailed actions to be carried out if the import is confirmed. You can review these actions and fine tune them to ensure the expected outcome.</span>
+                                <span>{{ 'admin.import.actionsInfo' | t }}</span>
                             </div>
                             <div class="import-item-root">
                                 @for (group of importItemGroups; track $index; let last = $last) {
@@ -195,14 +195,14 @@
         <div class="card-footer">
             @if (importStep1) {
                 <div>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="submit" (click)="import()" [disable]="importDisabled()" [pending]="pending">Proceed</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="submit" (click)="import()" [disable]="importDisabled()" [pending]="pending">{{ 'common.button.proceed' | t }}</button>
                 </div>
             } @else if (importStep2) {
                 <div class="btn-toolbar">
                     @if (importItemGroups && importItemGroups.length > 0) {
-                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" type="submit" (click)="confirm()" [disable]="cancelPending || importDisabled()" [pending]="pending">Confirm</button>
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" type="submit" (click)="confirm()" [disable]="cancelPending || importDisabled()" [pending]="pending">{{ 'common.button.confirm' | t }}</button>
                     }
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()" [disable]="pending" [pending]="cancelPending">Cancel</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()" [disable]="pending" [pending]="cancelPending">{{ 'common.button.cancel' | t }}</button>
                 </div>
             }
         </div>

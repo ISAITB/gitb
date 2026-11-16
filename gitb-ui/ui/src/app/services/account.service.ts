@@ -119,6 +119,13 @@ export class AccountService {
     })
   }
 
+  getUiTranslations(language: string) {
+    return this.restService.get<Record<string, string>>({
+      path: ROUTES.controllers.I18nService.getUiTranslations(language).url,
+      authenticate: false
+    })
+  }
+
   getUserProfile() {
     return this.restService.get<User>({
       path: ROUTES.controllers.AccountService.getUserProfile().url,
@@ -218,6 +225,16 @@ export class AccountService {
       path: ROUTES.controllers.AccountService.updatePreferenceForMessagesSplitView().url,
       data: {
         value: value
+      },
+      authenticate: true
+    })
+  }
+
+  updatePreferenceForLanguage(value?: string) {
+    return this.restService.post<void>({
+      path: ROUTES.controllers.AccountService.updatePreferenceForLanguage().url,
+      data: {
+        value: value ?? ''
       },
       authenticate: true
     })

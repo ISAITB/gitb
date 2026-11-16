@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, AfterViewInit, Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
 import {FilterState} from 'src/app/types/filter-state';
@@ -49,6 +49,7 @@ import {Utils} from '../../common/utils';
 import {DateRange} from '../date-range/date-range';
 import {TextFilterComponentApi} from '../text-filter/text-filter-component-api';
 import {TestFlagForUser} from 'src/app/types/test-flag-for-user';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-test-filter',
@@ -58,6 +59,7 @@ import {TestFlagForUser} from 'src/app/types/test-flag-for-user';
     standalone: false
 })
 export class TestFilterComponent implements OnInit, AfterViewInit {
+  private readonly i18n = inject(I18nService)
 
   @Input() filterState!: FilterState
   @Input() communityId?: number
@@ -145,22 +147,22 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     // Set up filter title names
     this.names[Constants.FILTER_TYPE.ACTOR] = this.dataService.labelActor()
-    this.names[Constants.FILTER_TYPE.COMMUNITY] = 'Community'
+    this.names[Constants.FILTER_TYPE.COMMUNITY] = this.i18n.t('common.term.community')
     this.names[Constants.FILTER_TYPE.DOMAIN] = this.dataService.labelDomain()
-    this.names[Constants.FILTER_TYPE.END_TIME] = 'End time'
+    this.names[Constants.FILTER_TYPE.END_TIME] = this.i18n.t('common.term.endTime')
     this.names[Constants.FILTER_TYPE.ORGANISATION] = this.dataService.labelOrganisation()
-    this.names[Constants.FILTER_TYPE.ORGANISATION_PROPERTY] = this.dataService.labelOrganisation() + ' properties'
-    this.names[Constants.FILTER_TYPE.RESULT] = 'Result'
-    this.names[Constants.FILTER_TYPE.SESSION] = 'Session'
-    this.names[Constants.FILTER_TYPE.COMMENTS] = 'Comment'
+    this.names[Constants.FILTER_TYPE.ORGANISATION_PROPERTY] = this.i18n.t('testFilter.organisationProperties')
+    this.names[Constants.FILTER_TYPE.RESULT] = this.i18n.t('common.term.result')
+    this.names[Constants.FILTER_TYPE.SESSION] = this.i18n.t('common.term.session')
+    this.names[Constants.FILTER_TYPE.COMMENTS] = this.i18n.t('testFilter.comment')
     this.names[Constants.FILTER_TYPE.SPECIFICATION] = this.dataService.labelSpecification()
     this.names[Constants.FILTER_TYPE.SPECIFICATION_GROUP] = this.dataService.labelSpecificationGroup()
-    this.names[Constants.FILTER_TYPE.START_TIME] = 'Start time'
+    this.names[Constants.FILTER_TYPE.START_TIME] = this.i18n.t('common.term.startTime')
     this.names[Constants.FILTER_TYPE.SYSTEM] = this.dataService.labelSystem()
-    this.names[Constants.FILTER_TYPE.SYSTEM_PROPERTY] = this.dataService.labelSystem() + ' properties'
-    this.names[Constants.FILTER_TYPE.TEST_CASE] = 'Test case'
-    this.names[Constants.FILTER_TYPE.TEST_SUITE] = 'Test suite'
-    this.names[Constants.FILTER_TYPE.FLAG] = 'Flag'
+    this.names[Constants.FILTER_TYPE.SYSTEM_PROPERTY] = this.i18n.t('testFilter.systemProperties')
+    this.names[Constants.FILTER_TYPE.TEST_CASE] = this.i18n.t('common.term.testCase')
+    this.names[Constants.FILTER_TYPE.TEST_SUITE] = this.i18n.t('common.term.testSuite')
+    this.names[Constants.FILTER_TYPE.FLAG] = this.i18n.t('common.term.flag')
     if (this.filterState.names != undefined) {
       for (let filter in this.filterState.names) {
         if (this.filterState.names[filter] != undefined) {
@@ -295,42 +297,42 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
   private setupDefaultLoadFunctions() {
     if (this.filterDefined(Constants.FILTER_TYPE.DOMAIN) && this.loadDomainsFn == undefined) {
       this.loadDomainsFn = (() => {
-        return this.conformanceService.getDomains(undefined, undefined, this.snapshotId)
+        return this.conformanceService.getDomains(undefined, undefined, this.snapshotId, true)
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.SPECIFICATION) && this.loadSpecificationsFn == undefined) {
       this.loadSpecificationsFn = (() => {
         if (this.dataService.isSystemAdmin || this.dataService.community!.domainId == undefined) {
-          return this.conformanceService.getSpecificationsWithIds(undefined, this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId)
+          return this.conformanceService.getSpecificationsWithIds(undefined, this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId, true)
         } else {
-          return this.conformanceService.getSpecificationsWithIds(undefined, [this.dataService.community!.domainId], this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId)
+          return this.conformanceService.getSpecificationsWithIds(undefined, [this.dataService.community!.domainId], this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId, true)
         }
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.SPECIFICATION_GROUP) && this.loadSpecificationGroupsFn == undefined) {
       this.loadSpecificationGroupsFn = (() => {
         if (this.dataService.isSystemAdmin || this.dataService.community!.domainId == undefined) {
-          return this.specificationService.getSpecificationGroupsOfDomains(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.snapshotId)
+          return this.specificationService.getSpecificationGroupsOfDomains(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.snapshotId, true)
         } else {
-          return this.specificationService.getSpecificationGroups(this.dataService.community!.domainId, this.snapshotId)
+          return this.specificationService.getSpecificationGroups(this.dataService.community!.domainId, this.snapshotId, true)
         }
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.ACTOR) && this.loadActorsFn == undefined) {
       this.loadActorsFn = (() => {
         if (this.dataService.isSystemAdmin || this.dataService.community!.domainId == undefined) {
-          return this.conformanceService.searchActors(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId)
+          return this.conformanceService.searchActors(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId, true)
         } else {
-          return this.conformanceService.searchActorsInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId)
+          return this.conformanceService.searchActorsInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.snapshotId, true)
         }
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.TEST_SUITE) && this.loadTestSuitesFn == undefined) {
       this.loadTestSuitesFn = (() => {
         if (this.dataService.isSystemAdmin || this.dataService.community!.domainId == undefined) {
-          return this.testSuiteService.searchTestSuites(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR))
+          return this.testSuiteService.searchTestSuites(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), true)
         } else {
-          return this.testSuiteService.searchTestSuitesInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR))
+          return this.testSuiteService.searchTestSuitesInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), true)
         }
 
       })
@@ -338,15 +340,15 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
     if (this.filterDefined(Constants.FILTER_TYPE.TEST_CASE) && this.loadTestCasesFn == undefined) {
       this.loadTestCasesFn = (() => {
         if (this.dataService.isSystemAdmin || this.dataService.community!.domainId == undefined) {
-          return this.reportService.searchTestCases(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), this.filterValue(Constants.FILTER_TYPE.TEST_SUITE))
+          return this.reportService.searchTestCases(this.filterValue(Constants.FILTER_TYPE.DOMAIN), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), this.filterValue(Constants.FILTER_TYPE.TEST_SUITE), true)
         } else {
-          return this.reportService.searchTestCasesInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), this.filterValue(Constants.FILTER_TYPE.TEST_SUITE))
+          return this.reportService.searchTestCasesInDomain(this.dataService.community!.domainId, this.filterValue(Constants.FILTER_TYPE.SPECIFICATION), this.filterValue(Constants.FILTER_TYPE.SPECIFICATION_GROUP), this.filterValue(Constants.FILTER_TYPE.ACTOR), this.filterValue(Constants.FILTER_TYPE.TEST_SUITE), true)
         }
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.COMMUNITY) && this.loadCommunitiesFn == undefined) {
       this.loadCommunitiesFn = (() => {
-        return this.communityService.getCommunities()
+        return this.communityService.getCommunities(undefined, undefined, true)
       })
     }
     if (this.filterDefined(Constants.FILTER_TYPE.ORGANISATION) && this.loadOrganisationsFn == undefined) {
@@ -627,6 +629,7 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
       if (this.startDateModel !== undefined) {
         if (this.startDateModel.start !== undefined) {
           filters.startTimeBegin = this.startDateModel.start
+          // These texts are sent to the server (which parses them) and so are always formatted in English.
           filters.startTimeBeginStr = formatDate(filters.startTimeBegin, this.dataService.configuration.dateTimeFormat, 'en')
         }
         if (this.startDateModel.end !== undefined) {
@@ -817,9 +820,9 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
 
   private loadTestResults(): Observable<IdLabel[]> {
     return of([
-      { id: 0, label: "Success", icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS) },
-      { id: 1, label: "Failure", icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE) },
-      { id: 2, label: "Incomplete", icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED) }
+      { id: 0, label: this.i18n.t('enum.testResult.success'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS) },
+      { id: 1, label: this.i18n.t('enum.testResult.failure'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE) },
+      { id: 2, label: this.i18n.t('enum.testResult.incomplete'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED) }
     ])
   }
 
@@ -865,7 +868,7 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
         options.push({ id: representative.id, label: representative.name, icon: Constants.BUTTON_ICON.FLAG, iconColour: representative.colour })
       }
     }
-    options.push({ id: TestFilterComponent.UNFLAGGED_ID, label: 'Unflagged', icon: Constants.BUTTON_ICON.UNFLAGGED })
+    options.push({ id: TestFilterComponent.UNFLAGGED_ID, label: this.i18n.t('testFilter.unflagged'), icon: Constants.BUTTON_ICON.UNFLAGGED })
     return options
   }
 

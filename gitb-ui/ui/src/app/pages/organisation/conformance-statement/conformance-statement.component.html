@@ -5,7 +5,7 @@
                 <div class="card-title">
                     <app-collapsing-icon [isCollapsed]="collapsedDetails"></app-collapsing-icon>
                     <div class="card-title-parts">
-                        <div class="card-title-expanded container-part" [class.container-hidden]="collapsedDetailsFinished" [class.container-visible]="!collapsedDetailsFinished">Conformance statement details</div>
+                        <div class="card-title-expanded container-part" [class.container-hidden]="collapsedDetailsFinished" [class.container-visible]="!collapsedDetailsFinished">{{ 'statements.detail.title' | t }}</div>
                         <div class="card-title-collapsed container-part" [class.container-hidden]="!collapsedDetailsFinished" [class.container-visible]="collapsedDetailsFinished">
                             @if (statement) {
                                 {{ statementLabel }}
@@ -17,66 +17,66 @@
                 </div>
                 <div class="card-title-controls">
                     <div class="btn-toolbar action-container" [class.action-container-visible]="collapsedDetails && collapsedDetailsFinished">
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">Back</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">{{ 'common.button.back' | t }}</button>
                         <div class="btn-group" ngbDropdown placement="bottom-end" (click)="dataService.signalButtonPopup(undefined); $event.stopPropagation()">
-                            <button id="button-executionType" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportPending || copyBadgePending || refreshPending" [disable]="statement == undefined || deletePending || exportPending || copyBadgePending || refreshPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-executionType">Actions... </button>
+                            <button id="button-executionType" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportPending || copyBadgePending || refreshPending" [disable]="statement == undefined || deletePending || exportPending || copyBadgePending || refreshPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-executionType">{{ 'statements.detail.actions' | t }} </button>
                             <div id="dropdown-executionType" ngbDropdownMenu aria-labelledby="button-executionType">
                                 <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('pdf')">
-                                    <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>Download report
+                                    <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>{{ 'common.button.downloadReport' | t }}
                                 </button>
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('xml')">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>Download report as XML
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}
                                     </button>
                                 }
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || (allTestsSuccessful && dataService.community!.allowCertificateDownload)) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceCertificate()">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>Download conformance certificate
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.detail.downloadCertificate' | t }}
                                     </button>
                                 }
                                 @if (documentationReportEnabled) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceStatementDocumentation()">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>Download documentation report
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>{{ 'statements.detail.downloadDocumentationReport' | t }}
                                     </button>
                                 }
                                 @if (hasBadge) {
                                     <div class="divider dropdown-divider"></div>
                                     <button ngbDropdownItem type="button" (click)="copyBadgeURL()">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.COPY_LINK"></i>Copy badge URL
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.COPY_LINK"></i>{{ 'statements.detail.copyBadgeUrl' | t }}
                                     </button>
                                     <button ngbDropdownItem type="button" (click)="previewBadge()">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.PREVIEW"></i>Preview badge
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.PREVIEW"></i>{{ 'statements.detail.previewBadge' | t }}
                                     </button>
                                 }
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || isNavigable(systemId) || isNavigable(organisationId)) {
                                     <div class="divider dropdown-divider"></div>
                                     @if (isNavigable(systemId)) {
                                         <a ngbDropdownItem [navTarget]="systemTarget()" (click)="optionNavigating($event)">
-                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View {{dataService.labelSystemLower()}}
+                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewSystem' | t }}
                                         </a>
                                     }
                                     @if (isNavigable(organisationId)) {
                                         <a ngbDropdownItem [navTarget]="organisationTarget()" (click)="optionNavigating($event)">
-                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View {{dataService.labelOrganisationLower()}}
+                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewOrganisation' | t }}
                                         </a>
                                     }
                                     @if (dataService.isSystemAdmin || dataService.isCommunityAdmin) {
                                         <a ngbDropdownItem [navTarget]="communityTarget()" (click)="optionNavigating($event)">
-                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View community
+                                            <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewCommunity' | t }}
                                         </a>
                                         @if (isNavigable(actorId)) {
                                             <a ngbDropdownItem [navTarget]="actorTarget()" (click)="optionNavigating($event)">
-                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View {{dataService.labelActorLower()}}
+                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewActor' | t }}
                                             </a>
                                         }
                                         @if (isNavigable(specId)) {
                                             <a ngbDropdownItem [navTarget]="specificationTarget()" (click)="optionNavigating($event)">
-                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View {{dataService.labelSpecificationLower()}}
+                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewSpecification' | t }}
                                             </a>
                                         }
                                         @if (isNavigable(domainId)) {
                                             <a ngbDropdownItem [navTarget]="domainTarget()" (click)="optionNavigating($event)">
-                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>View {{dataService.labelDomainLower()}}
+                                                <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.GO"></i>{{ 'common.button.viewDomain' | t }}
                                             </a>
                                         }
                                     }
@@ -84,7 +84,7 @@
                                 @if (snapshotId == undefined) {
                                     <div class="divider dropdown-divider"></div>
                                     <button ngbDropdownItem type="button" (click)="refresh()">
-                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>Refresh
+                                        <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'common.button.refresh' | t }}
                                     </button>
                                 }
                             </div>
@@ -104,7 +104,7 @@
 			<div class="card-body">
 				@if (snapshotId != undefined) {
 					<div class="alert alert-info rounded mb-0">
-						<span>This conformance statement cannot be updated as it does not represent the latest conformance testing status.</span>
+						<span>{{ 'statements.detail.snapshotNotUpdatable' | t }}</span>
 					</div>
 				}
 				@if (statement) {
@@ -131,7 +131,7 @@
                                                                  [withResults]="false"></app-conformance-statement-items-display>
 						@if (statementDocumentation) {
 							<div class="statementDocumentation">
-                                <div class="statementDocumentationLabel">Documentation</div>
+                                <div class="statementDocumentationLabel">{{ 'common.term.documentation' | t }}</div>
 								<div [innerHtml]="statementDocumentation | sanitizeHtml" class="no-margin-on-last-p"></div>
 							</div>
 						}
@@ -141,17 +141,17 @@
                                     @if (lastUpdate) {
                                         <div class="lastUpdateContainer">
                                             <div class="lastUpdateLabel">
-                                                Last update
+                                                {{ 'statements.detail.lastUpdate' | t }}
                                             </div>
                                             <div>
-                                                <app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" tooltipText="The last time a test session was executed for the statement." [value]="lastUpdate"></app-tag>
+                                                <app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" [tooltipText]="'statements.detail.lastUpdateTooltip' | t" [value]="lastUpdate"></app-tag>
                                             </div>
                                         </div>
                                     }
                                 </div>
 								<div #resultsContainer class="resultsContainer">
 									<div class="resultsLabel">
-										Test results
+										{{ 'statements.detail.testResults' | t }}
 									</div>
 									<div class="status-counts">
 										<app-test-status-icons #testStatusDisplay (opened)="testStatusOpened($event)" [counters]="statusCounters" [centerAligned]="false"></app-test-status-icons>
@@ -166,7 +166,7 @@
 				} @else {
 					<div class="pending-container" [class.mt-3]="snapshotId != undefined">
 						<div class="pending-icon"><app-pending-block [pending]="true"></app-pending-block></div>
-						<div class="pending-message">Loading conformance statement details...</div>
+						<div class="pending-message">{{ 'statements.detail.loading' | t }}</div>
 					</div>
 				}
 			</div>
@@ -174,35 +174,35 @@
                 <div class="btn-toolbar">
                     @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true || (allTestsSuccessful && dataService.community!.allowCertificateDownload) || documentationReportEnabled) {
                         <div class="btn-group" ngbDropdown>
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="onExportConformanceStatement('pdf')">Download report</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="onExportConformanceStatement('pdf')">{{ 'common.button.downloadReport' | t }}</button>
                             <button id="button-export" type="button" [disabled]="exportPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                 <span class="caret"></span>
-                                <span class="sr-only visually-hidden">Download report</span>
+                                <span class="sr-only visually-hidden">{{ 'common.button.downloadReport' | t }}</span>
                             </button>
                             <div ngbDropdownMenu aria-labelledby="button-export">
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
-                                    <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>Download report as XML</button>
+                                    <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
                                 }
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || (allTestsSuccessful && dataService.community!.allowCertificateDownload)) {
-                                    <button ngbDropdownItem type="button" (click)="onExportConformanceCertificate()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>Download conformance certificate</button>
+                                    <button ngbDropdownItem type="button" (click)="onExportConformanceCertificate()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.detail.downloadCertificate' | t }}</button>
                                 }
                                 @if (documentationReportEnabled) {
-                                    <button ngbDropdownItem type="button" (click)="onExportConformanceStatementDocumentation()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>Download documentation report</button>
+                                    <button ngbDropdownItem type="button" (click)="onExportConformanceStatementDocumentation()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>{{ 'statements.detail.downloadDocumentationReport' | t }}</button>
                                 }
                             </div>
                         </div>
                     } @else {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="onExportConformanceStatement('pdf')">Download report</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="onExportConformanceStatement('pdf')">{{ 'common.button.downloadReport' | t }}</button>
                     }
                     @if (hasBadge) {
                         <div class="btn-group" ngbDropdown>
-                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.COPY_LINK" [pending]="copyBadgePending" class="btn btn-secondary" (click)="copyBadgeURL()">Copy badge URL</button>
+                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.COPY_LINK" [pending]="copyBadgePending" class="btn btn-secondary" (click)="copyBadgeURL()">{{ 'statements.detail.copyBadgeUrl' | t }}</button>
                             <button id="button-badge" type="button" [disabled]="copyBadgePending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                 <span class="caret"></span>
-                                <span class="sr-only visually-hidden">Copy badge URL</span>
+                                <span class="sr-only visually-hidden">{{ 'statements.detail.copyBadgeUrl' | t }}</span>
                             </button>
                             <div id="dropdown-badge" ngbDropdownMenu aria-labelledby="button-badge">
-                                <button ngbDropdownItem type="button" (click)="previewBadge()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.PREVIEW"></i>Preview badge</button>
+                                <button ngbDropdownItem type="button" (click)="previewBadge()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.PREVIEW"></i>{{ 'statements.detail.previewBadge' | t }}</button>
                             </div>
                         </div>
                     }
@@ -211,13 +211,13 @@
                         <app-navigation-controls [config]="navigationConfig"></app-navigation-controls>
                     }
                     @if (snapshotId == undefined) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="refresh()" [pending]="refreshPending">Refresh</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="refresh()" [pending]="refreshPending">{{ 'common.button.refresh' | t }}</button>
                     }
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">Back</button>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">{{ 'common.button.back' | t }}</button>
                 </div>
                 @if (canDelete()) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-outline-danger" (click)="deleteConformanceStatement()" [pending]="deletePending">Delete statement</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-outline-danger" (click)="deleteConformanceStatement()" [pending]="deletePending">{{ 'statements.detail.deleteStatement' | t }}</button>
                     </div>
                 }
             </div>
@@ -225,7 +225,7 @@
 	</div>
     <ul ngbNav #tabs="ngbNav" class="nav-tabs" [(activeId)]="tabIdToShow" (activeIdChange)="showTab()" [animation]="false">
         <li [ngbNavItem]="Constants.TAB.CONFORMANCE_STATEMENT.TESTS">
-            <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TEST_CASE" text="Conformance tests"></app-tab-title></button>
+            <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TEST_CASE" [text]="'statements.detail.tabTests' | t"></app-tab-title></button>
             <ng-template ngbNavContent>
                 <div class="tabPanel" [class.disable-events]="loadingTests.status == Constants.STATUS.FINISHED && updatingTests">
                     @if (loadingTests.status == Constants.STATUS.PENDING) {
@@ -241,15 +241,15 @@
                                             <app-multi-select-filter [(ngModel)]="testCaseSearchCriteria.selectedTestSuite" [config]="testSuiteSelectionConfig" (apply)="selectedTestSuiteChanged($event)"></app-multi-select-filter>
                                         }
                                         <app-test-case-filter #testCaseResultFilter [options]="testCaseSearchCriteria.testCaseFilterOptions" (apply)="resultFilterUpdated($event)"></app-test-case-filter>
-                                        <app-text-filter name="testCaseFilter" [width]="250" [placeholder]="'Search tests...'" [(ngModel)]="testCaseSearchCriteria.testCaseFilterText" (apply)="applySearchFilters()"></app-text-filter>
+                                        <app-text-filter name="testCaseFilter" [width]="250" [placeholder]="'statements.detail.searchTestsPlaceholder' | t" [(ngModel)]="testCaseSearchCriteria.testCaseFilterText" (apply)="applySearchFilters()"></app-text-filter>
                                         <div class="btn-group collapse-group" ngbDropdown>
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.EXPAND" [disable]="displayedTestSuites.length == 0" class="btn btn-secondary" (click)="toggleTestCaseExpand(true)">Expand tests</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.EXPAND" [disable]="displayedTestSuites.length == 0" class="btn btn-secondary" (click)="toggleTestCaseExpand(true)">{{ 'statements.detail.expandTests' | t }}</button>
                                             <button id="button-expand-tests" type="button" [disabled]="displayedTestSuites.length == 0" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                                 <span class="caret"></span>
-                                                <span class="sr-only visually-hidden">Expand tests</span>
+                                                <span class="sr-only visually-hidden">{{ 'statements.detail.expandTests' | t }}</span>
                                             </button>
                                             <div id="dropdown-expand-tests" ngbDropdownMenu aria-labelledby="button-expand-tests">
-                                                <button ngbDropdownItem type="button" (click)="toggleTestCaseExpand(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.COLLAPSE"></i>Collapse tests</button>
+                                                <button ngbDropdownItem type="button" (click)="toggleTestCaseExpand(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.COLLAPSE"></i>{{ 'statements.detail.collapseTests' | t }}</button>
                                             </div>
                                         </div>
                                     </div>
@@ -272,7 +272,7 @@
                                                 </div>
                                             </div>
                                             @if (displayedTestSuites.length > 1 && !dataService.configuration.preparingForShutdown) {
-                                                <button class="btn btn-primary" (click)="onMultipleTestSelect(); $event.stopPropagation();" [pending]="statementExecutionPending" [icon]="true" tooltipClass="shortTooltip" container="body" ngbTooltip="Run all" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                                                <button class="btn btn-primary" (click)="onMultipleTestSelect(); $event.stopPropagation();" [pending]="statementExecutionPending" [icon]="true" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'statements.detail.runAllTooltip' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
                                                     <span><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></span>
                                                 </button>
                                             }
@@ -284,9 +284,9 @@
                         @if (displayedTestSuites.length == 0) {
                             <div class="card card-body noTestCasesDiv mb-0">
                                 @if (unfilteredTestCaseCount == 0) {
-                                    <span>No test cases are defined in this conformance statement.</span>
+                                    <span>{{ 'statements.detail.noTestCases' | t }}</span>
                                 } @else {
-                                    <span>No test cases were found matching your search criteria.</span>
+                                    <span>{{ 'statements.detail.noTestCasesMatching' | t }}</span>
                                 }
                             </div>
                         } @else {
@@ -309,7 +309,7 @@
         </li>
         @if (!isReadonly) {
             <li [ngbNavItem]="Constants.TAB.CONFORMANCE_STATEMENT.CONFIGURATION">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES" text="Configuration properties"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES" [text]="'statements.detail.tabConfiguration' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <div class="tabPanel">
                         @if (loadingConfiguration.status != Constants.STATUS.FINISHED) {
@@ -317,14 +317,14 @@
                         } @else if (organisationPropertyVisibility && systemPropertyVisibility && statementPropertyVisibility) {
                             @if (!organisationPropertyVisibility.hasVisibleProperties && !systemPropertyVisibility.hasVisibleProperties && !statementPropertyVisibility.hasVisibleProperties) {
                                 <div class="card card-body noConfigurationDiv">
-                                    <span>No configuration properties are foreseen for this conformance statement.</span>
+                                    <span>{{ 'statements.detail.noConfiguration' | t }}</span>
                                 </div>
                             } @else {
                                 <form>
                                     @if (canEditOrganisationConfiguration || canEditSystemConfiguration || canEditStatementConfiguration) {
                                         <div class="tabControls">
                                             <div class="btn-toolbar">
-                                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" (click)="updateConfiguration()" [disable]="updateConfigurationPending || updateConfigurationDisabled()" [pending]="updateConfigurationPending">Update configuration</button>
+                                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" (click)="updateConfiguration()" [disable]="updateConfigurationPending || updateConfigurationDisabled()" [pending]="updateConfigurationPending">{{ 'statements.detail.updateConfiguration' | t }}</button>
                                             </div>
                                         </div>
                                     }
@@ -333,7 +333,7 @@
                                             [properties]="organisationProperties"
                                             [propertyType]="'organisation'"
                                             [owner]="organisationId"
-                                            [header]="dataService.labelOrganisation()+' properties'"
+                                            [header]="'statements.detail.organisationProperties' | t"
                                             [collapsed]="organisationPropertiesCollapsed"
                                             [validation]="propertyValidation"
                                             [topMargin]="canEditOrganisationConfiguration || canEditSystemConfiguration || canEditStatementConfiguration"
@@ -345,7 +345,7 @@
                                             [properties]="systemProperties"
                                             [propertyType]="'system'"
                                             [owner]="systemId"
-                                            [header]="dataService.labelSystem()+' properties'"
+                                            [header]="'statements.detail.systemProperties' | t"
                                             [collapsed]="systemPropertiesCollapsed"
                                             [validation]="propertyValidation"
                                             [topMargin]="canEditOrganisationConfiguration || canEditSystemConfiguration || canEditStatementConfiguration || (organisationPropertyVisibility.hasVisibleProperties)"
@@ -357,7 +357,7 @@
                                             [properties]="statementProperties"
                                             [propertyType]="'statement'"
                                             [owner]="systemId"
-                                            [header]="'Conformance statement properties'"
+                                            [header]="'statements.detail.statementProperties' | t"
                                             [collapsed]="statementPropertiesCollapsed"
                                             [validation]="propertyValidation"
                                             [topMargin]="canEditOrganisationConfiguration || canEditSystemConfiguration || canEditStatementConfiguration || organisationPropertyVisibility.hasVisibleProperties || systemPropertyVisibility.hasVisibleProperties"

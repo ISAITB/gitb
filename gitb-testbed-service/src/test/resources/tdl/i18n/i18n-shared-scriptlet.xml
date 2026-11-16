@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scriptlet id="shared" xmlns="http://www.gitb.com/tdl/v1/">
+    <translations>
+        <bundle name="TXT">i18n/shared.properties</bundle>
+    </translations>
+    <steps>
+        <log>$TXT{shared.greeting}</log>
+        <log>$TXT{greeting}</log>
+    </steps>
+</scriptlet>

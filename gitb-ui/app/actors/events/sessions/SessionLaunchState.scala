@@ -159,7 +159,7 @@ class SessionLaunchState {
         systemParameters = Some(TypedActorConfiguration(data.get.systemParameters.actor, data.get.systemParameters.endpoint, data.get.systemParameters.config.filter(config => PropertyKind.isSimpleLike(config.kind)))),
         testServiceParameters = data.get.testServiceParameters,
         predefinedVariables = if (includeInputs) testCaseInputs(testCaseId).map(x => TypedActorConfiguration.fromAnyContent(x)) else None,
-        settings = Some(TypedActorConfiguration.fromSettings())
+        settings = Some(TypedActorConfiguration.fromSettings(Some(data.get.locale)))
       )
     } else {
       // Include all configuration values
@@ -170,7 +170,7 @@ class SessionLaunchState {
         systemParameters = Some(data.get.systemParameters),
         testServiceParameters = data.get.testServiceParameters,
         predefinedVariables = if (includeInputs) testCaseInputs(testCaseId).map(x => TypedActorConfiguration.fromAnyContent(x)) else None,
-        settings = Some(TypedActorConfiguration.fromSettings())
+        settings = Some(TypedActorConfiguration.fromSettings(Some(data.get.locale)))
       )
     }
   }
@@ -238,6 +238,10 @@ class SessionLaunchState {
 
   def actor(): Long = {
     data.get.actorId
+  }
+
+  def locale(): String = {
+    data.get.locale
   }
 
   def allSessionsStarted(): Boolean = {

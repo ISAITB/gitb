@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-layers" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Suite and test case translations are layered</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <log>$TXT{greeting}</log>
+        <log>$TXT{suite.only}</log>
+        <log>$TXT{missing}</log>
+        <log>$SESSION{locale}</log>
+    </steps>
+</testcase>

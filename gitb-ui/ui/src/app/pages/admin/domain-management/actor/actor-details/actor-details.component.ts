@@ -40,6 +40,7 @@ import {NavigationTarget} from '../../../../../types/navigation-target';
 })
 export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit {
 
+
   actor: Partial<Actor> = {}
   endpoints: Endpoint[] = []
   endpointRepresentations: EndpointRepresentation[] = []
@@ -50,9 +51,9 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
   specificationId!: number
   actorId!: number
   endpointTableColumns: TableColumnDefinition[] = [
-    { field: 'name', title: 'Name' },
-    { field: 'desc', title: 'Description' },
-    { field: 'parameters', title: 'Parameters' }
+    { field: 'name', title: this.i18n.t('common.term.name') },
+    { field: 'desc', title: this.i18n.t('common.term.description') },
+    { field: 'parameters', title: this.i18n.t('common.term.parameters') }
   ]
   loaded = false
   savePending = false
@@ -138,13 +139,13 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
   }
 
   delete() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.dataService.labelActorLower()+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.domain.actorDeleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.actorService.deleteActor(this.actorId)
       .subscribe(() => {
         this.back()
-        this.popupService.success(this.dataService.labelActor()+' deleted.')
+        this.popupService.success(this.i18n.t('admin.domain.actorDeleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -154,9 +155,9 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
   saveChanges() {
     if (!this.saveDisabled()) {
       this.savePending = true
-      this.actorService.updateActor(this.actorId, this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!)
+      this.actorService.updateActor(this.actorId, this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!, this.dataService.dataTranslationsSupported ? this.actor.translations : undefined)
         .subscribe(() => {
-          this.popupService.success(this.dataService.labelActor()+' updated.')
+          this.popupService.success(this.i18n.t('admin.domain.actorUpdated'))
           this.dataService.breadcrumbUpdate({id: this.actorId, type: BreadcrumbType.actor, label: this.actor.actorId!})
         }).add(() => {
         this.savePending = false

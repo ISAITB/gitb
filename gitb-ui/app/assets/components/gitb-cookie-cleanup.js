@@ -27,6 +27,12 @@ function option(value) {
     } else {
         document.cookie = 'LOGIN_OPTION=none;Path=/;SameSite=Strict';
     }
+    // Record that this tab was entered before login (see the Angular LanguageService.markEnteredBeforeLogin).
+    try {
+        sessionStorage.setItem('itb-language-pre-login', 'true');
+    } catch (e) {
+        // Storage not available.
+    }
     let contextPath = document.getElementById('ctx-div').textContent;
     window.location.href = contextPath+'app';
 }

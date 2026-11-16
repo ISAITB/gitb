@@ -20,6 +20,7 @@ import org.apache.pekko.stream.Materializer
 import com.gitb.tbs.Error
 import controllers.util.ResponseConstructor
 import exceptions._
+import models.I18nMessage
 import org.apache.commons.lang3.StringUtils
 
 import javax.inject.Inject
@@ -35,30 +36,34 @@ class ErrorFilter @Inject() (implicit ec: ExecutionContext, implicit val mat: Ma
     next(requestHeader) recover  {
 
       case e:Error =>
-        val errorDescription = if (StringUtils.isBlank(e.getFaultInfo.getDescription)) {
-          "An unexpected test engine error occurred."
+        if (StringUtils.isBlank(e.getFaultInfo.getDescription)) {
+          ResponseConstructor.constructServerError(e.getFaultInfo.getErrorCode.value(), I18nMessage("error.engine.unexpected"), None)
         } else {
-          e.getFaultInfo.getDescription
+          ResponseConstructor.constructServerError(e.getFaultInfo.getErrorCode.value(), e.getFaultInfo.getDescription, None)
         }
-        ResponseConstructor.constructServerError(e.getFaultInfo.getErrorCode.value(), errorDescription, None)
 
       case e:InvalidRequestException =>
-        ResponseConstructor.constructBadRequestResponse(e.error, e.msg)
+        e.i18nMessage.map(ResponseConstructor.constructBadRequestResponse(e.error, _))
+          .getOrElse(ResponseConstructor.constructBadRequestResponse(e.error, e.msg))
 
       case e:InvalidAuthorizationException =>
-        ResponseConstructor.constructUnauthorizedResponse(e.error, e.getMessage)
+        e.i18nMessage.map(ResponseConstructor.constructUnauthorizedResponse(e.error, _))
+          .getOrElse(ResponseConstructor.constructUnauthorizedResponse(e.error, e.getMessage))
 
       case e:InvalidTokenException =>
-        ResponseConstructor.constructUnauthorizedResponse(e.error, e.msg)
+        e.i18nMessage.map(ResponseConstructor.constructUnauthorizedResponse(e.error, _))
+          .getOrElse(ResponseConstructor.constructUnauthorizedResponse(e.error, e.msg))
 
       case e:NotFoundException =>
-        ResponseConstructor.constructNotFoundResponse(e.error, e.msg)
+        e.i18nMessage.map(ResponseConstructor.constructNotFoundResponse(e.error, _))
+          .getOrElse(ResponseConstructor.constructNotFoundResponse(e.error, e.msg))
 
       case e:TimeoutException =>
         ResponseConstructor.constructTimeoutResponse
 
       case e:UnauthorizedAccessException =>
-        ResponseConstructor.constructAccessDeniedResponse(403, e.msg)
+        e.i18nMessage.map(ResponseConstructor.constructAccessDeniedResponse(403, _))
+          .getOrElse(ResponseConstructor.constructAccessDeniedResponse(403, e.msg))
 
     }
   }

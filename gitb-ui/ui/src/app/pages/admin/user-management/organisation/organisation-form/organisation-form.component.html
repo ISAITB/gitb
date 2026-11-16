@@ -1,75 +1,75 @@
 @if (readonly) {
     <div class="row">
-        <label class="col-3 col-form-label text-end">Short name:</label>
+        <label class="col-3 col-form-label text-end">{{ 'common.label.shortName' | t }}</label>
         <div class="col-8 col-md-6"><p class="form-control-plaintext">{{organisation.sname}}</p></div>
     </div>
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end">Full name:</label>
+        <label class="col-3 col-form-label text-end">{{ 'common.label.fullName' | t }}</label>
         <div class="col-8 col-md-6"><p class="form-control-plaintext">{{organisation.fname}}</p></div>
     </div>
     @if (selfRegTokenEnabled && organisation.selfRegistrationToken != undefined) {
         <div class="row mt-3">
-            <label class="col-3 col-form-label text-end">Self-registration token:</label>
+            <label class="col-3 col-form-label text-end">{{ 'admin.organisation.selfRegTokenLabel' | t }}</label>
             <div class="col-8 col-md-6"><p class="form-control-plaintext"><app-copy-enabled-text [value]="organisation.selfRegistrationToken"></app-copy-enabled-text></p></div>
         </div>
     }
 } @else {
     <div class="row">
-        <label class="col-3 col-form-label text-end" for="sname">* Short name:</label>
+        <label class="col-3 col-form-label text-end" for="sname">* {{ 'common.label.shortName' | t }}</label>
         <div class="col-8 col-md-6"><input id="sname" name="sname" [(ngModel)]="organisation.sname" [ngModelOptions]="{standalone: true}" class="form-control" type="text"></div>
-        <div app-tooltip class="col-auto" [tbTooltip]="'A short name to refer to the '+dataService.labelOrganisationLower()+' used in selection lists and tabular displays where space is limited.'"></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.shortNameTooltip' | t"></div>
     </div>
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end" for="fname">* Full name:</label>
+        <label class="col-3 col-form-label text-end" for="fname">* {{ 'common.label.fullName' | t }}</label>
         <div class="col-8 col-md-6"><input id="fname" name="fname" [(ngModel)]="organisation.fname" [ngModelOptions]="{standalone: true}" class="form-control" type="text"></div>
-        <div app-tooltip class="col-auto" [tbTooltip]="'The full name of the '+dataService.labelOrganisationLower()+' used in reports and detail screens.'"></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.fullNameTooltip' | t"></div>
     </div>
     @if (showAdminInfo || showLandingPage) {
         <div class="row mt-3">
-            <label class="col-3 col-form-label text-end" for="landingPage">Landing page:</label>
+            <label class="col-3 col-form-label text-end" for="landingPage">{{ 'admin.organisation.landingPageLabel' | t }}</label>
             <div class="col-8 col-md-6">
                 <app-multi-select-filter [disable]="landingPages == undefined || landingPages.length == 0" [config]="landingPageSelectionConfig" (apply)="landingPageSelected($event)"></app-multi-select-filter>
             </div>
-            <div app-tooltip class="col-auto" [tbTooltip]="'You can provide a specific landing page for the '+dataService.labelOrganisationLower()+' with custom information. If unspecified the community default applies.'"></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.landingPageTooltip' | t"></div>
         </div>
         @if (showAdminInfo) {
             <div class="row mt-3">
-                <label class="col-3 col-form-label text-end" for="legalNotice">Legal notice:</label>
+                <label class="col-3 col-form-label text-end" for="legalNotice">{{ 'admin.organisation.legalNoticeLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <app-multi-select-filter [disable]="legalNotices == undefined || legalNotices.length == 0" [config]="legalNoticeSelectionConfig" (apply)="legalNoticeSelected($event)"></app-multi-select-filter>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'You can provide a specific legal notice for the '+dataService.labelOrganisationLower()+' with custom information. If unspecified the community default applies.'"></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.legalNoticeTooltip' | t"></div>
             </div>
             <div class="row mt-3">
-                <label class="col-3 col-form-label text-end" for="template">Error template:</label>
+                <label class="col-3 col-form-label text-end" for="template">{{ 'admin.organisation.errorTemplateLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <app-multi-select-filter [disable]="errorTemplates == undefined || errorTemplates.length == 0" [config]="errorTemplateSelectionConfig" (apply)="errorTemplateSelected($event)"></app-multi-select-filter>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'You can provide a specific error template for the '+dataService.labelOrganisationLower()+' with custom information. If unspecified the community default applies.'"></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.errorTemplateTooltip' | t"></div>
             </div>
             <div class="row mt-3">
-                <label class="col-3 col-form-label text-end" for="otherOrganisation">Copy test setup from:</label>
+                <label class="col-3 col-form-label text-end" for="otherOrganisation">{{ 'admin.systems.copyTestSetupFrom' | t }}</label>
                 <div class="col-8 col-md-6">
                     <app-multi-select-filter [config]="copySelectionConfig" (apply)="otherOrganisationSelected($event)"></app-multi-select-filter>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'Select another '+dataService.labelOrganisationLower()+' to serve as a template for this one. The configuration from the selected '+dataService.labelOrganisationLower()+' will be copied to the current one.'"></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.copyTestSetupTooltip' | t"></div>
             </div>
             <div [ngbCollapse]="!organisation.otherOrganisations" [animation]="true">
                 <div class="pt-1">
                     <div class="row pt-3">
-                        <legend class="col-3 col-form-label text-end pt-0">Copy also:</legend>
+                        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.systems.copyAlso' | t }}</legend>
                         <div class="col-8 col-md-6">
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copyOrgParams" name="copyOrgParams" [(ngModel)]="organisation.copyOrganisationParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copyOrgParams">{{dataService.labelOrganisation()}} properties</label>
+                                <label class="form-check-label" for="copyOrgParams">{{ 'admin.organisation.copyProperties' | t }}</label>
                             </div>
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copySysParams" name="copySysParams" [(ngModel)]="organisation.copySystemParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copySysParams">{{dataService.labelSystem()}} properties</label>
+                                <label class="form-check-label" for="copySysParams">{{ 'admin.systems.copyProperties' | t }}</label>
                             </div>
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copyStmtParams" name="copyStmtParams" [(ngModel)]="organisation.copyStatementParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copyStmtParams">Conformance statement configurations</label>
+                                <label class="form-check-label" for="copyStmtParams">{{ 'admin.systems.copyStatementConfigurations' | t }}</label>
                             </div>
                         </div>
                     </div>
@@ -80,11 +80,11 @@
     @if (selfRegEnabled) {
         @if (selfRegTokenEnabled && organisation.id != undefined && !organisation.adminOrganization) {
             <div class="row mt-3">
-                <label class="col-3 col-form-label text-end" for="apiKey">Self-registration token:</label>
+                <label class="col-3 col-form-label text-end" for="apiKey">{{ 'admin.organisation.selfRegTokenLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <app-api-key-text idName="apiKey" name="apiKey"
                                       [key]="organisation.selfRegistrationToken"
-                                      [createLabel]="'Generate token'"
+                                      [createLabel]="'admin.organisation.generateToken' | t"
                                       [supportCreate]="selfRegTokenUpdatable"
                                       [supportDelete]="selfRegTokenUpdatable"
                                       [supportUpdate]="selfRegTokenUpdatable"
@@ -95,24 +95,24 @@
                                       (update)="updateSelfRegistrationToken()"
                                       (delete)="deleteSelfRegistrationToken()"></app-api-key-text>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'A token that can be used by a user during self-registration to register in this '+dataService.labelOrganisationLower()+'.'"></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.selfRegTokenTooltip' | t"></div>
             </div>
         }
         @if (showAdminInfo) {
             <div class="row mt-3 pt-1">
-                <label class="col-3 col-form-label text-end pt-0" for="asTemplate">Publish as template:</label>
+                <label class="col-3 col-form-label text-end pt-0" for="asTemplate">{{ 'admin.organisation.publishAsTemplateLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" id="asTemplate" name="asTemplate" [(ngModel)]="organisation.template" [ngModelOptions]="{standalone: true}" type="checkbox">
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'You can define the configuration of this '+dataService.labelOrganisationLower()+' as a template that will be presented to users self-registering for the community (if self-registration is enabled). Do this to offer new users preconfigured '+dataService.labelSystemsLower()+' and conformance statements.'"></div>
+                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.organisation.publishAsTemplateTooltip' | t"></div>
                     </div>
                 </div>
             </div>
             <div [ngbCollapse]="!organisation.template" [animation]="initialLoadComplete" (shown)="templateChoiceChanged()">
                 <div class="row pt-3">
-                    <label class="col-3 col-form-label text-end" for="templateName">* Template name:</label>
-                    <div class="col-8 col-md-6"><input id="templateName" name="templateName" [(ngModel)]="organisation.templateName" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation.get('template')"></div>
-                    <div app-tooltip class="col-auto" tbTooltip="The name to display in the self-registration screen for this template configuration."></div>
+                    <label class="col-3 col-form-label text-end" for="templateName">* {{ 'admin.organisation.templateNameLabel' | t }}</label>
+                    <div class="col-8 col-md-6"><app-translatable-input type="text" id="templateName" name="templateName" [maxlength]="254" [(value)]="organisation.templateName" [translations]="templateNameTranslations" (translationsChange)="templateNameTranslations = $event" [invalid]="validation.get('template')"></app-translatable-input></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.templateNameTooltip' | t"></div>
                 </div>
             </div>
         }

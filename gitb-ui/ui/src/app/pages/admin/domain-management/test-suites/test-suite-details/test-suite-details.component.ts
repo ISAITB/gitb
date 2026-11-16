@@ -71,8 +71,8 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
   dataStatus = {status: Constants.STATUS.NONE}
   specificationStatus = {status: Constants.STATUS.NONE}
   specificationTableColumns: TableColumnDefinition[] = [
-    { field: 'sname', title: 'Specification' },
-    { field: 'description', title: 'Description' }
+    { field: 'sname', title: this.i18n.t('common.term.specification') },
+    { field: 'description', title: this.i18n.t('common.term.description') }
   ]
   loaded = false
   savePending = false
@@ -135,10 +135,10 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
       name: "specification",
       textField: "sname",
       singleSelection: true,
-      filterLabel: 'Move to ' + this.dataService.labelSpecificationLower(),
+      filterLabel: this.i18n.t('testSuite.moveToSpecification'),
       filterLabelIcon: Constants.BUTTON_ICON.MOVE,
-      noItemsMessage: 'No target ' + this.dataService.labelSpecificationsLower() + ' available.',
-      searchPlaceholder: 'Search ' + this.dataService.labelSpecificationsLower() + '...',
+      noItemsMessage: this.i18n.t('testSuite.noTargetSpecifications'),
+      searchPlaceholder: this.i18n.t('admin.domain.specificationSearchPlaceholder'),
       loader: () => this.loadAvailableSpecificationsForMove()
     }
     this.loadInitialData()
@@ -285,6 +285,24 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     })
   }
 
+  /** The translations of a field of the test suite (see the getters below). */
+  private translationsOf(field: string): Record<string, string> {
+    return this.testSuite.translations?.[field] ?? {}
+  }
+
+  private setTranslationsOf(field: string, translations: Record<string, string>) {
+    this.testSuite.translations = { ...(this.testSuite.translations ?? {}), [field]: translations }
+  }
+
+  get nameTranslations(): Record<string, string> { return this.translationsOf('name') }
+  set nameTranslations(translations: Record<string, string>) { this.setTranslationsOf('name', translations) }
+  get descriptionTranslations(): Record<string, string> { return this.translationsOf('description') }
+  set descriptionTranslations(translations: Record<string, string>) { this.setTranslationsOf('description', translations) }
+  get documentationTranslations(): Record<string, string> { return this.translationsOf('documentation') }
+  set documentationTranslations(translations: Record<string, string>) { this.setTranslationsOf('documentation', translations) }
+  get specDescriptionTranslations(): Record<string, string> { return this.translationsOf('specDescription') }
+  set specDescriptionTranslations(translations: Record<string, string>) { this.setTranslationsOf('specDescription', translations) }
+
 	previewDocumentationPdf() {
     this.previewPending = true
 		this.reportService.exportTestSuiteDocumentationPreviewReport(this.testSuite.documentation!)
@@ -300,17 +318,17 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     this.clearAlerts()
     let message: string
     if (this.testSuite.shared) {
-      message = "Deleting this test suite will remove it from all linked " + this.dataService.labelSpecificationsLower() + ". Are you sure you want to proceed?"
+      message = this.i18n.t('testSuite.deleteSharedConfirm')
     } else {
-      message = "Are you sure you want to delete this test suite?"
+      message = this.i18n.t('testSuite.deleteConfirm')
     }
-		this.confirmationDialogService.confirmedDangerous("Confirm delete", message, "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+		this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), message, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
 		.subscribe(() => {
       this.deletePending = true
       this.testSuiteService.undeployTestSuite(this.testSuite.id!)
       .subscribe(() => {
         this.back()
-        this.popupService.success('Test suite deleted.')
+        this.popupService.success(this.i18n.t('testSuite.deleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -322,9 +340,9 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
       this.clearAlerts()
       this.savePending = true
       const versionToSave = this.testSuite.version??''
-      this.testSuiteService.updateTestSuiteMetadata(this.testSuite.id!, this.testSuite.sname!, this.testSuite.description, this.testSuite.documentation, versionToSave, this.testSuite.order!, this.testSuite.specReference, this.testSuite.specDescription, this.testSuite.specLink)
+      this.testSuiteService.updateTestSuiteMetadata(this.testSuite.id!, this.testSuite.sname!, this.testSuite.description, this.testSuite.documentation, versionToSave, this.testSuite.order!, this.testSuite.specReference, this.testSuite.specDescription, this.testSuite.specLink, this.dataService.dataTranslationsSupported ? this.testSuite.translations : undefined)
         .subscribe(() => {
-          this.popupService.success('Test suite updated.')
+          this.popupService.success(this.i18n.t('testSuite.updated'))
         }).add(() => {
         this.savePending = false
       })
@@ -398,9 +416,9 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     const checkedSpecifications = this.checkedSpecifications()
     this.conformanceService.unlinkSharedTestSuite(this.testSuiteId, checkedSpecifications.map((x) => x.id)).subscribe(() => {
       if (checkedSpecifications.length == 1) {
-        this.popupService.success('Test suite unlinked from '+this.dataService.labelSpecificationLower()+'.')
+        this.popupService.success(this.i18n.t('testSuite.unlinkedFromSpecification'))
       } else {
-        this.popupService.success('Test suite unlinked from '+this.dataService.labelSpecificationsLower()+'.')
+        this.popupService.success(this.i18n.t('testSuite.unlinkedFromSpecifications'))
       }
     }).add(() => {
       this.unlinkPending = false
@@ -451,9 +469,9 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     this.movePending = true
     this.testSuiteService.moveTestSuiteToSpecification(this.testSuiteId, specificationId).subscribe((result) => {
       if (this.isErrorDescription(result)) {
-        this.addAlertError(result.error_description)
+        this.addAlertError(this.i18n.errorText(result))
       } else {
-        this.popupService.success('Test suite moved successfully.')
+        this.popupService.success(this.i18n.t('testSuite.moved'))
         void this.routingService.toTestSuite(this.domainId, specificationId, this.testSuiteId).then(() => {
           // Reset breadcrumbs and loaded IDs
           this.specificationId = specificationId
@@ -470,9 +488,9 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     this.convertPending = true
     this.testSuiteService.convertNonSharedTestSuiteToShared(this.testSuiteId).subscribe((result) => {
       if (this.isErrorDescription(result)) {
-        this.addAlertError(result.error_description)
+        this.addAlertError(this.i18n.errorText(result))
       } else {
-        this.popupService.success('Test suite converted successfully.')
+        this.popupService.success(this.i18n.t('testSuite.converted'))
         void this.routingService.toSharedTestSuite(this.domainId, this.testSuiteId)
       }
     }).add(() => {
@@ -485,9 +503,9 @@ export class TestSuiteDetailsComponent extends BaseTabbedComponent implements On
     this.convertPending = true
     this.testSuiteService.convertSharedTestSuiteToNonShared(this.testSuiteId).subscribe((result) => {
       if (this.isErrorDescription(result)) {
-        this.addAlertError(result.error_description)
+        this.addAlertError(this.i18n.errorText(result))
       } else {
-        this.popupService.success('Test suite converted successfully.')
+        this.popupService.success(this.i18n.t('testSuite.converted'))
         void this.routingService.toTestSuite(this.domainId, result.id, this.testSuiteId)
       }
     }).add(() => {

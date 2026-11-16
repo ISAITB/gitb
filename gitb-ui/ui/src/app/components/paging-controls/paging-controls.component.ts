@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, ElementRef, EventEmitter, Input, NgZone, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, Component, ElementRef, EventEmitter, Input, NgZone, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {currentLanguage, I18nService} from 'src/app/services/i18n.service';
 import {PagingStatus} from './paging-status';
 import {PagingEvent} from './paging-event';
 import {PagingPlacement} from './paging-placement';
@@ -42,6 +43,7 @@ export class PagingControlsComponent implements OnInit, OnDestroy, AfterViewInit
 
   status!: PagingStatus
   summaryMessage?: string
+  private readonly i18n = inject(I18nService)
   pageLinks!: Array<number|undefined>
   resizeObserver!: ResizeObserver
   controlsWrapped = false
@@ -53,7 +55,7 @@ export class PagingControlsComponent implements OnInit, OnDestroy, AfterViewInit
   // hysteresis as controlsWrapped/wrapWidth above, to avoid oscillating right at the boundary width.
   groupsStacked = false
   groupsWrapWidth?: number
-  numberFormat = new Intl.NumberFormat('en-GB')
+  numberFormat = new Intl.NumberFormat(currentLanguage())
   protected readonly PagingPlacement = PagingPlacement;
   pageSizeChangeSubscription?: Subscription;
 
@@ -159,12 +161,12 @@ export class PagingControlsComponent implements OnInit, OnDestroy, AfterViewInit
       }
       if (this.status.totalCount < this.status.pageSize) {
         if (this.status.totalCount == 1) {
-          this.summaryMessage = `1 item`
+          this.summaryMessage = this.i18n.t('paging.itemCount', {count: 1})
         } else {
-          this.summaryMessage = `${this.status.totalCount} items`
+          this.summaryMessage = this.i18n.t('paging.itemCount', {count: this.status.totalCount})
         }
       } else {
-        this.summaryMessage = `${minItemsOnPage} to ${maxItemsOnPage} of ${this.numberFormat.format(this.status.totalCount)}`
+        this.summaryMessage = this.i18n.t('paging.range', {from: String(minItemsOnPage), to: String(maxItemsOnPage), total: this.numberFormat.format(this.status.totalCount)})
       }
     } else {
       this.summaryMessage = ""

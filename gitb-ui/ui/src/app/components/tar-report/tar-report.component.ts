@@ -13,9 +13,13 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, ViewChild, inject } from '@angular/core';
 import { AssertionReport } from '../diagram/assertion-report';
 import {Constants} from '../../common/constants';
+import {DataService} from '../../services/data.service';
+import {PagingEvent} from '../paging-controls/paging-event';
+import {PagingControlsApi} from '../paging-controls/paging-controls-api';
+import {PagingPlacement} from '../paging-controls/paging-placement';
 
 @Component({
     selector: 'app-tar-report',
@@ -28,6 +32,11 @@ export class TarReportComponent implements OnInit {
 
   @Input() reports: AssertionReport[] = []
   @Input() selectable = false
+  /** Whether the items are presented in pages (with the paging controls in the footer of the panel). */
+  @Input() supportPaging = false
+  @ViewChild('pagingControls') pagingControls?: PagingControlsApi
+  private readonly dataService = inject(DataService)
+  private pageSize = this.dataService.defaultPagingTableSize
   @Output() selected = new EventEmitter<AssertionReport>();
   errors = 0
   warnings = 0
@@ -38,6 +47,7 @@ export class TarReportComponent implements OnInit {
   showWarnings = true
   showMessages = true
   reportsToShow: AssertionReport[] = []
+  private filteredReports: AssertionReport[] = []
 
   ngOnInit(): void {
     for (let report of this.reports) {
@@ -53,7 +63,7 @@ export class TarReportComponent implements OnInit {
     this.reports.forEach(report => {
       report.trackingId = trackingId++
     })
-    this.reportsToShow = this.reports
+    this.filterReports()
   }
 
   selectedItem(item: AssertionReport) {
@@ -81,12 +91,26 @@ export class TarReportComponent implements OnInit {
   }
 
   filterReports() {
-    this.reportsToShow = this.reports.filter(report => {
+    this.filteredReports = this.reports.filter(report => {
       return (report.type == 'info' && this.showMessages)
         || (report.type == 'error' && this.showErrors)
         || (report.type == 'warning' && this.showWarnings)
     })
+    this.showPage({ targetPage: 1, targetPageSize: this.pageSize })
+  }
+
+  showPage(event: PagingEvent) {
+    this.pageSize = event.targetPageSize
+    if (this.supportPaging) {
+      const start = (event.targetPage - 1) * event.targetPageSize
+      this.reportsToShow = this.filteredReports.slice(start, start + event.targetPageSize)
+      // The controls are only available once the view was initialised.
+      setTimeout(() => this.pagingControls?.updateStatus(event.targetPage, this.filteredReports.length))
+    } else {
+      this.reportsToShow = this.filteredReports
+    }
   }
 
   protected readonly Constants = Constants;
+  protected readonly PagingPlacement = PagingPlacement;
 }

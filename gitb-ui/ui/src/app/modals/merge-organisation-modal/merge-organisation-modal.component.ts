@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {ChangeDetectionStrategy, Component, ElementRef, Input, OnInit, ViewChild} from '@angular/core';
+import {ChangeDetectionStrategy, Component, ElementRef, inject, Input, OnInit, ViewChild} from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {forkJoin, of} from 'rxjs';
 import {Constants} from '../../common/constants';
@@ -57,6 +58,7 @@ export class MergeOrganisationModalComponent implements OnInit {
   targetSystemsPending = false
   rows: MergeSystemRow[] = []
   targetOrganisationConfig!: MultiSelectConfig<Organisation>
+  private readonly i18n = inject(I18nService)
 
   constructor(
     private readonly modalInstance: NgbActiveModal,
@@ -76,7 +78,7 @@ export class MergeOrganisationModalComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: 'Select target ' + this.dataService.labelOrganisationLower() + '...',
+      filterLabel: this.i18n.t('mergeOrganisation.selectTargetOrganisation'),
       loader: () => of(this.otherOrganisations)
     }
     forkJoin([
@@ -142,9 +144,9 @@ export class MergeOrganisationModalComponent implements OnInit {
   /** The main label of an operation (also used as the title once it is selected). */
   operationLabel(operation: string) {
     switch (operation) {
-      case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS: return 'Merge ' + this.dataService.labelOrganisationsLower()
-      case Constants.MERGE_OPERATION.MERGE_SYSTEMS: return 'Merge ' + this.dataService.labelSystemsLower()
-      default: return 'Move ' + this.dataService.labelSystemsLower()
+      case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS: return this.i18n.t('mergeOrganisation.operationMergeOrganisations')
+      case Constants.MERGE_OPERATION.MERGE_SYSTEMS: return this.i18n.t('mergeOrganisation.operationMergeSystems')
+      default: return this.i18n.t('mergeOrganisation.operationMoveSystems')
     }
   }
 
@@ -175,8 +177,8 @@ export class MergeOrganisationModalComponent implements OnInit {
           singleSelectionPersistent: true,
           singleSelectionClearable: true,
           showAsFormControl: true,
-          filterLabel: 'Select target ' + this.dataService.labelSystemLower() + '...',
-          noItemsMessage: 'No ' + this.dataService.labelSystemsLower() + ' available.',
+          filterLabel: this.i18n.t('mergeOrganisation.selectTargetSystem'),
+          noItemsMessage: this.i18n.t('mergeOrganisation.noSystemsAvailable'),
           loader: () => of(this.targetCandidates(row))
         }
       }
@@ -205,23 +207,23 @@ export class MergeOrganisationModalComponent implements OnInit {
   }
 
   actionOptions(): { value: string, label: string, icon: string }[] {
-    const mergeOption = { value: Constants.MERGE_SYSTEM_ACTION.MERGE, label: 'Merge into...', icon: Constants.BUTTON_ICON.MERGE }
+    const mergeOption = { value: Constants.MERGE_SYSTEM_ACTION.MERGE, label: this.i18n.t('mergeOrganisation.mergeInto'), icon: Constants.BUTTON_ICON.MERGE }
     switch (this.operation) {
       case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS:
         return [
-          { value: Constants.MERGE_SYSTEM_ACTION.MOVE, label: 'Move', icon: Constants.BUTTON_ICON.MOVE },
+          { value: Constants.MERGE_SYSTEM_ACTION.MOVE, label: this.i18n.t('mergeOrganisation.move'), icon: Constants.BUTTON_ICON.MOVE },
           mergeOption,
-          { value: Constants.MERGE_SYSTEM_ACTION.DELETE, label: 'Delete', icon: Constants.BUTTON_ICON.DELETE }
+          { value: Constants.MERGE_SYSTEM_ACTION.DELETE, label: this.i18n.t('common.button.delete'), icon: Constants.BUTTON_ICON.DELETE }
         ]
       case Constants.MERGE_OPERATION.MOVE_SYSTEMS:
         return [
-          { value: Constants.MERGE_SYSTEM_ACTION.KEEP, label: 'Keep (no change)', icon: Constants.BUTTON_ICON.SKIP },
-          { value: Constants.MERGE_SYSTEM_ACTION.MOVE, label: 'Move', icon: Constants.BUTTON_ICON.MOVE },
+          { value: Constants.MERGE_SYSTEM_ACTION.KEEP, label: this.i18n.t('mergeOrganisation.keep'), icon: Constants.BUTTON_ICON.SKIP },
+          { value: Constants.MERGE_SYSTEM_ACTION.MOVE, label: this.i18n.t('mergeOrganisation.move'), icon: Constants.BUTTON_ICON.MOVE },
           mergeOption
         ]
       default:
         return [
-          { value: Constants.MERGE_SYSTEM_ACTION.KEEP, label: 'Keep (no change)', icon: Constants.BUTTON_ICON.SKIP },
+          { value: Constants.MERGE_SYSTEM_ACTION.KEEP, label: this.i18n.t('mergeOrganisation.keep'), icon: Constants.BUTTON_ICON.SKIP },
           mergeOption
         ]
     }
@@ -278,7 +280,7 @@ export class MergeOrganisationModalComponent implements OnInit {
   }
 
   actionLabel() {
-    return this.operation == Constants.MERGE_OPERATION.MOVE_SYSTEMS ? 'Move' : 'Merge'
+    return this.operation == Constants.MERGE_OPERATION.MOVE_SYSTEMS ? this.i18n.t('mergeOrganisation.move') : this.i18n.t('mergeOrganisation.merge')
   }
 
   actionIcon() {
@@ -288,17 +290,17 @@ export class MergeOrganisationModalComponent implements OnInit {
   private confirmationText() {
     switch (this.operation) {
       case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS: {
-        return 'Merging ' + this.dataService.labelOrganisationsLower() + ' adapts conformance statements, test sessions and configuration, and is not reversible. Are you sure you want to proceed?'
+        return this.i18n.t('mergeOrganisation.confirmMergeOrganisationsMessage')
       }
       case Constants.MERGE_OPERATION.MERGE_SYSTEMS:
-        return 'Merging ' + this.dataService.labelSystemsLower() + ' adapts conformance statements, test sessions and configuration, and is not reversible. Are you sure you want to proceed?'
+        return this.i18n.t('mergeOrganisation.confirmMergeSystemsMessage')
       default:
-        return 'Moving ' + this.dataService.labelSystemsLower() + ' to another ' + this.dataService.labelOrganisationLower() + ' adapts conformance statements, test sessions and configuration, and is not reversible. Are you sure you want to proceed?'
+        return this.i18n.t('mergeOrganisation.confirmMoveSystemsMessage')
     }
   }
 
   merge() {
-    this.confirmationDialogService.confirmedDangerous('Confirm ' + this.actionLabel().toLowerCase(), this.confirmationText(), this.actionLabel(), 'Cancel', this.actionIcon())
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t(this.operation == Constants.MERGE_OPERATION.MOVE_SYSTEMS ? 'mergeOrganisation.confirmMoveTitle' : 'mergeOrganisation.confirmMergeTitle'), this.confirmationText(), this.actionLabel(), this.i18n.t('common.button.cancel'), this.actionIcon())
       .subscribe(() => {
         const request: MergeRequest = {
           operation: this.operation!,
@@ -318,9 +320,9 @@ export class MergeOrganisationModalComponent implements OnInit {
 
   private successMessage() {
     switch (this.operation) {
-      case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS: return this.dataService.labelOrganisation() + ' merged.'
-      case Constants.MERGE_OPERATION.MERGE_SYSTEMS: return this.dataService.labelSystems() + ' merged.'
-      default: return this.dataService.labelSystems() + ' moved.'
+      case Constants.MERGE_OPERATION.MERGE_ORGANISATIONS: return this.i18n.t('mergeOrganisation.organisationsMerged')
+      case Constants.MERGE_OPERATION.MERGE_SYSTEMS: return this.i18n.t('mergeOrganisation.systemsMerged')
+      default: return this.i18n.t('mergeOrganisation.systemsMoved')
     }
   }
 

@@ -1,35 +1,35 @@
 <div class="modal-header">
-    <div class="modal-title">Role removal options</div>
+    <div class="modal-title">{{ 'account.disconnectRole.title' | t }}</div>
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
 </div>
 <form>
     <div class="modal-body">
         <div class="row mb-3 pt-1">
-            <legend class="col-5 col-form-label text-end pt-0">* Select how to proceed:</legend>
+            <legend class="col-5 col-form-label text-end pt-0">* {{ 'account.disconnectRole.choiceLabel' | t }}</legend>
             <div class="col-7">
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_partial" [value]="Constants.DISCONNECT_ROLE_OPTION.CURRENT_PARTIAL">
-                    <label class="form-check-label" for="choice_partial">Deactivate current role
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'The current role will be disconnected from your account but can be linked to it again if you choose to do so.'"></div>
+                    <label class="form-check-label" for="choice_partial">{{ 'account.disconnectRole.deactivateCurrent' | t }}
+                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'account.disconnectRole.deactivateCurrentTooltip' | t"></div>
                     </label>
                 </div>
                 @if (!dataService.isSystemAdmin) {
                     <div class="form-check pb-2">
                         <input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_full" [value]="Constants.DISCONNECT_ROLE_OPTION.CURRENT_FULL">
-                        <label class="form-check-label" for="choice_full">Delete current role
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'The current role will be permanently removed from your account.'"></div>
+                        <label class="form-check-label" for="choice_full">{{ 'account.disconnectRole.deleteCurrent' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'account.disconnectRole.deleteCurrentTooltip' | t"></div>
                         </label>
                     </div>
                 }
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_all" [value]="Constants.DISCONNECT_ROLE_OPTION.ALL">
                     @if (dataService.isSystemAdmin) {
-                        <label class="form-check-label" for="choice_all">Delete all other roles
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'All other roles linked to your account (active and inactive) will be permanently removed.'"></div>
+                        <label class="form-check-label" for="choice_all">{{ 'account.disconnectRole.deleteOthers' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'account.disconnectRole.deleteOthersTooltip' | t"></div>
                         </label>
                     } @else {
-                        <label class="form-check-label" for="choice_all">Delete all roles
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'All Test Bed roles linked to your account (active and inactive) will be permanently removed.'"></div>
+                        <label class="form-check-label" for="choice_all">{{ 'account.disconnectRole.deleteAll' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'account.disconnectRole.deleteAllTooltip' | t"></div>
                         </label>
                     }
                 </div>
@@ -37,15 +37,15 @@
         </div>
         <div class="alert alert-info rounded mb-0">
             <div class="alert-section">
-                <span class="alert-label">Privacy note</span>
-                Deactivating or deleting your roles does not affect or remove your conformance testing history.
+                <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                {{ 'account.disconnectRole.privacyMessage' | t }}
             </div>
         </div>
     </div>
     <div class="modal-footer">
         <div class="btn-toolbar">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Cancel</button>
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.UNLINK_ACCOUNT" type="submit" (click)="disconnect()" [pending]="disconnectPending">Proceed</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.UNLINK_ACCOUNT" type="submit" (click)="disconnect()" [pending]="disconnectPending">{{ 'common.button.proceed' | t }}</button>
         </div>
     </div>
 </form>

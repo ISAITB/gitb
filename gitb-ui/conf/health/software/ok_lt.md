@@ -1,0 +1,1 @@
+Naudojate naujausią **%s** leidimą, paskelbtą **%s**%s, arba vėlesnę momentinę versiją.

@@ -14,6 +14,7 @@
  */
 
 import { EntityWithId } from "./entity-with-id"
+import { DataTranslations } from "./data-translations"
 
 export interface SpecificationGroup extends EntityWithId {
 
@@ -24,5 +25,6 @@ export interface SpecificationGroup extends EntityWithId {
     domain: number
     order: number
     apiKey: string
+    translations?: DataTranslations
 
 }

@@ -346,7 +346,7 @@ export class SessionTableComponent extends BaseTableComponent implements OnInit,
     if (step?.desc) {
       return step.desc
     } else {
-      return "Interaction " + (index + 1)
+      return this.i18n.t('testExecution.interactionLabel', {number: index + 1})
     }
   }
 
@@ -462,7 +462,7 @@ export class SessionTableComponent extends BaseTableComponent implements OnInit,
     }
     this.dataService.copyExternalLink(params, routePath).subscribe((value) => {
       if (value) {
-        this.popupService.success("Link copied to clipboard.")
+        this.popupService.success(this.i18n.t('sessions.table.linkCopied'))
       }
     })
   }

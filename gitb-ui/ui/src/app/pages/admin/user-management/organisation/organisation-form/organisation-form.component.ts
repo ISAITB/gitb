@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, EventEmitter, inject, Input, OnInit} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {OptionalCustomPropertyFormData} from 'src/app/components/optional-custom-property-form/optional-custom-property-form-data.type';
 import {DataService} from 'src/app/services/data.service';
 import {CustomContent} from 'src/app/types/custom-content';
@@ -59,6 +60,7 @@ export class OrganisationFormComponent implements OnInit {
   errorTemplateSelectionConfig!: MultiSelectConfig<CustomContent>
   copySelectionConfig!: MultiSelectConfig<Organisation>
   initialLoadComplete = false
+  private readonly i18n = inject(I18nService)
 
   constructor(
     public readonly dataService: DataService,
@@ -74,9 +76,9 @@ export class OrganisationFormComponent implements OnInit {
     this.selfRegEnabled = this.dataService.configuration.registrationEnabled
     this.selfRegTokenEnabled = this.selfRegEnabled && (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.selfRegAllowOrganisationTokens === true)
     this.selfRegTokenUpdatable = this.selfRegTokenEnabled && (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || (this.dataService.isVendorAdmin && this.dataService.community?.selfRegAllowOrganisationTokenManagement === true))
-    let defaultLabel = "Use community default"
+    let defaultLabel = this.i18n.t('admin.organisation.useCommunityDefault')
     if (this.communityId == Constants.DEFAULT_COMMUNITY_ID) {
-      defaultLabel = "Use default"
+      defaultLabel = this.i18n.t('admin.organisation.useDefault')
     }
     this.landingPageSelectionConfig = {
       name: "landingPage",
@@ -118,7 +120,7 @@ export class OrganisationFormComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: "Select source " + this.dataService.labelOrganisationLower() + "...",
+      filterLabel: this.i18n.t('admin.organisation.selectSourcePlaceholder'),
       loader: () => this.loadOtherOrganisations()
     }
   }
@@ -127,7 +129,7 @@ export class OrganisationFormComponent implements OnInit {
     let proceed$: Observable<any>
     let isUpdate = true
     if (this.organisation.selfRegistrationToken != undefined) {
-      proceed$ = this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the self-registration token?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+      proceed$ = this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('admin.organisation.tokenUpdateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     } else {
       isUpdate = false
       proceed$ = of(true)
@@ -137,7 +139,7 @@ export class OrganisationFormComponent implements OnInit {
         this.selfRegistrationTokenUpdatePending = true
         this.organisationService.updateSelfRegistrationToken(this.organisation.id).subscribe((data) => {
           this.organisation.selfRegistrationToken = data
-          this.popupService.success("Token "+(isUpdate?"updated":"created")+".")
+          this.popupService.success(this.i18n.t(isUpdate ? 'admin.organisation.tokenUpdated' : 'admin.organisation.tokenCreated'))
         }).add(() => {
           this.selfRegistrationTokenUpdatePending = false
         })
@@ -146,12 +148,12 @@ export class OrganisationFormComponent implements OnInit {
   }
 
   deleteSelfRegistrationToken() {
-      this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete the self-registration token?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE).subscribe(() => {
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.organisation.tokenDeleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
         if (this.organisation.id) {
           this.selfRegistrationTokenDeletePending = true
           this.organisationService.deleteSelfRegistrationToken(this.organisation.id).subscribe(() => {
             this.organisation.selfRegistrationToken = undefined
-            this.popupService.success("Token deleted.")
+            this.popupService.success(this.i18n.t('admin.organisation.tokenDeleted'))
           }).add(() => {
             this.selfRegistrationTokenDeletePending = false
           })
@@ -200,6 +202,14 @@ export class OrganisationFormComponent implements OnInit {
       }
       this.initialLoadComplete = true
     })
+  }
+
+  get templateNameTranslations(): Record<string, string> {
+    return this.organisation.translations?.['templateName'] ?? {}
+  }
+
+  set templateNameTranslations(translations: Record<string, string>) {
+    this.organisation.translations = { ...(this.organisation.translations ?? {}), templateName: translations }
   }
 
   templateChoiceChanged() {

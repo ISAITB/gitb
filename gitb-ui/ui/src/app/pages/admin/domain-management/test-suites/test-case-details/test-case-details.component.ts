@@ -29,6 +29,7 @@ import {TestCase} from 'src/app/types/test-case';
 import {saveAs} from 'file-saver';
 import {Constants} from 'src/app/common/constants';
 import {TestCaseDefinitionActors} from '../../../../../types/test-case-definition-actors';
+import {TagTranslations} from '../../../../../common/tag-translations';
 
 @Component({
     selector: 'app-test-case-details',
@@ -81,6 +82,8 @@ export class TestCaseDetailsComponent extends BaseComponent implements OnInit {
 		this.testSuiteService.getTestCase(this.testCaseId)
     .subscribe((data) => {
 			this.testCase = data
+      // The tags carry their own translations.
+      this.testCase.translations = TagTranslations.attach(this.testCase.tags, this.testCase.translations)
       if (this.specificationId) {
         this.routingService.testCaseBreadcrumbs(this.domainId, this.specificationId, this.testSuiteId, this.testCaseId, this.testCase.identifier!)
       } else {
@@ -94,6 +97,24 @@ export class TestCaseDetailsComponent extends BaseComponent implements OnInit {
       this.diagramLoaded = true
     })
   }
+
+  /** The translations of a field of the test case itself (see the getters below). */
+  private translationsOf(field: string): Record<string, string> {
+    return this.testCase.translations?.[field] ?? {}
+  }
+
+  private setTranslationsOf(field: string, translations: Record<string, string>) {
+    this.testCase.translations = { ...(this.testCase.translations ?? {}), [field]: translations }
+  }
+
+  get nameTranslations(): Record<string, string> { return this.translationsOf('name') }
+  set nameTranslations(translations: Record<string, string>) { this.setTranslationsOf('name', translations) }
+  get descriptionTranslations(): Record<string, string> { return this.translationsOf('description') }
+  set descriptionTranslations(translations: Record<string, string>) { this.setTranslationsOf('description', translations) }
+  get documentationTranslations(): Record<string, string> { return this.translationsOf('documentation') }
+  set documentationTranslations(translations: Record<string, string>) { this.setTranslationsOf('documentation', translations) }
+  get specDescriptionTranslations(): Record<string, string> { return this.translationsOf('specDescription') }
+  set specDescriptionTranslations(translations: Record<string, string>) { this.setTranslationsOf('specDescription', translations) }
 
 	previewDocumentationPdf() {
     this.previewPending = true
@@ -109,9 +130,9 @@ export class TestCaseDetailsComponent extends BaseComponent implements OnInit {
 	saveChanges() {
     if (!this.saveDisabled()) {
       this.pending = true
-      this.testSuiteService.updateTestCaseMetadata(this.testCase.id!, this.testCase.sname!, this.testCase.description, this.testCase.documentation, this.testCase.optional, this.testCase.disabled, this.dataService.serializeTags(this.testCase.tags), this.testCase.specReference, this.testCase.specDescription, this.testCase.specLink)
+      this.testSuiteService.updateTestCaseMetadata(this.testCase.id!, this.testCase.sname!, this.testCase.description, this.testCase.documentation, this.testCase.optional, this.testCase.disabled, this.dataService.serializeTags(this.testCase.tags), this.testCase.specReference, this.testCase.specDescription, this.testCase.specLink, this.dataService.dataTranslationsSupported ? TagTranslations.collect(this.testCase.tags, this.testCase.translations) : undefined)
         .subscribe(() => {
-          this.popupService.success('Test case updated.')
+          this.popupService.success(this.i18n.t('admin.domain.testCaseUpdated'))
         }).add(() => {
         this.pending = false
       })

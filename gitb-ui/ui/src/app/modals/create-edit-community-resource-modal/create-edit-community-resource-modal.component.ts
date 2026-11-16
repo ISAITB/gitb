@@ -59,9 +59,9 @@ export class CreateEditCommunityResourceModalComponent extends BaseComponent imp
       this.resourceToUse.description = this.resource.description
     }
     if (this.resourceToUse.id == undefined) {
-      this.title = `Upload ${this.actions.systemScope?'system':'community'} resource`
+      this.title = this.i18n.t(this.actions.systemScope ? 'resources.uploadTitleSystem' : 'resources.uploadTitleCommunity')
     } else {
-      this.title = `Update ${this.actions.systemScope?'system':'community'} resource`
+      this.title = this.i18n.t(this.actions.systemScope ? 'resources.updateTitleSystem' : 'resources.updateTitleCommunity')
     }
   }
 
@@ -82,7 +82,7 @@ export class CreateEditCommunityResourceModalComponent extends BaseComponent imp
         this.actions.createResource(this.resourceToUse.name!, this.resourceToUse.description, this.file!)
         .subscribe(() => {
           this.modalInstance.close(true)
-          this.popupService.success("Resource added.")
+          this.popupService.success(this.i18n.t('resources.added'))
         }).add(() => {
           this.savePending = false
         })
@@ -91,7 +91,7 @@ export class CreateEditCommunityResourceModalComponent extends BaseComponent imp
         this.actions.updateResource(this.resourceToUse.id!, this.resourceToUse.name!, this.resourceToUse.description, this.file)
         .subscribe(() => {
           this.modalInstance.close(true)
-          this.popupService.success("Resource updated.")
+          this.popupService.success(this.i18n.t('resources.updated'))
         }).add(() => {
           this.savePending = false
         })
@@ -118,11 +118,11 @@ export class CreateEditCommunityResourceModalComponent extends BaseComponent imp
 
   delete() {
     if (this.resourceToUse.id != undefined) {
-      this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this resource?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE).subscribe(() => {
+      this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('resources.deleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
         this.deletePending = true
         this.actions.deleteResource(this.resourceToUse.id!).subscribe(() => {
           this.modalInstance.close(true)
-          this.popupService.success("Resource deleted.")
+          this.popupService.success(this.i18n.t('resources.deleted'))
         }).add(() => {
           this.deletePending = false
         })

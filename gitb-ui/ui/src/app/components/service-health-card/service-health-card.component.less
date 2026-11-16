@@ -48,6 +48,14 @@
         text-align: center;
         flex: 1;
         padding: 10px 10px 4px;
+        // Long (translated) titles take at most two lines.
+        span {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+        }
     }
     .health-card-subtitle {
         padding-left: 10px;

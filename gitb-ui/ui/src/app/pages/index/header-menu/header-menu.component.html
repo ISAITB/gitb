@@ -1,4 +1,26 @@
 <div class="root-container">
+    @if (languageService.selectionPossible) {
+      <div class="language-selector">
+        <div class="language-indicator" [class.expanded]="languageExpanded" [attr.aria-label]="'header.menu.languageLabel' | t" (mouseenter)="overLanguageHeader()" (mouseleave)="leftLanguageHeader()">
+          <span class="language-icon"><i [class]="Constants.BUTTON_ICON.LANGUAGE"></i></span><span class="language-expand"><i class="fa-solid" [ngClass]="{'fa-angle-right': !languageExpanded, 'fa-angle-down': languageExpanded}"></i></span>
+        </div>
+        @if (languageExpanded) {
+          <div class="language-popup" (mouseenter)="overLanguagePopup()" (mouseleave)="leftLanguagePopup()">
+            <div class="language-popup-spacing">
+              <div class="language-popup-inner">
+                <div class="language-list">
+                  <div class="language-entry current"><span class="language-check"><i class="fa-solid fa-check"></i></span><span class="language-own-name">{{ currentLanguageName }}</span></div>
+                  <div class="language-separator"></div>
+                  @for (entry of otherLanguages; track entry.code) {
+                    <div class="language-entry selectable" (click)="selectLanguage(entry.code)"><span class="language-check"></span><span class="language-own-name">{{ entry.name }}</span><span class="language-session-name">{{ sessionLanguageName(entry.code) }}</span></div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
     @if (userLoaded()) {
       <div class="header-profile-user" [class.expanded]="expanded" (mouseenter)="overHeader()" (mouseleave)="leftHeader()">
         <span class="user-icon"><i [class]="Constants.BUTTON_ICON.USER"></i></span><span class="header-user-name"> {{dataService.user?.name}}</span><span class="user-icon-expand"><i class="fa-solid" [ngClass]="{'fa-angle-right': !expanded, 'fa-angle-down': expanded}"></i></span>
@@ -17,15 +39,15 @@
                   @if (!logoutInProgress) {
                     <div class="header-popup-options">
                       @if (!dataService.isDemoAccount() && (dataService.configuration.ssoEnabled || !dataService.user?.onetime) && isAuthenticated()) {
-                        <a class="profile-option plain-link" [navTarget]="routingService.linkToProfile()" (click)="profileOptionNavigating($event)"><span class="icon"><i [class]="Constants.BUTTON_ICON.PROFILE"></i></span><span>My profile</span></a>
+                        <a class="profile-option plain-link" [navTarget]="routingService.linkToProfile()" (click)="profileOptionNavigating($event)"><span class="icon"><i [class]="Constants.BUTTON_ICON.PROFILE"></i></span><span>{{ 'header.menu.myProfile' | t }}</span></a>
                       }
                       @if (!dataService.isDemoAccount() && dataService.configuration.ssoEnabled && isAuthenticated()) {
-                        <div class="profile-option" (click)="switchAccount()"><span class="icon"><i [class]="Constants.BUTTON_ICON.REPLACE"></i></span><span>Switch role</span></div>
+                        <div class="profile-option" (click)="switchAccount()"><span class="icon"><i [class]="Constants.BUTTON_ICON.REPLACE"></i></span><span>{{ 'header.menu.switchRole' | t }}</span></div>
                       }
                       @if (!dataService.isDemoAccount() && !dataService.configuration.ssoEnabled) {
-                        <a class="profile-option plain-link" [navTarget]="routingService.linkToChangePassword()" (click)="profileOptionNavigating($event)"><span class="icon"><i [class]="Constants.BUTTON_ICON.PASSWORD"></i></span><span>Change password</span></a>
+                        <a class="profile-option plain-link" [navTarget]="routingService.linkToChangePassword()" (click)="profileOptionNavigating($event)"><span class="icon"><i [class]="Constants.BUTTON_ICON.PASSWORD"></i></span><span>{{ 'header.menu.changePassword' | t }}</span></a>
                       }
-                      <div class="profile-option" (click)="logout()"><span class="icon"><i [class]="Constants.BUTTON_ICON.LOGOUT"></i></span><span>Logout</span></div>
+                      <div class="profile-option" (click)="logout()"><span class="icon"><i [class]="Constants.BUTTON_ICON.LOGOUT"></i></span><span>{{ 'header.menu.logout' | t }}</span></div>
                     </div>
                   }
               </div>

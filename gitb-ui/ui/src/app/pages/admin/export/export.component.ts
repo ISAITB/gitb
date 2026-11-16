@@ -95,7 +95,8 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
     defaultLegalNotices: false,
     defaultErrorTemplates: false,
     systemAdministrators: false,
-    systemConfigurations: false
+    systemConfigurations: false,
+    translationOverrides: false
   }
   domainSelectionConfig!: MultiSelectConfig<Domain>
   communitySelectionConfig!: MultiSelectConfig<Community>
@@ -137,7 +138,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelDomainLower()}...`,
+      filterLabel: this.i18n.t('admin.export.selectDomain'),
       loader: () => of(this.domains)
     }
     this.communitySelectionConfig = {
@@ -146,7 +147,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select community...`,
+      filterLabel: this.i18n.t('admin.export.selectCommunity'),
       loader: () => of(this.communities)
     }
     forkJoin([communities$, domains$]).subscribe((data) => {
@@ -159,7 +160,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
         replaceItems: new EventEmitter<Domain[]>(),
         replaceSelectedItems: new EventEmitter<Domain[]>(),
         showAsFormControl: true,
-        filterLabel: `Select ${this.dataService.labelDomainsLower()}...`,
+        filterLabel: this.i18n.t('admin.export.selectDomains'),
         loader: () => of(this.domains)
       }
       this.communitiesToDeleteConfig = {
@@ -169,7 +170,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
         replaceItems: new EventEmitter<Community[]>(),
         replaceSelectedItems: new EventEmitter<Community[]>(),
         showAsFormControl: true,
-        filterLabel: `Select communities...`,
+        filterLabel: this.i18n.t('admin.export.selectCommunities'),
         loader: () => of(this.communities)
       }
       this.loaded = true
@@ -220,6 +221,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       defaultErrorTemplates: false,
       systemAdministrators: false,
       systemConfigurations: false,
+      translationOverrides: false,
       domainsToDelete: undefined,
       communitiesToDelete: undefined
     }
@@ -321,6 +323,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       this.settings.defaultErrorTemplates = this.allSystemSettingData
       this.settings.systemAdministrators = this.allSystemSettingData
       this.settings.systemConfigurations = this.allSystemSettingData
+      this.settings.translationOverrides = this.allSystemSettingData
     }
   }
 
@@ -505,7 +508,8 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       this.settings.defaultLegalNotices ||
       this.settings.defaultErrorTemplates ||
       this.settings.systemAdministrators ||
-      this.settings.systemConfigurations
+      this.settings.systemConfigurations ||
+      this.settings.translationOverrides
     )
   }
 
@@ -544,7 +548,7 @@ export class ExportComponent extends BaseComponent implements OnInit, AfterViewI
       exportResult = this.conformanceService.exportDeletions(this.settings)
     }
     exportResult.subscribe((data) => {
-      this.popupService.success('Export successful.')
+      this.popupService.success(this.i18n.t('admin.export.exportSuccessful'))
       this.resetSettings(true)
       const blobData = new Blob([data], {type: 'application/zip'});
       saveAs(blobData, "export.zip");

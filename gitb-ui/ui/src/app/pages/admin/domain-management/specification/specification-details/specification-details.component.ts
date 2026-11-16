@@ -74,18 +74,18 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
   actorTotal = 0
   testSuiteTotal = 0
   testSuiteTableColumns: TableColumnDefinition[] = [
-    { field: 'identifier', title: 'ID' },
-    { field: 'sname', title: 'Name' },
-    { field: 'description', title: 'Description' },
-    { field: 'version', title: 'Version' },
-    TableColumns.flag('shared', Constants.BUTTON_ICON.SHARED, 'Shared test suite')
+    { field: 'identifier', title: this.i18n.t('common.term.id') },
+    { field: 'sname', title: this.i18n.t('common.term.name') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    { field: 'version', title: this.i18n.t('common.term.version') },
+    TableColumns.flag('shared', Constants.BUTTON_ICON.SHARED, this.i18n.t('testSuite.sharedFlagTooltip'))
   ]
   actorTableColumns: TableColumnDefinition[] = [
-    { field: 'actorId', title: 'ID' },
-    { field: 'name', title: 'Name' },
-    { field: 'description', title: 'Description' },
-    TableColumns.flag('default', Constants.BUTTON_ICON.DEFAULT, 'Default actor'),
-    TableColumns.flag('hidden', Constants.BUTTON_ICON.HIDE, 'Hidden')
+    { field: 'actorId', title: this.i18n.t('common.term.id') },
+    { field: 'name', title: this.i18n.t('common.term.name') },
+    { field: 'description', title: this.i18n.t('common.term.description') },
+    TableColumns.flag('default', Constants.BUTTON_ICON.DEFAULT, this.i18n.t('admin.domain.defaultActorFlagTooltip')),
+    TableColumns.flag('hidden', Constants.BUTTON_ICON.HIDE, this.i18n.t('common.term.hidden'))
   ]
   savePending = false
   deletePending = false
@@ -144,10 +144,10 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       name: 'sharedTestSuitesAvailable',
       textField: 'identifier',
       singleSelection: true,
-      filterLabel: 'Link shared test suite',
+      filterLabel: this.i18n.t('testSuite.linkShared'),
       filterLabelIcon: Constants.BUTTON_ICON.NEW,
-      noItemsMessage: 'No shared test suites available to link.',
-      searchPlaceholder: 'Search test suite...',
+      noItemsMessage: this.i18n.t('testSuite.noSharedAvailableToLink'),
+      searchPlaceholder: this.i18n.t('testSuite.searchSinglePlaceholder'),
       clearItems: new EventEmitter(),
       loader: () => this.loadAvailableSharedTestSuites()
     }
@@ -155,9 +155,9 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       name: 'sharedTestSuitesLinked',
       textField: 'identifier',
       singleSelection: true,
-      filterLabel: 'Unlink shared test suite',
+      filterLabel: this.i18n.t('testSuite.unlinkShared'),
       filterLabelIcon: Constants.BUTTON_ICON.REMOVE,
-      searchPlaceholder: 'Search test suite...',
+      searchPlaceholder: this.i18n.t('testSuite.searchSinglePlaceholder'),
       clearItems: new EventEmitter(),
       loader: () => this.loadLinkedSharedTestSuites()
     }
@@ -393,7 +393,7 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
           modalInstance.availableSpecifications = [this.specification as Specification]
           return modalInstance.completed
         } else if (result.success) {
-          this.popupService.success('Test suite linked to '+this.dataService.labelSpecificationLower()+'.')
+          this.popupService.success(this.i18n.t('testSuite.linkedToSpecification'))
           this.linkPending = false
           return of(true)
         } else {
@@ -417,12 +417,12 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
     let msg: string
     if (uploadResult != undefined) {
       if (uploadResult.errorInformation != undefined) {
-        msg = 'An error occurred while processing the test suite: '+uploadResult.errorInformation
+        msg = this.i18n.t('testSuite.processingErrorWithInfo', {info: uploadResult.errorInformation})
       } else {
-        msg = 'An error occurred while processing the test suite'
+        msg = this.i18n.t('testSuite.processingError')
       }
     } else {
-      msg = 'An error occurred while processing the test suite: Response was empty'
+      msg = this.i18n.t('testSuite.processingErrorEmptyResponse')
     }
     this.addAlertError(msg)
   }
@@ -431,7 +431,7 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
     const testSuite = event.values.active[0]
     this.unlinkPending = true
     this.conformanceService.unlinkSharedTestSuite(testSuite.id, [this.specificationId]).subscribe(() => {
-      this.popupService.success('Test suite unlinked from '+this.dataService.labelSpecificationLower()+'.')
+      this.popupService.success(this.i18n.t('testSuite.unlinkedFromSpecification'))
     }).add(() => {
       this.loadTestSuites(true)
       this.unlinkPending = false
@@ -447,13 +447,13 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
   }
 
 	deleteSpecification() {
-		this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this "+this.dataService.labelSpecificationLower()+"?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+		this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.domain.specificationDeleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
 		.subscribe(() => {
       this.deletePending = true
       this.specificationService.deleteSpecification(this.specificationId)
       .subscribe(() => {
         void this.routingService.toDomain(this.domainId)
-        this.popupService.success(this.dataService.labelSpecification()+' deleted.')
+        this.popupService.success(this.i18n.t('admin.domain.specificationDeleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -463,9 +463,9 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
 	saveSpecificationChanges() {
     if (!this.saveDisabled()) {
       this.savePending = true
-      this.specificationService.updateSpecification(this.specificationId, this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.specification.group, this.specification.badges!)
+      this.specificationService.updateSpecification(this.specificationId, this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined)
         .subscribe(() => {
-          this.popupService.success(this.dataService.labelSpecification()+' updated.')
+          this.popupService.success(this.i18n.t('admin.domain.specificationUpdated'))
           this.dataService.breadcrumbUpdate({id: this.specificationId, type: BreadcrumbType.specification, label: this.breadcrumbLabel()})
         }).add(() => {
         this.savePending = false

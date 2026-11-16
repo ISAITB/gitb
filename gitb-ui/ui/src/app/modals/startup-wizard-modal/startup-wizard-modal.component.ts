@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ChangeDetectionStrategy, inject} from '@angular/core';
 import {WizardStep} from './wizard-step';
 import {StartupWizardOptions} from '../../types/startup-wizard-options';
 import {DataService} from '../../services/data.service';
@@ -21,6 +21,7 @@ import {SystemConfigurationService} from '../../services/system-configuration.se
 import {PopupService} from '../../services/popup.service';
 import {Constants} from '../../common/constants';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
+import {I18nService} from '../../services/i18n.service';
 
 @Component({
   selector: 'app-startup-wizard-modal',
@@ -30,6 +31,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
   styleUrl: './startup-wizard-modal.component.less'
 })
 export class StartupWizardModalComponent {
+
+  private readonly i18n = inject(I18nService)
 
   pending = false
   step = 0
@@ -58,7 +61,7 @@ export class StartupWizardModalComponent {
       // Apply settings to current session
       this.dataService.configuration.automationApiEnabled = this.options.enableRestApi === true
       this.dataService.configuration.startupWizardEnabled = false
-      this.popupService.success("Configuration completed.")
+      this.popupService.success(this.i18n.t('startupWizard.configurationCompleted'))
     }).add(() => {
       this.pending = false
       this.modalInstance.dismiss()
@@ -83,10 +86,10 @@ export class StartupWizardModalComponent {
 
   nextLabel(): string {
     switch (this.steps[this.step]) {
-      case WizardStep.Introduction: return "Next - samples";
-      case WizardStep.ImportSamples: return "Next - REST API";
-      case WizardStep.EnableRestApi: return "Next - updates";
-      default: return "Next - feedback";
+      case WizardStep.Introduction: return this.i18n.t('startupWizard.nextSamples');
+      case WizardStep.ImportSamples: return this.i18n.t('startupWizard.nextRestApi');
+      case WizardStep.EnableRestApi: return this.i18n.t('startupWizard.nextUpdates');
+      default: return this.i18n.t('startupWizard.nextFeedback');
     }
   }
 

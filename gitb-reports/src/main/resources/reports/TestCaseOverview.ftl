@@ -116,7 +116,7 @@
         <div class="title">${title}</div>
         <div class="section">
             <div class="section-title">
-                <div>Overview</div>
+                <div>${t('report.common.overview')}</div>
             </div>
             <div class="section-content">
                 <div class="party-metadata">
@@ -161,11 +161,11 @@
                         <div class="column right">
                             <table>
                                 <tr>
-                                    <td class="cell-label">Test name:</td>
+                                    <td class="cell-label">${t('report.testCase.testName')}</td>
                                     <td class="cell-value">${escape(testName)}</td>
                                 </tr>
                                 <tr>
-                                    <td class="cell-label">Description:</td>
+                                    <td class="cell-label">${t('report.common.description')}</td>
                                     <td class="cell-value">${escape(testDescription)}</td>
                                 </tr>
                            </table>
@@ -180,7 +180,7 @@
                             <div class="column single">
                                 <table>
                                     <tr>
-                                        <td class="cell-label">Reference:</td>
+                                        <td class="cell-label">${t('report.common.reference')}</td>
                                         <td class="cell-value"><@common.specificationInfo specReference specDescription specLink/>
                                     </tr>
                                 </table>
@@ -195,7 +195,7 @@
                         <div class="column left">
                             <table>
                                 <tr>
-                                    <td class="cell-label">Result:</td>
+                                    <td class="cell-label">${t('report.common.result')}</td>
                                     <td class="cell-value"><#t>
                                         <div class="value-inline result background-${reportResult}">${printResult(reportResult)}</div><#t>
                                     </td>
@@ -205,22 +205,22 @@
                         <div class="column right">
                             <table>
                                 <tr>
-                                    <td class="cell-label">Start time:</td>
+                                    <td class="cell-label">${t('report.common.startTime')}</td>
                                     <td class="cell-value">${startTime}</td>
                                     <#if endTime??>
-                                        <td class="cell-label-end-time">End time:</td>
+                                        <td class="cell-label-end-time">${t('report.common.endTime')}</td>
                                         <td class="cell-value">${endTime}</td>
                                     </#if>
                                 </tr>
                                 <#if sessionId??>
                                     <tr>
-                                        <td class="cell-label">Session ID:</td>
+                                        <td class="cell-label">${t('report.common.sessionId')}</td>
                                         <td class="cell-value"<#if endTime??> colspan="3"</#if>>${sessionId}</td>
                                     </tr>
                                 </#if>
                                 <#if flag??>
                                     <tr>
-                                        <td class="cell-label">Flag:</td>
+                                        <td class="cell-label">${t('report.testCase.flag')}</td>
                                         <td class="cell-value"><#t>
                                             <div class="value-inline flag-tag"><#t>
                                                 <table><#t>
@@ -250,24 +250,24 @@
         <#if documentation?? || logMessages??>
             <div class="section">
                 <div class="section-title">
-                    <div>References</div>
+                    <div>${t('report.testCase.references')}</div>
                 </div>
                 <div class="section-content">
                     <table>
                         <tr>
-                            <td class="cell-label">Annexes:</td>
+                            <td class="cell-label">${t('report.testCase.annexes')}</td>
                             <td class="cell-value"><#t>
                                 <div class="value-inline"><#t>
                                     <#if userComment?? || adminComment??><#t>
-                                      <a class="page-link" href="#annex-comments">Test session comments</a><#t>
+                                      <a class="page-link" href="#annex-comments">${t('report.testCase.comments')}</a><#t>
                                     </#if><#t>
                                     <#if documentation??><#t>
                                       <#if userComment?? || adminComment??><span class="inline-text-separator">|</span></#if><#t>
-                                      <a class="page-link" href="#annex-documentation">Test case documentation</a><#t>
+                                      <a class="page-link" href="#annex-documentation">${t('report.testCase.documentation')}</a><#t>
                                     </#if><#t>
                                     <#if logMessages??><#t>
                                       <#if userComment?? || adminComment?? || documentation??><span class="inline-text-separator">|</span></#if><#t>
-                                      <a class="page-link" href="#annex-log">Test session log</a><#t>
+                                      <a class="page-link" href="#annex-log">${t('report.testCase.log')}</a><#t>
                                     </#if><#t>
                                 </div><#t>
                             </td>
@@ -279,7 +279,7 @@
 
         <#if steps??>
             <page-before/>
-            <div id="step-reports" class="title">Step reports</div>
+            <div id="step-reports" class="title">${t('report.testCase.stepReports')}</div>
             <div class="section">
                 <div class="section-content">
                     <@common.printStepsOverview steps true />
@@ -297,7 +297,7 @@
         <#if userComment?? || adminComment??>
             <page-before/>
             <div id="annex-comments" class="comments">
-                <div class="title">Test session comments</div>
+                <div class="title">${t('report.testCase.comments')}</div>
                 <div class="comments-content">
                   <#if userComment?? && adminComment??>
                     <#if adminComment.showFirst()>
@@ -321,7 +321,7 @@
         <#if documentation??>
             <page-before/>
             <div id="annex-documentation" class="documentation">
-                <div class="title">Test case documentation</div>
+                <div class="title">${t('report.testCase.documentation')}</div>
                 <div class="documentation-content">
                     ${documentation}
                 </div>
@@ -331,7 +331,7 @@
         <#if logMessages??>
             <page-before/>
             <div id="annex-log" class="log">
-                <div class="title">Test session log</div>
+                <div class="title">${t('report.testCase.log')}</div>
                 <div class="log-content background-normal">
                     <#list logMessages as message>
                         <div class="log-message level-${message.level}">${escape(message.text)}</div>

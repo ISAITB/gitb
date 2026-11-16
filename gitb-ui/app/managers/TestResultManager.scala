@@ -64,6 +64,8 @@ object TestResultManager {
 class TestResultManager @Inject() (actorSystem: ActorSystem,
                                    repositoryUtils: RepositoryUtils,
                                    communityHelper: CommunityHelper,
+                                   i18nManager: I18nManager,
+                                   testResultTextsManager: TestResultTextsManager,
                                    dbConfigProvider: DatabaseConfigProvider)
                                   (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -831,11 +833,13 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
 
   private def sendInteractionNotification(communityId: Long, communityName: String, supportEmail: String): Future[Unit] = {
     Future {
-      val subject = "Test Bed pending test interactions"
-      var content = "<h2>You have pending test interactions</h2>"
-      content +=
-        "Test sessions are waiting for new administrator interactions ("+communityName+")." +
-          "<br/><br/>Click <a href=\""+Configurations.TESTBED_HOME_LINK+"\">here</a> to connect and view the pending test sessions."
+      val language = i18nManager.defaultLanguage()
+      val subject = i18nManager.internal(language, "email.pendingInteractions.subject")
+      var content = "<h2>%s</h2>".formatted(i18nManager.internal(language, "email.pendingInteractions.title"))
+      content += "%s<br/><br/>%s".formatted(
+        i18nManager.internal(language, "email.pendingInteractions.message", Map("community" -> communityName)),
+        i18nManager.internal(language, "email.pendingInteractions.connect", Map("link" -> Configurations.TESTBED_HOME_LINK))
+      )
       try {
         EmailUtil.sendEmail(Array[String](supportEmail), null, subject, content, null)
       } catch {
@@ -867,7 +871,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                                        startTimeEnd: Option[String],
                                        sessionId: Option[String],
                                        sortColumn: Option[String],
-                                       sortOrder: Option[String]): Future[SearchResult[TestResult]] = {
+                                       sortOrder: Option[String],
+                                       language: Option[String]): Future[SearchResult[TestResult]] = {
     getSpecIdsCriterionToUse(specIds, specGroupIds).flatMap { specIds =>
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(None, domainIds, specIds, actorIds, testSuiteIds, testCaseIds, Some(List(organisationId)), systemIds, None, startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), None, None, sessionId, Some(false), sortColumn, sortOrder, None, None, pendingAdministratorInteraction = false, skipSorting)
       DB.run(
@@ -875,7 +880,17 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
-      )
+      ).flatMap(translateResults(_, language))
+    }
+  }
+
+  /**
+   * Presents the names of the test sessions of a search result in a language (if one is given), see TestResultTextsManager.
+   */
+  private def translateResults(searchResult: SearchResult[TestResult], language: Option[String]): Future[SearchResult[TestResult]] = {
+    language match {
+      case Some(lang) => testResultTextsManager.translate(searchResult.data.toList, lang).map(results => searchResult.copy(data = results))
+      case None => Future.successful(searchResult)
     }
   }
 
@@ -900,7 +915,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                      hasComments: Option[Boolean],
                      commentText: Option[String],
                      flagIds: Option[List[Long]] = None,
-                     includeUnflagged: Boolean = false): Future[SearchResult[TestResult]] = {
+                     includeUnflagged: Boolean = false,
+                     language: Option[String] = None): Future[SearchResult[TestResult]] = {
 
     getSpecIdsCriterionToUse(specIds, specGroupIds).flatMap { specIds =>
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(None, domainIds, specIds, actorIds, testSuiteIds, testCaseIds, Some(List(organisationId)), systemIds, results, startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), endTimeBegin.map(TimeUtil.parseTimestamp), endTimeEnd.map(TimeUtil.parseTimestamp), sessionId, Some(true), sortColumn, sortOrder, hasComments, commentText, pendingAdministratorInteraction = false, skipSorting, flagIds, includeUnflagged)
@@ -909,7 +925,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
-      )
+      ).flatMap(translateResults(_, language))
     }
   }
 
@@ -931,7 +947,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                            sysParameters: Option[Map[Long, Set[String]]],
                            sortColumn: Option[String],
                            sortOrder: Option[String],
-                           pendingAdminInteraction: Boolean): Future[SearchResult[TestResult]] = {
+                           pendingAdminInteraction: Boolean,
+                           language: Option[String]): Future[SearchResult[TestResult]] = {
     communityHelper.memberIdsToUse(organisationIds, systemIds, orgParameters, sysParameters).zip(
       getSpecIdsCriterionToUse(specIds, specGroupIds)
     ).flatMap { data =>
@@ -946,7 +963,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
-      )
+      ).flatMap(translateResults(_, language))
     }
   }
 
@@ -974,7 +991,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                              hasComments: Option[Boolean],
                              commentText: Option[String],
                              flagIds: Option[List[Long]] = None,
-                             includeUnflagged: Boolean = false): Future[SearchResult[TestResult]] = {
+                             includeUnflagged: Boolean = false,
+                             language: Option[String] = None): Future[SearchResult[TestResult]] = {
     communityHelper.memberIdsToUse(organisationIds, systemIds, orgParameters, sysParameters).zip(
       getSpecIdsCriterionToUse(specIds, specGroupIds)
     ).flatMap { data =>
@@ -989,7 +1007,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
-      )
+      ).flatMap(translateResults(_, language))
     }
   }
 
@@ -1120,9 +1138,14 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     } yield result
   }
 
-  def getTestResult(sessionId: String): Future[Option[TestResult]] = {
+  def getTestResult(sessionId: String, language: Option[String] = None): Future[Option[TestResult]] = {
     val query = getTestResultsQuery(None, None, None, None, None, None, None, None, None, None, None, None, None, Some(sessionId), None, None, None, None, None, pendingAdministratorInteraction = false, skipSorting = false)
-    DB.run(query.result.headOption)
+    DB.run(query.result.headOption).flatMap { result =>
+      language match {
+        case Some(lang) => testResultTextsManager.translate(result, lang)
+        case None => Future.successful(result)
+      }
+    }
   }
 
   def getTestResultMinimal(sessionId: String): Future[Option[TestResultMinimal]] = {

@@ -1,7 +1,7 @@
 <div class="page users detail">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">User details</div>
+            <div class="card-title">{{ 'admin.users.detailsTitle' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form>
@@ -25,8 +25,8 @@
                     <div class="row">
                         <div class="col-10 col-centered">
                             <div class="alert alert-info rounded mb-0">
-                                <span class="alert-label">Privacy note</span>
-                                By completing this form you grant the user's consent on his/her behalf to record the provided information.
+                                <span class="alert-label">{{ 'admin.users.privacyNoteLabel' | t }}</span>
+                                {{ 'admin.users.privacyNote' | t }}
                             </div>
                         </div>
                     </div>
@@ -34,12 +34,12 @@
             </div>
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="updateUser()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">Update</button>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancelDetailUser()">Back</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="updateUser()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">{{ 'common.button.update' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancelDetailUser()">{{ 'common.button.back' | t }}</button>
                 </div>
                 @if (!isSelf) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteUser()" [disable]="!loaded || savePending" [pending]="deletePending">Delete</button>
+                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteUser()" [disable]="!loaded || savePending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
                     </div>
                 }
             </div>

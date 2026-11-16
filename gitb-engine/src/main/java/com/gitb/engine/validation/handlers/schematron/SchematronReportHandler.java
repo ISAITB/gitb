@@ -17,6 +17,7 @@ package com.gitb.engine.validation.handlers.schematron;
 
 import com.gitb.core.AnyContent;
 import com.gitb.core.ValueEmbeddingEnumeration;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.validation.handlers.common.AbstractReportHandler;
 import com.gitb.engine.validation.handlers.xml.DocumentNamespaceContext;
 import com.gitb.exceptions.GITBEngineInternalError;
@@ -28,6 +29,7 @@ import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.schematron.svrl.AbstractSVRLMessage;
 import com.helger.schematron.svrl.SVRLHelper;
 import com.helger.schematron.svrl.jaxb.SchematronOutputType;
+import com.helger.schematron.svrl.jaxb.Text;
 import jakarta.xml.bind.JAXBElement;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -45,6 +47,8 @@ import javax.xml.xpath.XPathFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -61,6 +65,8 @@ public class SchematronReportHandler extends AbstractReportHandler {
     public static final String SCH_ITEM_NAME  = "sch";
     private static final Pattern DEFAULTNS_PATTERN = Pattern.compile("\\/[\\w]+:?");
 
+    private final Locale locale;
+    private final Map<String, String> diagnosticLanguages;
     private final Supplier<Document> documentSupplier;
     private Document document;
     private XPathFactory xpathFactory;
@@ -88,14 +94,28 @@ public class SchematronReportHandler extends AbstractReportHandler {
      * @param showPaths Whether to include the resolved location path in the report.
      */
     protected SchematronReportHandler(String xmlContent, SchemaType sch, Supplier<Document> documentSupplier, SchematronOutputType svrl, boolean convertXPathExpressions, boolean showTests, boolean showPaths) {
+        this(xmlContent, sch, documentSupplier, svrl, convertXPathExpressions, showTests, showPaths, Locale.ENGLISH, Map.of());
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param locale The locale used to select localised diagnostics (by language) and the handler's own texts.
+     * @param diagnosticLanguages The xml:lang declared in the Schematron per diagnostic id (for engines that do not
+     *   report the language of a diagnostic in the SVRL).
+     * @see #SchematronReportHandler(String, SchemaType, Supplier, SchematronOutputType, boolean, boolean, boolean)
+     */
+    protected SchematronReportHandler(String xmlContent, SchemaType sch, Supplier<Document> documentSupplier, SchematronOutputType svrl, boolean convertXPathExpressions, boolean showTests, boolean showPaths, Locale locale, Map<String, String> diagnosticLanguages) {
         super();
+        this.locale = locale == null ? Locale.ENGLISH : locale;
+        this.diagnosticLanguages = diagnosticLanguages == null ? Map.of() : diagnosticLanguages;
         this.documentSupplier = documentSupplier;
         this.svrlReport = svrl;
         this.convertXPathExpressions = convertXPathExpressions;
         this.showTests = showTests;
         this.showPaths = showPaths;
 
-        report.setName("Schematron Validation");
+        report.setName(EngineTexts.text(this.locale, "report.schematron.name"));
         report.setReports(new TestAssertionGroupReportsType());
 
 	    AnyContent attachment = new AnyContent();
@@ -165,7 +185,7 @@ public class SchematronReportHandler extends AbstractReportHandler {
             report.setResult(TestResultType.FAILURE);
 
             var error = new BAR();
-            error.setDescription("An error occurred when generating Schematron output due to a problem in given XML content.");
+            error.setDescription(EngineTexts.text(locale, "report.schematron.outputError"));
             error.setLocation(XML_ITEM_NAME + ":1:0");
 
             var element = objectFactory.createTestAssertionGroupReportsTypeError(error);
@@ -180,7 +200,7 @@ public class SchematronReportHandler extends AbstractReportHandler {
 
         for (T message : svrlMessages) {
             var reportItem = new BAR();
-            reportItem.setDescription(message.getText());
+            reportItem.setDescription(getMessageText(message));
             LocationInfo locationInfo = getLocationInfo(message.getLocation());
             if (showPaths) {
                 reportItem.setLocation("%s:%s:0|%s".formatted(XML_ITEM_NAME, locationInfo.lineNumber(), locationInfo.path()));
@@ -201,6 +221,65 @@ public class SchematronReportHandler extends AbstractReportHandler {
             reports.add(element);
         }
         return reports;
+    }
+
+    /**
+     * Get the message to report for an SVRL message: the first diagnostic written in the session's language
+     * (matched on the language only, ignoring the xml:lang region), otherwise the text of the assertion or report.
+     *
+     * @param svrlMessage The SVRL message.
+     * @return The message text.
+     */
+    private String getMessageText(AbstractSVRLMessage svrlMessage) {
+        var diagnostics = svrlMessage.getDiagnosticReferences();
+        if (diagnostics != null && diagnostics.isNotEmpty()) {
+            for (var diagnostic : diagnostics) {
+                var diagnosticText = diagnostic.getText();
+                if (diagnosticText != null && locale.getLanguage().equalsIgnoreCase(getDiagnosticLanguage(diagnostic)) && diagnosticText.hasContentEntries()) {
+                    var message = new StringBuilder();
+                    for (var content : diagnosticText.getContent()) {
+                        if (!message.isEmpty()) {
+                            message.append(' ');
+                        }
+                        message.append(diagnosticContentAsString(content));
+                    }
+                    return message.toString();
+                }
+            }
+        }
+        return svrlMessage.getText();
+    }
+
+    /**
+     * The language of a diagnostic: the xml:lang of its text in the SVRL or, if the Schematron engine did not copy it
+     * (as the pure engine does not), the one declared in the Schematron for the diagnostic's id.
+     */
+    private String getDiagnosticLanguage(com.helger.schematron.svrl.jaxb.DiagnosticReference diagnostic) {
+        var language = diagnostic.getText() == null ? null : StringUtils.trimToNull(diagnostic.getText().getLang());
+        if (language == null && diagnostic.getDiagnostic() != null) {
+            language = diagnosticLanguages.get(diagnostic.getDiagnostic());
+        }
+        return language == null ? null : Locale.forLanguageTag(language).getLanguage();
+    }
+
+    private String diagnosticContentAsString(Object content) {
+        if (content == null) {
+            return "";
+        } else if (content instanceof String stringContent) {
+            return stringContent;
+        } else if (content instanceof Text textContent) {
+            return diagnosticContentAsString(textContent.getContent());
+        } else if (content instanceof Iterable<?> items) {
+            var builder = new StringBuilder();
+            for (var item : items) {
+                if (!builder.isEmpty()) {
+                    builder.append(' ');
+                }
+                builder.append(diagnosticContentAsString(item));
+            }
+            return builder.toString();
+        }
+        return content.toString();
     }
 
     private NamespaceContext getNamespaceContext() {

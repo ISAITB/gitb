@@ -13,6 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import {DataTranslations} from './data-translations';
+
 /** Full record - used only in the community details "Test flags" management tab. */
 export interface TestFlag {
 
@@ -26,5 +28,7 @@ export interface TestFlag {
     hasConformancePriority?: boolean
     displayOrder: number
     community: number
+    /** The translations of the texts of the flag (field to language to text), as loaded for editing. */
+    translations?: DataTranslations
 
 }

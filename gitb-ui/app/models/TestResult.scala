@@ -42,5 +42,16 @@ case class TestResult(
                        startTime:Timestamp,
                        endTime:Option[Timestamp],
                        outputMessage: Option[String],
-                       flagId: Option[Long]
+                       flagId: Option[Long],
+                       // Reference to the recorded translations of the names above (see TestResultTexts); None if there are none.
+                       textsId: Option[Long],
+                       // The language of the session (None for sessions recorded before this was tracked, i.e. the default language).
+                       locale: Option[String]
 )
+
+/**
+ * A shared, immutable set of translations recorded for the names cached in a test session. The text is a JSON object
+ * of the form {language: {field: text}}, with fields as defined in managers.TestResultTextsManager. The last used time
+ * is that of the last session created with the set or of the last time it was found to be still referenced.
+ */
+case class TestResultTexts(id: Long, hash: String, texts: String, lastUsed: Timestamp)

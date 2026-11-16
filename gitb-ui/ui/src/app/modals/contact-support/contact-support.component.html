@@ -1,17 +1,17 @@
 <div class="modal-header">
-    <div class="modal-title">Provide feedback</div>
+    <div class="modal-title">{{ 'support.title' | t }}</div>
 </div>
 <form>
     <div class="modal-body" appFileDropTarget>
         <div class="row mb-3">
-            <label class="col-3 col-form-label text-end">* Contact email:</label>
+            <label class="col-3 col-form-label text-end">* {{ 'support.contactEmailLabel' | t }}</label>
             <div class="col-7">
                 <input ngbAutofocus id="contact" name="contact" [(ngModel)]="contactAddress" class="form-control" type="text" [invalid]="validation.get('email')">
             </div>
-            <div app-tooltip class="col-auto" tbTooltip="Specify the email at which you would like to receive feedback regarding your request."></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'support.contactEmailTooltip' | t"></div>
         </div>
         <div class="row mb-3">
-            <label class="col-3 col-form-label text-end">* Feedback type:</label>
+            <label class="col-3 col-form-label text-end">* {{ 'support.feedbackTypeLabel' | t }}</label>
             <div class="col-7">
                 <select class="form-select" name="feedback" [(ngModel)]="feedback">
                     @for (feedbackType of feedbackTypes; track $index) {
@@ -19,11 +19,11 @@
                     }
                 </select>
             </div>
-            <div app-tooltip class="col-auto" tbTooltip="Select the nature of your request to facilitate its processing by support staff."></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'support.feedbackTypeTooltip' | t"></div>
         </div>
         @if (showUpload() && attachments.length == 0) {
             <div class="row mb-3">
-                <label class="col-3 col-form-label text-end">Attachment(s):</label>
+                <label class="col-3 col-form-label text-end">{{ 'support.attachmentsLabel' | t }}</label>
                 <div class="col-7">
                     <app-file-select (onUpload)="attachFile($event)"></app-file-select>
                 </div>
@@ -32,11 +32,11 @@
         @for (attachment of attachments; track $index; let first = $first, index = $index) {
             <div class="row mb-3">
                 @if (first) {
-                    <label class="col-3 col-form-label text-end">Attachment(s):</label>
+                    <label class="col-3 col-form-label text-end">{{ 'support.attachmentsLabel' | t }}</label>
                 }
                 <div class="col-7" [ngClass]="{'offset-3': !first}">
                     <app-file-select [fileName]="attachment.name" [extraActions]="true" [disableUpload]="true" [validation]="validation.get('file'+index)">
-                        <button type="button" class="btn btn-secondary" (click)="removeAttachment(index)" container="body" tooltipClass="shortTooltip" ngbTooltip="Remove" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+                        <button type="button" class="btn btn-secondary" (click)="removeAttachment(index)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                     </app-file-select>
                 </div>
             </div>
@@ -56,23 +56,23 @@
         @if (showSurveyLink()) {
             <div class="row mb-3">
                 <div class="col-12">
-                    <div class="alert alert-info rounded mb-0">If you have 10 minutes to spare we would much appreciate if you would complete our feedback survey. Click <a [href]="surveyAddress" target="blank">here</a> to open the survey in a separate window and start.</div>
+                    <div class="alert alert-info rounded mb-0"><app-t-rich key="support.surveyInvitation"><ng-template tTag="link" let-text><a [href]="surveyAddress" target="blank">{{ text }}</a></ng-template></app-t-rich></div>
                 </div>
             </div>
         }
         <div class="row">
             <div class="col-12">
                 <div class="alert alert-info rounded mb-0">
-                    <span class="alert-label">Privacy note</span>
-                    The information you provide is never shared to other parties. The email you provide is used only to receive a response from the support team.
+                    <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                    {{ 'support.privacyMessage' | t }}
                 </div>
             </div>
         </div>
     </div>
     <div class="modal-footer">
         <div class="btn-toolbar">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Close</button>
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SEND" type="submit" (click)="send()" [disable]="sendDisabled()" [pending]="sendPending">Send</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.close' | t }}</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SEND" type="submit" (click)="send()" [disable]="sendDisabled()" [pending]="sendPending">{{ 'common.button.send' | t }}</button>
         </div>
     </div>
 </form>

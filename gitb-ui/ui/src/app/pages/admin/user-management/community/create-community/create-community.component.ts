@@ -106,11 +106,11 @@ export class CreateCommunityComponent extends BaseComponent implements OnInit {
       this.validation.clearErrors()
       const emailValid = !this.textProvided(this.community.email) || this.isValidEmail(this.community.email)
       if (!emailValid) {
-        this.validation.invalid("supportEmail", "Please enter a valid support email.")
+        this.validation.invalid("supportEmail", this.i18n.t('admin.community.invalidSupportEmail'))
       }
       const notificationValid = !this.community.selfRegNotification || this.textProvided(this.community.email)
       if (!notificationValid) {
-        this.validation.invalid("supportEmail", "A support email needs to be defined to support notifications.")
+        this.validation.invalid("supportEmail", this.i18n.t('admin.community.supportEmailRequiredForNotifications'))
       }
       if (emailValid && notificationValid) {
         let descriptionToUse: string|undefined
@@ -134,13 +134,14 @@ export class CreateCommunityComponent extends BaseComponent implements OnInit {
           this.community.allowCertificateDownload!, this.community.allowStatementManagement!, this.community.allowSystemManagement!, this.community.allowPostTestOrganisationUpdates!,
           this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView!, this.community.allowUserManagement!, this.community.allowXmlReports!, this.community.allowObsoleteSessionDeletion!,
           this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!,
-          this.community.domain?.id, this.community.preferences!, this.dataService.serializeTags(this.community.tags))
+          this.community.domain?.id, this.community.preferences!, this.dataService.serializeTags(this.community.tags),
+          this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined)
           .subscribe(() => {
             this.cancelCreateCommunity()
             if (this.dataService.configuration.registrationEnabled && this.community.selfRegType != Constants.SELF_REGISTRATION_TYPE.NOT_SUPPORTED && this.community.selfRegJoinExisting && !this.community.selfRegAllowOrganisationTokens) {
-              this.popupService.warning('Community created with warnings.')
+              this.popupService.warning(this.i18n.t('admin.community.createdWithWarnings'))
             } else {
-              this.popupService.success('Community created.')
+              this.popupService.success(this.i18n.t('admin.community.created'))
             }
           }).add(() => {
           this.savePending = false

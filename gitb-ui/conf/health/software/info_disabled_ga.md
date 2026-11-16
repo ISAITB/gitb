@@ -1,0 +1,1 @@
+Chun an tseiceáil a chumasú, téigh go dtí an [scáileán riaracháin córais](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) agus seiceáil na socruithe seiceála nuashonraithe bogearraí.

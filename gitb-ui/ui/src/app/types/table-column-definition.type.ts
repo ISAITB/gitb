@@ -30,6 +30,10 @@ export interface TableColumnDefinition {
     /** Header-less flag/value column rendered at the right of the row (before the row buttons), see app-marker-icon and app-value-pill. */
     marker?: boolean
     pillFn?: (columnData: any) => {text: string, variant?: 'neutral'|'info'|'success'|'warning'|'danger', tooltip?: string}|undefined
+    /** As `pillFn` but for a cell with several pills (shown in the given order). */
+    pillsFn?: (columnData: any) => {text: string, variant?: 'neutral'|'info'|'success'|'warning'|'danger', tooltip?: string}[]
+    /** For `iconFn` columns: the icon is shown after the label (instead of before it). */
+    iconAfter?: boolean
     tag?: boolean
     tagIcon?: string
     tagTooltip?: string

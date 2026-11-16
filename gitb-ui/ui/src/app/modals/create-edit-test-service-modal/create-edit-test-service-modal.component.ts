@@ -119,9 +119,9 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
       }
     }
     if (this.testService.service?.id! != 0) {
-      this.title = 'Update test service definition'
+      this.title = this.i18n.t('testService.updateTitle')
     } else {
-      this.title = 'Register test service definition'
+      this.title = this.i18n.t('testService.registerTitle')
     }
   }
 
@@ -136,7 +136,7 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
   validateData(serviceData: Partial<TestServiceWithParameter>): boolean {
     let nameCheck = Constants.VARIABLE_NAME_REGEX.test(serviceData.parameter!.name!)
     if (!nameCheck) {
-      this.validation.invalid('name', 'The service identifier must begin with a character followed by zero or more characters, digits, or one of [\'.\', \'_\', \'-\'].')
+      this.validation.invalid('name', this.i18n.t('testService.identifierInvalid'))
     }
     let addressCheck = this.validateServiceData(serviceData)
     return nameCheck && addressCheck
@@ -144,7 +144,7 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
 
   validateServiceData(serviceData: Partial<TestServiceWithParameter>): boolean {
     if (!this.isValidAbsoluteHttpUrl(serviceData.parameter?.value)) {
-      this.validation.invalid("value", "The service address must be a valid absolute HTTP URL.")
+      this.validation.invalid("value", this.i18n.t('testService.addressInvalid'))
       return false
     }
     return true
@@ -165,13 +165,13 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
         if (this.isErrorDescription(data)) {
           this.validation.applyError(data)
         } else if (this.isMatchingParameterId(data)) {
-          this.confirmationDialogService.confirmed("Matching parameter found", "A parameter was found with a name matching the provided identifier. Do you want to replace it with this test service?", "Replace", "Cancel", Constants.BUTTON_ICON.REPLACE)
+          this.confirmationDialogService.confirmed(this.i18n.t('testService.matchingParameterTitle'), this.i18n.t('testService.matchingParameterCreateMessage'), this.i18n.t('common.button.replace'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.REPLACE)
             .subscribe(() => {
               this.doCreate(serviceData, true)
             })
         } else {
           this.modalInstance.close()
-          this.popupService.success('Test service registered.')
+          this.popupService.success(this.i18n.t('testService.registered'))
         }
       }).add(() => {
       this.pending = false
@@ -185,13 +185,13 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
         if (this.isErrorDescription(data)) {
           this.validation.applyError(data)
         } else if (this.isMatchingParameterId(data)) {
-          this.confirmationDialogService.confirmed("Matching parameter found", "An existing parameter was found with the same name. Do you want to replace it with this test service?", "Replace", "Cancel", Constants.BUTTON_ICON.REPLACE)
+          this.confirmationDialogService.confirmed(this.i18n.t('testService.matchingParameterTitle'), this.i18n.t('testService.matchingParameterUpdateMessage'), this.i18n.t('common.button.replace'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.REPLACE)
             .subscribe(() => {
               this.doUpdate(serviceData, true)
             })
         } else {
           this.modalInstance.close()
-          this.popupService.success('Test service updated.')
+          this.popupService.success(this.i18n.t('testService.updated'))
         }
       }).add(() => {
       this.pending = false
@@ -240,14 +240,14 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
   }
 
   delete() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this test service?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('testService.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
       .subscribe(() => {
         this.pending = true
         this.deletePending = true
         this.domainParameterService.deleteTestService(this.domainId, this.testService.service?.id!)
           .subscribe(() => {
             this.modalInstance.close()
-            this.popupService.success('Test service deleted.')
+            this.popupService.success(this.i18n.t('testService.deleted'))
           }).add(() => {
           this.pending = false
           this.deletePending = false
@@ -260,13 +260,13 @@ export class CreateEditTestServiceModalComponent extends BaseComponent implement
   }
 
   updateApiKey(): void {
-    this.confirmationDialogService.confirmed("Confirm update", "Are you sure you want to update the API key value?", "Update", "Cancel", Constants.BUTTON_ICON.RESET)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmUpdate'), this.i18n.t('testService.apiKeyUpdateConfirmMessage'), this.i18n.t('common.button.update'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.RESET)
     .subscribe(() => {
       this.apiKeyUpdatePending = true
       this.domainParameterService.updateTestServiceApiKey(this.domainId, this.testService.service!.id!)
       .subscribe((newApiKey) => {
         this.testService.service!.apiKey = newApiKey
-        this.popupService.success('Test service API key updated.')
+        this.popupService.success(this.i18n.t('testService.apiKeyUpdated'))
       }).add(() => {
         this.apiKeyUpdatePending = false
       })

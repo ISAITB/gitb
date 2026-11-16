@@ -1,10 +1,10 @@
 <div class="modal-header">
-    <div class="modal-title">Fire condition clause</div>
+    <div class="modal-title">{{ 'admin.triggers.fireClauseTitle' | t }}</div>
 </div>
 <form>
     <div class="modal-body">
         <div class="row">
-            <label class="col-3 col-form-label text-end" for="expressionType">* Value to check:</label>
+            <label class="col-3 col-form-label text-end" for="expressionType">* {{ 'admin.triggers.valueToCheck' | t }}</label>
             <div class="col-7">
                 <select id="expressionType" name="expressionType" [(ngModel)]="fireExpressionToEdit.expressionType" class="form-select">
                     @for (expressionType of expressionTypes; track expressionType) {
@@ -12,33 +12,33 @@
                     }
                 </select>
             </div>
-            <div app-tooltip class="col-auto" tbTooltip="The value upon which the configured expression will be applied to see if the webhook should fire."></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.valueToCheckTooltip' | t"></div>
         </div>
         <div class="row mt-3">
             <div class="offset-3 col-8">
                 <div class="form-check form-check-inline">
                     <input class="form-check-input" type="radio" [(ngModel)]="fireExpressionToEdit.notMatch" name="matchType" id="matches" [value]="false">
-                    <label class="form-check-label" for="matches">Matches</label>
+                    <label class="form-check-label" for="matches">{{ 'admin.triggers.matches' | t }}</label>
                 </div>
                 <div class="form-check form-check-inline">
                     <input class="form-check-input" type="radio" [(ngModel)]="fireExpressionToEdit.notMatch" name="matchType" id="not_matches" [value]="true">
-                    <label class="form-check-label" for="not_matches">Does not match</label>
+                    <label class="form-check-label" for="not_matches">{{ 'admin.triggers.doesNotMatch' | t }}</label>
                 </div>
             </div>
         </div>
         <div class="row mt-3">
-            <label class="col-3 col-form-label text-end" for="expressionContent">* Expression:</label>
+            <label class="col-3 col-form-label text-end" for="expressionContent">* {{ 'admin.triggers.expression' | t }}</label>
             <div class="col-7">
                 <input ngbAutofocus type="text" id="expressionContent" name="expressionContent" [(ngModel)]="fireExpressionToEdit.expression" class="form-control" [invalid]="validation.get('expressionContent')"/>
             </div>
-            <div app-tooltip class="col-auto" tbTooltip="A regular expression to apply on the selected value. Note that partial matches are also considered successful."></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.expressionTooltip' | t"></div>
         </div>
         <div class="row mt-3 pt-0">
             <div class="col-7 offset-3">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="testExpression" name="testExpression" [(ngModel)]="testExpression" [disabled]="!testExpression && !textProvided(fireExpressionToEdit.expression)">
-                    <label class="form-check-label" for="testExpression">Test expression?</label>
-                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Verify the defined expression based on a test value."></div>
+                    <label class="form-check-label" for="testExpression">{{ 'admin.triggers.testExpression' | t }}</label>
+                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.triggers.testExpressionTooltip' | t"></div>
                 </div>
             </div>
         </div>
@@ -46,11 +46,11 @@
             <div class="row pt-3 gx-3">
                 <div class="offset-3 col-7">
                     <div class="input-group" [class.has-validation]="testedExpression">
-                        <input id="testValue" placeholder="Value to test" name="testValue" [(ngModel)]="testValue" class="form-control" [class.is-invalid]="testedExpression && !testedExpressionMatches" [class.is-valid]="testedExpression && testedExpressionMatches">
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.TEST" class="btn btn-secondary" [disable]="!textProvided(testValue)" (click)="testSampleValue()">Test</button>
+                        <input id="testValue" [placeholder]="'admin.triggers.valueToTest' | t" name="testValue" [(ngModel)]="testValue" class="form-control" [class.is-invalid]="testedExpression && !testedExpressionMatches" [class.is-valid]="testedExpression && testedExpressionMatches">
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.TEST" class="btn btn-secondary" [disable]="!textProvided(testValue)" (click)="testSampleValue()">{{ 'admin.triggers.test' | t }}</button>
                         @if (testedExpression) {
                             <div [class.valid-feedback]="testedExpressionMatches" [class.invalid-feedback]="!testedExpressionMatches">
-                                {{ testedExpressionMatches?'The provided value matches the condition.':'The provided value does not match the condition.' }}
+                                {{ (testedExpressionMatches ? 'admin.triggers.valueMatchesCondition' : 'admin.triggers.valueDoesNotMatchCondition') | t }}
                             </div>
                         }
                     </div>
@@ -60,8 +60,8 @@
     </div>
     <div class="modal-footer">
         <div class="btn-toolbar">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Cancel</button>
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="save()" [disable]="saveDisabled()">Save</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="save()" [disable]="saveDisabled()">{{ 'common.button.save' | t }}</button>
         </div>
     </div>
 </form>

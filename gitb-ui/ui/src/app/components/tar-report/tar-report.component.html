@@ -1,20 +1,20 @@
 <div class="root-container">
     <div class="summary" (click)="collapsed = !collapsed; expanding()" [class.hide-border]="!withSummaryBorder">
-        <div class="summary-title"><app-collapsing-icon [isCollapsed]="collapsed"></app-collapsing-icon>Details</div>
+        <div class="summary-title"><app-collapsing-icon [isCollapsed]="collapsed"></app-collapsing-icon>{{ 'common.term.details' | t }}</div>
         <div class="summary-labels">
             @if (errors > 0) {
                 <div class="ms-2">
-                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_ERROR" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="errorsToggled($event)" [value]="errors + (errors == 1 ?' error':' errors')" [icon]="true" styleClass="summaryErrors"></app-tag>
+                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_ERROR" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="errorsToggled($event)" [value]="'testResults.tar.errors' | t:{count: errors}" [icon]="true" styleClass="summaryErrors"></app-tag>
                 </div>
             }
             @if (warnings > 0) {
                 <div class="ms-2">
-                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_WARNING" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="warningsToggled($event)" [value]="warnings + (warnings == 1 ?' warning':' warnings')" [icon]="true" styleClass="summaryWarnings"></app-tag>
+                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_WARNING" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="warningsToggled($event)" [value]="'testResults.tar.warnings' | t:{count: warnings}" [icon]="true" styleClass="summaryWarnings"></app-tag>
                 </div>
             }
             @if (messages > 0) {
                 <div class="ms-2">
-                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_INFO" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="messagesToggled($event)" [value]="messages + (messages == 1 ?' message':' messages')" [icon]="true" styleClass="summaryMessages"></app-tag>
+                    <app-tag [label]="Constants.BUTTON_ICON.SEVERITY_INFO" [toggleEnabled]="true" [toggledByDefault]="true" (toggle)="messagesToggled($event)" [value]="'testResults.tar.messages' | t:{count: messages}" [icon]="true" styleClass="summaryMessages"></app-tag>
                 </div>
             }
         </div>
@@ -27,9 +27,12 @@
                 }
             } @else {
                 <div class="pending-container">
-                    <div class="pending-message">No report items to display.</div>
+                    <div class="pending-message">{{ 'testResults.tar.noItems' | t }}</div>
                 </div>
             }
         </div>
+        @if (supportPaging) {
+            <app-paging-controls #pagingControls [placement]="PagingPlacement.tar" (navigation)="showPage($event)"></app-paging-controls>
+        }
     </div>
 </div>

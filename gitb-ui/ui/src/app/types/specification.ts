@@ -16,6 +16,7 @@
 import { BadgesInfo } from "../components/manage-badges/badges-info"
 import { EntityWithId } from "./entity-with-id"
 import { SpecificationGroup } from "./specification-group"
+import { DataTranslations } from "./data-translations"
 
 export interface Specification extends EntityWithId {
 
@@ -30,6 +31,7 @@ export interface Specification extends EntityWithId {
     group?: number
     order: number
     badges?: BadgesInfo
+    translations?: DataTranslations
 
     checked?: boolean
     groupObject?: SpecificationGroup

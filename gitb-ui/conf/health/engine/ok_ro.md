@@ -1,0 +1,1 @@
+Comunicațiile motorului de testare **funcționează corect**. Aceasta înseamnă că componentele `gitb-ui` și `gitb-srv` pot comunica între ele cu succes, permițând astfel executarea sesiunilor de testare.

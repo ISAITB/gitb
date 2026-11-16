@@ -102,6 +102,61 @@ class ConformanceStatementFull(
 
 
   override def copy(): ConformanceStatementFull = {
+    copyWithDomain(this.domainName, this.domainNameFull, this.domainDescription)
+  }
+
+  /**
+   * A copy of this statement with the given texts for its domain (e.g. their translations).
+   */
+  def copyWithDomain(domainName: String, domainNameFull: String, domainDescription: Option[String]): ConformanceStatementFull = {
+    copyWithTexts(domainName, domainNameFull, domainDescription, this.specificationName, this.specificationNameFull, this.specificationDescription,
+      this.specificationGroupName, this.specificationGroupDescription, this.specificationGroupNameFull, this.specificationGroupOptionName, this.specificationGroupOptionNameFull,
+      this.actorFull, this.actorDescription)
+  }
+
+  /**
+   * A copy of this statement with the given texts for its actor (e.g. their translations).
+   */
+  def copyWithActor(actorFull: String, actorDescription: Option[String]): ConformanceStatementFull = {
+    copyWithTexts(this.domainName, this.domainNameFull, this.domainDescription, this.specificationName, this.specificationNameFull, this.specificationDescription,
+      this.specificationGroupName, this.specificationGroupDescription, this.specificationGroupNameFull, this.specificationGroupOptionName, this.specificationGroupOptionNameFull,
+      actorFull, actorDescription)
+  }
+
+  /**
+   * A copy of this statement with the given texts for its specification and specification group (e.g. their
+   * translations). The names of the specification are those that are presented (that may include the group's name).
+   */
+  def copyWithSpecification(specificationName: String, specificationNameFull: String, specificationDescription: Option[String],
+                            specificationGroupName: Option[String], specificationGroupDescription: Option[String], specificationGroupNameFull: Option[String],
+                            specificationGroupOptionName: String, specificationGroupOptionNameFull: String): ConformanceStatementFull = {
+    copyWithTexts(this.domainName, this.domainNameFull, this.domainDescription, specificationName, specificationNameFull, specificationDescription,
+      specificationGroupName, specificationGroupDescription, specificationGroupNameFull, specificationGroupOptionName, specificationGroupOptionNameFull,
+      this.actorFull, this.actorDescription)
+  }
+
+  /**
+   * A copy of this statement with the given texts for its test suite and test case (e.g. their translations).
+   */
+  def copyWithTests(testSuiteName: Option[String], testSuiteDescription: Option[String], testSuiteSpecDescription: Option[String],
+                    testCaseName: Option[String], testCaseDescription: Option[String], testCaseTags: Option[String], testCaseSpecDescription: Option[String],
+                    testCaseGroupName: Option[String] = this.testCaseGroupName, testCaseGroupDescription: Option[String] = this.testCaseGroupDescription): ConformanceStatementFull = {
+    copyWithTexts(this.domainName, this.domainNameFull, this.domainDescription, this.specificationName, this.specificationNameFull, this.specificationDescription,
+      this.specificationGroupName, this.specificationGroupDescription, this.specificationGroupNameFull, this.specificationGroupOptionName, this.specificationGroupOptionNameFull,
+      this.actorFull, this.actorDescription,
+      testSuiteName, testSuiteDescription, testSuiteSpecDescription, testCaseName, testCaseDescription, testCaseTags, testCaseSpecDescription,
+      testCaseGroupName, testCaseGroupDescription)
+  }
+
+  private def copyWithTexts(domainName: String, domainNameFull: String, domainDescription: Option[String],
+                            specificationName: String, specificationNameFull: String, specificationDescription: Option[String],
+                            specificationGroupName: Option[String], specificationGroupDescription: Option[String], specificationGroupNameFull: Option[String],
+                            specificationGroupOptionName: String, specificationGroupOptionNameFull: String,
+                            actorFull: String, actorDescription: Option[String],
+                            testSuiteName: Option[String] = this.testSuiteName, testSuiteDescription: Option[String] = this.testSuiteDescription, testSuiteSpecDescription: Option[String] = this.testSuiteSpecDescription,
+                            testCaseName: Option[String] = this.testCaseName, testCaseDescription: Option[String] = this.testCaseDescription, testCaseTags: Option[String] = this.testCaseTags,
+                            testCaseSpecDescription: Option[String] = this.testCaseSpecDescription,
+                            testCaseGroupName: Option[String] = this.testCaseGroupName, testCaseGroupDescription: Option[String] = this.testCaseGroupDescription): ConformanceStatementFull = {
     new ConformanceStatementFull(
       this.communityId,
       this.communityName,
@@ -113,53 +168,53 @@ class ConformanceStatementFull(
       this.systemDescription,
       this.systemVersion,
       this.domainId,
-      this.domainName,
-      this.domainNameFull,
-      this.domainDescription,
+      domainName,
+      domainNameFull,
+      domainDescription,
       this.domainReportMetadata,
       this.actorId,
       this.actorName,
-      this.actorFull,
-      this.actorDescription,
+      actorFull,
+      actorDescription,
       this.actorReportMetadata,
       this.actorApiKey,
       this.specificationId,
-      this.specificationName,
-      this.specificationNameFull,
-      this.specificationDescription,
+      specificationName,
+      specificationNameFull,
+      specificationDescription,
       this.specificationReportMetadata,
       this.specificationDisplayOrder,
       this.specificationGroupId,
-      this.specificationGroupName,
-      this.specificationGroupDescription,
+      specificationGroupName,
+      specificationGroupDescription,
       this.specificationGroupReportMetadata,
-      this.specificationGroupNameFull,
+      specificationGroupNameFull,
       this.specificationGroupDisplayOrder,
-      this.specificationGroupOptionName,
-      this.specificationGroupOptionNameFull,
+      specificationGroupOptionName,
+      specificationGroupOptionNameFull,
       this.testSuiteId,
-      this.testSuiteName,
-      this.testSuiteDescription,
+      testSuiteName,
+      testSuiteDescription,
       this.testSuiteSpecReference,
-      this.testSuiteSpecDescription,
+      testSuiteSpecDescription,
       this.testSuiteSpecLink,
       this.testSuiteVersion,
       this.testSuiteOrder,
       this.testCaseId,
-      this.testCaseName,
-      this.testCaseDescription,
+      testCaseName,
+      testCaseDescription,
       this.testCaseOptional,
       this.testCaseDisabled,
-      this.testCaseTags,
+      testCaseTags,
       this.testCaseOrder,
       this.testCaseSpecReference,
-      this.testCaseSpecDescription,
+      testCaseSpecDescription,
       this.testCaseSpecLink,
       this.testCaseVersion,
       this.testCaseGroupId,
       this.testCaseGroupIdentifier,
-      this.testCaseGroupName,
-      this.testCaseGroupDescription,
+      testCaseGroupName,
+      testCaseGroupDescription,
       this.result,
       this.outputMessage,
       this.sessionId,

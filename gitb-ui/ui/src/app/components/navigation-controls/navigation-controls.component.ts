@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {RoutingService} from '../../services/routing.service';
 import {DataService} from '../../services/data.service';
 import {NavigationControlsConfig} from './navigation-controls-config';
@@ -28,6 +29,8 @@ import {Utils} from '../../common/utils';
   templateUrl: './navigation-controls.component.html'
 })
 export class NavigationControlsComponent implements OnInit {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() config!: NavigationControlsConfig
 
@@ -53,39 +56,39 @@ export class NavigationControlsComponent implements OnInit {
     this.processConfig()
     // Statement
     if (this.statementNavigable) {
-      this.extraNavigationItems.push({ label: "View statement", target: this.statementTarget() })
+      this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewStatement'), target: this.statementTarget() })
     }
     // Party information
     if (this.systemNavigable) {
-      this.extraNavigationItems.push({ label: `View ${this.dataService.labelSystemLower()}`, target: this.systemTarget() })
+      this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewSystem'), target: this.systemTarget() })
     }
     if (this.organisationNavigable) {
-      this.extraNavigationItems.push({ label: `View ${this.dataService.labelOrganisationLower()}`, target: this.organisationTarget() })
+      this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewOrganisation'), target: this.organisationTarget() })
     }
     if (this.communityNavigable) {
-      this.extraNavigationItems.push({ label: "View community", target: this.communityTarget() })
+      this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewCommunity'), target: this.communityTarget() })
     }
     // Specification information
     if (this.domainNavigable || this.specificationNavigable || this.actorNavigable) {
       this.addSeparatorIfNeeded()
       if (this.actorNavigable) {
-        this.extraNavigationItems.push({ label: `View ${this.dataService.labelActorLower()}`, target: this.actorTarget() })
+        this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewActor'), target: this.actorTarget() })
       }
       if (this.specificationNavigable) {
-        this.extraNavigationItems.push({ label: `View ${this.dataService.labelSpecificationLower()}`, target: this.specificationTarget() })
+        this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewSpecification'), target: this.specificationTarget() })
       }
       if (this.domainNavigable) {
-        this.extraNavigationItems.push({ label: `View ${this.dataService.labelDomainLower()}`, target: this.domainTarget() })
+        this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewDomain'), target: this.domainTarget() })
       }
     }
     // Test case information
     if (this.testSuiteNavigable || this.testCaseNavigable) {
       this.addSeparatorIfNeeded()
       if (this.testCaseNavigable) {
-        this.extraNavigationItems.push({ label: "View test case", target: this.testCaseTarget() })
+        this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewTestCase'), target: this.testCaseTarget() })
       }
       if (this.testSuiteNavigable) {
-        this.extraNavigationItems.push({ label: "View test suite", target: this.testSuiteTarget() })
+        this.extraNavigationItems.push({ label: this.i18n.t('common.button.viewTestSuite'), target: this.testSuiteTarget() })
       }
     }
     // Keep the first item as the main one.

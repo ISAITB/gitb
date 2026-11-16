@@ -1,0 +1,2 @@
+Il-komunikazzjonijiet tal-magna tat-test **qed jaħdmu sew**. Dan ifisser li l-komponenti `gitb-ui` u `gitb-srv` jistgħu
+jikkomunikaw b'suċċess ma' xulxin, u b'hekk jippermettu l-eżekuzzjoni tas-sessjonijiet tat-test.

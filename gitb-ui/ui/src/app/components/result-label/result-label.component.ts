@@ -15,6 +15,8 @@
 
 import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
 import {DataService} from 'src/app/services/data.service';
+import {currentLanguage} from 'src/app/services/i18n.service';
+import {upperCase} from 'src/app/common/languages';
 
 @Component({
     selector: 'app-result-label',
@@ -30,5 +32,9 @@ export class ResultLabelComponent {
   constructor(
     public readonly dataService: DataService
   ) { }
+
+  upperCase(text: string): string {
+    return upperCase(text, currentLanguage())
+  }
 
 }

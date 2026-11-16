@@ -45,12 +45,12 @@ export class TestStepReportFormComponent extends CommunityXmlReportFormComponent
       baseIdValue: "testStepReport",
       previewFileNamePdf: "step_report.pdf",
       previewFileNameXml: "step_report.xml",
-      previewTitleXml: "Test step report preview",
+      previewTitleXml: this.i18n.t('admin.reports.testStepReportPreviewTitle'),
       reportType: this.Constants.REPORT_TYPE.TEST_STEP_REPORT,
       previewOptions: [
         [
-          { label: "XML report", isXml: true },
-          { label: "PDF report", isXml: false }
+          { label: this.i18n.t('admin.reports.xmlReport'), isXml: true },
+          { label: this.i18n.t('admin.reports.pdfReport'), isXml: false }
         ]
       ]
     }

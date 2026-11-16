@@ -1,12 +1,12 @@
 <div class="rootContainer" (click)="$event.stopPropagation();$event.preventDefault()" [class.shaded]="shaded">
     <div class="statusRootContainer" #containerRoot>
-        <div class="statusContainerGroup" [ngbTooltip]="completed + ' passed, '+failed+' failed, '+other+' incomplete required '+tooltipRequiredTestDescription+' ('+(completed+failed+other)+' in total)'" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
+        <div class="statusContainerGroup" [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.statusIcons.requiredSummaryGroups' : 'testResults.statusIcons.requiredSummary') | t:{completed: completed, failed: failed, incomplete: other, total: completed + failed + other}" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
             <div class="statusContainer"><div class="statusCount">{{ completed }}</div><div class="statusIcon"><span><i [class]="successIcon"></i></span></div></div>
             <div class="statusContainer"><div class="statusCount">{{ failed }}</div><div class="statusIcon"><span><i [class]="failedIcon"></i></span></div></div>
             <div class="statusContainer"><div class="statusCount">{{ other }}</div><div class="statusIcon"><span><i [class]="otherIcon"></i></span></div></div>
         </div>
         @if (hasIgnored) {
-            <div class="expand-icon" (click)="expand()" ngbTooltip="Expand" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
+            <div class="expand-icon" (click)="expand()" [ngbTooltip]="'common.button.expand' | t" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
         }
     </div>
     @if (expanded) {
@@ -14,16 +14,16 @@
             <div class="popup-panel-container">
                 <div class="status-containers">
                     <div class="status-container">
-                        <div class="status-title">Required</div>
-                        <div class="statusRootContainer" [ngbTooltip]="completed + ' passed, '+failed+' failed, '+other+' incomplete required '+tooltipRequiredTestDescription+' ('+(completed+failed+other)+' in total)'" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
+                        <div class="status-title">{{ 'testResults.ratio.required' | t }}</div>
+                        <div class="statusRootContainer" [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.statusIcons.requiredSummaryGroups' : 'testResults.statusIcons.requiredSummary') | t:{completed: completed, failed: failed, incomplete: other, total: completed + failed + other}" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
                             <div class="statusContainer"><div class="statusCount">{{ completed }}</div><div class="statusIcon"><span><i [class]="successIcon"></i></span></div></div>
                             <div class="statusContainer"><div class="statusCount">{{ failed }}</div><div class="statusIcon"><span><i [class]="failedIcon"></i></span></div></div>
                             <div class="statusContainer"><div class="statusCount">{{ other }}</div><div class="statusIcon"><span><i [class]="otherIcon"></i></span></div></div>
                         </div>
                     </div>
                     <div class="status-container optional">
-                        <div class="status-title optional">Ignored</div>
-                        <div class="statusRootContainer" [ngbTooltip]="completedIgnored + ' passed, '+failedIgnored+' failed, '+otherIgnored+' incomplete ignored test cases ('+(completedIgnored+failedIgnored+otherIgnored)+' in total)'" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
+                        <div class="status-title optional">{{ 'testResults.ratio.ignored' | t }}</div>
+                        <div class="statusRootContainer" [ngbTooltip]="'testResults.statusIcons.ignoredSummary' | t:{completed: completedIgnored, failed: failedIgnored, incomplete: otherIgnored, total: completedIgnored + failedIgnored + otherIgnored}" [placement]="tooltipOnLeft?'left':'top'" container="body" [openDelay]="Constants.TOOLTIP_DELAY">
                             <div class="statusContainer"><div class="statusCount">{{ completedIgnored }}</div><div class="statusIcon"><span><i [class]="successIcon"></i></span></div></div>
                             <div class="statusContainer"><div class="statusCount">{{ failedIgnored }}</div><div class="statusIcon"><span><i [class]="failedIcon"></i></span></div></div>
                             <div class="statusContainer"><div class="statusCount">{{ otherIgnored }}</div><div class="statusIcon"><span><i [class]="otherIcon"></i></span></div></div>

@@ -113,6 +113,11 @@ class TestSuite(
 	var specDescription: Option[String] = _specDescription
 	var specLink: Option[String] = _specLink
 	var testCaseGroups: Option[List[TestCaseGroup]] = _testCaseGroups
+	/**
+	 * The texts of the test suite, its test cases, groups, actors and parameters that are managed by the TDL (references
+	 * to translation bundles or localised files), with their translations. Set when a test suite is parsed for deployment.
+	 */
+	var tdlTexts: Option[managers.testsuite.TestSuiteTdlTexts] = None
 
 	def this(testSuite: TestSuites, actors: Option[List[Actor]], testCases: Option[List[TestCases]], testCaseGroups: Option[List[TestCaseGroup]]) = {
 		this(testSuite.id, testSuite.shortname, testSuite.fullname, testSuite.version, testSuite.order,

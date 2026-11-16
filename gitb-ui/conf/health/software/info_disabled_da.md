@@ -1,0 +1,1 @@
+For at aktivere kontrollen gås til [skærmen for systemadministration](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings), hvor indstillingerne for kontrol af softwareopdateringer kontrolleres.

@@ -14,6 +14,7 @@
  */
 
 import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {USER_ROLE_KEY} from 'src/app/pages/admin/user-management/user-form/user-role-keys';
 import {ActivatedRoute} from '@angular/router';
 import {Constants} from 'src/app/common/constants';
 import {BaseComponent} from 'src/app/pages/base-component.component';
@@ -61,7 +62,7 @@ export class AdminDetailsComponent extends BaseComponent implements OnInit {
     .subscribe((data) => {
       this.user = data!
       this.user.ssoStatusText = this.dataService.userStatus(this.user.ssoStatus)
-      this.user.roleText = this.Constants.USER_ROLE_LABEL[this.user.role!]
+      this.user.roleText = this.i18n.t(USER_ROLE_KEY[this.user.role!])
       this.routingService.testBedAdminBreadcrumbs(this.userId, this.dataService.userDisplayName(this.user))
     }).add(() => {
       this.loaded = true
@@ -82,7 +83,7 @@ export class AdminDetailsComponent extends BaseComponent implements OnInit {
     this.userService.updateSystemAdminProfile(this.userId, this.user.name!, newPassword)
     .subscribe(() => {
       this.cancelDetailAdmin()
-      this.popupService.success('Administrator updated')
+      this.popupService.success(this.i18n.t('admin.admins.updated'))
       this.dataService.breadcrumbUpdate({ id: this.userId, type: BreadcrumbType.systemAdmin, label: this.dataService.userDisplayName(this.user)})
     }).add(() => {
       this.savePending = false
@@ -90,17 +91,17 @@ export class AdminDetailsComponent extends BaseComponent implements OnInit {
   }
 
   deleteAdmin() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this administrator?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.admins.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.clearAlerts()
       this.deletePending = true
       this.userService.deleteAdmin(this.userId)
       .subscribe((result) => {
         if (this.isErrorDescription(result)) {
-          this.addAlertError(result.error_description)
+          this.addAlertError(this.i18n.errorText(result))
         } else {
           this.cancelDetailAdmin()
-          this.popupService.success('Administrator deleted.')
+          this.popupService.success(this.i18n.t('admin.admins.deleted'))
         }
       }).add(() => {
         this.deletePending = false

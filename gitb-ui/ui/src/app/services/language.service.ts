@@ -1,0 +1,181 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+import {Injectable} from '@angular/core';
+import {DataService} from './data.service';
+import {AccountService} from './account.service';
+import {AuthProviderService} from './auth-provider.service';
+import {languageOptions, PSEUDO_LANGUAGE} from '../common/languages';
+
+/**
+ * Determines the language of the user and allows changing it.
+ *
+ * The language in use is recorded in a cookie (also read by the server-rendered pages). On entry it is the cookie's
+ * language, otherwise the default language of the instance. A language is only used if it is among the available ones.
+ *
+ * The language never changes between the pages before and after login. If the user explicitly selected a language
+ * before login (recorded by a session cookie that only exists in that case), it is saved as the user's preference at
+ * login, if different. On direct access to an authenticated page (a tab that was not entered before login) without a
+ * language cookie, the language of the user's preferences is used.
+ */
+@Injectable({
+  providedIn: 'root'
+})
+export class LanguageService {
+
+  /** The cookie recording the language selected in this browser (also read by the server-rendered pages). */
+  static readonly COOKIE_NAME = 'ITB-LANGUAGE'
+  /** Session cookie, only present when a language was explicitly selected before login (removed after login). */
+  static readonly FLOW_COOKIE_NAME = 'ITB-LANGUAGE-FLOW'
+  private static readonly PRE_LOGIN_KEY = 'itb-language-pre-login'
+
+  constructor(
+    private readonly dataService: DataService,
+    private readonly accountService: AccountService,
+    private readonly authProviderService: AuthProviderService
+  ) { }
+
+  get availableLanguages(): string[] {
+    return this.dataService.configuration?.availableLanguages ?? ['en']
+  }
+
+  get defaultLanguage(): string {
+    return this.dataService.configuration?.defaultLanguage ?? 'en'
+  }
+
+  /** Whether users can choose a language. */
+  get selectionPossible(): boolean {
+    return this.availableLanguages.length > 1
+  }
+
+  get options(): {code: string, name: string}[] {
+    return languageOptions(this.availableLanguages)
+  }
+
+  /**
+   * The language to use on entry (before the user's preferences are known): the one recorded in the cookie, otherwise
+   * the default one.
+   */
+  resolveEntryLanguage(): string {
+    return this.cookieLanguage() ?? this.defaultLanguage
+  }
+
+  /**
+   * The language recorded in the cookie, if any and available.
+   */
+  cookieLanguage(): string|undefined {
+    return this.normalise(this.readCookie(LanguageService.COOKIE_NAME))
+  }
+
+  /**
+   * Whether the user explicitly selected a language before login (and the selection was not yet synchronised to the
+   * user's preferences).
+   */
+  languageSelectedBeforeLogin(): boolean {
+    return this.readCookie(LanguageService.FLOW_COOKIE_NAME) === 'selected'
+  }
+
+  /**
+   * Record, for this browser tab, that the application (or the welcome page) was entered before login. A tab that
+   * starts directly on an authenticated page (e.g. a pasted link) lacks this record. It is not cookie-based so as to
+   * be specific to the tab, and is cleared with the session storage when the welcome page is loaded (e.g. after logout).
+   */
+  markEnteredBeforeLogin() {
+    try {
+      sessionStorage.setItem(LanguageService.PRE_LOGIN_KEY, 'true')
+    } catch (e) {
+      // Storage not available.
+    }
+  }
+
+  enteredBeforeLogin(): boolean {
+    try {
+      return sessionStorage.getItem(LanguageService.PRE_LOGIN_KEY) != undefined
+    } catch (e) {
+      // Storage not available: assume the language in use must be kept.
+      return true
+    }
+  }
+
+  /**
+   * To be called after login, once the selection (if any) was handled.
+   */
+  clearSelectedBeforeLogin() {
+    document.cookie = `${LanguageService.FLOW_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`
+  }
+
+  /**
+   * The language set in the preferences of the user, if any and available.
+   */
+  userLanguage(): string|undefined {
+    return this.normalise(this.dataService.user?.preferences?.language)
+  }
+
+  /**
+   * Remember the language selected in this browser.
+   */
+  rememberLanguage(language: string) {
+    document.cookie = `${LanguageService.COOKIE_NAME}=${encodeURIComponent(language)}; path=/; max-age=31536000; SameSite=Lax`
+  }
+
+  /**
+   * Select a language: it is saved (in the preferences when logged in) and the application is reloaded to apply it.
+   */
+  selectLanguage(language: string) {
+    this.rememberLanguage(language)
+    if (this.authProviderService.isAuthenticated()) {
+      this.accountService.updatePreferenceForLanguage(language).subscribe(() => {
+        window.location.reload()
+      })
+    } else {
+      document.cookie = `${LanguageService.FLOW_COOKIE_NAME}=selected; path=/; SameSite=Lax`
+      window.location.reload()
+    }
+  }
+
+  /**
+   * Switch to the default language if the language in use is no longer available (e.g. it was removed by an
+   * administrator). The pseudo-locale used for testing is never switched away from.
+   */
+  switchIfUnavailable(language: string) {
+    if (language != PSEUDO_LANGUAGE && !this.availableLanguages.includes(language) && this.availableLanguages.includes(this.defaultLanguage)) {
+      this.selectLanguage(this.defaultLanguage)
+    }
+  }
+
+  private normalise(language?: string): string|undefined {
+    if (language) {
+      const code = language.toLowerCase().split(/[-_]/)[0]
+      if (this.availableLanguages.includes(code)) {
+        return code
+      }
+    }
+    return undefined
+  }
+
+  private readCookie(name: string): string|undefined {
+    const prefix = name + '='
+    const entry = document.cookie.split(';').map(x => x.trim()).find(x => x.startsWith(prefix))
+    if (entry) {
+      try {
+        return decodeURIComponent(entry.substring(prefix.length))
+      } catch (e) {
+        // A malformed value is ignored.
+      }
+    }
+    return undefined
+  }
+
+}

@@ -1,0 +1,1 @@
+Las comunicaciones de la interfaz de usuario funcionan **correctamente**. Esto significa que el componente `gitb-ui` puede enviar eventos a su aplicación de interfaz (que se ejecuta en el navegador del usuario) mediante eventos enviados por el servidor, lo que permite a los usuarios ejecutar sesiones de prueba de forma interactiva a través de la interfaz de usuario.

@@ -141,22 +141,27 @@ public class TestSuiteValidationAdapter {
         return remoteServiceClient;
     }
 
-    public TAR doValidation(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath) {
-        return doValidation(testSuite, externalActorIds, externalParams, tmpFolderPath, true);
+    public TAR doValidation(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath, String locale) {
+        return doValidation(testSuite, externalActorIds, externalParams, tmpFolderPath, true, locale);
     }
 
-    public TAR doValidation(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath, boolean checkExternalReferences) {
+    /**
+     * Validate a test suite archive.
+     *
+     * @param locale The language in which to report findings (a language code, e.g. "fr"). English is used if not provided.
+     */
+    public TAR doValidation(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath, boolean checkExternalReferences, String locale) {
         TAR report;
         if (Configurations.VALIDATION_TDL_EXTERNAL_ENABLED()) {
-            report = doValidationRemote(testSuite, externalActorIds, externalParams, checkExternalReferences);
+            report = doValidationRemote(testSuite, externalActorIds, externalParams, checkExternalReferences, locale);
         } else {
-            report = doValidationLocal(testSuite, externalActorIds, externalParams, tmpFolderPath, checkExternalReferences);
+            report = doValidationLocal(testSuite, externalActorIds, externalParams, tmpFolderPath, checkExternalReferences, locale);
         }
         LOG.info("Completed validation with result {}. Resulted in {} error(s), {} warning(s) and {} information message(s).", report.getResult(), report.getCounters().getNrOfErrors(), report.getCounters().getNrOfWarnings(), report.getCounters().getNrOfAssertions());
         return report;
     }
 
-    private TAR doValidationRemote(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, boolean checkExternalReferences) {
+    private TAR doValidationRemote(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, boolean checkExternalReferences, String locale) {
         ValidateRequest request = new ValidateRequest();
         request.setSessionId("ID");
         // Test suite input.
@@ -180,6 +185,13 @@ public class TestSuiteValidationAdapter {
             checkExternalReferencesInput.setValue(Boolean.toString(false));
             request.getInput().add(checkExternalReferencesInput);
         }
+        // The language in which to report findings (remote validators that don't support this input report in English).
+        if (locale != null && !locale.isBlank()) {
+            AnyContent localeInput = new AnyContent();
+            localeInput.setName("locale");
+            localeInput.setValue(locale);
+            request.getInput().add(localeInput);
+        }
         // Call service.
         ValidationResponse response = getRemoteValidationServiceClient().validate(request);
         return response.getReport();
@@ -198,7 +210,7 @@ public class TestSuiteValidationAdapter {
         }
     }
 
-    private TAR doValidationLocal(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath, boolean checkExternalReferences) {
+    private TAR doValidationLocal(InputStreamSource testSuite, Set<String> externalActorIds, Set<String> externalParams, String tmpFolderPath, boolean checkExternalReferences, String locale) {
         // Prepare configuration.
         ExternalConfiguration externalConfig = new ExternalConfiguration();
         externalConfig.setDataTypes(dataTypes);
@@ -211,6 +223,7 @@ public class TestSuiteValidationAdapter {
         externalConfig.setEmbeddedValidationHandlers(embeddedValidationHandlers);
         externalConfig.setAcceptedMimeTypes(acceptedMimeTypes);
         externalConfig.setCheckExternalReferences(checkExternalReferences);
+        externalConfig.setLocale((locale == null || locale.isBlank())?null:Locale.forLanguageTag(locale.replace('_', '-')));
         // Run the validation.
         Validator validator = new Validator(tmpFolderPath, externalConfig);
         ValidationReport result = validator.validate(testSuite);

@@ -1,32 +1,32 @@
 <div class="modal-header">
-    <div class="modal-title">Report generation options</div>
+    <div class="modal-title">{{ 'certificate.modalTitle' | t }}</div>
 </div>
 <form>
     <div class="modal-body">
         <div class="row pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">* Report type:</legend>
+            <legend class="col-3 col-form-label text-end pt-0">* {{ 'certificate.reportType' | t }}</legend>
             <div class="col-8">
-                <div class="form-check pb-2">
+                <div class="form-check">
                     <input #reportOption class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_report" [value]="Constants.REPORT_OPTION_CHOICE.REPORT" (change)="choiceChanged($event)">
-                    <label class="form-check-label" for="choice_report">Conformance statement report</label>
+                    <label class="form-check-label" for="choice_report">{{ 'certificate.statementReport' | t }}</label>
                 </div>
-                <div class="form-check pb-2" [class.disabled-option]="statementReportDisabled">
+                <div class="form-check pt-2" [class.disabled-option]="statementReportDisabled">
                     @if (statementReportDisabled) {
                         <input class="form-check-input" type="radio" [(ngModel)]="choice" aria-disabled="true" tabindex="-1" name="choice" id="choice_detailed" [value]="Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT" (change)="choiceChanged($event)">
                     } @else {
                         <input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_detailed" [value]="Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT" (change)="choiceChanged($event)">
                     }
                     <label class="form-check-label" for="choice_detailed">
-                        <span>Conformance statement report (with test case results)</span>
+                        <span>{{ 'certificate.statementReportWithTests' | t }}</span>
                         @if (statementReportDisabled) {
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="The number of test cases included in the conformance statement exceeds the limit for a report with test case results."></div>
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'certificate.statementReportDisabledTooltip' | t"></div>
                         }
                     </label>
                 </div>
                 @if (format == 'pdf' && certificateEnabled) {
-                    <div class="form-check">
+                    <div class="form-check pt-2">
                         <input #certificateOption class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_cert" [value]="Constants.REPORT_OPTION_CHOICE.CERTIFICATE" (change)="choiceChanged($event)" [disabled]="false">
-                        <label class="form-check-label" for="choice_cert">Conformance certificate
+                        <label class="form-check-label" for="choice_cert">{{ 'certificate.certificate' | t }}
                             @if (messagePending) {
                                 <app-pending-block [pending]="true"></app-pending-block>
                             }
@@ -38,13 +38,13 @@
         @if (settings && certificateEnabled) {
             <div [ngbCollapse]="choice != Constants.REPORT_OPTION_CHOICE.CERTIFICATE || !messageLoaded" [animation]="true" (shown)="certificateChoicesVisible()">
                 <div class="row py-3">
-                    <label class="col-3 col-form-label text-end">Title:</label>
+                    <label class="col-3 col-form-label text-end">{{ 'common.label.title' | t }}</label>
                     <div class="col-8">
                         <div class="row row-cols-auto align-items-center">
                             <div class="col-auto">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="includeTitle" name="includeTitle" (change)="includeTitleChanged()" [(ngModel)]="settings.includeTitle">
-                                    <label class="form-check-label" for="includeTitle">Included?</label>
+                                    <label class="form-check-label" for="includeTitle">{{ 'admin.reports.included' | t }}</label>
                                 </div>
                             </div>
                             <div class="col-auto flex-grow-1">
@@ -52,51 +52,51 @@
                             </div>
                         </div>
                     </div>
-                    <div app-tooltip class="col-auto" tbTooltip="Specify a specific title to use to override the default."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'certificate.titleTooltip' | t"></div>
                 </div>
                 <div class="row pt-1">
-                    <legend class="col-3 col-form-label text-end pt-0">Included sections:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedSections' | t }}</legend>
                     <div class="col-8">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="details" name="details" [(ngModel)]="settings.includeDetails">
-                            <label class="form-check-label" for="details">Details</label>
+                            <label class="form-check-label" for="details">{{ 'common.term.details' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="overview" name="overview" [(ngModel)]="settings.includeTestStatus">
-                            <label class="form-check-label" for="overview">Result overview</label>
+                            <label class="form-check-label" for="overview">{{ 'admin.reports.resultOverview' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="testCases" name="testCases" [(ngModel)]="settings.includeTestCases">
-                            <label class="form-check-label" for="testCases">Tests</label>
+                            <label class="form-check-label" for="testCases">{{ 'admin.reports.tests' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="optionalTests" name="optionalTests" [(ngModel)]="settings.includeOptionalTests">
-                            <label class="form-check-label" for="optionalTests">Optional tests</label>
+                            <label class="form-check-label" for="optionalTests">{{ 'admin.reports.optionalTests' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="message" name="message" [(ngModel)]="settings.includeMessage">
-                            <label class="form-check-label" for="message">Message</label>
+                            <label class="form-check-label" for="message">{{ 'common.term.message' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="signature" name="signature" [(ngModel)]="settings.includeSignature">
-                            <label class="form-check-label" for="signature">Signature</label>
+                            <label class="form-check-label" for="signature">{{ 'common.term.signature' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="pageNumbers" name="pageNumbers" [(ngModel)]="settings.includePageNumbers">
-                            <label class="form-check-label" for="pageNumbers">Page numbers</label>
+                            <label class="form-check-label" for="pageNumbers">{{ 'admin.reports.pageNumbers' | t }}</label>
                         </div>
                     </div>
                 </div>
                 <div [ngbCollapse]="!settings.includeMessage" [animation]="true">
                     <div class="row pt-3">
                         <div #editorContainer class="col-12">
-                            <app-form-section sectionTitle="Message content">
+                            <app-form-section [sectionTitle]="'certificate.messageContent' | t">
                                 <div class="pt-3">
                                     <app-editor id="messageContent" name="messageContent" [(ngModel)]="settings.message" [type]="'pdf'" [height]="editorHeight" [newHeight]="editorSizeEmitter"></app-editor>
                                 </div>
                                 @if (!maximised) {
                                     <div class="btn-toolbar mt-3">
-                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MAXIMIZE" type="button" (click)="expandModal()">Maximise editor</button>
+                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MAXIMIZE" type="button" (click)="expandModal()">{{ 'certificate.maximiseEditor' | t }}</button>
                                     </div>
                                 }
                             </app-form-section>
@@ -108,8 +108,8 @@
     </div>
     <div class="modal-footer">
         <div class="btn-toolbar">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Cancel</button>
-            <button class="btn btn-secondary" [labelIcon]="(format == 'pdf')?Constants.BUTTON_ICON.REPORT_PDF:Constants.BUTTON_ICON.REPORT_XML" type="submit" (click)="generate()" [pending]="exportPending">Generate report</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+            <button class="btn btn-secondary" [labelIcon]="(format == 'pdf')?Constants.BUTTON_ICON.REPORT_PDF:Constants.BUTTON_ICON.REPORT_XML" type="submit" (click)="generate()" [pending]="exportPending">{{ 'certificate.generateReport' | t }}</button>
         </div>
     </div>
 </form>

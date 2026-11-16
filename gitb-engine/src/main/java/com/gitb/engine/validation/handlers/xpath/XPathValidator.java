@@ -53,6 +53,6 @@ public class XPathValidator extends SimpleValidator {
         // Process expression
         BooleanType result = (BooleanType) contentToProcess.processXPath(xPathExpr, DataType.BOOLEAN_DATA_TYPE);
         // Return report
-        return createReport(inputs, () -> new XPathReportHandler(contentToProcess, expression, result).createReport());
+        return createReport(inputs, "report.xpath.name", () -> new XPathReportHandler(contentToProcess, expression, result).createReport());
     }
 }

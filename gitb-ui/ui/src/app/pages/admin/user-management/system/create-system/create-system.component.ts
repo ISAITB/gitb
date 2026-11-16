@@ -96,7 +96,7 @@ export class CreateSystemComponent extends BaseComponent implements OnInit, Afte
       this.systemService.registerSystemWithOrganisation(this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.system.otherSystems, this.propertyData.edit, this.propertyData.properties, this.system.copySystemParameters, this.system.copyStatementParameters)
       .subscribe(() => {
         this.cancel()
-        this.popupService.success(this.dataService.labelSystem() + ' created.')
+        this.popupService.success(this.i18n.t('admin.systems.created'))
       }).add(() => {
         this.savePending = false
       })

@@ -1,0 +1,1 @@
+Per abilitare il controllo, accedere alla [schermata di amministrazione di sistema](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) e verificare le impostazioni del controllo degli aggiornamenti software.

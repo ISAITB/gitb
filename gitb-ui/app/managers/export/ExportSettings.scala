@@ -48,12 +48,13 @@ class ExportSettings {
   var defaultLegalNotices: Boolean = false
   var defaultErrorTemplates: Boolean = false
   var systemConfigurations: Boolean = false
+  var translationOverrides: Boolean = false
   var encryptionKey: Option[String] = None
   var communitiesToDelete: Option[List[String]] = None
   var domainsToDelete: Option[List[String]] = None
 
   def hasSystemSettings(): Boolean = {
-    systemResources || themes || systemAdministrators || defaultLandingPages || defaultLegalNotices || defaultErrorTemplates || systemConfigurations
+    systemResources || themes || systemAdministrators || defaultLandingPages || defaultLegalNotices || defaultErrorTemplates || systemConfigurations || translationOverrides
   }
 
   def withoutSystemSettings(): ExportSettings = {
@@ -90,6 +91,7 @@ class ExportSettings {
       copy.defaultLegalNotices = false
       copy.defaultErrorTemplates = false
       copy.systemConfigurations = false
+      copy.translationOverrides = false
       copy.encryptionKey = this.encryptionKey
       copy.communitiesToDelete = this.communitiesToDelete
       copy.domainsToDelete = this.domainsToDelete

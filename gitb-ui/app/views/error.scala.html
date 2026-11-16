@@ -1,6 +1,6 @@
-@(config: models.ErrorPageData)
+@(config: models.ErrorPageData, texts: utils.ViewTexts)
 <!doctype html>
-<html lang="en">
+<html lang="@texts.language">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -27,7 +27,7 @@
             <div class="container">
                 <div class="row">
                     <div class="col-12">
-                        <div class="page-title">Unexpected error</div>
+                        <div class="page-title">@texts("errorPage.title")</div>
                     </div>
                 </div>
             </div>
@@ -35,14 +35,14 @@
         <div class="error-page-content">
             <div class="error-page-panel">
                 <div class="error-page-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
-                <p class="error-page-message">An unexpected error occurred while processing your request.</p>
-                <p class="error-page-message">If the problem persists please contact the support team and mention reference code <span class="error-page-code">@config.errorId</span>.</p>
+                <p class="error-page-message">@texts("errorPage.message")</p>
+                <p class="error-page-message">@texts.html("errorPage.contactSupport.html", "code" -> config.errorId)</p>
                 <div class="error-page-actions">
                     <button type="button" id="copyErrorCodeButton" class="btn btn-secondary" data-error-code="@config.errorId">
-                        <span class="mini-tab"><i class="fa-solid fa-clipboard" aria-hidden="true"></i></span>Copy reference code
+                        <span class="mini-tab"><i class="fa-solid fa-clipboard" aria-hidden="true"></i></span>@texts("errorPage.copyCode")
                     </button>
                     <a href="@config.testBedHomeLink" class="btn btn-secondary">
-                        <span class="mini-tab"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>Return to welcome page
+                        <span class="mini-tab"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>@texts("errorPage.returnToWelcome")
                     </a>
                 </div>
             </div>
@@ -55,12 +55,12 @@
             </div>
             <div class="version-div">
                 <div class="footer-links">
-                    <div class="footer-link"><a href="@config.userGuideLink" target="blank">User guide</a></div>
+                    <div class="footer-link"><a href="@config.userGuideLink" target="blank">@texts("menu.userGuide")</a></div>
                     @if(config.restApi.isDefined) {
-                    <div class="footer-link"><a href="@(config.contextPath + config.restApi.get)" target="blank">REST API</a></div>
+                    <div class="footer-link"><a href="@(config.contextPath + config.restApi.get)" target="blank">@texts("menu.restApi")</a></div>
                     }
                     @if(config.hasDefaultLegalNotice) {
-                    <div class="footer-link"><a href="#" data-bs-toggle="modal" data-bs-target="#legalModal">Legal notice</a></div>
+                    <div class="footer-link"><a href="#" data-bs-toggle="modal" data-bs-target="#legalModal">@texts("menu.legalNotice")</a></div>
                     }
                     @if(config.releaseInfoEnabled) {
                     <div class="footer-link"><a href="@config.releaseInfoLink" target="blank">@config.versionNumber</a></div>
@@ -78,7 +78,7 @@
         <!-- Modal content-->
         <div class="modal-content">
             <div class="modal-header">
-                <div class="modal-title">Legal Notice</div>
+                <div class="modal-title">@texts("app.legalNoticeTitle")</div>
             </div>
             <div class="modal-body">
                 <div id="content">
@@ -87,7 +87,7 @@
             </div>
             <div class="modal-footer">
                 <div class="btn-toolbar">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="mini-tab"><i class="fa-solid fa-xmark"></i></span>Close</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="mini-tab"><i class="fa-solid fa-xmark"></i></span>@texts("common.button.close")</button>
                 </div>
             </div>
         </div>

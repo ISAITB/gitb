@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-presentation" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Translations in the presentation of the test case</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <scriptlets>
+        <scriptlet id="internal">
+            <translations>
+                <bundle name="TXT">i18n/sc.properties</bundle>
+            </translations>
+            <steps>
+                <verify handler="ExpressionValidator" desc="$TXT{greeting}">
+                    <input name="expression">true()</input>
+                </verify>
+            </steps>
+        </scriptlet>
+    </scriptlets>
+    <steps stopOnError="true">
+        <verify handler="ExpressionValidator" desc="$TXT{greeting}">
+            <documentation>$TXT{doc}</documentation>
+            <input name="expression">true()</input>
+        </verify>
+        <verify handler="ExpressionValidator" desc="Localised documentation">
+            <documentation import="docs/step.html" localised="true"/>
+            <input name="expression">true()</input>
+        </verify>
+        <verify handler="ExpressionValidator" desc="Plain: $TXT{greeting}">
+            <input name="expression">true()</input>
+        </verify>
+        <call path="internal"/>
+        <verify handler="ExpressionValidator" desc="$TXT{missing.key}">
+            <input name="expression">true()</input>
+        </verify>
+    </steps>
+</testcase>

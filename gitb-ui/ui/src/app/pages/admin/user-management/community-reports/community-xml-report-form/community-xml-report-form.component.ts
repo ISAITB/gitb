@@ -106,7 +106,7 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
       let updateObservable: Observable<boolean>
       if (this.reportSettings.stylesheetExists && !this.useStylesheet) {
         // Delete stylesheet
-        updateObservable = this.confirmationDialogService.confirmDangerous("Confirm stylesheet deletion", "Are you sure you want to delete the configured stylesheet?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+        updateObservable = this.confirmationDialogService.confirmDangerous(this.i18n.t('admin.reports.deleteStylesheetTitle'), this.i18n.t('admin.reports.deleteStylesheetMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
       } else {
         updateObservable = of(true)
       }
@@ -122,7 +122,7 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
               this.reportSettings!.stylesheetExists = false
               this.resetStylesheet.emit()
             }
-            this.popupService.success('Report settings updated.')
+            this.popupService.success(this.i18n.t('admin.reports.settingsUpdated'))
           }).add(() => {
             this.updatePending = false
           })

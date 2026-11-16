@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, EventEmitter, Input, OnInit, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {inject, AfterViewInit, Component, EventEmitter, Input, OnInit, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
 import {CodeEditorComponent} from 'src/app/components/code-editor/code-editor.component';
 import {AnyContent} from 'src/app/components/diagram/any-content';
 import {DataService} from 'src/app/services/data.service';
@@ -26,6 +26,7 @@ import {ValueLabel} from '../../types/value-label';
 import {Constants} from '../../common/constants';
 import {NgbActiveModal, NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from '../../common/utils';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-provide-input-modal',
@@ -35,9 +36,10 @@ import {Utils} from '../../common/utils';
     standalone: false
 })
 export class ProvideInputModalComponent implements OnInit, AfterViewInit {
+  private readonly i18n = inject(I18nService)
 
   @Input() interactions!: UserInteraction[]
-  @Input() inputTitle? = 'User interaction'
+  @Input() inputTitle? = this.i18n.t('testExecution.userInteraction')
   @Input() sessionId!: string
   @ViewChildren(CodeEditorComponent) codeMirrors?: QueryList<CodeEditorComponent>
   needsInput = false
@@ -343,7 +345,7 @@ export class ProvideInputModalComponent implements OnInit, AfterViewInit {
         const inputValid = !interaction.required || hasValue || !this.isVisible(interaction)
         if (!inputValid) {
           inputsValid = false
-          this.validation.apply("input_"+index, "Input is required.")
+          this.validation.apply("input_"+index, this.i18n.t('testExecution.inputRequired'))
         }
         inputs.push(inputData as UserInteractionInput)
       }

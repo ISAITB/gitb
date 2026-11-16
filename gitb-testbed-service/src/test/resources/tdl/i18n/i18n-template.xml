@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-template" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Translated texts can contain placeholders</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <assign to="name">'World'</assign>
+        <log asTemplate="true">$TXT{welcome}</log>
+    </steps>
+</testcase>

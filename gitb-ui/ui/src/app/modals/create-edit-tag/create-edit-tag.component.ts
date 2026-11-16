@@ -27,6 +27,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 export class CreateEditTagComponent extends BaseComponent implements OnInit {
 
   @Input() tag?: Partial<TagData>
+  /** Whether the name and description can also be provided in other languages. */
+  @Input() translatable = false
 
   tagToUse!: Partial<TagData>
   isUpdate!: boolean
@@ -39,16 +41,20 @@ export class CreateEditTagComponent extends BaseComponent implements OnInit {
   ngOnInit(): void {
     this.isUpdate = this.tag != undefined
     if (this.isUpdate) {
-      this.title = 'Update tag'
+      this.title = this.i18n.t('admin.tags.updateTitle')
       this.tagToUse = {
         id: this.tag?.id,
         name: this.tag?.name,
         description: this.tag?.description,
         foreground: this.tag?.foreground,
-        background: this.tag?.background
+        background: this.tag?.background,
+        translations: this.translatable ? {
+          name: { ...(this.tag?.translations?.['name'] ?? {}) },
+          description: { ...(this.tag?.translations?.['description'] ?? {}) }
+        } : undefined
       }
     } else {
-      this.title = 'Create tag'
+      this.title = this.i18n.t('admin.tags.createTitle')
       this.tagToUse = {}
     }
     if (this.tagToUse.background == undefined) {
@@ -57,6 +63,22 @@ export class CreateEditTagComponent extends BaseComponent implements OnInit {
     if (this.tagToUse.foreground == undefined) {
       this.tagToUse.foreground = '#777777'
     }
+  }
+
+  get nameTranslations(): Record<string, string> {
+    return this.tagToUse.translations?.['name'] ?? {}
+  }
+
+  set nameTranslations(translations: Record<string, string>) {
+    this.tagToUse.translations = { ...(this.tagToUse.translations ?? {}), name: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.tagToUse.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.tagToUse.translations = { ...(this.tagToUse.translations ?? {}), description: translations }
   }
 
   saveDisabled() {

@@ -51,6 +51,6 @@ public class StringValidator extends SimpleValidator {
         // process xpath
         BooleanType result = new BooleanType(actualStringValue.equals(expectedStringValue));
 
-        return createReport(inputs, () -> new StringReportHandler(actualString, expectedString, result).createReport());
+        return createReport(inputs, "report.string.name", () -> new StringReportHandler(actualString, expectedString, result).createReport());
     }
 }

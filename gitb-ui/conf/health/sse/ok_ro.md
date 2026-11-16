@@ -1,0 +1,1 @@
+Comunicațiile interfeței utilizatorului **funcționează corect**. Aceasta înseamnă că componenta `gitb-ui` poate transmite evenimente către aplicația sa de interfață (care rulează în browserul utilizatorului) prin evenimente trimise de server, permițând astfel utilizatorilor să execute interactiv sesiuni de testare prin interfața utilizatorului.

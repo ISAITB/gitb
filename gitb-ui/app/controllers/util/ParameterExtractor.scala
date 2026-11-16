@@ -16,13 +16,14 @@
 package controllers.util
 
 import config.Configurations
+import managers.translations.Translations.FieldTranslations
 import exceptions.{ErrorCodes, InvalidRequestException}
 import models.Enums._
 import controllers.util.ParameterNames
 import models.automation.TestServiceSearchCriteria
 import models.statement.{AvailableStatementsSearchCriteria, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria}
 import models.theme.{Theme, ThemeFiles}
-import models.{Actor, Badges, Communities, CommunityReportSettings, CustomContents, CommunityResources, Configs, Constants, Domain, DomainParameter, Endpoints, Enums, FileInfo, NamedFile, OrganisationParameterValues, Organizations, Parameters, PropertyKind, SpecificationGroups, Specifications, SystemParameterValues, Systems, TestFlags, TestService, TestServiceWithParameter, Trigger, TriggerData, TriggerFireExpression, Triggers, UserPreferenceDefaults, UserPreferences, Users}
+import models.{Actor, Badges, I18nMessage, Communities, CommunityReportSettings, CustomContents, CommunityResources, Configs, Constants, Domain, DomainParameter, Endpoints, Enums, FileInfo, NamedFile, OrganisationParameterValues, Organizations, Parameters, PropertyKind, SpecificationGroups, Specifications, SystemParameterValues, Systems, TestFlags, TestService, TestServiceWithParameter, Trigger, TriggerData, TriggerFireExpression, Triggers, UserPreferenceDefaults, UserPreferences, Users}
 import org.apache.commons.lang3.StringUtils
 import play.api.mvc._
 import utils.{ClamAVClient, CryptoUtil, HtmlUtil, JsonUtil, MimeUtil}
@@ -118,7 +119,7 @@ object ParameterExtractor {
   def requiredQueryParameter(request:Request[AnyContent], parameter:String):String = {
     val param = request.getQueryString(parameter)
     if(param.isEmpty)
-      throw InvalidRequestException(ErrorCodes.MISSING_PARAMS, "Parameter '" + parameter + "' is missing in the request")
+      throw InvalidRequestException(ErrorCodes.MISSING_PARAMS, I18nMessage.of("error.request.missingParameter", "parameter" -> parameter))
     param.get
   }
 
@@ -242,7 +243,20 @@ object ParameterExtractor {
       paramMap.get(parameter).head
     } catch {
       case _:NoSuchElementException =>
-        throw InvalidRequestException(ErrorCodes.MISSING_PARAMS, "Parameter '" + parameter + "' is missing in the request")
+        throw InvalidRequestException(ErrorCodes.MISSING_PARAMS, I18nMessage.of("error.request.missingParameter", "parameter" -> parameter))
+    }
+  }
+
+  /**
+   * The (validated) translations of an entity type provided as a JSON text (field to language to text). Fields not
+   * provided are not touched.
+   *
+   * @return The key of the error found, otherwise the translations to record.
+   */
+  def extractTranslations(entityType: String, json: Option[String]): Either[String, FieldTranslations] = {
+    json match {
+      case Some(value) => managers.DataTranslationRegistry.prepare(entityType, JsonUtil.parseJsDataTranslations(value))
+      case None => Right(Map.empty)
     }
   }
 
@@ -705,7 +719,7 @@ object ParameterExtractor {
 
   private def validatedKind(kind: String): String = {
     if (!PropertyKind.isValid(kind)) {
-      throw InvalidRequestException(ErrorCodes.INVALID_PARAM, "Invalid value ["+kind+"] for property kind")
+      throw InvalidRequestException(ErrorCodes.INVALID_PARAM, I18nMessage.of("error.property.invalidKind", "kind" -> kind))
     }
     kind
   }
@@ -961,12 +975,12 @@ object ParameterExtractor {
     }
     if (filesToScan.nonEmpty) {
       resultToReturn = ParameterExtractor.virusPresentInNamedFiles(filesToScan.toList).map { _ =>
-        ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Files failed virus scan.")
+        ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.upload.filesVirusFound"))
       }
       if (resultToReturn.isEmpty) {
         val filesWithWrongType = filesToScan.filter(p => !imageMimeTypes.contains(MimeUtil.getMimeType(p.file.toPath)))
         if (filesWithWrongType.nonEmpty) {
-          resultToReturn = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, "Only image files are allowed.", Some(filesWithWrongType.flatMap(_.identifier).mkString(","))))
+          resultToReturn = Some(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.upload.onlyImages"), Some(filesWithWrongType.flatMap(_.identifier).mkString(","))))
         }
       }
     }
@@ -1035,7 +1049,7 @@ object ParameterExtractor {
         alertInfoBorderColor,
       ))
       if (!theme.get.footerLogoDisplay.equals("inherit") && !theme.get.footerLogoDisplay.equals("none")) {
-        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, "Unexpected value for footer logo display."))
+        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.theme.invalidFooterLogoDisplay")))
       }
     }
     (theme, themeFiles, resultToReturn)
@@ -1072,10 +1086,10 @@ object ParameterExtractor {
     }
     if (filesToScan.nonEmpty) {
       if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(filesToScan.toList.map(_.file))) {
-        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Files failed virus scan."))
+        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.upload.filesVirusFound")))
       }
       if (resultToReturn.isEmpty && filesToScan.exists(p => !imageMimeTypes.contains(MimeUtil.getMimeType(p.file.toPath)))) {
-        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Only image files are allowed."))
+        resultToReturn = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.upload.onlyImages")))
       }
     }
     (Some(Badges(hasSuccess, hasFailure, hasOther, successBadgeToStore, failureBadgeToStore, otherBadgeToStore)), resultToReturn)
@@ -1092,14 +1106,14 @@ object ParameterExtractor {
         val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
         val scanResult = virusScanner.scan(stylesheetFile.get)
         if (!ClamAVClient.isCleanReply(scanResult)) {
-          response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Stylesheet file failed virus scan."))
+          response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.upload.stylesheetVirusFound")))
         }
       }
       if (response.isEmpty) {
         // Check for expected mime type
         val mimeType = MimeUtil.getMimeType(stylesheetFile.get.toPath)
         if (!xslMimeTypes.contains(mimeType)) {
-          response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "Only XSLT stylesheets are allowed."))
+          response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.upload.onlyXslt")))
         }
       }
     }

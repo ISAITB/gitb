@@ -16,6 +16,7 @@
 package com.gitb.engine.validation.handlers.schematron;
 
 import com.gitb.core.Configuration;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.validation.ValidationHandler;
 import com.gitb.engine.validation.handlers.common.AbstractValidator;
@@ -29,6 +30,10 @@ import com.gitb.types.ObjectType;
 import com.gitb.types.SchemaType;
 import com.gitb.types.StringType;
 import com.gitb.utils.SecureSaxon;
+import com.gitb.utils.XMLUtils;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
+import java.io.StringReader;
 import com.helger.io.resource.IReadableResource;
 import com.helger.schematron.CSchematron;
 import com.helger.schematron.ISchematronErrorHandler;
@@ -46,6 +51,7 @@ import com.helger.xml.serialize.read.SAXReaderSettings;
 import javax.xml.transform.Source;
 import javax.xml.transform.TransformerException;
 import javax.xml.transform.dom.DOMSource;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -94,6 +100,7 @@ public class SchematronValidator extends AbstractValidator {
         var sortBySeverity = getAndConvert(inputs, SORT_BY_SEVERITY_ARGUMENT_NAME, DataType.BOOLEAN_DATA_TYPE, BooleanType.class);
         var showTests = getAndConvert(inputs, SHOW_TESTS_ARGUMENT_NAME, DataType.BOOLEAN_DATA_TYPE, BooleanType.class);
         var showPaths = getAndConvert(inputs, SchematronValidator.SHOW_PATHS_ARGUMENT_NAME, DataType.BOOLEAN_DATA_TYPE, BooleanType.class);
+        var sessionInput = getAndConvert(inputs, HandlerUtils.SESSION_INPUT, DataType.STRING_DATA_TYPE, StringType.class);
         // Process schematron resource.
         SchematronType validationType = determineSchematronType(inputs, sch);
         ISchematronResource schematron;
@@ -104,6 +111,7 @@ public class SchematronValidator extends AbstractValidator {
         TempFileSchematronResource resolvedPureResource = null;
         // Serves the test suite's artifacts referenced by the Schematron, rejecting anything else (e.g. remote URLs).
         SchematronResolver uriResolver = new SchematronResolver(sch.getImportTestSuite(), getTestCaseId(inputs), sch.getImportPath());
+        Map<String, String> diagnosticLanguages = Map.of();
         try {
             if (validationType == SchematronType.SCH) {
                 /*
@@ -123,7 +131,10 @@ public class SchematronValidator extends AbstractValidator {
                  * includes) to the pure implementation.
                  */
                 var errorHandler = new PureSchematronErrorHandler();
-                resolvedPureResource = new TempFileSchematronResource(resolveIncludes(pureResource, uriResolver, errorHandler), sch.getImportPath(), tempFolder);
+                var resolvedSchematron = resolveIncludes(pureResource, uriResolver, errorHandler);
+                // The pure engine does not report the language of diagnostics in the SVRL: we collect it from the schema.
+                diagnosticLanguages = readDiagnosticLanguages(resolvedSchematron);
+                resolvedPureResource = new TempFileSchematronResource(resolvedSchematron, sch.getImportPath(), tempFolder);
                 schematron = SchematronResourcePureXPath.builder(resolvedPureResource)
                         .errorHandler(errorHandler)
                         // Use a Saxon processor that cannot reach local files, collections or environment variables (e.g. via doc()).
@@ -207,7 +218,9 @@ public class SchematronValidator extends AbstractValidator {
                 (showSchematron == null || showSchematron.getValue())?sch:null, inputProvider::getLineNumberedDocument, schematronOutput,
                 convertXPathExpressions,
                 (showTests != null && showTests.getValue()),
-                (showPaths != null && showPaths.getValue())
+                (showPaths != null && showPaths.getValue()),
+                EngineTexts.locale(sessionInput == null ? null : sessionInput.getValue()),
+                diagnosticLanguages
         );
         var report = handler.createReport();
         if (sortBySeverity != null && sortBySeverity.getValue()) {
@@ -224,6 +237,36 @@ public class SchematronValidator extends AbstractValidator {
      * @param errorHandler The error handler.
      * @return The Schematron rules with all includes resolved.
      */
+    /**
+     * Collect the xml:lang declared for the diagnostics of a Schematron (by diagnostic id).
+     *
+     * @param schematron The Schematron (with its includes resolved).
+     * @return The languages by diagnostic id (empty if there are no localised diagnostics or the schema cannot be read).
+     */
+    private Map<String, String> readDiagnosticLanguages(String schematron) {
+        var languages = new HashMap<String, String>();
+        if (schematron.contains("diagnostic")) {
+            try {
+                var factory = XMLUtils.getSecureDocumentBuilderFactory();
+                factory.setNamespaceAware(true);
+                var document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(schematron)));
+                var diagnostics = document.getElementsByTagNameNS("*", "diagnostic");
+                for (int i = 0; i < diagnostics.getLength(); i++) {
+                    var diagnostic = (Element) diagnostics.item(i);
+                    var id = diagnostic.getAttribute("id");
+                    var language = diagnostic.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang");
+                    if (!id.isBlank() && !language.isBlank()) {
+                        languages.put(id, language);
+                    }
+                }
+            } catch (Exception e) {
+                // The diagnostics are only used to localise messages: we ignore a failure and use the assertion texts.
+                return Map.of();
+            }
+        }
+        return languages;
+    }
+
     private String resolveIncludes(IReadableResource resource, SchematronResolver uriResolver, ISchematronErrorHandler errorHandler) {
         IMicroDocument document = SchematronHelper.getWithResolvedSchematronIncludes(resource, new SAXReaderSettings(), errorHandler, uriResolver, CSchematron.DEFAULT_ALLOW_DEPRECATED_NAMESPACES);
         if (document == null || document.getDocumentElement() == null) {

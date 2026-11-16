@@ -110,7 +110,7 @@ export class CreateThemeComponent extends BaseThemeFormComponent implements OnIn
           if (this.isErrorDescription(error)) {
             this.validation.applyError(error)
           } else {
-            this.popupService.success("Theme created.")
+            this.popupService.success(this.i18n.t('admin.systemSettings.themeCreated'))
             this.back()
           }
         })
@@ -122,7 +122,7 @@ export class CreateThemeComponent extends BaseThemeFormComponent implements OnIn
 
   activate() {
     if (!this.saveDisabled()) {
-      this.confirmationDialogService.confirm("Confirm activation", "You are about to change the currently active theme. Are you sure you want to proceed?", "Activate", "Cancel", Constants.BUTTON_ICON.ACTIVATE)
+      this.confirmationDialogService.confirm(this.i18n.t('admin.systemSettings.confirmActivationTitle'), this.i18n.t('admin.systemSettings.confirmActivationMessage'), this.i18n.t('common.button.activate'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.ACTIVATE)
       .subscribe((proceed) => {
         if (proceed) {
           this.activatePending = true
@@ -134,7 +134,7 @@ export class CreateThemeComponent extends BaseThemeFormComponent implements OnIn
               if (this.isErrorDescription(error)) {
                 this.validation.applyError(error)
               } else {
-                this.popupService.success("Theme created and activated.")
+                this.popupService.success(this.i18n.t('admin.systemSettings.themeCreatedAndActivated'))
                 this.dataService.refreshCss()
                 this.back()
               }

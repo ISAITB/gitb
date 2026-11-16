@@ -37,6 +37,8 @@ import {PagingEvent} from 'src/app/components/paging-controls/paging-event';
 })
 export class OrganisationComponent extends OrganisationDetailsComponent implements OnInit {
 
+  // Named differently from the parent's own translation service to avoid clashes of private members.
+
   constructor(
     confirmationDialogService: ConfirmationDialogService,
     organisationService: OrganisationService,
@@ -105,7 +107,7 @@ export class OrganisationComponent extends OrganisationDetailsComponent implemen
           return {
             data: data.data.map((user) => {
               if (user.id == this.dataService.user!.id) {
-                user.name = user.name + ' (You)'
+                user.name = this.i18n.t('settings.organisation.userYou', {name: user.name})
               }
               return user
             }),
@@ -137,7 +139,7 @@ export class OrganisationComponent extends OrganisationDetailsComponent implemen
       if (landingPageIdToUse != undefined) {
         this.dataService.currentLandingPageContent = undefined
       }
-      this.popupService.success(this.dataService.labelOrganisation()+" information updated.")
+      this.popupService.success(this.i18n.t('settings.organisation.updated'))
     }).add(() => {
       this.savePending = false
     })

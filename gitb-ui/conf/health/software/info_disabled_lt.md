@@ -1,0 +1,1 @@
+Norėdami įjungti patikrą, eikite į [sistemos administravimo ekraną](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) ir peržiūrėkite programinės įrangos naujinių tikrinimo nustatymus.

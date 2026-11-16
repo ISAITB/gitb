@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, EventEmitter, Input, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, Component, EventEmitter, inject, Input, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from '../../services/i18n.service';
 import {Constants} from '../../common/constants';
 import {ResourceActions} from './resource-actions';
 import {CommunityResource} from '../../types/community-resource';
@@ -42,6 +43,8 @@ import {ResourceState} from './resource-state';
 })
 export class ResourceManagementTabComponent implements AfterViewInit {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() state!: ResourceState
   @Input() actions!: ResourceActions
   @Output() pageSizeChanged = new EventEmitter<void>()
@@ -54,9 +57,9 @@ export class ResourceManagementTabComponent implements AfterViewInit {
   clearResourceSelections = new EventEmitter<void>()
 
   resourceColumns: TableColumnDefinition[] = [
-    { field: 'name', title: 'Name' },
-    { field: 'reference', title: 'Reference to use' },
-    { field: 'description', title: 'Description' }
+    { field: 'name', title: this.i18n.t('common.term.name') },
+    { field: 'reference', title: this.i18n.t('resources.referenceToUse') },
+    { field: 'description', title: this.i18n.t('common.term.description') }
   ]
 
   constructor(
@@ -158,15 +161,15 @@ export class ResourceManagementTabComponent implements AfterViewInit {
     }
     let msg: string
     if (resourceIds.length == 1) {
-      msg = 'Are you sure you want to delete the selected resource?'
+      msg = this.i18n.t('resources.deleteSelectedConfirmOne')
     } else {
-      msg = 'Are you sure you want to delete the selected resources?'
+      msg = this.i18n.t('resources.deleteSelectedConfirmMany')
     }
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", msg, "Delete", "Cancel", Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), msg, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.deleteResourcesPending = true
       this.resourcesRefreshing = true
       this.actions.deleteResources(resourceIds).subscribe(() => {
-        this.popupService.success("Resources deleted.")
+        this.popupService.success(this.i18n.t('resources.deletedMany'))
       }).add(() => {
         this.deleteResourcesPending = false
         this.selectingForDeleteResources = false
@@ -201,7 +204,7 @@ export class ResourceManagementTabComponent implements AfterViewInit {
 
   copyResourceReference(resource: CommunityResource) {
     this.dataService.copyToClipboard(resource.reference).subscribe(() => {
-      this.popupService.success('Reference copied to clipboard.')
+      this.popupService.success(this.i18n.t('resources.referenceCopied'))
     })
   }
 
@@ -222,10 +225,10 @@ export class ResourceManagementTabComponent implements AfterViewInit {
   }
 
   deleteResource(resource: CommunityResource) {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this resource?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE).subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('resources.deleteConfirm'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       resource.deletePending = true
       this.actions.deleteResource(resource.id).subscribe(() => {
-        this.popupService.success("Resource deleted.")
+        this.popupService.success(this.i18n.t('resources.deleted'))
         this.refreshResources()
       }).add(() => {
         resource.deletePending = false

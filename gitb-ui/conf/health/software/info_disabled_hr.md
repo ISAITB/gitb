@@ -1,0 +1,1 @@
+Za omogućavanje provjere otvorite [zaslon administracije sustava](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) i provjerite postavke provjere ažuriranja softvera.

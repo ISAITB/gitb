@@ -1,0 +1,1 @@
+Za omogočitev preverjanja odprite [zaslon sistemske administracije](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) in preverite nastavitve preverjanja posodobitev programske opreme.

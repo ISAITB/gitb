@@ -16,6 +16,7 @@
 package managers
 
 import exceptions.{AutomationApiException, ErrorCodes}
+import managers.translations.Translations.FieldTranslations
 import models.automation.UpdateDomainRequest
 import models.{Domain, SearchResult}
 import persistence.db.PersistenceSchema
@@ -35,6 +36,7 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
                                specificationManager: SpecificationManager,
                                testResultManager: TestResultManager,
                                automationApiHelper: AutomationApiHelper,
+                               dataTranslationManager: DataTranslationManager,
                                dbConfigProvider: DatabaseConfigProvider)
                               (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -70,7 +72,10 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
     }.map(_.flatten)
   }
 
-  def getDomains(ids: Option[List[Long]] = None, snapshotId: Option[Long] = None): Future[List[Domain]] = {
+  /**
+   * Gets the domains (all if no IDs are given), presented in the given language if one is provided.
+   */
+  def getDomains(ids: Option[List[Long]] = None, snapshotId: Option[Long] = None, language: Option[String] = None): Future[List[Domain]] = {
     val query = if (snapshotId.isDefined) {
       PersistenceSchema.conformanceSnapshotDomains
         .filterOpt(ids)((q, ids) => q.id inSet ids)
@@ -89,7 +94,7 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
         .result
         .map(_.toList)
     }
-    DB.run(query)
+    DB.run(query).flatMap(dataTranslationManager.translateDomains(_, snapshotId, language))
   }
 
   def searchDomains(page: Long, limit: Long, filter: Option[String]): Future[SearchResult[Domain]] = {
@@ -203,16 +208,31 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
     } yield (newDomainId, apiKeyToUse)
   }
 
-  def createDomain(domain: Domain): Future[Long] = {
-    DB.run(createDomainInternal(domain, checkApiKeyUniqueness = false)).map(_._1)
+  def createDomain(domain: Domain, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run((for {
+      result <- createDomainInternal(domain, checkApiKeyUniqueness = false)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityDomain, result._1.toString, translations)
+    } yield result._1).transactionally).flatMap { domainId =>
+      dataTranslationManager.changed(DataTranslationManager.EntityDomain, Some(domainId.toString)).map(_ => domainId)
+    }
   }
 
-  def createDomain(domain: Domain, checkApiKeyUniqueness: Boolean): Future[String] = {
-    DB.run(createDomainInternal(domain, checkApiKeyUniqueness)).map(_._2)
+  def createDomain(domain: Domain, checkApiKeyUniqueness: Boolean, translations: FieldTranslations): Future[String] = {
+    DB.run((for {
+      result <- createDomainInternal(domain, checkApiKeyUniqueness)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityDomain, result._1.toString, translations)
+    } yield result).transactionally).flatMap { result =>
+      (if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityDomain, Some(result._1.toString)) else Future.successful(())).map(_ => result._2)
+    }
   }
 
-  def updateDomain(domainId: Long, shortName: String, fullName: String, description: Option[String], reportMetadata: Option[String], tags: Option[String]): Future[Unit] = {
-    DB.run(updateDomainInternal(domainId, shortName, fullName, description, reportMetadata, None, tags).transactionally).map(_ => ())
+  def updateDomain(domainId: Long, shortName: String, fullName: String, description: Option[String], reportMetadata: Option[String], tags: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+    DB.run((for {
+      _ <- updateDomainInternal(domainId, shortName, fullName, description, reportMetadata, None, tags)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityDomain, domainId.toString, translations)
+    } yield ()).transactionally).flatMap { _ =>
+      if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityDomain, Some(domainId.toString)) else Future.successful(())
+    }
   }
 
   def updateDomainThroughAutomationApi(updateRequest: UpdateDomainRequest): Future[Unit] = {
@@ -244,11 +264,17 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
             updateRequest.fullName.getOrElse(domain.get.fullname),
             updateRequest.description.getOrElse(domain.get.description),
             updateRequest.reportMetadata.getOrElse(domain.get.reportMetadata)
-          ))
+          )).andThen(dataTranslationManager.replaceAction(DataTranslationManager.EntityDomain, domain.get.id.toString, updateRequest.translations))
         }
       }
-    } yield ()
-    DB.run(action.transactionally)
+    } yield domain.map(_.id)
+    DB.run(action.transactionally).flatMap { domainId =>
+      if (updateRequest.translations.nonEmpty && domainId.isDefined) {
+        dataTranslationManager.changed(DataTranslationManager.EntityDomain, domainId.map(_.toString))
+      } else {
+        Future.successful(())
+      }
+    }
   }
 
   def updateDomainInternal(domainId: Long, shortName: String, fullName: String, description: Option[String], reportMetadata: Option[String], apiKey: Option[String], tags: Option[String]): DBIO[_] = {
@@ -298,21 +324,28 @@ class DomainManager @Inject() (domainParameterManager: DomainParameterManager,
     for {
       _ <- removeDomainFromCommunities(domain, onSuccessCalls)
       _ <- specificationManager.deleteSpecificationByDomain(domain, onSuccessCalls)
+      groupIds <- PersistenceSchema.specificationGroups.filter(_.domain === domain).map(_.id).result
       _ <- PersistenceSchema.specificationGroups.filter(_.domain === domain).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntitySpecificationGroup, groupIds.map(_.toString))
       sharedTestSuiteIds <- PersistenceSchema.testSuites.filter(_.domain === domain).map(_.id).result
       _ <- DBIO.seq(sharedTestSuiteIds.map(testSuiteManager.undeployTestSuite(_, onSuccessCalls)): _*)
       _ <- testResultManager.updateForDeletedDomain(domain)
       _ <- domainParameterManager.deleteTestServices(domain)
       _ <- domainParameterManager.deleteDomainParameters(domain, onSuccessCalls)
+      domainMessageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.domain.isDefined && row.domain === domain).map(_.id).result
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, domainMessageIds.map(_.toString))
       _ <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(row => row.domain.isDefined && row.domain === domain).delete
       _ <- PersistenceSchema.conformanceSnapshotResults.filter(_.domainId === domain).map(_.domainId).update(domain * -1)
       _ <- PersistenceSchema.conformanceSnapshotDomains.filter(_.id === domain).map(_.id).update(domain * -1)
       _ <- PersistenceSchema.conformanceSnapshotDomainParameters.filter(_.domainId === domain).map(_.domainId).update(domain * -1)
       _ <- PersistenceSchema.conformanceSnapshotOverviewCertificateMessages.filter(row => row.domainId.isDefined && row.domainId === domain).map(_.domainId).update(Some(domain * -1))
       _ <- PersistenceSchema.domains.filter(_.id === domain).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityDomain, List(domain.toString))
       _ <- {
         onSuccessCalls += (() => {
           repositoryUtils.deleteDomainTestSuiteFolder(domain)
+          dataTranslationManager.changed(DataTranslationManager.EntityDomain, Some(domain.toString))
+          dataTranslationManager.changed(DataTranslationManager.EntitySpecificationGroup, None)
         })
         DBIO.successful(())
       }

@@ -25,5 +25,7 @@ case class TestSessionLaunchRequest(
   forceSequentialExecution: Boolean,
   waitForCompletion: Boolean,
   maximumWaitTime: Option[Long],
-  executionDelay: Option[Long]
+  executionDelay: Option[Long],
+  // The requested language of the sessions (resolved to an available language by the controller).
+  locale: Option[String]
 ) {}

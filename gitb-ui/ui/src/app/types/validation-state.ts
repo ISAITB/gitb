@@ -13,6 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import {errorText} from '../services/i18n.service';
 import {InvalidFormControlConfig} from './invalid-form-control-config';
 import {ErrorDescription} from './error-description';
 import {ReplaySubject} from 'rxjs';
@@ -78,7 +79,7 @@ export class ValidationState {
                 const emitter = this.get(hint)
                 if (emitter) {
                     emitCount += 1
-                    emitter.next({ invalid: true, feedback: error.error_description })
+                    emitter.next({ invalid: true, feedback: errorText(error) })
                 }
             })
             // Inform the calling component that all reported errors were matched and emitted to form controls

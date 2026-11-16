@@ -15,5 +15,15 @@
 
 package exceptions
 
-case class UnauthorizedAccessException(msg: String) extends Exception(msg:String){
+import models.I18nMessage
+
+case class UnauthorizedAccessException(msg: String, i18nMessage: Option[I18nMessage] = None) extends Exception(msg:String){
+}
+
+object UnauthorizedAccessException {
+
+  def apply(message: I18nMessage): UnauthorizedAccessException = {
+    new UnauthorizedAccessException(message.text, Some(message))
+  }
+
 }

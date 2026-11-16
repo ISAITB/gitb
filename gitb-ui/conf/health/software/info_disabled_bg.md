@@ -1,0 +1,1 @@
+За да включите проверката, отидете на [екрана за системно администриране](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) и проверете настройките за проверка на софтуерните актуализации.

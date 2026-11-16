@@ -44,13 +44,13 @@ export class DisconnectRoleComponent extends BaseComponent {
     let dangerous = false
     let sameStyles = true
     if (this.choice == Constants.DISCONNECT_ROLE_OPTION.CURRENT_PARTIAL) {
-      message = "This action will also end your current session. Are you sure you want to proceed?"
+      message = this.i18n.t('account.disconnectRole.confirmPartialMessage')
     } else {
       dangerous = true
       sameStyles = false
-      message = "This action will end your current session and cannot be undone. Are you sure you want to proceed?"
+      message = this.i18n.t('account.disconnectRole.confirmFullMessage')
     }
-    this.confirmationDialogService.confirmed("Confirmation", message, "End session", "Cancel", Constants.BUTTON_ICON.DISCONNECT, Constants.BUTTON_ICON.CANCEL, sameStyles, dangerous)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmation'), message, this.i18n.t('account.disconnectRole.endSession'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DISCONNECT, Constants.BUTTON_ICON.CANCEL, sameStyles, dangerous)
     .subscribe(() => {
       this.disconnectPending = true
       this.authService.disconnectFunctionalAccount(this.choice).subscribe(() => {

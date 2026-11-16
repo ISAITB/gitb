@@ -16,6 +16,7 @@
 package managers
 
 import actors.events.OrganisationUpdatedEvent
+import managers.translations.Translations.FieldTranslations
 import exceptions.{AutomationApiException, ErrorCodes}
 import managers.OrganizationManager.{ActorApiKeyInfo, SpecificationApiKeyInfo, TestSuiteApiKeyInfo}
 import managers.triggers.TriggerHelper
@@ -53,6 +54,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
                                      userPreferenceManager: UserPreferenceManager,
                                      messageManager: MessageManager,
                                      customContentManager: CustomContentManager,
+                                     dataTranslationManager: DataTranslationManager,
                                      dbConfigProvider: DatabaseConfigProvider)
                                     (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -363,12 +365,16 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
   /**
     * Creates new organization
     */
-  def createOrganization(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean): Future[Long] = {
+  def createOrganization(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, translations: FieldTranslations = Map.empty): Future[Long] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = createOrganizationWithRelatedData(organization, otherOrganisationId, propertyValues, propertyFiles, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, setDefaultPropertyValues = true, onSuccessCalls)
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { orgInfo =>
+    val dbAction = for {
+      orgInfo <- createOrganizationWithRelatedData(organization, otherOrganisationId, propertyValues, propertyFiles, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, setDefaultPropertyValues = true, onSuccessCalls)
+      // The name of a template is the only translated text of an organisation.
+      _ <- if (organization.template) dataTranslationManager.replaceAction(DataTranslationManager.EntityOrganisationTemplate, orgInfo.organisationId.toString, translations) else DBIO.successful(())
+    } yield orgInfo
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { orgInfo =>
       triggerHelper.triggersFor(organization.community, orgInfo)
-      orgInfo.organisationId
+      (if (organization.template && translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityOrganisationTemplate, Some(orgInfo.organisationId.toString)) else Future.successful(())).map(_ => orgInfo.organisationId)
     }
   }
 
@@ -574,15 +580,22 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateOrganization(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], otherOrganisation: Option[Long], template: Boolean, templateName: Option[String], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean): Future[Unit] = {
+  def updateOrganization(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], otherOrganisation: Option[Long], template: Boolean, templateName: Option[String], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       communityId <- getCommunityIdByOrganisationId(orgId)
       createdSystemInfo <- updateOrganizationInternal(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, template, templateName, None, None, None, propertyValues, propertyFiles, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, onSuccessCalls)
+      // The name of a template is the only translated text of an organisation (it is dropped if the organisation is no longer a template).
+      _ <- if (template) {
+        dataTranslationManager.replaceAction(DataTranslationManager.EntityOrganisationTemplate, orgId.toString, translations)
+      } else {
+        dataTranslationManager.deleteAction(DataTranslationManager.EntityOrganisationTemplate, List(orgId.toString))
+      }
     } yield (communityId, createdSystemInfo)
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { result =>
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { result =>
       triggerHelper.publishTriggerEvent(new OrganisationUpdatedEvent(result._1, orgId))
       triggerHelper.triggersFor(result._1, result._2)
+      dataTranslationManager.changed(DataTranslationManager.EntityOrganisationTemplate, Some(orgId.toString))
     }
   }
 
@@ -643,6 +656,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- PersistenceSchema.conformanceSnapshotOrganisations.filter(_.id === orgId).map(_.id).update(orgId * -1)
       _ <- PersistenceSchema.conformanceSnapshotOrganisationProperties.filter(_.organisationId === orgId).map(_.organisationId).update(orgId * -1)
       _ <- PersistenceSchema.organizations.filter(_.id === orgId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityOrganisationTemplate, List(orgId.toString))
     } yield ()
   }
 
@@ -667,7 +681,21 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield ()
   }
 
-  def getOrganisationParameterValues(orgId: Long, onlySimple: Option[Boolean] = None, forExports: Option[Boolean] = None): Future[List[OrganisationParametersWithValue]] = {
+  /**
+   * Get the property definitions of an organisation's community with the organisation's values. If a language is given
+   * the definitions are presented in that language (name, description and labels of allowed values).
+   */
+  def getOrganisationParameterValues(orgId: Long, onlySimple: Option[Boolean] = None, forExports: Option[Boolean] = None, language: Option[String] = None): Future[List[OrganisationParametersWithValue]] = {
+    for {
+      values <- getOrganisationParameterValuesInternal(orgId, onlySimple, forExports)
+      translated <- if (language.isDefined) dataTranslationManager.translateOrganisationParameters(values.map(_.parameter), language) else Future.successful(Map.empty[Long, OrganisationParameters])
+    } yield {
+      values.foreach(value => translated.get(value.parameter.id).foreach(translatedParameter => value.parameter = translatedParameter))
+      values
+    }
+  }
+
+  private def getOrganisationParameterValuesInternal(orgId: Long, onlySimple: Option[Boolean], forExports: Option[Boolean]): Future[List[OrganisationParametersWithValue]] = {
     for {
       communityId <- getById(orgId).map(_.get.community)
       result <- {

@@ -18,7 +18,7 @@ package controllers.rest
 import controllers.rest.BaseAutomationService.{DeleteEndpoint, GetEndpoint, PostEndpoint, PutEndpoint}
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import managers.ratelimit.RateLimitManager
-import managers.{ActorManager, AuthorizationManager, DomainManager, SpecificationManager}
+import managers.{ActorManager, AuthorizationManager, DataTranslationManager, DomainManager, SpecificationManager}
 import play.api.mvc.{Action, AnyContent, ControllerComponents}
 import utils.JsonUtil
 
@@ -29,6 +29,7 @@ import scala.concurrent.ExecutionContext
 class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
                                          cc: ControllerComponents,
                                          domainManager: DomainManager,
+                                         dataTranslationManager: DataTranslationManager,
                                          specificationManager: SpecificationManager,
                                          actorManager: ActorManager,
                                          rateLimitManager: RateLimitManager,
@@ -39,8 +40,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
     process(request, GetEndpoint("/domains"), () => authorizationManager.canViewDomainsThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       val name = ParameterExtractor.optionalQueryParameter(request, ParameterNames.NAME)
-      domainManager.searchDomainsThroughAutomationApi(communityKey, name).map { domains =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainsForAutomationApi(domains).toString())
+      for {
+        domains <- domainManager.searchDomainsThroughAutomationApi(communityKey, name)
+        translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntityDomain, domains.map(_.id.toString))
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainsForAutomationApi(domains, translations).toString())
       }
     })
   }
@@ -48,8 +52,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
   def getDomainOfCommunity(): Action[AnyContent] = authorizedAction.async { request =>
     process(request, GetEndpoint("/domain"), () => authorizationManager.canViewDomainThroughAutomationApi(request, None), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
-      domainManager.getCommunityDomainThroughAutomationApi(communityKey).map { domain =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainForAutomationApi(domain).toString())
+      for {
+        domain <- domainManager.getCommunityDomainThroughAutomationApi(communityKey)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityDomain, domain.id.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainForAutomationApi(domain, translations).toString())
       }
     })
   }
@@ -57,16 +64,21 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
   def getDomain(domain: String): Action[AnyContent] = authorizedAction.async { request =>
     process(request, GetEndpoint("/domain/{domain}"), () => authorizationManager.canViewDomainThroughAutomationApi(request, Some(domain)), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
-      domainManager.getDomainThroughAutomationApi(communityKey, domain).map { domain =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainForAutomationApi(domain).toString())
+      for {
+        domain <- domainManager.getDomainThroughAutomationApi(communityKey, domain)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityDomain, domain.id.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsDomainForAutomationApi(domain, translations).toString())
       }
     })
   }
 
   def createDomain(): Action[AnyContent] = authorizedAction.async { request =>
     processAsJson(request, PutEndpoint("/domain"), () => authorizationManager.canCreateDomainThroughAutomationApi(request), { body =>
-      val domain = JsonUtil.parseJsCreateDomainRequest(body).toDomain()
-      domainManager.createDomain(domain, checkApiKeyUniqueness = true).map { savedApiKey =>
+      val createRequest = JsonUtil.parseJsCreateDomainRequest(body)
+      val domain = createRequest.toDomain()
+      val translations = createRequest.translations
+      domainManager.createDomain(domain, checkApiKeyUniqueness = true, translations).map { savedApiKey =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsApiKey(savedApiKey).toString())
       }
     })
@@ -102,8 +114,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
   def getSpecificationGroup(group: String): Action[AnyContent] = authorizedAction.async { request =>
     process(request, GetEndpoint("/group/{group}"), () => authorizationManager.canManageSpecificationGroupThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
-      specificationManager.getSpecificationGroupThroughAutomationApi(communityKey, group).map { group =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroupForAutomationApi(group).toString())
+      for {
+        group <- specificationManager.getSpecificationGroupThroughAutomationApi(communityKey, group)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntitySpecificationGroup, group.id.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroupForAutomationApi(group, translations).toString())
       }
     })
   }
@@ -112,8 +127,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
     process(request, GetEndpoint("/domain/{domain}/groups"), () => authorizationManager.canManageSpecificationGroupThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       val name = ParameterExtractor.optionalQueryParameter(request, ParameterNames.NAME)
-      specificationManager.searchSpecificationGroupsThroughAutomationApi(communityKey, domain, name).map { groups =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroupsForAutomationApi(groups).toString())
+      for {
+        groups <- specificationManager.searchSpecificationGroupsThroughAutomationApi(communityKey, domain, name)
+        translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntitySpecificationGroup, groups.map(_.id.toString))
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroupsForAutomationApi(groups, translations).toString())
       }
     })
   }
@@ -150,8 +168,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
   def getSpecification(specification: String): Action[AnyContent] = authorizedAction.async { request =>
     process(request, GetEndpoint("/specification/{specification}"), () => authorizationManager.canManageSpecificationThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
-      specificationManager.getSpecificationThroughAutomationApi(communityKey, specification).map { specification =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationForAutomationApi(specification).toString())
+      for {
+        specification <- specificationManager.getSpecificationThroughAutomationApi(communityKey, specification)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntitySpecification, specification.id.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationForAutomationApi(specification, translations).toString())
       }
     })
   }
@@ -160,8 +181,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
     process(request, GetEndpoint("/domain/{domain}/specifications"), () => authorizationManager.canManageSpecificationThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       val name = ParameterExtractor.optionalQueryParameter(request, ParameterNames.NAME)
-      specificationManager.searchSpecificationsThroughAutomationApi(communityKey, domain, name).map { specifications =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationsForAutomationApi(specifications).toString())
+      for {
+        specifications <- specificationManager.searchSpecificationsThroughAutomationApi(communityKey, domain, name)
+        translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntitySpecification, specifications.map(_.id.toString))
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationsForAutomationApi(specifications, translations).toString())
       }
     })
   }
@@ -170,8 +194,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
     process(request, GetEndpoint("/group/{group}/specifications"), () => authorizationManager.canManageSpecificationThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       val name = ParameterExtractor.optionalQueryParameter(request, ParameterNames.NAME)
-      specificationManager.searchSpecificationsInGroupThroughAutomationApi(communityKey, group, name).map { specifications =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationsForAutomationApi(specifications).toString())
+      for {
+        specifications <- specificationManager.searchSpecificationsInGroupThroughAutomationApi(communityKey, group, name)
+        translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntitySpecification, specifications.map(_.id.toString))
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationsForAutomationApi(specifications, translations).toString())
       }
     })
   }
@@ -208,8 +235,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
   def getActor(actor: String): Action[AnyContent] = authorizedAction.async { request =>
     process(request, GetEndpoint("/actor/{actor}"), () => authorizationManager.canManageActorThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
-      actorManager.getActorThroughAutomationApi(communityKey, actor).map { actor =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsActorForAutomationApi(actor).toString())
+      for {
+        actor <- actorManager.getActorThroughAutomationApi(communityKey, actor)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityActor, actor.id.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsActorForAutomationApi(actor, translations).toString())
       }
     })
   }
@@ -218,8 +248,11 @@ class DomainAutomationService @Inject() (authorizedAction: AuthorizedAction,
     process(request, GetEndpoint("/specification/{specification}/actors"), () => authorizationManager.canManageActorThroughAutomationApi(request), { _ =>
       val communityKey = ParameterExtractor.extractApiKeyHeader(request).get
       val name = ParameterExtractor.optionalQueryParameter(request, ParameterNames.NAME)
-      actorManager.searchActorsThroughAutomationApi(communityKey, specification, name).map { actors =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsActorsForAutomationApi(actors).toString())
+      for {
+        actors <- actorManager.searchActorsThroughAutomationApi(communityKey, specification, name)
+        translations <- dataTranslationManager.getAllOf(DataTranslationManager.EntityActor, actors.map(_.id.toString))
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsActorsForAutomationApi(actors, translations).toString())
       }
     })
   }

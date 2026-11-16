@@ -13,10 +13,11 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ElementRef, EventEmitter, HostListener, Input, Output, TemplateRef, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, ElementRef, EventEmitter, HostListener, Input, Output, TemplateRef, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-api-key-text',
@@ -25,13 +26,14 @@ import {PopupService} from 'src/app/services/popup.service';
     standalone: false
 })
 export class ApiKeyTextComponent {
+  private readonly i18n = inject(I18nService)
 
   @Input() key?: string
   @Input() idName!: string
   @Input() name!: string
   @Input() label?: string
   @Input() inputWidth?: string
-  @Input() createLabel = "Generate API key"
+  @Input() createLabel = this.i18n.t('apiKey.generate')
   @Input() supportEdit = false
   @Input() supportCreate = false
   @Input() supportUpdate = false
@@ -57,7 +59,7 @@ export class ApiKeyTextComponent {
 
   copy() {
     this.dataService.copyToClipboard(this.key).subscribe(() => {
-      this.popupService.success('Value copied to clipboard.')
+      this.popupService.success(this.i18n.t('common.valueCopied'))
     })
   }
 

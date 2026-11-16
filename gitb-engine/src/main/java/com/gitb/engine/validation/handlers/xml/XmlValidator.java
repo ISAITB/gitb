@@ -17,6 +17,7 @@ package com.gitb.engine.validation.handlers.xml;
 
 import com.gitb.core.AnyContent;
 import com.gitb.core.Configuration;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.engine.validation.ValidationHandler;
@@ -79,6 +80,7 @@ public class XmlValidator extends AbstractValidator {
             ));
             putIfNotNull(map, XsdValidator.SHOW_SCHEMA_ARGUMENT_NAME, showArtefacts);
             putIfNotNull(map, SCHEMA_VERSION_ARGUMENT_NAME, schemaVersion);
+            putIfNotNull(map, HandlerUtils.SESSION_INPUT, inputs.get(HandlerUtils.SESSION_INPUT));
             xsdReport = (TAR)new XsdValidator().validate(configurations, map, inputProvider);
             allReports.add(xsdReport);
         }
@@ -141,7 +143,8 @@ public class XmlValidator extends AbstractValidator {
                     context.getItem().add(schematronsToShow);
                 }
             }
-            report.setName("XML validation");
+            var sessionInput = inputs.get(HandlerUtils.SESSION_INPUT);
+            report.setName(EngineTexts.text(EngineTexts.locale(sessionInput == null ? null : (String) sessionInput.getValue()), "report.xml.name"));
             report.setContext(context);
             if (report.getReports() != null) {
                 sortReport(report, sortBySeverity == null || !sortBySeverity.getValue());

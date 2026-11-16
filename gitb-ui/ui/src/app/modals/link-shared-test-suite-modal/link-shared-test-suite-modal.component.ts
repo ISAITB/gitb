@@ -71,7 +71,7 @@ export class LinkSharedTestSuiteModalComponent extends BaseComponent implements 
       replaceItems: new EventEmitter<Specification[]>(),
       replaceSelectedItems: new EventEmitter<Specification[]>(),
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelSpecificationsLower()}...`,
+      filterLabel: this.i18n.t('testSuite.selectSpecifications'),
       enableSelectAll: true,
       loader: () => of(this.availableSpecifications)
     }
@@ -138,7 +138,7 @@ export class LinkSharedTestSuiteModalComponent extends BaseComponent implements 
   }
 
   showUploadResults() {
-    this.popupService.success('Test suite linked to '+this.dataService.labelSpecificationsLower()+'.')
+    this.popupService.success(this.i18n.t('testSuite.linkedToSpecifications'))
     this.close(true)
   }
 
@@ -146,12 +146,12 @@ export class LinkSharedTestSuiteModalComponent extends BaseComponent implements 
     let msg: string
     if (this.uploadResult != undefined) {
       if (this.uploadResult.errorInformation != undefined) {
-        msg = 'An error occurred while processing the test suite: '+this.uploadResult.errorInformation
+        msg = this.i18n.t('testSuite.processingErrorWithInfo', {info: this.uploadResult.errorInformation})
       } else {
-        msg = 'An error occurred while processing the test suite'
+        msg = this.i18n.t('testSuite.processingError')
       }
     } else {
-      msg = 'An error occurred while processing the test suite: Response was empty'
+      msg = this.i18n.t('testSuite.processingErrorEmptyResponse')
     }
     this.addAlertError(msg)
   }

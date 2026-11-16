@@ -17,10 +17,10 @@ package controllers.rest
 
 import config.Configurations
 import controllers.rest.BaseAutomationService._
-import controllers.util.{AuthorizedAction, ParameterExtractor, RequestWithAttributes, ResponseConstructor}
+import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
 import exceptions.{AutomationApiException, ErrorCodes}
 import managers.ratelimit.RateLimitManager
-import managers.{AuthorizationManager, ReportManager, SystemManager, TestExecutionManager, TestResultManager}
+import managers.{AuthorizationManager, I18nManager, ReportManager, SystemManager, TestExecutionManager, TestResultManager}
 import models.Constants
 import models.automation.ApiKeyScope
 import org.apache.commons.io.FileUtils
@@ -41,7 +41,8 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
                                        systemManager: SystemManager,
                                        rateLimitManager: RateLimitManager,
                                        testExecutionManager: TestExecutionManager,
-                                       testResultManager: TestResultManager)
+                                       testResultManager: TestResultManager,
+                                       i18nManager: I18nManager)
                                       (implicit ec: ExecutionContext) extends BaseAutomationService(cc, rateLimitManager) {
 
   def start: Action[AnyContent] = authorizedAction.async { request =>
@@ -59,7 +60,7 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
             ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, "Bulk test execution is not allowed. To launch tests you must provide the identifier of a single, specific test case to execute.")
           }
         } else {
-          testExecutionManager.processAutomationLaunchRequest(input).map { result =>
+          testExecutionManager.processAutomationLaunchRequest(input, i18nManager.resolveReportLanguage(input.locale)).map { result =>
             ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSessionLaunchInfo(result).toString())
           }
         }
@@ -104,7 +105,7 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
       val organisationKey = ParameterExtractor.extractApiKeyHeader(request).get
       val contentType = determineReportType(request)
       val suffix = if (contentType == Constants.MimeTypePDF) "pdf" else "xml"
-      reportManager.processAutomationReportRequest(getReportTempFile("."+suffix), organisationKey, sessionId, contentType).map {
+      reportManager.processAutomationReportRequest(getReportTempFile("."+suffix), organisationKey, sessionId, contentType, reportLanguage(request)).map {
         case Some(report) =>
           Ok.sendFile(
             content = report.file.toFile,
@@ -121,7 +122,7 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
       val apiKey = ParameterExtractor.extractApiKeyHeader(request).get
       val archiveFolder = Path.of(repositoryUtils.getTempReportFolder().getAbsolutePath, UUID.randomUUID().toString)
       Files.createDirectories(archiveFolder)
-      reportManager.processAutomationTestSessionDataRequest(archiveFolder.resolve("test_data.zip"), apiKey, sessionId).map {
+      reportManager.processAutomationTestSessionDataRequest(archiveFolder.resolve("test_data.zip"), apiKey, sessionId, reportLanguage(request)).map {
         case Some(report) =>
           Ok.sendFile(
             content = report.file.toFile,
@@ -207,7 +208,7 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
       val organisationKey = ParameterExtractor.extractApiKeyHeader(request).get
       val contentType = determineReportType(request)
       val suffix = if (contentType == Constants.MimeTypePDF) "pdf" else "xml"
-      reportManager.generateConformanceStatementReportViaApi(getReportTempFile("."+suffix), organisationKey, systemKey, actorKey, snapshotKey, contentType).map { report =>
+      reportManager.generateConformanceStatementReportViaApi(getReportTempFile("."+suffix), organisationKey, systemKey, actorKey, snapshotKey, contentType, reportLanguage(request)).map { report =>
         Ok.sendFile(
           content = report.file.toFile,
           fileName = _ => Some(report.fileName),
@@ -215,6 +216,13 @@ class TestAutomationService @Inject() (authorizedAction: AuthorizedAction,
         ).as(contentType)
       }
     })
+  }
+
+  /**
+   * The language in which to produce a report, as requested through the optional 'locale' query parameter.
+   */
+  private def reportLanguage(request: RequestWithAttributes[AnyContent]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))
   }
 
   private def determineReportType(request: RequestWithAttributes[AnyContent]): String = {

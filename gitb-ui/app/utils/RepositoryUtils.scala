@@ -17,9 +17,11 @@ package utils
 
 import com.gitb.core._
 import com.gitb.tdl.TestCaseEntry
-import com.gitb.utils.XMLUtils
+import com.gitb.utils.{TranslationBundles, XMLUtils}
 import config.Configurations
-import managers.{BaseManager, TestSuiteManager}
+import managers.testsuite.{BundleTexts, TdlBundles, TdlTextBuilder, TdlTextCollector}
+import managers.translations.{TagTranslations, TranslationValidator}
+import managers.{BaseManager, DataTranslationManager, TestSuiteManager}
 import models.Enums.ReportType.ReportType
 import models.Enums.{ReportType, TestResultStatus}
 import models._
@@ -707,6 +709,11 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		}
 	}
 
+	def lookupTestSuiteDefinition(domainId: Long, testSuite: TestSuites): Option[Path] = {
+		val testSuiteRootFolder = getDomainTestSuitesPath(domainId).toPath.resolve(testSuite.filename)
+		testSuite.definitionPath.map(path => testSuiteRootFolder.resolve(path)).filter(path => Files.isRegularFile(path))
+	}
+
 	def lookupTestSuiteResource(domainId: Long, testSuite: TestSuites, resourcePath: String): Option[Path] = {
 		val testSuiteRootFolder = getDomainTestSuitesPath(domainId).toPath.resolve(testSuite.filename)
 		val testSuiteDefinitionFile = testSuite.definitionPath.map(path => testSuiteRootFolder.resolve(path))
@@ -718,50 +725,38 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		retrievedResource
 	}
 
-	private def getDocumentation(testSuiteId: String, documentation: Documentation, archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path): Future[Option[String]] = {
+	/**
+	 * Read the documentation of an entity as defined in a TDL: inline text (that may be a reference to a translation bundle
+	 * text) or an import (that may be marked as localised).
+	 *
+	 * @param field The name of the field of the entity that the documentation is for (for its translations).
+	 * @param builder The builder to record the translations of the documentation to.
+	 * @return The (sanitised) documentation in the default language.
+	 */
+	private def getDocumentation(testSuiteId: String, documentation: Documentation, archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path, field: String, builder: TdlTextBuilder): Future[Option[String]] = {
 		for {
 			documentationText <- {
 				if (documentation != null) {
 					if (documentation.getValue != null && !documentation.getValue.isBlank) {
 						Future.successful {
-							Some(documentation.getValue.trim)
+							Some(builder.resolve(field, documentation.getValue.trim))
 						}
 					} else if (documentation.getImport != null) {
 						for {
-							documentationBytes <- {
-								if (StringUtils.isBlank(documentation.getFrom) || documentation.getFrom.equals(testSuiteId)) {
-									// Look up from current test suite.
-									Future.successful {
-										resolveTestSuiteResourceWithOptionalIdentifierPrefix(testSuiteId, archiveRoot, Some(testSuitePath), documentation.getImport).map { path =>
-											Using.resource(Files.newInputStream(path)) { stream =>
-												IOUtils.toByteArray(stream)
-											}
-										}
-									}
-								} else if (documentation.getFrom != null) {
-									// Look up from another test suite in the domain.
-									findTestSuiteByIdentifier(documentation.getFrom, domain, specification).map { testSuite =>
-										testSuite.flatMap { ts =>
-											lookupTestSuiteResource(domain, ts, documentation.getImport).map { retrievedFile =>
-												FileUtils.readFileToByteArray(retrievedFile.toFile)
-											}
-										}
-									}
-								} else {
-									Future.successful(None)
-								}
-							}
-							documentationText <- {
-								if (documentationBytes.isEmpty) {
+							documentationPath <- resolveTestSuiteResourceFile(testSuiteId, Option(documentation.getFrom), documentation.getImport, archiveRoot, specification, domain, testSuitePath)
+							documentationText <- Future.successful {
+								if (documentationPath.isEmpty) {
 									logger.warn("Documentation import resource ["+documentation.getImport+"] was not found.")
-									Future.successful(None)
+									None
 								} else {
 									var encoding = Charset.defaultCharset()
 									if (documentation.getEncoding != null && !documentation.getEncoding.isBlank) {
 										encoding = Charset.forName(documentation.getEncoding)
 									}
-									Future.successful {
-										Some(new String(documentationBytes.get, encoding))
+									if (documentation.isLocalised) {
+										Some(readLocalisedDocumentation(documentationPath.get, encoding, field, builder))
+									} else {
+										Some(new String(Files.readAllBytes(documentationPath.get), encoding))
 									}
 								}
 							}
@@ -781,6 +776,115 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		} yield documentationText
 	}
 
+	/**
+	 * Find the file of a resource of a test suite: in the archive being deployed or, if another test suite is referenced,
+	 * in that test suite as already deployed in the domain.
+	 */
+	private def resolveTestSuiteResourceFile(testSuiteId: String, from: Option[String], resourcePath: String, archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path): Future[Option[Path]] = {
+		val resolvedPath = if (from.forall(x => StringUtils.isBlank(x) || x.equals(testSuiteId))) {
+			// Look up from current test suite.
+			Future.successful {
+				resolveTestSuiteResourceWithOptionalIdentifierPrefix(testSuiteId, archiveRoot, Some(testSuitePath), resourcePath)
+			}
+		} else {
+			// Look up from another test suite in the domain.
+			findTestSuiteByIdentifier(from.get, domain, specification).map { testSuite =>
+				testSuite.flatMap(ts => lookupTestSuiteResource(domain, ts, resourcePath))
+			}
+		}
+		resolvedPath.map(_.filter(path => Files.isRegularFile(path)))
+	}
+
+	/**
+	 * The names of the files next to a file (in its folder).
+	 */
+	private def listSiblingNames(path: Path): Set[String] = {
+		Using.resource(Files.list(path.getParent)) { paths =>
+			paths.toScala(List).map(_.getFileName.toString).toSet
+		}
+	}
+
+	/**
+	 * Read the documentation of a localised import: the text in the default language is that of the most specific variant
+	 * of the file (e.g. "doc_fr.html" for "doc.html"), otherwise the base file. The texts of the other variants are
+	 * recorded as translations of the field (as long as they are different).
+	 */
+	private def readLocalisedDocumentation(basePath: Path, encoding: Charset, field: String, builder: TdlTextBuilder): String = {
+		val defaultLanguage = Configurations.LANGUAGE_SETTINGS.defaultLanguage
+		val fileName = basePath.getFileName.toString
+		val siblingNames = listSiblingNames(basePath)
+		def read(name: String): String = new String(Files.readAllBytes(basePath.resolveSibling(name)), encoding)
+		val baseText = read(TranslationBundles.localisedPaths(fileName, defaultLanguage).asScala.find(name => siblingNames.contains(name)).getOrElse(fileName))
+		val translations = TranslationBundles.languages(fileName, siblingNames.asJava).asScala
+			.filter(language => language != defaultLanguage && TranslationValidator.isValidLanguage(language))
+			.flatMap { language =>
+				val text = read(TranslationBundles.variantPath(fileName, language))
+				if (text != baseText && text.trim.nonEmpty) Some(language -> text) else None
+			}.toMap
+		builder.addManaged(field, translations)
+		baseText
+	}
+
+	/**
+	 * Read the texts of a translation bundle file: the base file and its language variants.
+	 */
+	private def readBundleLayer(path: Path): BundleTexts = {
+		val fileName = path.getFileName.toString
+		val siblingNames = listSiblingNames(path)
+		def read(name: String): Map[String, String] = TranslationBundles.parse(Files.readAllBytes(path.resolveSibling(name))).asScala.toMap
+		BundleTexts(
+			read(fileName),
+			TranslationBundles.languages(fileName, siblingNames.asJava).asScala.map(language => language -> read(TranslationBundles.variantPath(fileName, language))).toMap
+		)
+	}
+
+	/**
+	 * Load the translation bundles declared by a test suite or test case.
+	 *
+	 * @param translations The declarations of the TDL (may be null).
+	 * @param parent The bundles of the outer level (the test suite for a test case).
+	 */
+	private def loadBundles(translations: com.gitb.tdl.Translations, parent: Option[TdlBundles], testSuiteId: String, archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path): Future[TdlBundles] = {
+		if (translations == null || translations.getBundle.isEmpty) {
+			Future.successful(TdlBundles(Map.empty, parent))
+		} else {
+			Future.sequence {
+				translations.getBundle.asScala.toList.map { bundle =>
+					val bundlePath = bundle.getValue.trim
+					resolveTestSuiteResourceFile(testSuiteId, Option(bundle.getFrom), bundlePath, archiveRoot, specification, domain, testSuitePath).map { path =>
+						if (path.isEmpty) {
+							logger.warn("Translation bundle [{}] was not found.", bundlePath)
+							None
+						} else {
+							try {
+								Some(bundle.getName -> readBundleLayer(path.get))
+							} catch {
+								case e: java.io.IOException =>
+									logger.warn("Translation bundle [{}] could not be read: {}", bundlePath, e.getMessage)
+									None
+							}
+						}
+					}
+				}
+			}.map { layers =>
+				TdlBundles(layers.flatten.groupMap(_._1)(_._2), parent)
+			}
+		}
+	}
+
+	/**
+	 * Load the translation bundles of the test cases (by test case identifier), which extend those of the test suite.
+	 */
+	private def loadTestCaseBundles(tdlTestCases: List[com.gitb.tdl.TestCase], suiteBundles: TdlBundles, tdlTestSuiteInfo: TdlTestSuiteInfo, zipRoot: Path, specification: Option[Long], domain: Long): Future[Map[String, TdlBundles]] = {
+		Future.sequence {
+			tdlTestCases.map { tdlTestCase =>
+				loadBundles(tdlTestCase.getTranslations, Some(suiteBundles), tdlTestSuiteInfo.testSuite.getId, zipRoot, specification, domain, tdlTestSuiteInfo.archivePath).map { bundles =>
+					tdlTestCase.getId -> bundles
+				}
+			}
+		}.map(_.toMap)
+	}
+
 	def getTestSuiteFromZip(domain: Long, specification: Option[Long], file: File): Future[Option[TestSuite]] = {
 		getTestSuiteFromZip(domain, specification, file, completeParse = true)
 	}
@@ -795,7 +899,12 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		results.toList
 	}
 
-	def testSuiteActorInfo(tdlTestSuite: com.gitb.tdl.TestSuite): List[models.Actor] = {
+	/**
+	 * The actors of a test suite as defined in its TDL.
+	 *
+	 * @param collector Resolves the texts that are references to translation bundles, recording their translations (by default nothing is resolved).
+	 */
+	def testSuiteActorInfo(tdlTestSuite: com.gitb.tdl.TestSuite, collector: TdlTextCollector = TdlTextCollector.disabled(Configurations.LANGUAGE_SETTINGS.defaultLanguage)): List[models.Actor] = {
 		val tdlActors = toActorList(tdlTestSuite.getActors)
 		val actors = tdlActors.map { tdlActor =>
 			val endpoints = tdlActor.getEndpoint.asScala.map { tdlEndpoint => // construct actor endpoints
@@ -813,7 +922,8 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 					if (labelToUse == null) {
 						labelToUse = tdlParameter.getName
 					}
-					models.Parameters(0L, labelToUse, tdlParameter.getName, Option(tdlParameter.getDesc), tdlParameter.getUse.value(), tdlParameter.getKind.value(), tdlParameter.isAdminOnly, tdlParameter.isNotForTests, tdlParameter.isHidden, allowedValues, 0, dependsOn, dependsOnValue, Option(tdlParameter.getDefaultValue), 0L)
+					val parameterTexts = collector.parameter(tdlActor.getId, tdlEndpoint.getName, tdlParameter.getName)
+					models.Parameters(0L, parameterTexts.resolve(DataTranslationManager.FieldName, labelToUse), tdlParameter.getName, Option(parameterTexts.resolve(DataTranslationManager.FieldDescription, tdlParameter.getDesc)), tdlParameter.getUse.value(), tdlParameter.getKind.value(), tdlParameter.isAdminOnly, tdlParameter.isNotForTests, tdlParameter.isHidden, allowedValues, 0, dependsOn, dependsOnValue, Option(tdlParameter.getDefaultValue), 0L)
 				}.toList
 				new models.Endpoint(models.Endpoints(0L, tdlEndpoint.getName, Option(tdlEndpoint.getDesc), 0L), parameters)
 			}.toList
@@ -821,18 +931,19 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 			if (tdlActor.getDisplayOrder != null) {
 				displayOrder = Some(tdlActor.getDisplayOrder)
 			}
-			new models.Actor(0L, tdlActor.getId, tdlActor.getName, Option(tdlActor.getDesc), Option(tdlActor.getReportMetadata), Option(tdlActor.isDefault), tdlActor.isHidden, displayOrder, None, Some(endpoints), None, None)
+			val actorTexts = collector.actor(tdlActor.getId)
+			new models.Actor(0L, tdlActor.getId, actorTexts.resolve(DataTranslationManager.FieldName, tdlActor.getName), Option(actorTexts.resolve(DataTranslationManager.FieldDescription, tdlActor.getDesc)), Option(tdlActor.getReportMetadata), Option(tdlActor.isDefault), tdlActor.isHidden, displayOrder, None, Some(endpoints), None, None)
 		}
 		actors
 	}
 
-	private def resolveActorEndpointDocumentation(tdlTestSuite: com.gitb.tdl.TestSuite, actors: List[models.Actor], archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path): Future[List[models.Actor]] = {
+	private def resolveActorEndpointDocumentation(tdlTestSuite: com.gitb.tdl.TestSuite, actors: List[models.Actor], archiveRoot: Path, specification: Option[Long], domain: Long, testSuitePath: Path, collector: TdlTextCollector): Future[List[models.Actor]] = {
 		val tdlActorsById = toActorList(tdlTestSuite.getActors).map(a => a.getId -> a).toMap
 		Future.sequence {
 			actors.map { actor =>
 				tdlActorsById.get(actor.actorId).flatMap(a => Option(a.getEndpointDocumentation)) match {
 					case Some(endpointDocumentation) =>
-						getDocumentation(tdlTestSuite.getId, endpointDocumentation, archiveRoot, specification, domain, testSuitePath).map { resolved =>
+						getDocumentation(tdlTestSuite.getId, endpointDocumentation, archiveRoot, specification, domain, testSuitePath, DataTranslationManager.FieldPropertyDocumentation, collector.actor(actor.actorId)).map { resolved =>
 							actor.propertyDocumentation = resolved
 							actor
 						}
@@ -857,9 +968,11 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 							}
 					}
 				}
-				testSuiteCase <- {
+				suiteBundles <- tdlTestSuiteInfo.map(info => loadBundles(info.testSuite.getTranslations, None, info.testSuite.getId, zipRoot, specificationId, domainId, info.archivePath)).getOrElse(Future.successful(TdlBundles.empty))
+					collector = new TdlTextCollector(suiteBundles, Configurations.LANGUAGE_SETTINGS.defaultLanguage)
+					testSuiteCase <- {
 					if (tdlTestSuiteInfo.isDefined) {
-						parseTestSuite(tdlTestSuiteInfo.get, completeParse, zipRoot, specificationId, domainId).map(Some(_))
+						parseTestSuite(tdlTestSuiteInfo.get, completeParse, zipRoot, specificationId, domainId, collector).map(Some(_))
 					} else {
 						Future.successful(None)
 					}
@@ -875,31 +988,33 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 						}
 						val tdlTestCaseEntries = tdlTestSuiteInfo.get.testSuite.getTestcase.asScala.toList
 						// Map groups to test case indexes
-						val groupMap = parseTestCaseGroupInfo(tdlTestSuiteInfo.get.testSuite, tdlTestCaseEntries)
+						val groupMap = parseTestCaseGroupInfo(tdlTestSuiteInfo.get.testSuite, tdlTestCaseEntries, collector)
 						// Read test cases and order them considering their groups
-						val testCases = parseTestCases(tdlTestCases, tdlTestCaseEntries, groupMap)
-            /*
-             * Process test cases
-             */
-						for {
-							testCasesWithDocumentation <- addDocumentationToTestCases(tdlTestSuiteInfo.get, testCases, zipRoot, specificationId, domainId)
-							testCaseInfoToReturn <- Future.successful {
-								val testCaseGroups = if (groupMap.nonEmpty) {
-									Some(groupMap.filter(_._2.testCaseEntryIndexes.nonEmpty).map { entry =>
-										entry._2.group
-									}.toList)
-								} else {
-									None
-								}
-								val testCaseUpdateApproachTemp = new mutable.HashMap[String, Update]()
-								testCasesWithDocumentation.foreach { info =>
-									if (info.updateApproach.isDefined) {
-										testCaseUpdateApproachTemp += (info.testCase.identifier -> info.updateApproach.get)
+						loadTestCaseBundles(tdlTestCases, suiteBundles, tdlTestSuiteInfo.get, zipRoot, specificationId, domainId).flatMap { testCaseBundles =>
+							val testCases = parseTestCases(tdlTestCases, tdlTestCaseEntries, groupMap, tdlTestSuiteInfo.get.testSuite.getTranslations != null, collector, testCaseBundles)
+							/*
+							 * Process test cases
+							 */
+							for {
+								testCasesWithDocumentation <- addDocumentationToTestCases(tdlTestSuiteInfo.get, testCases, zipRoot, specificationId, domainId, collector, testCaseBundles)
+								testCaseInfoToReturn <- Future.successful {
+									val testCaseGroups = if (groupMap.nonEmpty) {
+										Some(groupMap.filter(_._2.testCaseEntryIndexes.nonEmpty).map { entry =>
+											entry._2.group
+										}.toList)
+									} else {
+										None
 									}
+									val testCaseUpdateApproachTemp = new mutable.HashMap[String, Update]()
+									testCasesWithDocumentation.foreach { info =>
+										if (info.updateApproach.isDefined) {
+											testCaseUpdateApproachTemp += (info.testCase.identifier -> info.updateApproach.get)
+										}
+									}
+									TestCaseInfo(Some(testCasesWithDocumentation.map(_.testCase)), testCaseGroups, Some(testCaseUpdateApproachTemp.toMap))
 								}
-								TestCaseInfo(Some(testCasesWithDocumentation.map(_.testCase)), testCaseGroups, Some(testCaseUpdateApproachTemp.toMap))
-							}
-						} yield testCaseInfoToReturn
+							} yield testCaseInfoToReturn
+						}
 					} else {
 						Future.successful(TestCaseInfo(None, None, None))
 					}
@@ -908,8 +1023,8 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 					if (testSuiteCase.isDefined && tdlTestSuiteInfo.isDefined) {
 						for {
 							actorsWithDocumentation <- resolveActorEndpointDocumentation(
-								tdlTestSuiteInfo.get.testSuite, testSuiteActorInfo(tdlTestSuiteInfo.get.testSuite),
-								zipRoot, specificationId, domainId, tdlTestSuiteInfo.get.archivePath
+								tdlTestSuiteInfo.get.testSuite, testSuiteActorInfo(tdlTestSuiteInfo.get.testSuite, collector),
+								zipRoot, specificationId, domainId, tdlTestSuiteInfo.get.archivePath, collector
 							)
 							testSuite <- Future.successful {
 								val testSuite = new TestSuite(
@@ -920,6 +1035,7 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 								)
 								testSuite.updateApproach = Option(tdlTestSuiteInfo.get.testSuite.getMetadata.getUpdate)
 								testSuite.testCaseUpdateApproach = testCaseInfo.testCaseUpdateApproach
+								testSuite.tdlTexts = Some(collector.build())
 								Some(testSuite)
 							}
 						} yield testSuite
@@ -938,23 +1054,23 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		}
 	}
 
-	private def parseTestSuite(tdlTestSuiteInfo: TdlTestSuiteInfo, completeParse: Boolean, zipRoot: Path, specification: Option[Long], domain: Long): Future[TestSuites] = {
+	private def parseTestSuite(tdlTestSuiteInfo: TdlTestSuiteInfo, completeParse: Boolean, zipRoot: Path, specification: Option[Long], domain: Long, collector: TdlTextCollector): Future[TestSuites] = {
 		val tdlTestSuite = tdlTestSuiteInfo.testSuite
 		val identifier: String = tdlTestSuite.getId
 		val order: Short = Option(tdlTestSuite.getOrder).map(_.toShort).getOrElse(0)
-		val name: String = tdlTestSuite.getMetadata.getName
+		val name: String = collector.suite.resolve(DataTranslationManager.FieldName, tdlTestSuite.getMetadata.getName)
 		val version: String = tdlTestSuite.getMetadata.getVersion
 		val authors: String = tdlTestSuite.getMetadata.getAuthors
 		val originalDate: String = tdlTestSuite.getMetadata.getPublished
 		val modificationDate: String = tdlTestSuite.getMetadata.getLastModified
-		val description: String = tdlTestSuite.getMetadata.getDescription
+		val description: String = collector.suite.resolve(DataTranslationManager.FieldDescription, tdlTestSuite.getMetadata.getDescription)
 		val tdlTestCaseEntries = tdlTestSuite.getTestcase.asScala
 		val folderName = generateTestSuiteFileName()
 		val specificationInfo = Option(tdlTestSuite.getMetadata.getSpecification)
 		for {
 			testSuiteDocumentation <- {
 				if (completeParse && tdlTestSuite.getMetadata.getDocumentation != null) {
-					getDocumentation(tdlTestSuite.getId, tdlTestSuite.getMetadata.getDocumentation, zipRoot, specification, domain, tdlTestSuiteInfo.archivePath)
+					getDocumentation(tdlTestSuite.getId, tdlTestSuite.getMetadata.getDocumentation, zipRoot, specification, domain, tdlTestSuiteInfo.archivePath, DataTranslationManager.FieldDocumentation, collector.suite)
 				}	else {
 					Future.successful(None)
 				}
@@ -964,7 +1080,7 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 					TestSuites(0L, name, name, Option(version).getOrElse(""), order, Option(authors), Option(originalDate), Option(modificationDate), Option(description), None,
 						folderName, testSuiteDocumentation.isDefined, testSuiteDocumentation, identifier, tdlTestCaseEntries.isEmpty, shared = false, domain, None,
 						specificationInfo.flatMap(x => Option(x.getReference)),
-						specificationInfo.flatMap(x => Option(x.getDescription)),
+						specificationInfo.flatMap(x => Option(collector.suite.resolve(DataTranslationManager.FieldSpecDescription, x.getDescription))),
 						specificationInfo.flatMap(x => Option(x.getLink))
 					)
 				}
@@ -972,13 +1088,13 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		} yield testSuite
 	}
 
-	private def addDocumentationToTestCases(tdlTestSuiteInfo: TdlTestSuiteInfo, testCases: List[ParsedTestCase], zipRoot: Path, specification: Option[Long], domain: Long): Future[List[ParsedTestCase]] = {
+	private def addDocumentationToTestCases(tdlTestSuiteInfo: TdlTestSuiteInfo, testCases: List[ParsedTestCase], zipRoot: Path, specification: Option[Long], domain: Long, collector: TdlTextCollector, testCaseBundles: Map[String, TdlBundles]): Future[List[ParsedTestCase]] = {
 		val result = Future.sequence {
 			testCases.map { testCaseInfo =>
 				for {
 					documentation <- {
 						if (testCaseInfo.definition.getMetadata.getDocumentation != null) {
-							getDocumentation(tdlTestSuiteInfo.testSuite.getId, testCaseInfo.definition.getMetadata.getDocumentation, zipRoot, specification, domain, tdlTestSuiteInfo.archivePath)
+							getDocumentation(tdlTestSuiteInfo.testSuite.getId, testCaseInfo.definition.getMetadata.getDocumentation, zipRoot, specification, domain, tdlTestSuiteInfo.archivePath, DataTranslationManager.FieldDocumentation, collector.testCase(testCaseInfo.testCase.identifier, testCaseBundles.getOrElse(testCaseInfo.testCase.identifier, TdlBundles(Map.empty, Some(collector.suiteBundles)))))
 						} else {
 							Future.successful(None)
 						}
@@ -994,13 +1110,13 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		result
 	}
 
-	private def parseTestCaseGroupInfo(tdlTestSuite: com.gitb.tdl.TestSuite, tdlTestCaseEntries: Iterable[TestCaseEntry]): Map[String, TestCaseGroupWithIndexes] = {
+	private def parseTestCaseGroupInfo(tdlTestSuite: com.gitb.tdl.TestSuite, tdlTestCaseEntries: Iterable[TestCaseEntry], collector: TdlTextCollector): Map[String, TestCaseGroupWithIndexes] = {
 		val groupMap = new mutable.HashMap[String, TestCaseGroupWithIndexes]() // Group identifier to group data and list of test case indexes.
 		if (tdlTestSuite.getGroups != null && !tdlTestSuite.getGroups.getGroup.isEmpty) {
 			val definedGroups = new mutable.HashMap[String, TestCaseGroup]()
 			var counter = 0
 			tdlTestSuite.getGroups.getGroup.forEach { tdlGroup =>
-				definedGroups += (tdlGroup.getId -> TestCaseGroup(counter, tdlGroup.getId, Option(tdlGroup.getName), Option(tdlGroup.getDesc), 0L))
+				definedGroups += (tdlGroup.getId -> TestCaseGroup(counter, tdlGroup.getId, Option(collector.group(tdlGroup.getId).resolve(DataTranslationManager.FieldName, tdlGroup.getName)), Option(collector.group(tdlGroup.getId).resolve(DataTranslationManager.FieldDescription, tdlGroup.getDesc)), 0L))
 				counter += 1
 			}
 			counter = 0
@@ -1021,7 +1137,7 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		groupMap.toMap
 	}
 
-	private def parseTestCases(tdlTestCases: List[com.gitb.tdl.TestCase], tdlTestCaseEntries: List[TestCaseEntry], groupMap: Map[String, TestCaseGroupWithIndexes]): List[ParsedTestCase] = {
+	private def parseTestCases(tdlTestCases: List[com.gitb.tdl.TestCase], tdlTestCaseEntries: List[TestCaseEntry], groupMap: Map[String, TestCaseGroupWithIndexes], suiteTranslations: Boolean, collector: TdlTextCollector, testCaseBundles: Map[String, TdlBundles]): List[ParsedTestCase] = {
 		val orderedTestCaseEntries = new util.LinkedList[TestCaseEntry]()
 		val processedTestCaseEntries = new mutable.HashSet[String]()
 		tdlTestCaseEntries.foreach { entry =>
@@ -1070,17 +1186,20 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 			actorString.deleteCharAt(actorString.length - 1)
 			val testCaseType = Option(tdlTestCase.getMetadata.getType).getOrElse(TestCaseType.CONFORMANCE)
 			val testCaseSpecificationInfo = Option(tdlTestCase.getMetadata.getSpecification)
+				val testCaseTexts = collector.testCase(tdlTestCase.getId, testCaseBundles.getOrElse(tdlTestCase.getId, TdlBundles(Map.empty, Some(collector.suiteBundles))))
+				val testCaseName = testCaseTexts.resolve(DataTranslationManager.FieldName, tdlTestCase.getMetadata.getName)
 			ParsedTestCase(
 				TestCases(
-					0L, tdlTestCase.getMetadata.getName, tdlTestCase.getMetadata.getName, Option(tdlTestCase.getMetadata.getVersion).getOrElse(""),
+					0L, testCaseName, testCaseName, Option(tdlTestCase.getMetadata.getVersion).getOrElse(""),
 					Option(tdlTestCase.getMetadata.getAuthors), Option(tdlTestCase.getMetadata.getPublished),
-					Option(tdlTestCase.getMetadata.getLastModified), Option(tdlTestCase.getMetadata.getDescription),
+					Option(tdlTestCase.getMetadata.getLastModified), Option(testCaseTexts.resolve(DataTranslationManager.FieldDescription, tdlTestCase.getMetadata.getDescription)),
 					None, testCaseType.ordinal().toShort, null, Some(actorString.toString()), None,
-					testCaseCounter.toShort, hasDocumentation = false, None, tdlTestCase.getId, isOptional = tdlTestCase.isOptional, isDisabled = tdlTestCase.isDisabled, getTagsStr(tdlTestCase),
+					testCaseCounter.toShort, hasDocumentation = false, None, tdlTestCase.getId, isOptional = tdlTestCase.isOptional, isDisabled = tdlTestCase.isDisabled, getTagsStr(tdlTestCase, testCaseTexts),
 					testCaseSpecificationInfo.flatMap(x => Option(x.getReference)),
-					testCaseSpecificationInfo.flatMap(x => Option(x.getDescription)),
+					testCaseSpecificationInfo.flatMap(x => Option(testCaseTexts.resolve(DataTranslationManager.FieldSpecDescription, x.getDescription))),
 					testCaseSpecificationInfo.flatMap(x => Option(x.getLink)),
-					Option(entry.getGroup).filter(groupMap.get(_).exists(_.testCaseEntryIndexes.nonEmpty)).map(groupMap(_).group.id)
+					Option(entry.getGroup).filter(groupMap.get(_).exists(_.testCaseEntryIndexes.nonEmpty)).map(groupMap(_).group.id),
+					suiteTranslations
 				),
 				Option(tdlTestCase.getMetadata.getUpdate),
 				tdlTestCase
@@ -1088,12 +1207,15 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		}.toList.asScala.toList
 	}
 
-	private def getTagsStr(testCase: com.gitb.tdl.TestCase): Option[String] = {
+	private def getTagsStr(testCase: com.gitb.tdl.TestCase, builder: TdlTextBuilder): Option[String] = {
 		var result: Option[String] = None
 		if (testCase != null && testCase.getMetadata != null && testCase.getMetadata.getTags != null && !testCase.getMetadata.getTags.getTag.isEmpty) {
 			val tags = ListBuffer[TestCaseTag]()
 			testCase.getMetadata.getTags.getTag.forEach { tdlTag =>
-				tags += TestCaseTag(tdlTag.getName, Option(tdlTag.getValue), Option(tdlTag.getForeground), Option(tdlTag.getBackground))
+				// A tag is identified by its name (in the default language), under which its translations are recorded.
+				val tagName = builder.resolve((resolvedName: String) => TagTranslations.NameEditPrefix + resolvedName, tdlTag.getName)
+				val tagDescription = Option(tdlTag.getValue).map(value => builder.resolve(TagTranslations.DescriptionEditPrefix + tagName, value))
+				tags += TestCaseTag(tagName, tagDescription, Option(tdlTag.getForeground), Option(tdlTag.getBackground))
 			}
 			result = Some(JsonUtil.jsTags(tags).toString)
 		}

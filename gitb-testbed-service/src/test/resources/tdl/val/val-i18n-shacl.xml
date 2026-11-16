@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="val-i18n-shacl" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>ShaclValidator with a shape message in several languages</name>
+        <version>1.0</version>
+    </metadata>
+    <variables>
+        <var name="shape" type="map"/>
+    </variables>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <assign to="model"><![CDATA['@prefix ex: <http://example.org/> .
+ex:p1 a ex:Person .']]></assign>
+        <assign to="shapes"><![CDATA['@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <http://example.org/> .
+ex:PersonShape a sh:NodeShape ;
+    sh:targetClass ex:Person ;
+    sh:property [
+        sh:path ex:name ;
+        sh:minCount 1 ;
+        sh:message "Name is required"@en, "Le nom est obligatoire"@fr, "Name ist erforderlich"@de
+    ] .']]></assign>
+        <assign to="shape{content}">$shapes</assign>
+        <assign to="shape{contentType}">'text/turtle'</assign>
+        <assign to="shapeList" append="true">$shape</assign>
+        <verify handler="ShaclValidator" desc="Validate model">
+            <input name="model">$model</input>
+            <input name="contentType">'text/turtle'</input>
+            <input name="shapes">$shapeList</input>
+        </verify>
+    </steps>
+</testcase>

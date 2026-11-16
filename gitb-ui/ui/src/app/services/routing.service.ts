@@ -18,6 +18,7 @@ import {NavigationEnd, NavigationExtras, NavigationStart, Router, UrlTree} from 
 import {CustomContentTypes} from '../common/custom-content-types';
 import {Constants} from '../common/constants';
 import {DataService} from './data.service';
+import {I18nService} from './i18n.service';
 import {MenuItem} from '../types/menu-item.enum';
 import {BreadcrumbItem} from '../components/breadcrumb/breadcrumb-item';
 import {BreadcrumbType} from '../types/breadcrumb-type';
@@ -30,7 +31,8 @@ export class RoutingService {
 
   constructor(
     private readonly router: Router,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly i18n: I18nService
   ) {
     this.initialise()
   }
@@ -38,8 +40,9 @@ export class RoutingService {
   private initialise() {
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
-        // For all navigation except to the login page record it as the last location.
-        if (!event.url.startsWith('/login')) {
+        // For all navigation except to the login page and the root (which only redirects) record it as the last location.
+        // Recording the root would make the route guard restore it, redirecting to the home page that is then recorded again, in a loop.
+        if (!event.url.startsWith('/login') && event.url !== '/') {
           this.dataService.recordLocationData(event.url)
         }
         // Clear cookies to be defined by resolvers.
@@ -972,7 +975,7 @@ export class RoutingService {
     } else {
       crumbs = this.systemBreadcrumbs(communityId, organisationId, organisationLabel, systemId, systemLabel, true)
     }
-    crumbs.push({ type: BreadcrumbType.statements, label: 'Conformance statements', action: (() => this.toConformanceStatements(communityId, organisationId, systemId, snapshotId)), target: this.linkToConformanceStatements(communityId, organisationId, systemId, snapshotId) })
+    crumbs.push({ type: BreadcrumbType.statements, label: this.i18n.t('breadcrumb.conformanceStatements'), action: (() => this.toConformanceStatements(communityId, organisationId, systemId, snapshotId)), target: this.linkToConformanceStatements(communityId, organisationId, systemId, snapshotId) })
     if (snapshotLabel) {
       crumbs.push({ type: BreadcrumbType.conformanceSnapshot, label: snapshotLabel })
     }
@@ -1000,7 +1003,7 @@ export class RoutingService {
     } else {
       crumbs = this.ownSystemBreadcrumbs(systemId, systemLabel, true)
     }
-    crumbs.push({ type: BreadcrumbType.ownStatements, label: 'Conformance statements', action: (() => this.toOwnConformanceStatements(organisationId, systemId, snapshotId)), target: this.linkToOwnConformanceStatements(organisationId, systemId, snapshotId) })
+    crumbs.push({ type: BreadcrumbType.ownStatements, label: this.i18n.t('breadcrumb.conformanceStatements'), action: (() => this.toOwnConformanceStatements(organisationId, systemId, snapshotId)), target: this.linkToOwnConformanceStatements(organisationId, systemId, snapshotId) })
     if (snapshotLabel) {
       crumbs.push({ type: BreadcrumbType.conformanceSnapshot, label: snapshotLabel })
     }
@@ -1009,7 +1012,7 @@ export class RoutingService {
   }
 
   ownOrganisationBreadcrumbs(skipUpdate?: boolean): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.ownOrganisation, label: 'My '+this.dataService.labelOrganisationLower(), action: (() => this.toOwnOrganisationDetails()), target: this.linkToOwnOrganisationDetails() }]
+    const crumbs = [{ type: BreadcrumbType.ownOrganisation, label: this.i18n.t('breadcrumb.ownOrganisation'), action: (() => this.toOwnOrganisationDetails()), target: this.linkToOwnOrganisationDetails() }]
     if (!skipUpdate) this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
@@ -1028,61 +1031,61 @@ export class RoutingService {
   }
 
   testHistoryBreadcrumbs(organisationId: number): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.ownTestHistory, label: 'My test sessions', action: (() => this.toTestHistory(organisationId)), target: this.linkToTestHistory(organisationId) }]
+    const crumbs = [{ type: BreadcrumbType.ownTestHistory, label: this.i18n.t('breadcrumb.myTestSessions'), action: (() => this.toTestHistory(organisationId)), target: this.linkToTestHistory(organisationId) }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   myMessagesBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.myMessages, label: 'My messages', action: (() => this.toMyMessages()), target: this.linkToMyMessages() }]
+    const crumbs = [{ type: BreadcrumbType.myMessages, label: this.i18n.t('breadcrumb.myMessages'), action: (() => this.toMyMessages()), target: this.linkToMyMessages() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   conformanceDashboardBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.conformanceDashboard, label: 'Conformance dashboard', action: (() => this.toConformanceDashboard()), target: this.linkToConformanceDashboard() }]
+    const crumbs = [{ type: BreadcrumbType.conformanceDashboard, label: this.i18n.t('breadcrumb.conformanceDashboard'), action: (() => this.toConformanceDashboard()), target: this.linkToConformanceDashboard() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   sessionDashboardBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.sessionDashboard, label: 'Session dashboard', action: (() => this.toSessionDashboard()), target: this.linkToSessionDashboard() }]
+    const crumbs = [{ type: BreadcrumbType.sessionDashboard, label: this.i18n.t('breadcrumb.sessionDashboard'), action: (() => this.toSessionDashboard()), target: this.linkToSessionDashboard() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   serviceHealthDashboardBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.serviceHealthDashboard, label: 'Service health', action: (() => this.toServiceHealthDashboard()), target: this.linkToServiceHealthDashboard() }]
+    const crumbs = [{ type: BreadcrumbType.serviceHealthDashboard, label: this.i18n.t('breadcrumb.serviceHealth'), action: (() => this.toServiceHealthDashboard()), target: this.linkToServiceHealthDashboard() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   communitySessionsBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.communitySessions, label: 'Community test sessions', action: (() => this.toCommunitySessionDashboard()), target: this.linkToCommunitySessionDashboard() }]
+    const crumbs = [{ type: BreadcrumbType.communitySessions, label: this.i18n.t('breadcrumb.communityTestSessions'), action: (() => this.toCommunitySessionDashboard()), target: this.linkToCommunitySessionDashboard() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   dataManagementBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.dataManagement, label: 'Data management', action: (() => this.toDataManagement()), target: this.linkToDataManagement() }]
+    const crumbs = [{ type: BreadcrumbType.dataManagement, label: this.i18n.t('breadcrumb.dataManagement'), action: (() => this.toDataManagement()), target: this.linkToDataManagement() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   domainsBreadcrumbs(skipUpdate?: boolean): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.domains, label: 'Domains', action: (() => this.toDomains()), target: this.linkToDomains() }]
+    const crumbs = [{ type: BreadcrumbType.domains, label: this.i18n.t('breadcrumb.domains'), action: (() => this.toDomains()), target: this.linkToDomains() }]
     if (!skipUpdate) this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   communitiesBreadcrumbs(skipUpdate?: boolean): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.communities, label: 'Communities', action: (() => this.toUserManagement()), target: this.linkToUserManagement() }]
+    const crumbs = [{ type: BreadcrumbType.communities, label: this.i18n.t('breadcrumb.communities'), action: (() => this.toUserManagement()), target: this.linkToUserManagement() }]
     if (!skipUpdate) this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   systemConfigurationBreadcrumbs(skipUpdate?: boolean): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.systemConfiguration, label: 'System administration', action: (() => this.toSystemAdministration()), target: this.linkToSystemAdministration() }]
+    const crumbs = [{ type: BreadcrumbType.systemConfiguration, label: this.i18n.t('breadcrumb.systemAdministration'), action: (() => this.toSystemAdministration()), target: this.linkToSystemAdministration() }]
     if (!skipUpdate) this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
@@ -1110,33 +1113,33 @@ export class RoutingService {
 
   communityLabelsBreadcrumbs(communityId: number): BreadcrumbItem[] {
     const crumbs = this.communityBreadcrumbs(communityId)
-    crumbs.push({ type: BreadcrumbType.communityLabels, label: 'Labels', action: (() => this.toCommunityLabels(communityId)), target: this.linkToCommunityLabels(communityId) })
+    crumbs.push({ type: BreadcrumbType.communityLabels, label: this.i18n.t('breadcrumb.communityLabels'), action: (() => this.toCommunityLabels(communityId)), target: this.linkToCommunityLabels(communityId) })
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   communityParametersBreadcrumbs(communityId: number): BreadcrumbItem[] {
     const crumbs = this.communityBreadcrumbs(communityId)
-    crumbs.push({ type: BreadcrumbType.communityParameters, label: 'Properties', action: (() => this.toCommunityParameters(communityId)), target: this.linkToCommunityParameters(communityId) })
+    crumbs.push({ type: BreadcrumbType.communityParameters, label: this.i18n.t('breadcrumb.communityProperties'), action: (() => this.toCommunityParameters(communityId)), target: this.linkToCommunityParameters(communityId) })
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   communityReportSettingsBreadcrumbs(communityId: number): BreadcrumbItem[] {
     const crumbs = this.communityBreadcrumbs(communityId)
-    crumbs.push({ type: BreadcrumbType.communityParameters, label: 'Report settings', action: (() => this.toCommunityReportSettings(communityId)), target: this.linkToCommunityReportSettings(communityId) })
+    crumbs.push({ type: BreadcrumbType.communityParameters, label: this.i18n.t('breadcrumb.communityReportSettings'), action: (() => this.toCommunityReportSettings(communityId)), target: this.linkToCommunityReportSettings(communityId) })
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   profileBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.profile, label: 'Profile', action: (() => this.toProfile()), target: this.linkToProfile() }]
+    const crumbs = [{ type: BreadcrumbType.profile, label: this.i18n.t('breadcrumb.profile'), action: (() => this.toProfile()), target: this.linkToProfile() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }
 
   changePasswordBreadcrumbs(): BreadcrumbItem[] {
-    const crumbs = [{ type: BreadcrumbType.changePassword, label: 'Change password', action: (() => this.toChangePassword()), target: this.linkToChangePassword() }]
+    const crumbs = [{ type: BreadcrumbType.changePassword, label: this.i18n.t('breadcrumb.changePassword'), action: (() => this.toChangePassword()), target: this.linkToChangePassword() }]
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }

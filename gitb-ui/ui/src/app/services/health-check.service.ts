@@ -84,6 +84,13 @@ export class HealthCheckService {
     })
   }
 
+  checkTranslations(): Observable<HealthInfo> {
+    return this.restService.get<HealthInfo>({
+      path: ROUTES.controllers.HealthCheckService.checkTranslations().url,
+      authenticate: true,
+    })
+  }
+
   checkAntivirusService(): Observable<HealthInfo> {
     return this.restService.get<HealthInfo>({
       path: ROUTES.controllers.HealthCheckService.checkAntivirusService().url,

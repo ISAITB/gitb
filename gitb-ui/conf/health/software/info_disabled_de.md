@@ -1,0 +1,1 @@
+Um die Prüfung zu aktivieren, öffnen Sie die [Bildschirmseite der Systemverwaltung](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) und prüfen Sie die Einstellungen zur Prüfung auf Softwareaktualisierungen.

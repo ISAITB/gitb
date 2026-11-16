@@ -80,11 +80,29 @@ public class TdlTestHelper {
         return input;
     }
 
+    /**
+     * Runs a test case in a session with the given locale (language), provided via the session settings.
+     */
+    public static TestRunResult runWithLocale(String testCaseId, String locale) throws Exception {
+        return run(testCaseId, null, List.of(), locale);
+    }
+
+    /**
+     * The configurations of a session with the given locale (language), as passed to the test engine by gitb-ui.
+     */
+    public static List<ActorConfiguration> configurationsWithLocale(String locale) {
+        return buildConfigurations(null, locale);
+    }
+
     public static TestRunResult run(String testCaseId, String apiKey, List<AnyContent> inputs) throws Exception {
+        return run(testCaseId, apiKey, inputs, null);
+    }
+
+    public static TestRunResult run(String testCaseId, String apiKey, List<AnyContent> inputs, String locale) throws Exception {
         TestCapturingClient client = new TestCapturingClient();
         String sessionId = TestbedService.initiate(testCaseId, null);
         TestbedServiceCallbackHandler.getInstance().registerForTest(sessionId, client);
-        TestbedService.configure(sessionId, buildConfigurations(apiKey), inputs);
+        TestbedService.configure(sessionId, buildConfigurations(apiKey, locale), inputs);
         TestbedService.start(sessionId);
         TestStepStatus status = client.sessionResult().get(30, TimeUnit.SECONDS);
         return new TestRunResult(status, client.logMessages(), client.allStatuses());
@@ -194,7 +212,20 @@ public class TdlTestHelper {
     }
 
     private static List<ActorConfiguration> buildConfigurations(String apiKey) {
+        return buildConfigurations(apiKey, null);
+    }
+
+    private static List<ActorConfiguration> buildConfigurations(String apiKey, String locale) {
         List<ActorConfiguration> configs = new ArrayList<>();
+        if (locale != null) {
+            ActorConfiguration settings = new ActorConfiguration();
+            settings.setActor(com.gitb.PropertyConstants.ACTOR_CONFIG_SETTINGS);
+            Configuration localeConfig = new Configuration();
+            localeConfig.setName(com.gitb.PropertyConstants.LOCALE);
+            localeConfig.setValue(locale);
+            settings.getConfig().add(localeConfig);
+            configs.add(settings);
+        }
         ActorConfiguration sutConfig = new ActorConfiguration();
         sutConfig.setActor("SUT");
         configs.add(sutConfig);

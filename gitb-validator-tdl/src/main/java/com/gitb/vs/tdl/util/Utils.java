@@ -17,8 +17,8 @@ package com.gitb.vs.tdl.util;
 
 import com.gitb.tdl.*;
 import com.gitb.tdl.Process;
+import com.gitb.utils.XMLUtils;
 import com.gitb.vs.tdl.Context;
-import jakarta.xml.bind.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import net.sf.saxon.Configuration;
@@ -26,20 +26,13 @@ import net.sf.saxon.lib.EnvironmentVariableResolver;
 import net.sf.saxon.lib.Feature;
 import net.sf.saxon.trans.XPathException;
 import net.sf.saxon.xpath.XPathFactoryImpl;
-import org.apache.xerces.jaxp.DocumentBuilderFactoryImpl;
 import org.w3c.dom.Document;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXParseException;
 
-import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
-import javax.xml.transform.stream.StreamSource;
-import javax.xml.validation.Schema;
 import javax.xml.xpath.XPathFactory;
 import java.io.File;
 import java.io.IOException;
@@ -116,19 +109,6 @@ public class Utils {
         return new PathFromZipEntry(destFile, hasBadSeparators);
     }
 
-    public static DocumentBuilderFactory getSecureDocumentBuilderFactory() throws ParserConfigurationException {
-        // Use Xerces implementation for its advanced security features.
-        DocumentBuilderFactoryImpl docBuilderFactory = new DocumentBuilderFactoryImpl();
-        docBuilderFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        docBuilderFactory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-        docBuilderFactory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-        docBuilderFactory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-        docBuilderFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        docBuilderFactory.setXIncludeAware(false);
-        docBuilderFactory.setExpandEntityReferences(false);
-        return docBuilderFactory;
-    }
-
     /**
      * Create an XPath factory to use for the expressions found in test cases, that are checked but must never be able
      * to reach resources (e.g. via doc(), unparsed-text() or collection()) or read the environment.
@@ -187,7 +167,7 @@ public class Utils {
         Document document = null;
         DocumentBuilderFactory dbFactory;
         try {
-            dbFactory = getSecureDocumentBuilderFactory();
+            dbFactory = XMLUtils.getSecureDocumentBuilderFactory();
             dbFactory.setNamespaceAware(true);
         } catch (ParserConfigurationException e) {
             throw new IllegalStateException(e);
@@ -218,27 +198,6 @@ public class Utils {
             // Treat as non-XML.
         }
         return document;
-    }
-
-    public static <T> JAXBElement<T> unmarshal(InputStream is, Class<T> rootElement, JAXBContext jaxbContext, Schema schema, ValidationEventHandler eventHandler) throws JAXBException {
-        Unmarshaller unmarshaller = jaxbContext.createUnmarshaller();
-        if (schema != null) {
-            unmarshaller.setSchema(schema);
-        }
-        if (eventHandler != null) {
-            unmarshaller.setEventHandler(eventHandler);
-        }
-        // Use a factory that disables XML External Entity (XXE) attacks.
-        XMLInputFactory xif = XMLInputFactory.newFactory();
-        xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        XMLStreamReader xsr;
-        try {
-            xsr = xif.createXMLStreamReader(new StreamSource(is));
-        } catch (XMLStreamException e) {
-            throw new IllegalStateException(e);
-        }
-        return unmarshaller.unmarshal(xsr, rootElement);
     }
 
     public static boolean isVariableExpression(String expression){

@@ -41,8 +41,8 @@
                 <div class="panelFooter">
                     <div class="separator"></div>
                     <div class="btn-toolbar">
-                        <button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.SELECT" [disable]="allSelected()" (click)="selectAll(); $event.stopPropagation()">All</button>
-                        <button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.NONE" [disable]="noneSelected()" (click)="selectNone(); $event.stopPropagation()">None</button>
+                        <button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.SELECT" [disable]="allSelected()" (click)="selectAll(); $event.stopPropagation()">{{ 'common.term.all' | t }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.NONE" [disable]="noneSelected()" (click)="selectNone(); $event.stopPropagation()">{{ 'common.term.none' | t }}</button>
                     </div>
                 </div>
             }

@@ -1,7 +1,7 @@
 <div class="page users create">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Create user</div>
+            <div class="card-title">{{ 'admin.users.createTitle' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form>
@@ -14,12 +14,12 @@
                         <div class="alert alert-info rounded mb-0">
                             @if (dataService.configuration.ssoEnabled) {
                                 <div class="alert-section">
-                                    The user's new role assignment will need to be confirmed by the user upon login.
+                                    {{ 'admin.users.roleConfirmationNote' | t }}
                                 </div>
                             }
                             <div class="alert-section">
-                                <span class="alert-label">Privacy note</span>
-                                By completing this form you grant the user's consent on his/her behalf to record the provided information.
+                                <span class="alert-label">{{ 'admin.users.privacyNoteLabel' | t }}</span>
+                                {{ 'admin.users.privacyNote' | t }}
                             </div>
                         </div>
                     </div>
@@ -27,8 +27,8 @@
             </div>
             <div class="card-footer">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="createUser()" [disable]="saveDisabled()" [pending]="savePending">Save</button>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancelCreateUser()">Cancel</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="createUser()" [disable]="saveDisabled()" [pending]="savePending">{{ 'common.button.save' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancelCreateUser()">{{ 'common.button.cancel' | t }}</button>
                 </div>
             </div>
         </form>

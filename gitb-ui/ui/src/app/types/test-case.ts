@@ -16,6 +16,7 @@
 import {EntityWithId} from './entity-with-id';
 import {SpecificationReferenceInfo} from './specification-reference-info';
 import {TagData} from './tag-data';
+import {DataTranslations} from './data-translations';
 
 export interface TestCase extends EntityWithId, SpecificationReferenceInfo {
 
@@ -29,5 +30,6 @@ export interface TestCase extends EntityWithId, SpecificationReferenceInfo {
   tags?: TagData[]
   group?: number
   modificationDate?: string
+  translations?: DataTranslations
 
 }

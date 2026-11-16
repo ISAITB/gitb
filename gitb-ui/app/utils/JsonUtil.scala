@@ -16,6 +16,7 @@
 package utils
 
 import com.gitb.core.{AnyContent, ValueEmbeddingEnumeration}
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
 import com.gitb.ps.{ProcessRequest, ProcessResponse}
 import com.gitb.tr._
 import config.Configurations
@@ -23,8 +24,10 @@ import controllers.dto.ParameterInfo
 import controllers.util.ParameterExtractor
 import exceptions.{AutomationApiException, ErrorCodes, JsonValidationException}
 import jakarta.xml.bind.JAXBElement
+import managers.{DataTranslationManager, DataTranslationRegistry}
 import managers.breadcrumb.BreadcrumbLabelResponse
 import managers.export.{ExportSettings, ImportItem, ImportSettings}
+import managers.translations.{AllowedValueTranslations, TranslationValidationResult}
 import models.Enums.TestSuiteReplacementChoice.TestSuiteReplacementChoice
 import models.Enums._
 import models.{TestCaseGroup, _}
@@ -489,7 +492,7 @@ object JsonUtil {
     json
   }
 
-  def jsEndpoint(endpoint: Endpoint): JsObject = {
+  def jsEndpoint(endpoint: Endpoint, parameterTranslations: Option[EntityTranslations[String]] = None): JsObject = {
 		val json = Json.obj(
 			"id" -> endpoint.id,
 			"name" -> endpoint.name,
@@ -499,7 +502,7 @@ object JsonUtil {
 				var json = Json.arr()
 				endpoint.parameters match {
 					case Some(parameters) => parameters.foreach { parameter =>
-						json = json.append(jsParameter(parameter))
+						json = json.append(jsParameter(parameter, parameterTranslations))
 					}
 					case None => JsNull
 				}
@@ -509,16 +512,19 @@ object JsonUtil {
 		json
 	}
 
-	def jsEndpoints(list: List[Endpoint]): JsArray = {
+	def jsEndpoints(list: List[Endpoint], parameterTranslations: Option[EntityTranslations[String]] = None): JsArray = {
 		var json = Json.arr()
 		list.foreach { endpoint =>
-			json = json.append(jsEndpoint(endpoint))
+			json = json.append(jsEndpoint(endpoint, parameterTranslations))
 		}
 		json
 	}
 
-	def jsParameter(parameter: Parameters): JsObject = {
-		val json = Json.obj(
+	/**
+	 * @param translations If provided (for editing), the translations of the parameters by parameter ID are included.
+	 */
+	def jsParameter(parameter: Parameters, translations: Option[EntityTranslations[String]] = None): JsObject = {
+		var json = Json.obj(
 			"id" -> parameter.id,
 			"name" -> parameter.name,
       "testKey" -> parameter.testKey,
@@ -534,6 +540,11 @@ object JsonUtil {
       "defaultValue" -> (if (parameter.defaultValue.isDefined) parameter.defaultValue.get else JsNull),
 			"endpoint" -> parameter.endpoint
 		)
+		if (translations.isDefined) {
+			val allowedValues = AllowedValueTranslations.parseAllowedValues(parameter.allowedValues).map(_.key)
+			val editable = AllowedValueTranslations.toEditable(translations.get.getOrElse(parameter.id.toString, Map.empty), allowedValues)
+			json = json + ("translations" -> jsDataTranslations(editable))
+		}
 		json
 	}
 
@@ -552,16 +563,19 @@ object JsonUtil {
     )
   }
 
-  def jsOrganisationParameters(list: List[OrganisationParameters]): JsArray = {
+  /**
+   * @param translations If provided (for editing), the translations of the parameters by parameter ID are included.
+   */
+  def jsOrganisationParameters(list: List[OrganisationParameters], translations: Option[EntityTranslations[String]] = None): JsArray = {
     var json = Json.arr()
     list.foreach { parameter =>
-      json = json.append(jsOrganisationParameter(parameter))
+      json = json.append(jsOrganisationParameter(parameter, translations))
     }
     json
   }
 
-  def jsOrganisationParameter(parameter: OrganisationParameters): JsObject = {
-    val json = Json.obj(
+  def jsOrganisationParameter(parameter: OrganisationParameters, translations: Option[EntityTranslations[String]] = None): JsObject = {
+    var json = Json.obj(
       "id" -> parameter.id,
       "name" -> parameter.name,
       "testKey" -> parameter.testKey,
@@ -579,19 +593,25 @@ object JsonUtil {
       "defaultValue" -> (if (parameter.defaultValue.isDefined) parameter.defaultValue.get else JsNull),
       "community" -> parameter.community
     )
-    json
-  }
-
-  def jsSystemParameters(list: List[SystemParameters]): JsArray = {
-    var json = Json.arr()
-    list.foreach { parameter =>
-      json = json.append(jsSystemParameter(parameter))
+    if (translations.isDefined) {
+      json = json + ("translations" -> jsDataTranslations(AllowedValueTranslations.toEditable(translations.get.getOrElse(parameter.id.toString, Map.empty), AllowedValueTranslations.parseAllowedValues(parameter.allowedValues).map(_.key))))
     }
     json
   }
 
-  def jsSystemParameter(parameter: SystemParameters): JsObject = {
-    val json = Json.obj(
+  /**
+   * @param translations If provided (for editing), the translations of the parameters by parameter ID are included.
+   */
+  def jsSystemParameters(list: List[SystemParameters], translations: Option[EntityTranslations[String]] = None): JsArray = {
+    var json = Json.arr()
+    list.foreach { parameter =>
+      json = json.append(jsSystemParameter(parameter, translations))
+    }
+    json
+  }
+
+  def jsSystemParameter(parameter: SystemParameters, translations: Option[EntityTranslations[String]] = None): JsObject = {
+    var json = Json.obj(
       "id" -> parameter.id,
       "name" -> parameter.name,
       "testKey" -> parameter.testKey,
@@ -608,6 +628,9 @@ object JsonUtil {
       "defaultValue" -> (if (parameter.defaultValue.isDefined) parameter.defaultValue.get else JsNull),
       "community" -> parameter.community
     )
+    if (translations.isDefined) {
+      json = json + ("translations" -> jsDataTranslations(AllowedValueTranslations.toEditable(translations.get.getOrElse(parameter.id.toString, Map.empty), AllowedValueTranslations.parseAllowedValues(parameter.allowedValues).map(_.key))))
+    }
     json
   }
 
@@ -927,8 +950,8 @@ object JsonUtil {
     if (communityInfo.statementDocumentationReportEnabled) {
       json = json.+("statementDocumentationReportEnabled" -> JsBoolean(communityInfo.statementDocumentationReportEnabled))
     }
-    json = json.+("testFlags" -> jsTestFlagsForUser(communityInfo.testFlags, communityInfo.isAdmin))
-    json
+    json = json.+("testFlags" -> jsTestFlagsForUser(communityInfo.testFlags, communityInfo.isAdmin, communityInfo.testFlagTranslations))
+    withTranslations(json, communityInfo.translations)
   }
 
   def serializeCommunity(community:Community, labels: Option[List[CommunityLabels]], includeAdminInfo: Boolean): JsObject = {
@@ -1454,7 +1477,8 @@ object JsonUtil {
     val waitForCompletion = (jsonConfig \ "waitForCompletion").asOpt[Boolean].getOrElse(false)
     val maximumWaitTime = (jsonConfig \ "maximumWaitTime").asOpt[Long]
     val executionDelay = (jsonConfig \ "executionDelay").asOpt[Long].flatMap(x => if (x <= 0) None else Some(x))
-    TestSessionLaunchRequest(organisationKey, system, actor, testSuites, testCases, inputMappings, forceSequential, waitForCompletion, maximumWaitTime, executionDelay)
+    val locale = (jsonConfig \ "locale").asOpt[String]
+    TestSessionLaunchRequest(organisationKey, system, actor, testSuites, testCases, inputMappings, forceSequential, waitForCompletion, maximumWaitTime, executionDelay, locale)
   }
 
   def parseJsTestSuiteDeployRequest(jsonConfig: JsValue, sharedTestSuite: Boolean): (TestSuiteDeployRequest, models.automation.TestSuiteArchiveSource) = {
@@ -1526,7 +1550,8 @@ object JsonUtil {
       (json \ "displayOrder").asOpt[Short],
       (json \ "apiKey").asOpt[String],
       (json \ "domain").asOpt[String],
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntitySpecificationGroup)
     )
   }
 
@@ -1562,7 +1587,8 @@ object JsonUtil {
       (json \ "apiKey").asOpt[String],
       (json \ "domain").asOpt[String],
       (json \ "group").asOpt[String],
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntitySpecification, Set(DataTranslationManager.FieldDocumentation))
     )
   }
 
@@ -1577,9 +1603,13 @@ object JsonUtil {
       (json \ "displayOrder").asOpt[Short].flatMap(x => if (x < 0) None else Some(x)),
       (json \ "apiKey").asOpt[String],
       (json \ "specification").as[String],
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityActor, ActorAutomationApiExcludedTranslationFields)
     )
   }
+
+  // The documentation of actors is not supported via the automation API.
+  private val ActorAutomationApiExcludedTranslationFields = Set(DataTranslationManager.FieldDocumentation, DataTranslationManager.FieldPropertyDocumentation)
 
   def parseJsCreateDomainRequest(json: JsValue): CreateDomainRequest = {
     CreateDomainRequest(
@@ -1587,8 +1617,71 @@ object JsonUtil {
       (json \ "fullName").as[String],
       (json \ "description").asOpt[String],
       (json \ "reportMetadata").asOpt[String],
-      (json \ "apiKey").asOpt[String]
+      (json \ "apiKey").asOpt[String],
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityDomain)
     )
+  }
+
+  /**
+   * Parse the optional "translations" property of an automation API request (field to language to text). The
+   * translations are validated against the fields that can be translated for the entity type.
+   */
+  def parseJsDataTranslationsForAutomationApi(json: JsValue, entityType: String, excludedFields: Set[String] = Set.empty): FieldTranslations = {
+    (json \ "translations").toOption.filter(_ != JsNull) match {
+      case None => Map.empty
+      case Some(value) =>
+        val parsed = try {
+          value.as[JsObject].fields.map(field => field._1 -> field._2.as[JsObject].fields.map(entry => entry._1 -> entry._2.as[String]).toMap).toMap
+        } catch {
+          case _: Exception => throw AutomationApiException(ErrorCodes.INVALID_REQUEST, "Property 'translations' must be an object with an entry per translated property, each being an object of language codes to texts")
+        }
+        checkTranslationsForAutomationApi(parsed, entityType, excludedFields)
+    }
+  }
+
+  private def checkTranslationsForAutomationApi(parsed: FieldTranslations, entityType: String, excludedFields: Set[String]): FieldTranslations = {
+    val supportedFields = DataTranslationRegistry.fields(entityType).keys.filterNot(excludedFields.contains).toList.sorted
+    val checked = if (parsed.keys.exists(excludedFields.contains)) Left("error.translations.invalidField") else DataTranslationRegistry.prepare(entityType, parsed)
+    checked match {
+      case Left(error) => throw AutomationApiException(ErrorCodes.INVALID_REQUEST, error match {
+        case "error.translations.invalidField" => s"Property 'translations' includes a property that cannot be translated (supported: ${supportedFields.mkString(", ")})"
+        case "error.translations.invalidLanguage" => "Property 'translations' includes an invalid language code"
+        case "error.translations.valueTooLong" => "Property 'translations' includes a text that is too long"
+        case _ => "Property 'translations' is invalid"
+      })
+      case Right(prepared) => prepared
+    }
+  }
+
+  /**
+   * The translations of a custom property definition via the automation API: the optional "translations" object
+   * ("name" and "description" to language to text) and, per allowed value, an optional "translations" object (language
+   * to label). The result uses the edit fields of clients ("allowedValue:<value>").
+   */
+  private def parseJsCustomPropertyTranslations(json: JsValue): FieldTranslations = {
+    val general: FieldTranslations = (json \ "translations").toOption.filter(_ != JsNull) match {
+      case None => Map.empty
+      case Some(value) =>
+        if (value.asOpt[JsObject].exists(_.fields.exists(x => AllowedValueTranslations.isEditField(x._1)))) {
+          throw AutomationApiException(ErrorCodes.INVALID_REQUEST, "Property 'translations' includes a property that cannot be translated (supported: description, name)")
+        }
+        parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityOrganisationParameter)
+    }
+    val labels: FieldTranslations = (json \ "allowedValues").asOpt[JsArray].map(_.value.toList.flatMap { entry =>
+      (entry \ "translations").toOption.filter(_ != JsNull).map { value =>
+        val texts = try {
+          value.as[JsObject].fields.map(x => x._1 -> x._2.as[String]).toMap
+        } catch {
+          case _: Exception => throw AutomationApiException(ErrorCodes.INVALID_REQUEST, "Property 'translations' of an allowed value must be an object of language codes to labels")
+        }
+        AllowedValueTranslations.editField((entry \ "value").as[String]) -> texts
+      }
+    }.toMap).getOrElse(Map.empty)
+    if (labels.isEmpty) {
+      general
+    } else {
+      checkTranslationsForAutomationApi(general ++ labels, DataTranslationManager.EntityOrganisationParameter, Set.empty)
+    }
   }
 
   def parseJsCreateCommunityRequest(json: JsValue): CreateCommunityRequest = {
@@ -1599,9 +1692,13 @@ object JsonUtil {
       (json \ "supportEmail").asOpt[String],
       (json \ "interactionNotifications").asOpt[Boolean],
       (json \ "apiKey").asOpt[String],
-      (json \ "domain").asOpt[String]
+      (json \ "domain").asOpt[String],
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityCommunity, CommunityAutomationApiExcludedTranslationFields)
     )
   }
+
+  // The help text for self-registration and the label of the latest conformance status are not supported via the automation API.
+  private val CommunityAutomationApiExcludedTranslationFields = Set(DataTranslationManager.FieldSelfRegTokenHelpText, DataTranslationManager.FieldLatestStatusLabel, DataTranslationManager.FieldOrganisationPropertyDocumentation, DataTranslationManager.FieldSystemPropertyDocumentation)
 
   def parseJsUpdateDomainRequest(json: JsValue, domainApiKey: Option[String], communityApiKey: Option[String]): UpdateDomainRequest = {
     UpdateDomainRequest(
@@ -1610,7 +1707,8 @@ object JsonUtil {
       (json \ "fullName").asOpt[String],
       (json \ "description").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "reportMetadata").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityDomain)
     )
   }
 
@@ -1623,6 +1721,7 @@ object JsonUtil {
       (json \ "supportEmail").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "interactionNotifications").asOpt[Boolean],
       (json \ "domain").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityCommunity, CommunityAutomationApiExcludedTranslationFields)
     )
   }
 
@@ -1634,7 +1733,8 @@ object JsonUtil {
       (json \ "description").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "reportMetadata").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "displayOrder").asOpt[Short],
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntitySpecificationGroup)
     )
   }
 
@@ -1668,7 +1768,8 @@ object JsonUtil {
       (json \ "hidden").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short],
       (json \ "group").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntitySpecification, Set(DataTranslationManager.FieldDocumentation))
     )
   }
 
@@ -1682,7 +1783,8 @@ object JsonUtil {
       (json \ "default").asOpt[Boolean].map(Some(_)),
       (json \ "hidden").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short].map(x => if (x < 0) None else Some(x)),
-      communityApiKey
+      communityApiKey,
+      parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityActor, ActorAutomationApiExcludedTranslationFields)
     )
   }
 
@@ -1757,7 +1859,8 @@ object JsonUtil {
       (json \ "dependsOn").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "dependsOnValue").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "defaultValue").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
-      (json \ "kind").asOpt[String]
+      (json \ "kind").asOpt[String],
+      parseJsCustomPropertyTranslations(json)
     )
     if (!ParameterExtractor.validTestVariableName(info.key)) {
       throw AutomationApiException(ErrorCodes.API_INVALID_CONFIGURATION_PROPERTY_DEFINITION, "Keys must begin with a character followed by zero or more characters, digits, or one of ['.', '_', '-']")
@@ -2222,6 +2325,7 @@ object JsonUtil {
       settings.defaultLegalNotices = (jsonConfig \ "defaultLegalNotices").as[Boolean]
       settings.defaultErrorTemplates = (jsonConfig \ "defaultErrorTemplates").as[Boolean]
       settings.systemConfigurations = (jsonConfig \ "systemConfigurations").as[Boolean]
+      settings.translationOverrides = (jsonConfig \ "translationOverrides").asOpt[Boolean].getOrElse(false)
     } else {
       settings.themes = false
       settings.systemResources = false
@@ -2230,6 +2334,7 @@ object JsonUtil {
       settings.defaultLegalNotices = false
       settings.defaultErrorTemplates = false
       settings.systemConfigurations = false
+      settings.translationOverrides = false
     }
     // Deletions
     settings.communitiesToDelete = parseStringArray((jsonConfig \ "communitiesToDelete").asOpt[JsArray])
@@ -2256,7 +2361,8 @@ object JsonUtil {
         LabelType.apply((jsonConfig \ "labelType").as[Int]).id.toShort,
         (jsonConfig \ "singularForm").as[String],
         (jsonConfig \ "pluralForm").as[String],
-        (jsonConfig \ "fixedCase").as[Boolean]
+        (jsonConfig \ "fixedCase").as[Boolean],
+        (jsonConfig \ "language").asOpt[String].map(_.trim.toLowerCase).getOrElse("")
       )
     }
     list
@@ -2407,6 +2513,44 @@ object JsonUtil {
   }
 
   /**
+   * The (validated) translations of the title and message of a conformance statement certificate, provided as a JSON
+   * text (field to language to text) separately from the settings.
+   *
+   * @return The key of the error found, otherwise the translations to record.
+   */
+  def parseJsConformanceCertificateTranslations(json: Option[String]): Either[String, FieldTranslations] = {
+    json match {
+      case Some(value) => DataTranslationRegistry.prepare(DataTranslationManager.EntityConformanceCertificate, parseJsDataTranslations(value))
+      case None => Right(Map.empty)
+    }
+  }
+
+  /**
+   * The (validated) translations of the title and the messages of a conformance overview certificate, provided as a JSON
+   * text separately from the settings: `{"settings": {title: {language: text}}, "messages": [{message: {language: text}}]}`.
+   * The translations of the messages follow the order of the messages in the settings.
+   *
+   * @return The key of the error found, otherwise the translations to record.
+   */
+  def parseJsConformanceOverviewCertificateTranslations(json: Option[String]): Either[String, ConformanceOverviewCertificateTranslations] = {
+    json match {
+      case None => Right(ConformanceOverviewCertificateTranslations.empty)
+      case Some(value) =>
+        val jsonTranslations = Json.parse(value)
+        def parseEntity(entityJson: JsValue, entityType: String): Either[String, FieldTranslations] = {
+          DataTranslationRegistry.prepare(entityType, parseJsDataTranslations(entityJson.toString()))
+        }
+        parseEntity((jsonTranslations \ "settings").asOpt[JsObject].getOrElse(JsObject.empty), DataTranslationManager.EntityConformanceOverviewCertificate).flatMap { settings =>
+          val messages = (jsonTranslations \ "messages").asOpt[JsArray].getOrElse(JsArray.empty).value.toList.map { message =>
+            parseEntity(message, DataTranslationManager.EntityConformanceOverviewCertificateMessage)
+          }
+          messages.collectFirst { case Left(error) => Left(error) }
+            .getOrElse(Right(ConformanceOverviewCertificateTranslations(settings, messages.collect { case Right(translations) => translations })))
+        }
+    }
+  }
+
+  /**
    * Converts a TestCase object into Play!'s JSON notation.
    * @param testCase TestCase object to be converted
    * @return JsObject
@@ -2505,7 +2649,8 @@ object JsonUtil {
       "tpl"       -> (if(tpl.isDefined) tpl.get else JsNull),
       "outputMessage" -> (if (withOutputMessage && testResult.outputMessage.isDefined) testResult.outputMessage.get else JsNull),
       "obsolete"  -> (if (testResult.testSuiteId.isDefined && testResult.testCaseId.isDefined && testResult.systemId.isDefined && testResult.organizationId.isDefined && testResult.communityId.isDefined && testResult.domainId.isDefined && testResult.specificationId.isDefined && testResult.actorId.isDefined) false else true),
-      "flagId"    -> (if (testResult.flagId.isDefined) testResult.flagId.get else JsNull)
+      "flagId"    -> (if (testResult.flagId.isDefined) testResult.flagId.get else JsNull),
+      "locale"    -> (if (testResult.locale.isDefined) testResult.locale.get else JsNull)
     )
     json
   }
@@ -2757,7 +2902,7 @@ object JsonUtil {
       jUser = jUser ++ Json.obj("organization" -> jsOrganization(user.organization.get))
     }
     if (user.preferences.isDefined) {
-      jUser = jUser ++ Json.obj("preferences" -> jsUserPreferences(user.preferences.get))
+      jUser = jUser ++ Json.obj("preferences" -> (jsUserPreferences(user.preferences.get) ++ Json.obj("language" -> user.preferences.get.language)))
     }
     jUser.toString
   }
@@ -2853,9 +2998,18 @@ object JsonUtil {
       "conformanceStatementReportMaxTestCases" -> Configurations.CONFORMANCE_STATEMENT_REPORT_MAX_TEST_CASES,
       "headerNameAuthenticationCookiePath" -> Configurations.HEADER_NAME_AUTHENTICATION_COOKIE_PATH,
       "welcomePageTitle" -> Configurations.WELCOME_TEXTS.title,
+      "welcomePageTitleDefault" -> (Configurations.WELCOME_TEXTS.title == WelcomeTexts.TitleDefault),
       "preparingForShutdown" -> Configurations.PREPARE_FOR_SHUTDOWN,
       "dateFormat" -> Configurations.DATE_FORMAT_DATE,
-      "dateTimeFormat" -> Configurations.DATE_FORMAT_DATETIME
+      "dateTimeFormat" -> Configurations.DATE_FORMAT_DATETIME,
+      "defaultLanguage" -> Configurations.LANGUAGE_SETTINGS.defaultLanguage,
+      "availableLanguages" -> Configurations.LANGUAGE_SETTINGS.availableLanguages,
+      "supportedLanguages" -> Configurations.SUPPORTED_LANGUAGES,
+      "languageEndonyms" -> Configurations.LANGUAGE_ENDONYMS,
+      "fixedCaseLanguages" -> Configurations.FIXED_CASE_LANGUAGES,
+      "environmentDefaultLanguage" -> LanguageSettings.fromEnvironment().defaultLanguage,
+      "supportDataTranslations" -> Configurations.LANGUAGE_SETTINGS.supportDataTranslations,
+      "highlightMissingTranslations" -> Configurations.LANGUAGE_SETTINGS.highlightMissingTranslations
     )
     json
   }
@@ -2931,8 +3085,19 @@ object JsonUtil {
   }
 
   /** Full record, for the community details management tab (create/edit form, table listing). */
-  def jsTestFlag(testFlag: TestFlags): JsObject = {
-    Json.obj(
+  /** The translations of an entity (field to language to text) as the "translations" attribute of its JSON, if there are any. */
+  private def withTranslations(json: JsObject, translations: FieldTranslations): JsObject = {
+    if (translations.isEmpty) json else json + ("translations" -> jsDataTranslations(translations))
+  }
+
+  /** The translations (name only) to present a flag to users: those of its public name if it has one, otherwise of its name. */
+  private def testFlagTranslationsForUser(testFlag: TestFlags, translations: FieldTranslations, isAdmin: Boolean): FieldTranslations = {
+    val source = if (!isAdmin && testFlag.publicName.isDefined) "publicName" else "name"
+    translations.get(source).map(values => Map("name" -> values)).getOrElse(Map.empty)
+  }
+
+  def jsTestFlag(testFlag: TestFlags, translations: FieldTranslations = Map.empty): JsObject = {
+    withTranslations(Json.obj(
       "id" -> testFlag.id,
       "name" -> testFlag.name,
       "description" -> (if (testFlag.description.isDefined) testFlag.description.get else JsNull),
@@ -2943,13 +3108,13 @@ object JsonUtil {
       "hasConformancePriority" -> testFlag.hasConformancePriority,
       "displayOrder" -> testFlag.displayOrder,
       "community" -> testFlag.community
-    )
+    ), translations)
   }
 
-  def jsTestFlags(list: Iterable[TestFlags]): JsArray = {
+  def jsTestFlags(list: Iterable[TestFlags], translations: EntityTranslations[Long] = Map.empty): JsArray = {
     var json = Json.arr()
     list.foreach { testFlag =>
-      json = json.append(jsTestFlag(testFlag))
+      json = json.append(jsTestFlag(testFlag, translations.getOrElse(testFlag.id, Map.empty)))
     }
     json
   }
@@ -3083,40 +3248,43 @@ object JsonUtil {
    * (including admin-only ones) since an admin-only flag, once set on a session, is still shown
    * read-only to organisation users - only the *assignment* control needs to filter admin-only flags
    * out client-side; display (tag, column, filter) applies to all flags regardless. */
-  def jsTestFlagForUser(testFlag: TestFlags, isAdmin: Boolean): JsObject = {
+  def jsTestFlagForUser(testFlag: TestFlags, isAdmin: Boolean, translations: FieldTranslations = Map.empty): JsObject = {
+    // The translations of the name are those of the public name if one is presented (a language without a translation of
+    // the public name shows the public name, never the translated internal name).
+    val nameTranslations = testFlagTranslationsForUser(testFlag, translations, isAdmin)
     if (isAdmin) {
-      Json.obj(
+      withTranslations(Json.obj(
         "id" -> testFlag.id,
         "name" -> testFlag.name,
         "colour" -> testFlag.colour,
         "adminOnly" -> testFlag.adminOnly
-      )
+      ), nameTranslations)
     } else {
-      Json.obj(
+      withTranslations(Json.obj(
         "id" -> testFlag.id,
         "name" -> testFlag.effectiveName,
         "colour" -> testFlag.effectiveColour,
         "adminOnly" -> testFlag.adminOnly
-      )
+      ), nameTranslations)
     }
   }
 
-  def jsTestFlagsForUser(list: Iterable[TestFlags], isAdmin: Boolean): JsArray = {
+  def jsTestFlagsForUser(list: Iterable[TestFlags], isAdmin: Boolean, translations: EntityTranslations[Long] = Map.empty): JsArray = {
     var json = Json.arr()
     list.foreach { testFlag =>
-      json = json.append(jsTestFlagForUser(testFlag, isAdmin))
+      json = json.append(jsTestFlagForUser(testFlag, isAdmin, translations.getOrElse(testFlag.id, Map.empty)))
     }
     json
   }
 
   /** The Test Bed administrator's all-communities login cache - always the admin view (every flag,
    * internal name/colour) since the Test Bed administrator has full access to every community. */
-  def jsAllCommunityTestFlagsForAdminLogin(flagsByCommunity: Map[Long, List[TestFlags]]): JsArray = {
+  def jsAllCommunityTestFlagsForAdminLogin(flagsByCommunity: Map[Long, List[TestFlags]], translations: EntityTranslations[Long] = Map.empty): JsArray = {
     var json = Json.arr()
     flagsByCommunity.foreach { case (communityId, flags) =>
       json = json.append(Json.obj(
         "communityId" -> communityId,
-        "flags" -> jsTestFlagsForUser(flags, isAdmin = true)
+        "flags" -> jsTestFlagsForUser(flags, isAdmin = true, translations)
       ))
     }
     json
@@ -3226,10 +3394,10 @@ object JsonUtil {
    * @param customContent CustomContent object to be converted
    * @return String
    */
-  def serializeCustomContent(customContent: Option[CustomContents]):String = {
+  def serializeCustomContent(customContent: Option[CustomContents], translations: FieldTranslations = Map.empty):String = {
     var jCustomContent: JsObject = jsExists(customContent.isDefined)
     customContent.foreach(x => jCustomContent = jCustomContent ++ jsCustomContent(x.toCustomContent()))
-    jCustomContent.toString
+    withTranslations(jCustomContent, translations).toString
   }
 
   /**
@@ -3323,25 +3491,29 @@ object JsonUtil {
     json
   }
 
-  def jsConformanceSnapshotList(latestLabel: Option[String], snapshots: Iterable[ConformanceSnapshot], public: Boolean, withApiKeys: Boolean): JsObject = {
+  def jsConformanceSnapshotList(latestLabel: Option[String], snapshots: Iterable[ConformanceSnapshot], public: Boolean, withApiKeys: Boolean,
+                                translations: EntityTranslations[Long] = Map.empty, latestTranslations: FieldTranslations = Map.empty): JsObject = {
     var json = Json.obj(
-      "snapshots" -> jsConformanceSnapshots(snapshots, public, withApiKeys)
+      "snapshots" -> jsConformanceSnapshots(snapshots, public, withApiKeys, translations)
     )
     if (latestLabel.isDefined) {
       json += ("latest" -> JsString(latestLabel.get))
     }
+    if (!public && latestTranslations.nonEmpty) {
+      json += ("latestTranslations" -> jsDataTranslations(latestTranslations))
+    }
     json
   }
 
-  private def jsConformanceSnapshots(snapshots: Iterable[ConformanceSnapshot], public: Boolean, withApiKeys: Boolean): JsArray = {
+  private def jsConformanceSnapshots(snapshots: Iterable[ConformanceSnapshot], public: Boolean, withApiKeys: Boolean, translations: EntityTranslations[Long]): JsArray = {
     var array = Json.arr()
     snapshots.foreach { snapshot =>
-      array = array.append(jsConformanceSnapshot(snapshot, public, withApiKeys))
+      array = array.append(jsConformanceSnapshot(snapshot, public, withApiKeys, translations.getOrElse(snapshot.id, Map.empty)))
     }
     array
   }
 
-  def jsConformanceSnapshot(snapshot: ConformanceSnapshot, public: Boolean, withApiKey: Boolean):JsObject = {
+  def jsConformanceSnapshot(snapshot: ConformanceSnapshot, public: Boolean, withApiKey: Boolean, translations: FieldTranslations = Map.empty):JsObject = {
     var json = Json.obj(
       "id" -> snapshot.id,
       "snapshotTime" -> TimeUtil.serializeTimestamp(snapshot.snapshotTime)
@@ -3357,6 +3529,7 @@ object JsonUtil {
         json += ("publicLabel" -> JsString(snapshot.publicLabel.get))
       }
       json += ("hidden" -> JsBoolean(!snapshot.isPublic))
+      json = withTranslations(json, translations)
     }
     json
   }
@@ -3783,8 +3956,8 @@ object JsonUtil {
     )
   }
 
-  def jsConformanceSettings(settings: ConformanceCertificate): JsObject = {
-    Json.obj(
+  def jsConformanceSettings(settings: ConformanceCertificate, translations: Option[FieldTranslations] = None): JsObject = {
+    val json = Json.obj(
       "title" -> (if(settings.title.isDefined) settings.title.get else JsNull),
       "message" -> (if(settings.message.isDefined) settings.message.get else JsNull),
       "includeTitle" -> settings.includeTitle,
@@ -3797,17 +3970,18 @@ object JsonUtil {
       "includeOptionalTests" -> settings.includeOptionalTests,
       "community" -> settings.community
     )
+    translations.map(x => json + ("translations" -> jsDataTranslations(x))).getOrElse(json)
   }
 
-  def jsConformanceOverviewCertificateMessages(data: Iterable[ConformanceOverviewCertificateMessage]): JsArray = {
+  def jsConformanceOverviewCertificateMessages(data: Iterable[ConformanceOverviewCertificateMessage], translations: Option[List[FieldTranslations]] = None): JsArray = {
     var json = Json.arr()
-    data.foreach { item =>
-      json = json.append(jsConformanceOverviewCertificateMessage(item))
+    data.zipWithIndex.foreach { case (item, index) =>
+      json = json.append(jsConformanceOverviewCertificateMessage(item, translations.flatMap(_.lift(index))))
     }
     json
   }
 
-  def jsConformanceOverviewCertificateMessage(data: ConformanceOverviewCertificateMessage): JsObject = {
+  def jsConformanceOverviewCertificateMessage(data: ConformanceOverviewCertificateMessage, translations: Option[FieldTranslations] = None): JsObject = {
     var level: Option[String] = None
     var identifier: Option[Long] = None
     if (data.messageType == OverviewLevelType.DomainLevel.id) {
@@ -3830,10 +4004,13 @@ object JsonUtil {
     if (identifier.isDefined) {
       json = json + ("identifier" -> JsNumber(identifier.get))
     }
+    if (translations.isDefined) {
+      json = json + ("translations" -> jsDataTranslations(translations.get))
+    }
     json
   }
 
-  def jsConformanceOverviewSettings(data: ConformanceOverviewCertificateWithMessages): JsObject = {
+  def jsConformanceOverviewSettings(data: ConformanceOverviewCertificateWithMessages, translations: Option[ConformanceOverviewCertificateTranslations] = None): JsObject = {
     var json = Json.obj(
       "title" -> (if(data.settings.title.isDefined) data.settings.title.get else JsNull),
       "includeTitle" -> data.settings.includeTitle,
@@ -3852,7 +4029,10 @@ object JsonUtil {
       "community" -> data.settings.community
     )
     if (data.messages.nonEmpty) {
-      json = json + ("messages" -> jsConformanceOverviewCertificateMessages(data.messages))
+      json = json + ("messages" -> jsConformanceOverviewCertificateMessages(data.messages, translations.map(_.messages)))
+    }
+    if (translations.isDefined) {
+      json = json + ("translations" -> jsDataTranslations(translations.get.settings))
     }
     json
   }
@@ -3944,7 +4124,8 @@ object JsonUtil {
       "labelType"    -> label.labelType,
       "singularForm"    -> label.singularForm,
       "pluralForm"    -> label.pluralForm,
-      "fixedCase" -> JsBoolean(label.fixedCase)
+      "fixedCase" -> JsBoolean(label.fixedCase),
+      "language" -> label.language
     )
     json
   }
@@ -4015,6 +4196,25 @@ object JsonUtil {
       enabled = (json \ "enabled").as[Boolean],
       jws = (json \ "jws").as[String],
       jwks = (json \ "jwks").as[String]
+    )
+  }
+
+  def jsLanguageSettings(settings: LanguageSettings): JsObject = {
+    Json.obj(
+      "defaultLanguage" -> settings.defaultLanguage,
+      "availableLanguages" -> settings.availableLanguages,
+      "supportDataTranslations" -> settings.supportDataTranslations,
+      "highlightMissingTranslations" -> settings.highlightMissingTranslations
+    )
+  }
+
+  def parseJsLanguageSettings(jsonString: String): LanguageSettings = {
+    val json = Json.parse(jsonString)
+    LanguageSettings.normalise(
+      (json \ "defaultLanguage").asOpt[String].getOrElse(LanguageSettings.BuiltInDefaultLanguage),
+      (json \ "availableLanguages").asOpt[List[String]].getOrElse(List.empty),
+      (json \ "supportDataTranslations").asOpt[Boolean].getOrElse(true),
+      (json \ "highlightMissingTranslations").asOpt[Boolean].getOrElse(true)
     )
   }
 
@@ -4289,7 +4489,7 @@ object JsonUtil {
     }
   }
 
-  def constructErrorMessage(errorCode: Any, errorDesc: String, errorIdentifier: Option[String], errorHint: Option[String] = None): JsObject = {
+  def constructErrorMessage(errorCode: Any, errorDesc: String, errorIdentifier: Option[String], errorHint: Option[String] = None, message: Option[I18nMessage] = None): JsObject = {
     val code = errorCode match {
       case _: Int => "" + errorCode
       case _: String => errorCode.asInstanceOf[String]
@@ -4308,6 +4508,13 @@ object JsonUtil {
     }
     if (errorHint.exists(!_.isBlank)) {
       obj = obj.+("error_hint" -> JsString(errorHint.get))
+    }
+    // The key (and parameters) of the message for clients that translate it (the English text is always provided).
+    if (message.isDefined) {
+      obj = obj.+("error_key" -> JsString(message.get.key))
+      if (message.get.params.nonEmpty) {
+        obj = obj.+("error_params" -> JsObject(message.get.params.map(entry => entry._1 -> JsString(String.valueOf(entry._2)))))
+      }
     }
     obj
   }
@@ -4331,20 +4538,23 @@ object JsonUtil {
     }.toList
   }
 
-  def jsDomainsForAutomationApi(domains: Iterable[Domain]): JsArray = {
+  def jsDomainsForAutomationApi(domains: Iterable[Domain], translations: EntityTranslations[String] = Map.empty): JsArray = {
     var json = Json.arr()
     domains.foreach { domain =>
-      json = json.append(jsDomainForAutomationApi(domain))
+      json = json.append(jsDomainForAutomationApi(domain, translations.getOrElse(domain.id.toString, Map.empty)))
     }
     json
   }
 
-  def jsDomainForAutomationApi(domain: Domain): JsObject = {
+  def jsDomainForAutomationApi(domain: Domain, translations: FieldTranslations = Map.empty): JsObject = {
     var json = Json.obj(
       "apiKey" -> domain.apiKey,
       "shortName" -> domain.shortname,
       "fullName" -> domain.fullname
     )
+    if (translations.nonEmpty) {
+      json = json + ("translations" -> jsDataTranslations(translations))
+    }
     if (domain.description.isDefined) {
       json = json + ("description" -> JsString(domain.description.get))
     }
@@ -4354,21 +4564,24 @@ object JsonUtil {
     json
   }
 
-  def jsSpecificationGroupsForAutomationApi(groups: Iterable[SpecificationGroups]): JsArray = {
+  def jsSpecificationGroupsForAutomationApi(groups: Iterable[SpecificationGroups], translations: EntityTranslations[String] = Map.empty): JsArray = {
     var json = Json.arr()
     groups.foreach { group =>
-      json = json.append(jsSpecificationGroupForAutomationApi(group))
+      json = json.append(jsSpecificationGroupForAutomationApi(group, translations.getOrElse(group.id.toString, Map.empty)))
     }
     json
   }
 
-  def jsSpecificationGroupForAutomationApi(group: SpecificationGroups): JsObject = {
+  def jsSpecificationGroupForAutomationApi(group: SpecificationGroups, translations: FieldTranslations = Map.empty): JsObject = {
     var json = Json.obj(
       "apiKey" -> group.apiKey,
       "shortName" -> group.shortname,
       "fullName" -> group.fullname,
       "displayOrder" -> group.displayOrder,
     )
+    if (translations.nonEmpty) {
+      json = json + ("translations" -> jsDataTranslations(translations))
+    }
     if (group.description.isDefined) {
       json = json + ("description" -> JsString(group.description.get))
     }
@@ -4378,15 +4591,15 @@ object JsonUtil {
     json
   }
 
-  def jsSpecificationsForAutomationApi(specifications: Iterable[Specifications]): JsArray = {
+  def jsSpecificationsForAutomationApi(specifications: Iterable[Specifications], translations: EntityTranslations[String] = Map.empty): JsArray = {
     var json = Json.arr()
     specifications.foreach { specification =>
-      json = json.append(jsSpecificationForAutomationApi(specification))
+      json = json.append(jsSpecificationForAutomationApi(specification, translations.getOrElse(specification.id.toString, Map.empty)))
     }
     json
   }
 
-  def jsSpecificationForAutomationApi(specification: Specifications): JsObject = {
+  def jsSpecificationForAutomationApi(specification: Specifications, translations: FieldTranslations = Map.empty): JsObject = {
     var json = Json.obj(
       "apiKey" -> specification.apiKey,
       "shortName" -> specification.shortname,
@@ -4394,6 +4607,11 @@ object JsonUtil {
       "hidden" -> specification.hidden,
       "displayOrder" -> specification.displayOrder
     )
+    // The documentation is not supported via the automation API.
+    val supportedTranslations = translations.view.filterKeys(_ != DataTranslationManager.FieldDocumentation).toMap
+    if (supportedTranslations.nonEmpty) {
+      json = json + ("translations" -> jsDataTranslations(supportedTranslations))
+    }
     if (specification.description.isDefined) {
       json = json + ("description" -> JsString(specification.description.get))
     }
@@ -4403,15 +4621,15 @@ object JsonUtil {
     json
   }
 
-  def jsActorsForAutomationApi(actors: Iterable[Actors]): JsArray = {
+  def jsActorsForAutomationApi(actors: Iterable[Actors], translations: EntityTranslations[String] = Map.empty): JsArray = {
     var json = Json.arr()
     actors.foreach { actor =>
-      json = json.append(jsActorForAutomationApi(actor))
+      json = json.append(jsActorForAutomationApi(actor, translations.getOrElse(actor.id.toString, Map.empty)))
     }
     json
   }
 
-  def jsActorForAutomationApi(actor: Actors): JsObject = {
+  def jsActorForAutomationApi(actor: Actors, translations: FieldTranslations = Map.empty): JsObject = {
     var json = Json.obj(
       "apiKey" -> actor.apiKey,
       "identifier" -> actor.actorId,
@@ -4419,6 +4637,10 @@ object JsonUtil {
       "hidden" -> actor.hidden,
       "displayOrder" -> actor.displayOrder
     )
+    val supportedTranslations = translations.view.filterKeys(!ActorAutomationApiExcludedTranslationFields.contains(_)).toMap
+    if (supportedTranslations.nonEmpty) {
+      json = json + ("translations" -> jsDataTranslations(supportedTranslations))
+    }
     if (actor.default.isDefined) {
       json = json + ("default" -> JsBoolean(actor.default.get))
     }
@@ -4606,6 +4828,81 @@ object JsonUtil {
     json.value.map { item =>
       parseJsReleaseMessage(item)
     }.toList
+  }
+
+  def jsTranslationLanguageOverviews(overviews: Iterable[TranslationLanguageOverview]): JsArray = {
+    var json = Json.arr()
+    overviews.foreach { overview =>
+      json = json.append(jsTranslationLanguageOverview(overview))
+    }
+    json
+  }
+
+  def jsTranslationLanguageOverview(overview: TranslationLanguageOverview): JsObject = {
+    Json.obj(
+      "language" -> overview.language,
+      "builtIn" -> overview.builtIn,
+      "hasOverride" -> overview.hasOverride,
+      "updatedAt" -> overview.updatedAt.map(_.getTime),
+      "overridden" -> overview.overridden,
+      "changed" -> overview.changed,
+      "orphans" -> overview.orphans,
+      "invalid" -> overview.invalid,
+      "missing" -> overview.missing,
+      "names" -> overview.names
+    )
+  }
+
+  def jsTranslationReportRows(rows: Iterable[TranslationReportRow]): JsArray = {
+    var json = Json.arr()
+    rows.foreach { row =>
+      json = json.append(Json.obj(
+        "key" -> row.key,
+        "status" -> row.status,
+        "builtInValue" -> row.builtInValue,
+        "overrideValue" -> row.overrideValue,
+        "effectiveValue" -> row.effectiveValue,
+        "issues" -> row.issues
+      ))
+    }
+    json
+  }
+
+  /**
+   * Texts in several languages as provided in a JSON object (language to text).
+   */
+  def parseJsTexts(json: String): Map[String, String] = {
+    Json.parse(json).as[JsObject].fields.map(field => field._1 -> field._2.as[String]).toMap
+  }
+
+  /**
+   * The translations of the fields of an entity (field to language to text).
+   */
+  def jsDataTranslations(translations: FieldTranslations): JsObject = {
+    JsObject(translations.toList.sortBy(_._1).map(field => field._1 -> JsObject(field._2.toList.sortBy(_._1).map(entry => entry._1 -> JsString(entry._2)))))
+  }
+
+  def parseJsDataTranslations(json: String): FieldTranslations = {
+    Json.parse(json).as[JsObject].fields.map(field => field._1 -> field._2.as[JsObject].fields.map(entry => entry._1 -> entry._2.as[String]).toMap).toMap
+  }
+
+  def jsTranslationValidationResult(result: TranslationValidationResult, applied: Boolean, overview: Option[TranslationLanguageOverview] = None): JsObject = {
+    Json.obj(
+      "applied" -> applied,
+      "overview" -> overview.map(jsTranslationLanguageOverview),
+      "accepted" -> result.accepted.size,
+      "blocking" -> result.hasBlockingIssues,
+      "issues" -> JsArray(result.issues.map { issue =>
+        Json.obj(
+          "kind" -> issue.kind,
+          "blocking" -> issue.blocking,
+          "key" -> issue.key,
+          "line" -> issue.line,
+          "code" -> issue.code,
+          "params" -> issue.params
+        )
+      })
+    )
   }
 
   private def parseJsReleaseMessage(json: JsValue): ReleaseMessage = {

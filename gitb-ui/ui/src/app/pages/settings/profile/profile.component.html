@@ -1,12 +1,12 @@
 ﻿<div class="page settings">
 	<div class="card mb-0">
 		<div class="card-header">
-			<div class="card-title">Profile</div>
+			<div class="card-title">{{ 'settings.profile.title' | t }}</div>
         </div>
         <form #profileForm="ngForm" (ngSubmit)="updateProfile()">
             <div class="card-body">
                 <div class="row">
-                    <label class="col-3 col-form-label text-end" for="name">@if (!dataService.configuration.ssoEnabled) {<span>* </span>}Name:</label>
+                    <label class="col-3 col-form-label text-end" for="name">@if (!dataService.configuration.ssoEnabled) {<span>* </span>}{{ 'common.label.name' | t }}</label>
                     <div class="col-8 col-md-6">
                         @if (dataService.configuration.ssoEnabled) {
                             <p class="form-control-plaintext">{{data.name}}</p>
@@ -15,73 +15,73 @@
                         }
                     </div>
                 @if (!dataService.configuration.ssoEnabled) {
-                    <div app-tooltip class="col-auto" tbTooltip="Your full name. This is used only when listing the members of your {{dataService.labelOrganisationLower()}}."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'settings.profile.nameTooltip' | t"></div>
                 }
                 </div>
                 <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end">{{dataService.configuration.ssoEnabled?'Email:':'Username:'}}</legend>
+                    <legend class="col-3 col-form-label text-end">{{ (dataService.configuration.ssoEnabled?'common.label.email':'common.label.username') | t }}</legend>
                     <div class="col-8 col-md-6">
                         <p class="form-control-plaintext">{{data.email}}</p>
                     </div>
                 </div>
                 <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end">Role:</legend>
+                    <legend class="col-3 col-form-label text-end">{{ 'common.label.role' | t }}</legend>
                     <div class="col-8 col-md-6">
                         <p class="form-control-plaintext">{{data.role}}</p>
                     </div>
                 </div>
                 <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end pt-0">Display preferences:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">{{ 'settings.profile.displayPreferences' | t }}</legend>
                     <div class="col-9 checkbox-columns">
                         <div class="checkbox-column">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="menuCollapsed" name="menuCollapsed" [(ngModel)]="data.preferences.menuCollapsed">
-                                <label class="form-check-label" for="menuCollapsed">Collapsed left-side menu
-                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, the left-side menu will be presented by default as collapsed. Note that this setting is also automatically updated when you collapse or expand the menu."></div>
+                                <label class="form-check-label" for="menuCollapsed">{{ 'settings.profile.menuCollapsed' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'settings.profile.menuCollapsedTooltip' | t"></div>
                                 </label>
                             </div>
                             <div class="form-check pt-2">
                                 <input class="form-check-input" type="checkbox" id="statementsCollapsed" name="statementsCollapsed" [(ngModel)]="data.preferences.statementsCollapsed">
-                                <label class="form-check-label" for="statementsCollapsed">Collapsed conformance statement details
-                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, conformance statements are displayed by default with their details collapsed. Note that this setting is also automatically updated when you collapse or expand a statement's details."></div>
+                                <label class="form-check-label" for="statementsCollapsed">{{ 'settings.profile.statementsCollapsed' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'settings.profile.statementsCollapsedTooltip' | t"></div>
                                 </label>
                             </div>
                         </div>
                         <div class="checkbox-column">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="statementsListView" name="statementsListView" [(ngModel)]="data.preferences.statementsListView">
-                                <label class="form-check-label" for="statementsListView">List view for conformance statements
-                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, conformance statement dashboards are presented as a flat list. Note that this setting is also automatically updated when you toggle the presentation mode."></div>
+                                <label class="form-check-label" for="statementsListView">{{ 'settings.profile.statementsListView' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'settings.profile.statementsListViewTooltip' | t"></div>
                                 </label>
                             </div>
                             <div class="form-check pt-2">
                                 <input class="form-check-input" type="checkbox" id="messagesSplitView" name="messagesSplitView" [(ngModel)]="data.preferences.messagesSplitView">
-                                <label class="form-check-label" for="messagesSplitView">Split view for message lists and details
-                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, message lists and the details of the selected message, are presented as a split view that can be resized as needed. Note that this setting is also automatically updated when you toggle the view mode."></div>
+                                <label class="form-check-label" for="messagesSplitView">{{ 'settings.profile.messagesSplitView' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'settings.profile.messagesSplitViewTooltip' | t"></div>
                                 </label>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end pt-0">Post-login page:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">{{ 'settings.profile.postLoginPage' | t }}</legend>
                     <div class="col-9">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" [(ngModel)]="data.preferences.homePageType" name="homePageType" id="homePageTypeLanding" [value]="Constants.HOME_PAGE_TYPE.LANDING_PAGE">
-                            <label class="form-check-label" for="homePageTypeLanding">{{dataService.isSystemAdmin?'Test Bed landing page':'Community landing page'}}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(dataService.isSystemAdmin)?'After logging in show the default landing page for the Test Bed.':'After logging in show the default landing page for my community.'"></div>
+                            <label class="form-check-label" for="homePageTypeLanding">{{ (dataService.isSystemAdmin?'settings.profile.landingPageTestBed':'settings.profile.landingPageCommunity') | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="((dataService.isSystemAdmin)?'settings.profile.landingPageTestBedTooltip':'settings.profile.landingPageCommunityTooltip') | t"></div>
                             </label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" [(ngModel)]="data.preferences.homePageType" name="homePageType" id="homePageTypeConformance" [value]="Constants.HOME_PAGE_TYPE.CONFORMANCE_DASHBOARD">
-                            <label class="form-check-label" for="homePageTypeConformance">{{(dataService.isSystemAdmin || dataService.isCommunityAdmin)?'Conformance dashboard':'My conformance statements'}}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(dataService.isSystemAdmin || dataService.isCommunityAdmin)?`After logging in show the conformance dashboard ${dataService.isSystemAdmin?'for all communities':'for my community'}.`:`After logging in show the conformance statements for my ${dataService.labelOrganisationLower()}.`"></div>
+                            <label class="form-check-label" for="homePageTypeConformance">{{ ((dataService.isSystemAdmin || dataService.isCommunityAdmin)?'settings.profile.conformanceDashboard':'settings.profile.myConformanceStatements') | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="((dataService.isSystemAdmin)?'settings.profile.conformanceDashboardAllTooltip':((dataService.isCommunityAdmin)?'settings.profile.conformanceDashboardCommunityTooltip':'settings.profile.myConformanceStatementsTooltip')) | t"></div>
                             </label>
                         </div>
                     </div>
                 </div>
                 <div class="row pt-3">
-                    <label class="col-3 col-form-label text-end" for="pageSize">Items per page:</label>
+                    <label class="col-3 col-form-label text-end" for="pageSize">{{ 'settings.profile.itemsPerPage' | t }}</label>
                     <div class="col-auto">
                         <select name="pageSize" class="form-select" id="pageSize" [(ngModel)]="data.preferences.pageSize">
                             @for (supportedSize of Constants.SUPPORTED_PAGE_SIZES; track $index) {
@@ -89,17 +89,17 @@
                             }
                         </select>
                     </div>
-                    <div app-tooltip class="col-auto" tbTooltip="The number of items to display by default in each page, when items are presented in lists or tables. Note that this setting is also automatically updated whenever you change the displayed items in a list or table."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'settings.profile.itemsPerPageTooltip' | t"></div>
                 </div>
                 <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end pt-0">{{ownSessionsLabel}}:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">{{ownSessionsLabel}}</legend>
                     <div class="col-9">
                         <app-session-column-preferences [columnCase]="SessionColumnCase.Own" [isSystemAdmin]="dataService.isSystemAdmin" [tooltip]="ownSessionsTooltip" [(value)]="data.preferences.ownSessions!" (validityChange)="ownSessionsValid = $event"></app-session-column-preferences>
                     </div>
                 </div>
                 @if (showAllSessionsPref) {
                     <div class="row pt-3">
-                        <legend class="col-3 col-form-label text-end pt-0">{{allSessionsLabel}}:</legend>
+                        <legend class="col-3 col-form-label text-end pt-0">{{allSessionsLabel}}</legend>
                         <div class="col-9">
                             <app-session-column-preferences [columnCase]="SessionColumnCase.All" [isSystemAdmin]="dataService.isSystemAdmin" [tooltip]="allSessionsTooltip" [(value)]="data.preferences.allSessions!" (validityChange)="allSessionsValid = $event"></app-session-column-preferences>
                         </div>
@@ -109,8 +109,8 @@
                     <div class="row pt-3">
                         <div class="col-10 offset-1">
                             <div class="alert alert-info rounded mb-0">
-                                <span class="alert-label">Privacy note</span>
-                                By completing this form you grant your consent to record the provided information.
+                                <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                                {{ 'settings.profile.privacyNote' | t }}
                             </div>
                         </div>
                     </div>
@@ -118,13 +118,13 @@
             </div>
             <div class="card-footer">
                 <div class="btn-toolbar">
-                    <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="saveDisabled()" [pending]="spinner">Save changes</button>
+                    <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="saveDisabled()" [pending]="spinner">{{ 'common.button.saveChanges' | t }}</button>
                     @if (dataService.configuration.ssoEnabled) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.UNLINK_ACCOUNT" class="btn btn-secondary" (click)="disconnect()">Remove role from your account</button>
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.LINK_ACCOUNT" class="btn btn-secondary" (click)="linkOtherRole()">Link another role to your account</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.UNLINK_ACCOUNT" class="btn btn-secondary" (click)="disconnect()">{{ 'settings.profile.removeRole' | t }}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.LINK_ACCOUNT" class="btn btn-secondary" (click)="linkOtherRole()">{{ 'common.button.linkAnotherRole' | t }}</button>
                     }
                     @if (dataService.configuration.registrationEnabled) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="register()">Register another {{dataService.labelOrganisationLower()}}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="register()">{{ 'settings.profile.registerAnother' | t }}</button>
                     }
                 </div>
             </div>

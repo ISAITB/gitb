@@ -1,6 +1,6 @@
-@(config: models.PublicConfig)
+@(config: models.PublicConfig, texts: utils.ViewTexts)
 <!doctype html>
-<html lang="en">
+<html lang="@texts.language">
 	<head>
 		<title>Interoperability Test Bed</title>
 		<meta charset="utf-8">
@@ -22,6 +22,28 @@
 						<div class="header-logo-container">
 							<img class="logo"/>
 						</div>
+						@if(texts.selectableLanguages.nonEmpty) {
+						<div class="header-language-container" style="display: flex; margin-left: auto; align-self: center;">
+							<div class="language-selector" id="languageSelector">
+								<div class="language-indicator" id="languageIndicator" aria-label="@texts("header.menu.languageLabel")">
+									<span class="language-icon"><i class="fa-solid fa-globe"></i></span><span class="language-expand"><i class="fa-solid fa-angle-right"></i></span>
+								</div>
+								<div class="language-popup" id="languagePopup" style="display: none;">
+									<div class="language-popup-spacing">
+										<div class="language-popup-inner">
+											<div class="language-list">
+												<div class="language-entry current"><span class="language-check"><i class="fa-solid fa-check"></i></span><span class="language-own-name">@texts.languageName</span></div>
+												<div class="language-separator"></div>
+												@for(language <- texts.selectableLanguages.filter(_._1 != texts.language)) {
+												<div class="language-entry selectable" data-language="@language._1"><span class="language-check"></span><span class="language-own-name">@language._2</span><span class="language-session-name">@language._3</span></div>
+												}
+											</div>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+						}
 					</div>
 				</div>
 			</div>
@@ -95,31 +117,31 @@
 										<div class="msg-panel-segments">
 											@if(!config.ssoEnabled && !config.registrationEnabled && !config.demosEnabled) {
 											<div class="msg-seg">
-												<span class="seg-title">New user</span>
+												<span class="seg-title">@texts("welcomePage.newUser.title")</span>
 												<span class="seg-rule"></span>
-												<div class="seg-text">If you are a new user please contact your administrator. Once your account is created you will be able to connect and start using the Test Bed.</div>
+												<div class="seg-text">@texts("welcomePage.newUser.text")</div>
 											</div>
 											}
 											@if(config.ssoEnabled) {
 												@if(config.ssoType == models.Constants.SsoTypeEcas) {
 												<div class="msg-seg">
-													<span class="seg-title">EU Login</span>
+													<span class="seg-title">@texts("welcomePage.euLogin.title")</span>
 													<span class="seg-rule"></span>
-													<div class="seg-text">To connect you need to first authenticate using your EU Login account. If you are new to EU Login follow <a href="@config.euLoginUseGuideLink" target="blank">this tutorial</a> to get started.</div>
+													<div class="seg-text">@texts.html("welcomePage.euLogin.text.html", "link" -> config.euLoginUseGuideLink)</div>
 												</div>
 												}
 												@if(config.inMigrationPeriod) {
 												<div class="msg-seg">
-													<span class="seg-title">Account migration</span>
+													<span class="seg-title">@texts("welcomePage.migration.title")</span>
 													<span class="seg-rule"></span>
-													<div class="seg-text">If you have been using a functional account to log in click <a id="migrateOption" href="#">here</a> to migrate it. Step-by-step instructions are available in <a href="@config.euLoginMigrationGuideLink" target="blank">this guide</a>.</div>
+													<div class="seg-text">@texts.html("welcomePage.migration.text.html", "link" -> config.euLoginMigrationGuideLink)</div>
 												</div>
 												}
 											}
 											<div class="msg-seg">
-												<span class="seg-title">Privacy note</span>
+												<span class="seg-title">@texts("welcomePage.privacy.title")</span>
 												<span class="seg-rule"></span>
-												<div class="seg-text">By connecting you consent to the use of cookies to manage your session.@if(config.hasDefaultLegalNotice) { Please refer to our <a href="#" data-bs-toggle="modal" data-bs-target="#legalModal">legal notice</a> for more information.}</div>
+												<div class="seg-text">@texts("welcomePage.privacy.text")@if(config.hasDefaultLegalNotice) { @texts.html("welcomePage.privacy.legalNotice.html")}</div>
 											</div>
 										</div>
 									</div>
@@ -137,20 +159,20 @@
 					</div>
 					@if(config.developmentMode) {
 					<div class="footer-devmode-container">
-						<div class="footer-devmode"><span><i class="fa-solid fa-exclamation-circle" aria-hidden="true"></i></span><span>Development mode</span></div>
+						<div class="footer-devmode"><span><i class="fa-solid fa-exclamation-circle" aria-hidden="true"></i></span><span>@texts("menu.developmentMode")</span></div>
 					</div>
 					}
 					<div class="version-div">
 						<div class="footer-links">
-							<div class="footer-link"><a href="@config.userGuideLink" target="blank">User guide</a></div>
+							<div class="footer-link"><a href="@config.userGuideLink" target="blank">@texts("menu.userGuide")</a></div>
 							@if(config.restApi.isDefined) {
-							<div class="footer-link"><a href="@(config.contextPath + config.restApi.get)" target="blank">REST API</a></div>
+							<div class="footer-link"><a href="@(config.contextPath + config.restApi.get)" target="blank">@texts("menu.restApi")</a></div>
 							}
 							@if(config.hasDefaultLegalNotice) {
-							<div class="footer-link"><a href="#" data-bs-toggle="modal" data-bs-target="#legalModal">Legal notice</a></div>
+							<div class="footer-link"><a href="#" data-bs-toggle="modal" data-bs-target="#legalModal">@texts("menu.legalNotice")</a></div>
 							}
 							@if(config.moreInfoEnabled) {
-							<div class="footer-link"><a href="@config.moreInfoLink" target="blank">Find out more</a></div>
+							<div class="footer-link"><a href="@config.moreInfoLink" target="blank">@texts("menu.findOutMore")</a></div>
 							}
 							@if(config.releaseInfoEnabled) {
 							<div class="footer-link"><a href="@config.releaseInfoLink" target="blank">@config.versionNumber</a></div>
@@ -169,7 +191,7 @@
 					<!-- Modal content-->
 					<div class="modal-content">
 						<div class="modal-header">
-							<div class="modal-title">Legal Notice</div>
+							<div class="modal-title">@texts("app.legalNoticeTitle")</div>
 						</div>
 						<div class="modal-body html-modal">
 							<div id="content" class="no-margin-on-last-p">
@@ -178,7 +200,7 @@
 						</div>
 						<div class="modal-footer">
 							<div class="btn-toolbar">
-								<button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="mini-tab"><i class="fa-solid fa-xmark"></i></span>Close</button>
+								<button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><span class="mini-tab"><i class="fa-solid fa-xmark"></i></span>@texts("common.button.close")</button>
 							</div>
 						</div>
 					</div>
@@ -192,29 +214,29 @@
 					<!-- Modal content-->
 					<div class="modal-content">
 						<div class="modal-header">
-							<div class="modal-title">Initial setup</div>
+							<div class="modal-title">@texts("initSandbox.title")</div>
 						</div>
-						<form id="initForm" method="POST" enctype="multipart/form-data">
+						<form id="initForm" method="POST" enctype="multipart/form-data" data-text-success="@texts("initSandbox.importSuccess")" data-text-error="@texts("initSandbox.importError")" data-text-close="@texts("common.button.close")">
 							<div class="modal-body">
 								<div class="alert alert-info rounded div-padded">
-									<span>Please provide the data archive and its password to initialise the Test Bed's configuration. If you would prefer to proceed with an empty installation close this dialog and make an initial login.</span>
+									<span>@texts("initSandbox.introduction")</span>
 								</div>
 								<div id="initFormAlerts"></div>
 								<div class="row mb-3">
-									<label class="col-3 col-form-label d-flex justify-content-end">* Data archive:</label>
+									<label class="col-3 col-form-label d-flex justify-content-end">* @texts("admin.import.archiveLabel")</label>
 									<div class="col-7">
 										<div class="input-group">
-											<input id="fileInputText" type="text" class="form-control clickable" placeholder="Select data archive ..." readonly="readonly"/>
+											<input id="fileInputText" type="text" class="form-control clickable" placeholder="@texts("initSandbox.archivePlaceholder")" readonly="readonly"/>
 											<button id="fileInputButton" class="btn btn-secondary" type="button"><i class="fa-regular fa-folder-open"></i></button>
 										</div>
 										<input id="fileInputControl" name="file" type="file" style="display: none" />
 									</div>
 									<div class="col-auto">
-										<div class="form-control-plaintext"><span data-bs-toggle="tooltip" class="check" title="The archive containing the data to import."><i class="fa-solid fa-question-circle"></i></span></div>
+										<div class="form-control-plaintext"><span data-bs-toggle="tooltip" class="check" title="@texts("initSandbox.archiveTooltip")"><i class="fa-solid fa-question-circle"></i></span></div>
 									</div>
 								</div>
 								<div class="row align-items-center">
-									<label class="col-3 col-form-label d-flex justify-content-end" for="encryptionPassword">* Archive password:</label>
+									<label class="col-3 col-form-label d-flex justify-content-end" for="encryptionPassword">* @texts("admin.import.passwordLabel")</label>
 									<div class="col-5">
 										<input id="encryptionPasswordVisible" name="passwordVisible" type="text" class="form-control"/>
 										<input id="encryptionPassword" name="passwordHidden" type="password" autocomplete="new-password" class="form-control"/>
@@ -222,8 +244,8 @@
 									<div class="col-auto">
 										<div class="form-check">
 											<input class="form-check-input" id="encryptionPasswordCheck" type="checkbox">
-											<label class="form-check-label" for="encryptionPasswordCheck">Show
-												<div class="inline-tooltip"><div class="check"><span data-bs-toggle="tooltip" class="check" title="Provide the password that was used to encrypt the data archive."><i class="fa-solid fa-question-circle"></i></span></div></div>
+											<label class="form-check-label" for="encryptionPasswordCheck">@texts("initSandbox.showPassword")
+												<div class="inline-tooltip"><div class="check"><span data-bs-toggle="tooltip" class="check" title="@texts("initSandbox.passwordTooltip")"><i class="fa-solid fa-question-circle"></i></span></div></div>
 											</label>
 										</div>
 									</div>
@@ -233,12 +255,12 @@
 								<div class="btn-toolbar">
 									<button id="buttonNoImport" type="button" class="btn btn-secondary">
 										<span class="mini-tab"><i class="fa-solid fa-xmark"></i></span>
-										Close
+										@texts("common.button.close")
 									</button>
 									<button id="buttonImport" type="submit" class="btn btn-secondary">
 										<span id="initDataSpinner" class="mini-tab"><i class="fa-solid fa-spinner fa-spin-override fa-lg"></i></span>
 										<span id="initDataIcon" class="mini-tab hidden"><i class="fa-solid fa-file-import"></i></span>
-										Import archive
+										@texts("initSandbox.importButton")
 									</button>
 								</div>
 							</div>
@@ -249,6 +271,7 @@
 		}
 		<script src='@(config.contextPath)assets/lib/jquery/jquery.min.js'></script>
 		<script src='@(config.contextPath)assets/components/gitb-cookie-cleanup.js?v=@config.resourceVersionNumber'></script>
+		<script src='@(config.contextPath)assets/components/gitb-language.js?v=@config.resourceVersionNumber'></script>
 		<script src='@(config.contextPath)assets/lib/bootstrap/js/bootstrap.bundle.min.js'></script>
 		@if(config.initialSandboxRun) {
 		<script src='@(config.contextPath)assets/components/gitb-init-sandbox.js?v=@config.resourceVersionNumber'></script>

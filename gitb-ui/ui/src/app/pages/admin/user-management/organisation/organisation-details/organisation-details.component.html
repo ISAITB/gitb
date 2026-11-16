@@ -1,14 +1,14 @@
 <div class="page users detail">
     <div class="card">
         <div class="card-header">
-            <div class="card-title">{{dataService.labelOrganisation()}} details</div>
+            <div class="card-title">{{ 'admin.organisation.detailsTitle' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form>
             <div class="card-body" [pending]="!loaded" focus="sname">
                 @if (dataService.configuration.registrationEnabled && organisation.selfRegistrationDefault) {
                     <div class="alert alert-info rounded">
-                        <span>This {{dataService.labelOrganisationLower()}} is configured as the default for self-registering users.</span>
+                        <span>{{ 'admin.organisation.selfRegDefaultInfo' | t }}</span>
                     </div>
                 }
                 <app-organisation-form #form
@@ -28,19 +28,19 @@
                 <div class="card-footer button-container">
                     <div class="btn-toolbar">
                         @if (!readonly) {
-                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="updateOrganisation()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">Update</button>
+                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="updateOrganisation()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">{{ 'common.button.update' | t }}</button>
                         }
-                        <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MANAGE_TESTS" [navTarget]="manageOrganisationTestsTarget()">Manage tests</a>
+                        <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MANAGE_TESTS" [navTarget]="manageOrganisationTestsTarget()">{{ 'admin.organisation.manageTests' | t }}</a>
                         @if (mergeVisible()) {
-                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MERGE" type="button" (click)="mergeOrganisation()" [disable]="!loaded || savePending || deletePending">Merge...</button>
+                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MERGE" type="button" (click)="mergeOrganisation()" [disable]="!loaded || savePending || deletePending">{{ 'admin.organisation.merge' | t }}</button>
                         }
                         @if (showBackButton) {
-                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancelDetailOrganisation()">Back</button>
+                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancelDetailOrganisation()">{{ 'common.button.back' | t }}</button>
                         }
                     </div>
                     @if (showAdminInfo) {
                         <div class="btn-toolbar btn-toolbar-delete">
-                            <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteOrganisation()" [disable]="!loaded || savePending" [pending]="deletePending">Delete</button>
+                            <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteOrganisation()" [disable]="!loaded || savePending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
                         </div>
                     }
                 </div>
@@ -56,7 +56,7 @@
                         @if (showCreateSystem) {
                             <div class="tabControls">
                                 <div class="btn-toolbar">
-                                    <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createSystemTarget()">Create {{dataService.labelSystemLower()}}</a>
+                                    <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createSystemTarget()">{{ 'admin.systems.createTitle' | t }}</a>
                                 </div>
                             </div>
                         }
@@ -64,7 +64,7 @@
                             <div #systemsTable table-directive
                                  [columns]="systemColumns"
                                  [data]="systems"
-                                 [noDataMessage]="'No '+dataService.labelSystemsLower()+' found'"
+                                 [noDataMessage]="'admin.systems.noneFound' | t"
                                  [loadingStatus]="systemsStatus"
                                  [contentRefreshing]="systemsRefreshing"
                                  (pageNavigation)="doSystemPaging($event)"
@@ -78,13 +78,13 @@
             </li>
             @if (showUsersTab) {
                 <li [ngbNavItem]="Constants.TAB.ORGANISATION.USERS">
-                    <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.USER" text="Users"></app-tab-title></button>
+                    <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.USER" [text]="'admin.organisation.usersTab' | t"></app-tab-title></button>
                     <ng-template ngbNavContent>
                         <div class="tabPanel">
                             @if (showCreateUser) {
                                 <div class="tabControls">
                                     <div class="btn-toolbar">
-                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createUserTarget()">Create user</a>
+                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createUserTarget()">{{ 'admin.users.createTitle' | t }}</a>
                                     </div>
                                 </div>
                             }
@@ -92,7 +92,7 @@
                                 <div #usersTable table-directive
                                      [columns]="userColumns"
                                      [data]="users"
-                                     [noDataMessage]="'No users found'"
+                                     [noDataMessage]="'admin.users.noneFound' | t"
                                      [loadingStatus]="usersStatus"
                                      [contentRefreshing]="usersRefreshing"
                                      (pageNavigation)="doUserPaging($event)"
@@ -107,7 +107,7 @@
             }
             @if (apiInfoVisible && apiKeyState) {
                 <li [ngbNavItem]="Constants.TAB.ORGANISATION.API_KEYS">
-                    <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.API_KEY" text="REST API keys"></app-tab-title></button>
+                    <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.API_KEY" [text]="'admin.organisation.apiKeysTab' | t"></app-tab-title></button>
                     <ng-template ngbNavContent>
                         <div class="tabPanel">
                             <app-api-key-info [state]="apiKeyState"></app-api-key-info>

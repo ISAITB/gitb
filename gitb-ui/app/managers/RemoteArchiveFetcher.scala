@@ -16,6 +16,7 @@
 package managers
 
 import exceptions.UnacceptableUriException
+import models.I18nMessage
 import org.apache.commons.lang3.RandomStringUtils
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.FileIO
@@ -53,7 +54,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
       URI.create(uriStr)
     } catch {
       case _: IllegalArgumentException =>
-        return Future.failed(UnacceptableUriException("The provided URI is not valid."))
+        return Future.failed(UnacceptableUriException(I18nMessage("error.uri.notValid")))
     }
     try {
       UriAuthorizer.assertAllowed(parsedUri)
@@ -74,7 +75,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
         if (status >= 300 && status < 400) {
           // Redirect: validate and follow the Location header.
           if (remainingHops <= 0) {
-            Future.failed(UnacceptableUriException("Too many redirects while fetching the test suite archive."))
+            Future.failed(UnacceptableUriException(I18nMessage("error.uri.tooManyRedirects")))
           } else {
             response.headers.get("Location").flatMap(_.headOption) match {
               case Some(location) =>
@@ -83,7 +84,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
                   URI.create(uriStr).resolve(location)
                 } catch {
                   case _: IllegalArgumentException =>
-                    return Future.failed(UnacceptableUriException("Redirect location is not a valid URI."))
+                    return Future.failed(UnacceptableUriException(I18nMessage("error.uri.redirectNotValid")))
                 }
                 try {
                   UriAuthorizer.assertAllowed(redirectUri)
@@ -92,7 +93,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
                 }
                 fetchWithRedirects(redirectUri.toString, remainingHops - 1)
               case None =>
-                Future.failed(UnacceptableUriException("Received a redirect response without a Location header."))
+                Future.failed(UnacceptableUriException(I18nMessage("error.uri.redirectWithoutLocation")))
             }
           }
         } else if (status >= 200 && status < 300) {
@@ -113,7 +114,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
             }
           }
         } else {
-          Future.failed(UnacceptableUriException(s"Failed to read the test suite archive from the provided URI (HTTP $status)."))
+          Future.failed(UnacceptableUriException(I18nMessage.of("error.uri.archiveReadFailed", "status" -> status)))
         }
       }
   }

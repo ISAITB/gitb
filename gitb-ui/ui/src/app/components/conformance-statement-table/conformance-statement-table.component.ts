@@ -84,8 +84,8 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
 
   ngOnInit(): void {
     this.filterState.names = {}
-    this.filterState.names[Constants.FILTER_TYPE.RESULT] = 'Status'
-    this.filterState.names[Constants.FILTER_TYPE.END_TIME] = 'Last update time'
+    this.filterState.names[Constants.FILTER_TYPE.RESULT] = this.i18n.t('statements.table.status')
+    this.filterState.names[Constants.FILTER_TYPE.END_TIME] = this.i18n.t('statements.table.lastUpdateTime')
     this.sortColumn = Constants.FILTER_TYPE.COMMUNITY
     this.showExportControls = this.dataService.isCommunityAdmin || this.dataService.isSystemAdmin
     if (this.organisationId == undefined) {
@@ -321,14 +321,14 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
         let headers: string[] = []
         let columnMap: string[] = []
         if (!this.dataService.isCommunityAdmin) {
-          headers.push("Community")
+          headers.push(this.i18n.t('common.term.community'))
           columnMap.push("communityName")
         }
         headers.push(this.dataService.labelOrganisation())
         columnMap.push("organizationName")
         if (data.orgParameters != undefined) {
           for (let param of data.orgParameters) {
-            headers.push(this.dataService.labelOrganisation() + " ("+param+")")
+            headers.push(this.i18n.t('sessions.dashboard.exportOrganisationProperty', {property: param}))
             columnMap.push("orgparam_"+param)
           }
         }
@@ -336,7 +336,7 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
         columnMap.push("systemName")
         if (data.sysParameters != undefined) {
           for (let param of data.sysParameters) {
-            headers.push(this.dataService.labelSystem() + " ("+param+")")
+            headers.push(this.i18n.t('sessions.dashboard.exportSystemProperty', {property: param}))
             columnMap.push("sysparam_"+param)
           }
         }
@@ -344,7 +344,7 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
           headers.push(this.dataService.labelDomain())
           columnMap.push("domainName")
         }
-        headers = headers.concat([this.dataService.labelSpecification(), this.dataService.labelActor(), "Test suite", "Test case", "Result"])
+        headers = headers.concat([this.dataService.labelSpecification(), this.dataService.labelActor(), this.i18n.t('common.term.testSuite'), this.i18n.t('common.term.testCase'), this.i18n.t('common.term.result')])
         columnMap = columnMap.concat(["specName", "actorName", "testSuiteName", "testCaseName", "result"])
         this.dataService.exportPropertiesAsCsv(headers, columnMap, data.data)
         status$.next()

@@ -14,7 +14,7 @@
  */
 
 import {HttpResponse} from '@angular/common/http';
-import {Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, EventEmitter, inject, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {from, Observable} from 'rxjs';
 import {CodeEditorModalComponent} from 'src/app/components/code-editor-modal/code-editor-modal.component';
 import {CommunityKeystoreModalComponent} from 'src/app/modals/community-keystore-modal/community-keystore-modal.component';
@@ -27,6 +27,7 @@ import {saveAs} from 'file-saver';
 import {ErrorService} from 'src/app/services/error.service';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     template: '',
@@ -34,6 +35,8 @@ import {Utils} from 'src/app/common/utils';
     standalone: false
 })
 export abstract class BaseReportSettingsFormComponent extends BaseComponent implements OnInit {
+
+  protected readonly i18n = inject(I18nService)
 
   @ViewChild("serviceField") serviceField?: ElementRef;
 
@@ -144,7 +147,7 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
       contentObservable.subscribe((data) => {
         const modal = this.modalService.open(CodeEditorModalComponent, { size: 'lg' })
         const modalInstance = modal.componentInstance as CodeEditorModalComponent
-        modalInstance.documentName = 'Stylesheet'
+        modalInstance.documentName = this.i18n.t('admin.reports.stylesheet')
         modalInstance.editorOptions = {
           value: data,
           readOnly: true,
@@ -165,7 +168,7 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
       saveAs(blobData, Utils.fileNameFromContentDisposition(response, fallbackFileName));
     } else {
       const result = JSON.parse(new TextDecoder("utf-8").decode(response.body as ArrayBuffer))
-      this.errorService.popupErrorsArray(result.texts, "Service call error(s)", result.contentType)
+      this.errorService.popupErrorsArray(result.texts, this.i18n.t('common.dialog.serviceCallErrors'), result.contentType)
     }
   }
 

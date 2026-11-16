@@ -16,7 +16,7 @@
 package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
-import managers.{AuthorizationManager, CommunityManager, ReportManager, TestResultManager}
+import managers.{AuthorizationManager, CommunityManager, I18nManager, ReportManager, TestResultManager}
 import models.Constants
 import play.api.mvc._
 import utils.JsonUtil
@@ -33,7 +33,8 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
                                testResultManager: TestResultManager,
                                testService: TestService,
                                authorizationManager: AuthorizationManager,
-                               communityManager: CommunityManager)
+                               communityManager: CommunityManager,
+                               i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def getSystemActiveTestResults: Action[AnyContent] = authorizedAction.async { request =>
@@ -55,7 +56,7 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
       val sortOrder = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_ORDER)
 
-      testResultManager.getOrganisationActiveTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, startTimeBegin, startTimeEnd, sessionId, sortColumn, sortOrder).map { output =>
+      testResultManager.getOrganisationActiveTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, startTimeBegin, startTimeEnd, sessionId, sortColumn, sortOrder, Some(i18nManager.resolveLanguage(request))).map { output =>
         val json = JsonUtil.jsSearchResult(output, JsonUtil.jsTestResultReports).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -88,7 +89,7 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val flagIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS)
       val includeUnflagged = ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
 
-      testResultManager.getTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged).map { output =>
+      testResultManager.getTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(i18nManager.resolveLanguage(request))).map { output =>
         val json = JsonUtil.jsSearchResult(output, JsonUtil.jsTestResultReports).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -118,7 +119,7 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
         val orgParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.ORGANISATION_PARAMETERS))
         val sysParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.SYSTEM_PARAMETERS))
         val pendingAdminInteraction = ParameterExtractor.optionalBodyParameter(request, ParameterNames.PENDING_ADMIN_INTERACTION).exists(_.toBoolean)
-        testResultManager.getActiveTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, startTimeBegin, startTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, pendingAdminInteraction)
+        testResultManager.getActiveTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, startTimeBegin, startTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, pendingAdminInteraction, Some(i18nManager.resolveLanguage(request)))
       }
       parameterInfo <- {
         val forExport = ParameterExtractor.optionalBodyParameter(request, ParameterNames.EXPORT).getOrElse("false").toBoolean
@@ -166,7 +167,7 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
         val commentText = ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMENT_TEXT)
         val flagIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS)
         val includeUnflagged = ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
-        testResultManager.getFinishedTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged)
+        testResultManager.getFinishedTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(i18nManager.resolveLanguage(request)))
       }
       parameterInfo <- {
         val forExport = ParameterExtractor.optionalBodyParameter(request, ParameterNames.EXPORT).getOrElse("false").toBoolean
@@ -210,8 +211,9 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val systemId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SYSTEM_ID).toLong
       val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
       val testId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.TEST_ID)
-      testService.getTestCasePresentationByStatement(testId, Some(sessionId), actorId, systemId).flatMap { response =>
-        reportManager.createTestReport(sessionId, systemId, testId, actorId, response.getTestcase).map { _ =>
+      val locale = i18nManager.resolveLanguage(request)
+      testService.getTestCasePresentationByStatement(testId, Some(sessionId), actorId, systemId, locale).flatMap { response =>
+        reportManager.createTestReport(sessionId, systemId, testId, actorId, response.getTestcase, locale).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }
       }

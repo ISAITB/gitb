@@ -18,6 +18,8 @@ package managers.export
 import com.gitb.xml
 import com.gitb.xml.export.{TriggerDataType, TriggerEventType, TriggerServiceType, _}
 import managers._
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
+import managers.translations.{AllowedValueTranslations, TagTranslations}
 import models.Enums.{SelfRegistrationRestriction, _}
 import models.{TestCases, Actors => _, Endpoints => _, Systems => _, _}
 import org.apache.commons.codec.binary.Base64
@@ -49,6 +51,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                                specificationManager: SpecificationManager,
                                reportManager: ReportManager,
                                userPreferenceManager: UserPreferenceManager,
+                               dataTranslationManager: DataTranslationManager,
                                dbConfigProvider: DatabaseConfigProvider)
                               (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -56,6 +59,53 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
   private final val DEFAULT_CONTENT_TYPE = "application/octet-stream"
 
   import dbConfig.profile.api._
+
+  /**
+   * Load the translations of entities: entity type to entity ID to field to language to text.
+   */
+  private def loadTranslations(idsByType: Map[String, Iterable[Long]]): Future[Map[String, EntityTranslations[String]]] = {
+    Future.sequence(idsByType.toList.map { case (entityType, ids) =>
+      dataTranslationManager.getAllOf(entityType, ids.map(_.toString).toSet).map(entityType -> _)
+    }).map(_.toMap)
+  }
+
+  /**
+   * The translations of an entity as recorded.
+   */
+  private def translationsOf(translations: Map[String, EntityTranslations[String]], entityType: String, entityId: Long): FieldTranslations = {
+    translations.get(entityType).flatMap(_.get(entityId.toString)).getOrElse(Map.empty)
+  }
+
+  /**
+   * The translations of a property definition, with the labels of the allowed values in their readable form.
+   */
+  private def propertyTranslationsOf(translations: Map[String, EntityTranslations[String]], entityType: String, entityId: Long, allowedValues: Option[String]): FieldTranslations = {
+    AllowedValueTranslations.toEditable(translationsOf(translations, entityType, entityId), AllowedValueTranslations.parseAllowedValues(allowedValues).map(_.key))
+  }
+
+  /**
+   * The translations of a test case, with the tag names and descriptions in their readable form.
+   */
+  private def testCaseTranslationsOf(translations: Map[String, EntityTranslations[String]], testCase: models.TestCases): FieldTranslations = {
+    TagTranslations.toEditable(translationsOf(translations, DataTranslationManager.EntityTestCase, testCase.id), TagTranslations.parseTags(testCase.tags))
+  }
+
+  /**
+   * The translations of the entities of the exported domain data.
+   */
+  private def loadDomainTranslations(data: DomainExportData): Future[Map[String, EntityTranslations[String]]] = {
+    val testSuiteIds = data.sharedTestSuites.toList.flatten.map(_.id) ++ data.specificationTestSuiteMap.toList.flatMap(_.values.flatten.map(_.id))
+    loadTranslations(Map(
+      DataTranslationManager.EntityDomain -> data.domain.map(_.id).toList,
+      DataTranslationManager.EntitySpecificationGroup -> data.specificationGroups.toList.flatten.map(_.id),
+      DataTranslationManager.EntitySpecification -> data.specifications.toList.flatten.map(_.id),
+      DataTranslationManager.EntityActor -> data.specificationActorMap.toList.flatMap(_.values.flatten.map(_.id)),
+      DataTranslationManager.EntityEndpointParameter -> data.endpointParameterMap.toList.flatMap(_.values.flatten.map(_.id)),
+      DataTranslationManager.EntityTestSuite -> testSuiteIds.distinct,
+      DataTranslationManager.EntityTestCase -> data.testSuiteTestCaseMap.toList.flatMap(_.values.flatten.map(_.id)),
+      DataTranslationManager.EntityTestCaseGroup -> data.testSuiteTestCaseGroupMap.toList.flatMap(_.values.flatten.map(_.id))
+    ))
+  }
 
   private def encryptText(value: Option[String], isAlreadyEncrypted: Boolean, encryptionKey: Option[String]): String = {
     if (value.isDefined) {
@@ -437,13 +487,14 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         exportedDomain.setReportMetadata(domain.reportMetadata.orNull)
         exportedDomain.setApiKey(domain.apiKey)
         exportedDomain.setTags(domain.tags.orNull)
+        ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityDomain, domain.id)).foreach(exportedDomain.setDataTranslations)
         // Shared test suites.
         if (exportSettings.testSuites) {
           val testSuites = data.sharedTestSuites.get
           if (testSuites.nonEmpty) {
             val sharedTestSuites = new com.gitb.xml.export.TestSuites
             testSuites.foreach { testSuite =>
-              val exportedTestSuite = toExportedTestSuite(sequence, testSuite, None, data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty))
+              val exportedTestSuite = toExportedTestSuite(sequence, testSuite, None, data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations)
               sharedTestSuites.getTestSuite.add(exportedTestSuite)
               exportedSharedTestSuiteMap += (testSuite.id -> exportedTestSuite)
             }
@@ -465,6 +516,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedGroup.setReportMetadata(group.reportMetadata.orNull)
               exportedGroup.setDisplayOrder(group.displayOrder)
               exportedGroup.setApiKey(group.apiKey)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntitySpecificationGroup, group.id)).foreach(exportedGroup.setDataTranslations)
               exportedDomain.getSpecificationGroups.getGroup.add(exportedGroup)
               exportedSpecificationGroupMap += (group.id -> exportedGroup)
             }
@@ -484,6 +536,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedSpecification.setApiKey(specification.apiKey)
               exportedSpecification.setHidden(specification.hidden)
               exportedSpecification.setDisplayOrder(specification.displayOrder)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntitySpecification, specification.id)).foreach(exportedSpecification.setDataTranslations)
               if (specification.group.nonEmpty) {
                 exportedSpecification.setGroup(exportedSpecificationGroupMap(specification.group.get))
               }
@@ -520,6 +573,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                     exportedActor.setDefault(false)
                   }
                   exportedActor.setHidden(actor.hidden)
+                  ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityActor, actor.id)).foreach(exportedActor.setDataTranslations)
                   exportedActor.setBadges(badgesInfo(
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = false),
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = false),
@@ -560,6 +614,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                           exportedParameter.setDependsOn(parameter.dependsOn.orNull)
                           exportedParameter.setDependsOnValue(parameter.dependsOnValue.orNull)
                           exportedParameter.setDefaultValue(parameter.defaultValue.orNull)
+                          ExportTranslations.toXml(propertyTranslationsOf(data.translations, DataTranslationManager.EntityEndpointParameter, parameter.id, parameter.allowedValues)).foreach(exportedParameter.setDataTranslations)
                           exportedEndpointParameterMap += (parameter.id -> exportedParameter)
                           exportedEndpoint.getParameters.getParameter.add(exportedParameter)
                         }
@@ -586,7 +641,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                   exportedSpecification.setTestSuites(new com.gitb.xml.export.TestSuites)
                   specificTestSuites.foreach { testSuite =>
                     // Test suite specific to the specification.
-                    val exportedTestSuite = toExportedTestSuite(sequence, testSuite, Some(exportedSpecification), data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty))
+                    val exportedTestSuite = toExportedTestSuite(sequence, testSuite, Some(exportedSpecification), data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations)
                     exportedSpecification.getTestSuites.getTestSuite.add(exportedTestSuite)
                   }
                 }
@@ -663,7 +718,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield result
   }
 
-  private def toExportedTestSuite(sequence:IdGenerator, testSuite: models.TestSuites, specificationToSet: Option[com.gitb.xml.export.Specification], testCaseGroups: List[models.TestCaseGroup], testCases: List[models.TestCases]):com.gitb.xml.export.TestSuite  = {
+  private def toExportedTestSuite(sequence:IdGenerator, testSuite: models.TestSuites, specificationToSet: Option[com.gitb.xml.export.Specification], testCaseGroups: List[models.TestCaseGroup], testCases: List[models.TestCases], translations: Map[String, EntityTranslations[String]]):com.gitb.xml.export.TestSuite  = {
     val exportedTestSuite = new com.gitb.xml.export.TestSuite
     exportedTestSuite.setId(toId(sequence.next()))
     exportedTestSuite.setIdentifier(testSuite.identifier)
@@ -681,7 +736,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     exportedTestSuite.setSpecification(specificationToSet.orNull)
     exportedTestSuite.setSpecReference(testSuite.specReference.orNull)
     exportedTestSuite.setSpecDescription(testSuite.specDescription.orNull)
-    exportedTestSuite.setSpecReference(testSuite.specReference.orNull)
+    ExportTranslations.toXml(translationsOf(translations, DataTranslationManager.EntityTestSuite, testSuite.id)).foreach(exportedTestSuite.setDataTranslations)
     // Zip the test suite's resources to a temporary archive and convert it to a BASE64 string.
     val testTestSuitePath = testSuiteManager.extractTestSuite(testSuite, None)
     try {
@@ -701,6 +756,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         exportedGroup.setIdentifier(group.identifier)
         exportedGroup.setName(group.name.orNull)
         exportedGroup.setDescription(group.description.orNull)
+        ExportTranslations.toXml(translationsOf(translations, DataTranslationManager.EntityTestCaseGroup, group.id)).foreach(exportedGroup.setDataTranslations)
         exportedGroup.setTestSuite(exportedTestSuite)
         exportedTestSuite.getTestCaseGroups.getTestCaseGroup.add(exportedGroup)
         exportedGroupMap += (group.id -> exportedGroup)
@@ -726,6 +782,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         exportedTestCase.setDocumentation(testCase.documentation.orNull)
         exportedTestCase.setHasDocumentation(testCase.hasDocumentation)
         exportedTestCase.setTargetActors(testCase.targetActors.orNull)
+        exportedTestCase.setSuiteTranslations(testCase.suiteTranslations)
         exportedTestCase.setTestSuite(exportedTestSuite)
         exportedTestCase.setSpecification(specificationToSet.orNull)
         exportedTestCase.setOptional(testCase.isOptional)
@@ -733,7 +790,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         exportedTestCase.setTags(testCase.tags.orNull)
         exportedTestCase.setSpecReference(testCase.specReference.orNull)
         exportedTestCase.setSpecDescription(testCase.specDescription.orNull)
-        exportedTestCase.setSpecReference(testCase.specReference.orNull)
+        ExportTranslations.toXml(testCaseTranslationsOf(translations, testCase)).foreach(exportedTestCase.setDataTranslations)
         exportedTestCase.setGroup(testCase.group.flatMap(exportedGroupMap.get).orNull)
         // Test case path - remove first part which represents the test suite
         val firstPathSeparatorIndex = testCase.path.indexOf('/')
@@ -844,6 +901,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             exportedSettings.setLandingPages(new com.gitb.xml.export.LandingPages)
             richContents.foreach { content =>
               val exportedContent = toExportedLandingPage(sequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               exportedSettings.getLandingPages.getLandingPage.add(exportedContent)
             }
           }
@@ -855,6 +913,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             exportedSettings.setLegalNotices(new com.gitb.xml.export.LegalNotices)
             richContents.foreach { content =>
               val exportedContent = toExportedLegalNotice(sequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               exportedSettings.getLegalNotices.getLegalNotice.add(exportedContent)
             }
           }
@@ -866,6 +925,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             exportedSettings.setErrorTemplates(new com.gitb.xml.export.ErrorTemplates)
             richContents.foreach { content =>
               val exportedContent = toExportedErrorTemplate(sequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               exportedSettings.getErrorTemplates.getErrorTemplate.add(exportedContent)
             }
           }
@@ -910,9 +970,52 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                   exportedConfig.setId(toId(sequence.next()))
                   exportedConfig.setName(config.config.name)
                   exportedConfig.setValue(valueToSet.get)
+                  // The translations of the welcome page travel with its texts (or, if there are none, with its message).
+                  val welcomeTextsExported = systemConfigurations.exists(other => other.config.name == Constants.WelcomeTexts && other.config.parameter.isDefined)
+                  if (config.config.name == Constants.WelcomeTexts || (config.config.name == Constants.WelcomeMessage && !welcomeTextsExported)) {
+                    ExportTranslations.toXml(data.translations.get(DataTranslationManager.EntityWelcomePage).flatMap(_.get(DataTranslationManager.WelcomePageId)).getOrElse(Map.empty)).foreach(exportedConfig.setDataTranslations)
+                  }
                   exportedSettings.getSystemConfigurations.getConfig.add(exportedConfig)
                 }
               }
+            }
+          }
+        }
+        // Translations (the texts replaced by administrators and the languages they added).
+        if (exportSettings.translationOverrides) {
+          val translationOverrides = data.translationOverrides.get
+          if (translationOverrides.nonEmpty) {
+            exportedSettings.setTranslationOverrides(new com.gitb.xml.export.TranslationOverrides)
+            translationOverrides.foreach { override_ =>
+              val exportedOverride = new com.gitb.xml.export.TranslationOverride
+              exportedOverride.setId(toId(sequence.next()))
+              exportedOverride.setLanguage(override_.language)
+              val updatedAt = new java.util.GregorianCalendar()
+              updatedAt.setTime(override_.updatedAt)
+              exportedOverride.setUpdatedAt(javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(updatedAt))
+              exportedOverride.setContent(override_.content)
+              val baseline = managers.TranslationOverrideManager.parseBaseline(override_.baseline)
+              if (baseline.nonEmpty) {
+                val exportedBaseline = new com.gitb.xml.export.TranslationBaseline
+                baseline.toList.sortBy(_._1).foreach { entry =>
+                  val exportedEntry = new com.gitb.xml.export.TranslationBaselineEntry
+                  exportedEntry.setKey(entry._1)
+                  exportedEntry.setValue(entry._2)
+                  exportedBaseline.getEntry.add(exportedEntry)
+                }
+                exportedOverride.setBaseline(exportedBaseline)
+              }
+              data.languageNames.get(override_.language).filter(_.nonEmpty).foreach { names =>
+                val exportedNames = new com.gitb.xml.export.Translations
+                names.toList.sortBy(_._1).foreach { name =>
+                  val exportedName = new com.gitb.xml.export.Translation
+                  exportedName.setLanguage(name._1)
+                  exportedName.setValue(name._2)
+                  exportedNames.getTranslation.add(exportedName)
+                }
+                exportedOverride.setNames(exportedNames)
+              }
+              exportedSettings.getTranslationOverrides.getTranslationOverride.add(exportedOverride)
             }
           }
         }
@@ -1076,7 +1179,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           () => loadSystemSettingsExportData(exportSettings))
         val fUserPreferenceMap = loadIfApplicable(exportSettings.communityAdministrators || (exportSettings.organisations && exportSettings.organisationUsers),
           () => userPreferenceManager.loadUserPreferencesMap(communityId))
-        for {
+        (for {
           domainExportData              <- fDomainExportData
           administrators                <- fAdministrators
           statementCertificateSettings  <- fStatementCertificateSettings
@@ -1103,7 +1206,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           systemConfigurationsMap       <- fSystemConfigurationsMap
           systemSettings                <- fSystemSettings
           userPreferenceMap             <- fUserPreferenceMap
-        } yield (CommunityExportData(
+        } yield CommunityExportData(
           community                     = community,
           userPreferences               = userPreferences,
           domainExportData              = domainExportData,
@@ -1133,9 +1236,29 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           systemConfigurationsMap       = systemConfigurationsMap,
           systemSettings                = systemSettings,
           userPreferenceMap             = userPreferenceMap,
-        ), exportSettings)
+        )).flatMap { data =>
+          loadCommunityTranslations(data).map(translations => (data.copy(translations = translations), exportSettings))
+        }
       }
     } yield data
+  }
+
+  /**
+   * The translations of the entities of the exported community data (the domain and the system settings have their own).
+   */
+  private def loadCommunityTranslations(data: CommunityExportData): Future[Map[String, EntityTranslations[String]]] = {
+    val communityIds = data.community.map(_.id).toList
+    loadTranslations(Map(
+      DataTranslationManager.EntityCommunity -> communityIds,
+      DataTranslationManager.EntityConformanceCertificate -> data.statementCertificateSettings.flatten.map(_ => communityIds).getOrElse(List.empty),
+      DataTranslationManager.EntityConformanceOverviewCertificate -> data.overviewCertificateSettings.flatten.map(_ => communityIds).getOrElse(List.empty),
+      DataTranslationManager.EntityConformanceOverviewCertificateMessage -> data.overviewCertificateSettings.flatten.toList.flatMap(_.messages.map(_.id)),
+      DataTranslationManager.EntityOrganisationParameter -> data.organisationProperties.toList.flatten.map(_.id),
+      DataTranslationManager.EntitySystemParameter -> data.systemProperties.toList.flatten.map(_.id),
+      DataTranslationManager.EntityCustomContent -> (data.landingPages.toList ++ data.legalNotices.toList ++ data.errorTemplates.toList).flatten.map(_.id),
+      DataTranslationManager.EntityTestFlag -> data.testFlags.toList.flatten.map(_.id),
+      DataTranslationManager.EntityOrganisationTemplate -> data.organisations.toList.flatten.filter(_.template).map(_.id)
+    ))
   }
 
   private def loadDomainExportData(domainId: Long, exportSettings: ExportSettings): Future[DomainExportData] = {
@@ -1170,7 +1293,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       () => loadActorDocumentationMap(domainId))
     val fActorPropertyDocumentation = loadIfApplicable(exportSettings.specifications && exportSettings.actors,
       () => loadActorPropertyDocumentationMap(domainId))
-    for {
+    (for {
       domain                    <- fDomain
       sharedTestSuites          <- fSharedTestSuites
       specificationGroups       <- fSpecificationGroups
@@ -1204,7 +1327,9 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       specificationDocumentation = specificationDocumentation,
       actorDocumentation         = actorDocumentation,
       actorPropertyDocumentation = actorPropertyDocumentation
-    )
+    )).flatMap { data =>
+      loadDomainTranslations(data).map(translations => data.copy(translations = translations))
+    }
   }
 
   private def loadSystemSettingsExportData(exportSettings: ExportSettings): Future[SystemSettingsExportData] = {
@@ -1220,7 +1345,19 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       () => loadSystemAdministrators())
     val fSystemConfigurations = loadIfApplicable(exportSettings.systemConfigurations,
       () => systemConfigurationManager.getEditableSystemConfigurationValues(onlyPersisted = true))
-    for {
+    val fTranslationOverrides = loadIfApplicable(exportSettings.translationOverrides,
+      () => DB.run(PersistenceSchema.translationOverrides.sortBy(_.language).result).map(_.toList))
+    val fLanguageNames = if (exportSettings.translationOverrides) {
+      DB.run(
+        PersistenceSchema.dataTranslations
+          .filter(_.entityType === DataTranslationManager.EntityLanguage)
+          .filter(_.fieldName === DataTranslationManager.FieldName)
+          .result
+      ).map(rows => rows.groupBy(_.entityId).map(entity => entity._1 -> entity._2.map(row => row.language -> row.value).toMap))
+    } else {
+      Future.successful(Map.empty[String, Map[String, String]])
+    }
+    (for {
       systemResources      <- fSystemResources
       themes               <- fThemes
       landingPages         <- fLandingPages
@@ -1228,6 +1365,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       errorTemplates       <- fErrorTemplates
       systemAdministrators <- fSystemAdministrators
       systemConfigurations <- fSystemConfigurations
+      translationOverrides <- fTranslationOverrides
+      languageNames        <- fLanguageNames
     } yield SystemSettingsExportData(
       systemResources      = systemResources,
       themes               = themes,
@@ -1235,8 +1374,22 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       legalNotices         = legalNotices,
       errorTemplates       = errorTemplates,
       systemAdministrators = systemAdministrators,
-      systemConfigurations = systemConfigurations
-    )
+      systemConfigurations = systemConfigurations,
+      translationOverrides = translationOverrides,
+      languageNames        = languageNames
+    )).flatMap { data =>
+      // Translations of the default custom content and of the welcome page.
+      val customContentIds = (data.landingPages.toList ++ data.legalNotices.toList ++ data.errorTemplates.toList).flatten.map(_.id)
+      val fWelcomePage = if (exportSettings.systemConfigurations) {
+        dataTranslationManager.getAllOf(DataTranslationManager.EntityWelcomePage, List(DataTranslationManager.WelcomePageId))
+      } else {
+        Future.successful(Map.empty[String, FieldTranslations])
+      }
+      for {
+        customContent <- loadTranslations(Map(DataTranslationManager.EntityCustomContent -> customContentIds))
+        welcomePage <- fWelcomePage
+      } yield data.copy(translations = customContent + (DataTranslationManager.EntityWelcomePage -> welcomePage))
+    }
   }
 
   private def loadTestSuiteTestCaseMap(domainId: Long): Future[Map[Long, List[models.TestCases]]] = {
@@ -1372,6 +1525,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         communityData.setDescription(community.get.description.orNull)
         communityData.setApiKey(community.get.apiKey)
         communityData.setTags(community.get.tags.orNull)
+        // The label of the latest conformance status is not part of the export.
+        ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCommunity, community.get.id).view.filterKeys(_ != DataTranslationManager.FieldLatestStatusLabel).toMap).foreach(communityData.setDataTranslations)
         communityData.setAllowCertificateDownload(community.get.allowCertificateDownload)
         communityData.setAllowStatementManagement(community.get.allowStatementManagement)
         communityData.setAllowSystemManagement(community.get.allowSystemManagement)
@@ -1448,11 +1603,13 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             communityData.getConformanceCertificateSettings.setAddPageNumbers(certificateSettings.get.includePageNumbers)
             communityData.getConformanceCertificateSettings.setMessage(certificateSettings.get.message.orNull)
             communityData.getConformanceCertificateSettings.setTitle(certificateSettings.get.title.orNull)
+            ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityConformanceCertificate, community.get.id)).foreach(communityData.getConformanceCertificateSettings.setDataTranslations)
           }
           // Conformance overview certificate.
           val certificateOverviewSettings = data.overviewCertificateSettings.get
           if (certificateOverviewSettings.isDefined) {
             communityData.setConformanceOverviewCertificateSettings(new ConformanceOverviewCertificateSettings)
+            ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityConformanceOverviewCertificate, community.get.id)).foreach(communityData.getConformanceOverviewCertificateSettings.setDataTranslations)
             communityData.getConformanceOverviewCertificateSettings.setAddTitle(certificateOverviewSettings.get.settings.includeTitle)
             communityData.getConformanceOverviewCertificateSettings.setAddDetails(certificateOverviewSettings.get.settings.includeDetails)
             communityData.getConformanceOverviewCertificateSettings.setAddMessage(certificateOverviewSettings.get.settings.includeMessage)
@@ -1473,6 +1630,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               certificateOverviewSettings.get.messages.foreach { message =>
                 val exportedMessage = new com.gitb.xml.export.ConformanceOverviewCertificateMessage
                 exportedMessage.setMessage(message.message)
+                ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityConformanceOverviewCertificateMessage, message.id)).foreach(exportedMessage.setDataTranslations)
                 var includeInExport = false
                 OverviewLevelType.apply(message.messageType) match {
                   case OverviewLevelType.OrganisationLevel =>
@@ -1592,6 +1750,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedProperty.setDependsOn(property.dependsOn.orNull)
               exportedProperty.setDependsOnValue(property.dependsOnValue.orNull)
               exportedProperty.setDefaultValue(property.defaultValue.orNull)
+              ExportTranslations.toXml(propertyTranslationsOf(data.translations, DataTranslationManager.EntityOrganisationParameter, property.id, property.allowedValues)).foreach(exportedProperty.setDataTranslations)
               communityData.getOrganisationProperties.getProperty.add(exportedProperty)
               exportedOrganisationPropertyMap += (property.id -> exportedProperty)
             }
@@ -1616,6 +1775,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedProperty.setDependsOn(property.dependsOn.orNull)
               exportedProperty.setDependsOnValue(property.dependsOnValue.orNull)
               exportedProperty.setDefaultValue(property.defaultValue.orNull)
+              ExportTranslations.toXml(propertyTranslationsOf(data.translations, DataTranslationManager.EntitySystemParameter, property.id, property.allowedValues)).foreach(exportedProperty.setDataTranslations)
               communityData.getSystemProperties.getProperty.add(exportedProperty)
               exportedSystemPropertyMap += (property.id -> exportedProperty)
             }
@@ -1642,6 +1802,10 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedLabel.setFixedCasing(label.fixedCase)
               exportedLabel.setSingularForm(label.singularForm)
               exportedLabel.setPluralForm(label.pluralForm)
+              if (label.language.nonEmpty) {
+                // Labels for all languages have no language.
+                exportedLabel.setLanguage(label.language)
+              }
               communityData.getCustomLabels.getLabel.add(exportedLabel)
             }
           }
@@ -1654,6 +1818,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             communityData.setLandingPages(new com.gitb.xml.export.LandingPages)
             richContents.foreach { content =>
               val exportedContent = toExportedLandingPage(idSequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               communityData.getLandingPages.getLandingPage.add(exportedContent)
               exportedLandingPageMap += (content.id -> exportedContent)
             }
@@ -1667,6 +1832,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             communityData.setLegalNotices(new com.gitb.xml.export.LegalNotices)
             richContents.foreach { content =>
               val exportedContent = toExportedLegalNotice(idSequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               communityData.getLegalNotices.getLegalNotice.add(exportedContent)
               exportedLegalNoticeMap += (content.id -> exportedContent)
             }
@@ -1680,6 +1846,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
             communityData.setErrorTemplates(new com.gitb.xml.export.ErrorTemplates)
             richContents.foreach { content =>
               val exportedContent = toExportedErrorTemplate(idSequence.next(), content)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
               communityData.getErrorTemplates.getErrorTemplate.add(exportedContent)
               exportedErrorTemplateMap += (content.id -> exportedContent)
             }
@@ -1812,6 +1979,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedTestFlag.setAdminOnly(testFlag.adminOnly)
               exportedTestFlag.setHasConformancePriority(testFlag.hasConformancePriority)
               exportedTestFlag.setDisplayOrder(testFlag.displayOrder.toInt)
+              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityTestFlag, testFlag.id)).foreach(exportedTestFlag.setDataTranslations)
               communityData.getTestFlags.getTestFlag.add(exportedTestFlag)
             }
           }
@@ -1843,6 +2011,9 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedOrganisation.setApiKey(organisation.apiKey.orNull)
               exportedOrganisation.setSelfRegistrationToken(organisation.selfRegToken.orNull)
               exportedOrganisation.setSelfRegDefault(organisation.selfRegDefault)
+              if (organisation.template) {
+                ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityOrganisationTemplate, organisation.id)).foreach(exportedOrganisation.setDataTranslations)
+              }
               if (exportSettings.organisationUsers && !organisation.adminOrganization && data.organisationUserMap.get.contains(organisation.id)) {
                 exportedOrganisation.setUsers(new com.gitb.xml.export.Users)
                 data.organisationUserMap.get(organisation.id).foreach { user =>

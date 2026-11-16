@@ -44,7 +44,7 @@
             <#assign hasContentBefore = true>
             <div class="section details">
                 <div class="section-title">
-                    <div>Overview</div>
+                    <div>${t('report.common.overview')}</div>
                 </div>
                 <div class="section-content">
                     <div class="columns statement-documentation-overview">
@@ -80,7 +80,7 @@
                         <div class="column right">
                             <table>
                                 <tr>
-                                    <td class="cell-label">Report date:</td>
+                                    <td class="cell-label">${t('report.common.reportDate')}</td>
                                     <td class="cell-value">${data.reportDate}</td>
                                 </tr>
                             </table>
@@ -104,7 +104,7 @@
             <#assign hasContentBefore = true>
             <#if data.includeStatementDocumentation && data.statementDocumentation??>
                 <page-before/>
-                <div id="test-cases" class="title">Test cases</div>
+                <div id="test-cases" class="title">${t('report.common.testCases')}</div>
                 <div class="section">
             <#else>
                 <div class="section" id="test-cases">
@@ -154,9 +154,9 @@
                     <#assign hasContentBefore = true>
                     <div id="suite-${tsIndex}" class="documentation-page">
                         <#if data.includeTestCaseListing>
-                            <@common.subTitle "Test suite: "+testSuite.name "test-cases"/>
+                            <@common.subTitle tRaw('report.documentation.testSuite', 'name', testSuite.name) "test-cases"/>
                         <#else>
-                            <@common.subTitle "Test suite: "+testSuite.name />
+                            <@common.subTitle tRaw('report.documentation.testSuite', 'name', testSuite.name) />
                         </#if>
                         <div class="documentation-content">
                             ${testSuite.documentation}
@@ -173,9 +173,9 @@
                             <#assign hasContentBefore = true>
                             <div id="case-${tsIndex}-${tcIndex}" class="documentation-page">
                                 <#if data.includeTestCaseListing>
-                                    <@common.subTitle "Test case: "+testCase.name "test-cases"/>
+                                    <@common.subTitle tRaw('report.documentation.testCase', 'name', testCase.name) "test-cases"/>
                                 <#else>
-                                    <@common.subTitle "Test case: "+testCase.name />
+                                    <@common.subTitle tRaw('report.documentation.testCase', 'name', testCase.name) />
                                 </#if>
                                 <div class="documentation-content">
                                     ${testCase.documentation}

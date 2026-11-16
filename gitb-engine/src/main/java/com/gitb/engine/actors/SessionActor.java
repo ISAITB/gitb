@@ -19,6 +19,7 @@ import com.gitb.PropertyConstants;
 import com.gitb.core.LogLevel;
 import com.gitb.core.StepStatus;
 import com.gitb.engine.CallbackAuthorizer;
+import com.gitb.engine.SessionConfigurationData;
 import com.gitb.engine.SessionManager;
 import com.gitb.engine.TestEngine;
 import com.gitb.engine.TestbedService;
@@ -163,6 +164,8 @@ public class SessionActor extends AbstractActor {
                 // We do this as a fail-safe to avoid cases where the test engine did not receive the settings earlier
                 // or lost it's state due to a restart.
                 CallbackAuthorizer.getInstance().updateSettings(ctx.message().getSettings());
+                // The session's language (if provided) is needed to resolve the test case's translations during configuration.
+                context.setLocale(SessionConfigurationData.getLocale(ctx.message().getSettings()));
                 // The configuration (including the retrieval of inputs provided by reference) has its own limits on the remote resources it can load.
                 List<SUTConfiguration> sutConfigurations = RemoteResourceBudget.create().call(() -> {
                     List<SUTConfiguration> configurations = context.configure(

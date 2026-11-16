@@ -16,6 +16,7 @@
 package controllers
 
 import actors.BulkTaskActor
+import managers.translations.Translations.FieldTranslations
 import actors.events.obsolete.{DeleteAllObsoleteSessions, DeleteObsoleteSessionsForCommunity, DeleteObsoleteSessionsForOrganisation}
 import actors.events.sessions.DeleteTestSessions
 import com.gitb.tr.TestResultType
@@ -33,6 +34,7 @@ import org.apache.commons.io.{FileUtils, FilenameUtils}
 import org.apache.commons.lang3.RandomStringUtils
 import org.apache.pekko.actor.ActorSystem
 import org.slf4j.{Logger, LoggerFactory}
+import play.api.libs.json.JsString
 import play.api.mvc._
 import utils._
 import utils.signature.SigUtils
@@ -92,16 +94,21 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                                     communityLabelManager: CommunityLabelManager,
                                     actorSystem: ActorSystem,
                                     repositoryUtils: RepositoryUtils,
-                                    remoteArchiveFetcher: RemoteArchiveFetcher)
+                                    remoteArchiveFetcher: RemoteArchiveFetcher,
+                                    dataTranslationManager: DataTranslationManager,
+                                    i18nManager: I18nManager)
                                    (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   private final val logger: Logger = LoggerFactory.getLogger(classOf[ConformanceService])
 
   def getDomain(domainId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageDomain(request, domainId).flatMap { _ =>
-      domainManager.getDomains(Some(List(domainId))).map { domains =>
-        val json = JsonUtil.jsDomain(domains.head, withApiKeys = true, withTags = true).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      for {
+        domains <- domainManager.getDomains(Some(List(domainId)))
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityDomain, domainId.toString)
+      } yield {
+        val json = JsonUtil.jsDomain(domains.head, withApiKeys = true, withTags = true) + ("translations" -> JsonUtil.jsDataTranslations(translations))
+        ResponseConstructor.constructJsonResponse(json.toString())
       }
     }
   }
@@ -120,8 +127,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getDomains: Action[AnyContent] = authorizedAction.async { request =>
     val ids = ParameterExtractor.extractLongIdsQueryParameter(request)
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
+    val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.TRANSLATE))
     authorizationManager.canViewDomains(request, ids, snapshotId).flatMap { _ =>
-      domainManager.getDomains(ids, snapshotId).map { domains =>
+      domainManager.getDomains(ids, snapshotId, language).map { domains =>
         val withApiKeys = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.KEYS)
           .getOrElse(ids.exists(_.nonEmpty))
         val json = JsonUtil.jsDomains(domains, withApiKeys, withTags = false).toString()
@@ -222,13 +230,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val domainIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.DOMAIN_IDS)
     val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
     val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
+    val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
     val auth = if (domainIds.isDefined && domainIds.get.nonEmpty) {
       authorizationManager.canViewDomains(request, domainIds, snapshotId)
     } else {
       authorizationManager.canViewSpecifications(request, ids, snapshotId)
     }
     auth.flatMap { _ =>
-      specificationManager.getSpecifications(ids, domainIds, groupIds, withGroups = false, snapshotId).map { result =>
+      specificationManager.getSpecifications(ids, domainIds, groupIds, withGroups = false, snapshotId, language).map { result =>
         val json = JsonUtil.jsSpecifications(result).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -249,6 +258,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       for {
         result <- specificationManager.getSpecificationById(specificationId)
         documentation <- specificationManager.getSpecificationDocumentation(specificationId)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntitySpecification, specificationId.toString)
       } yield {
         val successBadge = repositoryUtils.getConformanceBadge(specificationId, None, None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = false)
         val otherBadge = repositoryUtils.getConformanceBadge(specificationId, None, None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = false)
@@ -266,8 +276,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           failureBadgeForReport.map(nameForBadge(_, "failure.report")),
           otherBadgeForReport.map(nameForBadge(_, "other.report"))
         )
-        val json = JsonUtil.jsSpecification(result, withApiKeys = true, Some((badgeStatus, badgeStatusForReport)), documentation).toString()
-        ResponseConstructor.constructJsonResponse(json)
+        val json = JsonUtil.jsSpecification(result, withApiKeys = true, Some((badgeStatus, badgeStatusForReport)), documentation) + ("translations" -> JsonUtil.jsDataTranslations(translations))
+        ResponseConstructor.constructJsonResponse(json.toString())
       }
     }
   }
@@ -292,6 +302,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       for {
         results <- actorManager.getActorsWithSpecificationId(Some(List(actorId)), Some(List(specificationId)))
         documentation <- actorManager.getActorDocumentation(actorId)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntityActor, actorId.toString)
       } yield {
         val result = results.headOption
         if (result.isDefined) {
@@ -311,7 +322,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             failureBadgeForReport.map(nameForBadge(_, "failure.report")),
             otherBadgeForReport.map(nameForBadge(_, "other.report"))
           )
-          val json = JsonUtil.jsActor(result.get, Some((badgeStatus, badgeStatusForReport)), documentation).toString()
+          // The translations of the properties' documentation are managed separately.
+          val actorTranslations = translations.view.filterKeys(_ != DataTranslationManager.FieldPropertyDocumentation).toMap
+          val json = (JsonUtil.jsActor(result.get, Some((badgeStatus, badgeStatusForReport)), documentation) + ("translations" -> JsonUtil.jsDataTranslations(actorTranslations))).toString()
           ResponseConstructor.constructJsonResponse(json)
         } else {
           ResponseConstructor.constructEmptyResponse
@@ -326,7 +339,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val domainIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.DOMAIN_IDS)
       val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
       val specificationIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.SPEC_IDS)
-      actorManager.searchActors(domainIds, specificationIds, groupIds, snapshotId).map { result =>
+      val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+      actorManager.searchActors(domainIds, specificationIds, groupIds, snapshotId, language).map { result =>
         val json = JsonUtil.jsActorsNonCase(result).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -339,7 +353,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canViewActorsByDomainId(request, domainId, snapshotId).flatMap { _ =>
       val groupIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.GROUP_IDS)
       val specificationIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.SPEC_IDS)
-      actorManager.searchActors(Some(List(domainId)), specificationIds, groupIds, snapshotId).map { result =>
+      val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
+      actorManager.searchActors(Some(List(domainId)), specificationIds, groupIds, snapshotId, language).map { result =>
         val json = JsonUtil.jsActorsNonCase(result).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -350,7 +365,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canManageSystem(request, systemId).flatMap { _ =>
       val domainId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.DOMAIN_ID)
       val searchCriteria = ParameterExtractor.extractAvailableConformanceStatementSearchCriteria(request)
-      conformanceManager.getAvailableConformanceStatementIds(domainId, systemId, searchCriteria).map { result =>
+      conformanceManager.getAvailableConformanceStatementIds(domainId, systemId, searchCriteria, Some(i18nManager.resolveLanguage(request))).map { result =>
         val json = JsonUtil.jsNumberArray(result).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -363,7 +378,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
       val searchCriteria = ParameterExtractor.extractAvailableConformanceStatementSearchCriteria(request)
-      conformanceManager.getAvailableConformanceStatements(domainId, systemId, searchCriteria, page, limit).map { result =>
+      conformanceManager.getAvailableConformanceStatements(domainId, systemId, searchCriteria, page, limit, Some(i18nManager.resolveLanguage(request))).map { result =>
         val json = JsonUtil.jsSearchResult(result, JsonUtil.jsConformanceStatementItems).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -463,9 +478,23 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def createDomain(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canCreateDomainAsync(request).flatMap { _ =>
       val domain = ParameterExtractor.extractDomain(request)
-      domainManager.createDomain(domain).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      extractDomainTranslations(request) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          domainManager.createDomain(domain, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
+    }
+  }
+
+  /**
+   * The (validated) translations provided for a domain. Fields not provided are not touched.
+   */
+  private def extractDomainTranslations(request: RequestWithAttributes[AnyContent]): Either[String, FieldTranslations] = {
+    ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS) match {
+      case Some(json) => DataTranslationRegistry.prepare(DataTranslationManager.EntityDomain, JsonUtil.parseJsDataTranslations(json))
+      case None => Right(Map.empty)
     }
   }
 
@@ -478,12 +507,16 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           val description = ParameterExtractor.optionalBodyParameter(request, ParameterNames.DESC)
           val reportMetadata = ParameterExtractor.optionalBodyParameter(request, ParameterNames.METADATA)
           val tags = ParameterExtractor.optionalBodyParameter(request, ParameterNames.TAGS)
-          domainManager.updateDomain(domainId, shortName, fullName, description, reportMetadata, tags).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          extractDomainTranslations(request) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              domainManager.updateDomain(domainId, shortName, fullName, description, reportMetadata, tags, translations).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         } else {
           communityLabelManager.getLabel(request, LabelType.Domain).map { domainLabel =>
-            throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, domainLabel + " with ID '" + domainId + "' not found.")
+            throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, I18nMessage.of("error.domain.notFound", "domain" -> domainLabel, "id" -> domainId))
           }
         }
       }
@@ -498,7 +531,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       actorManager.checkActorExistsInSpecification(actor.actorId, specificationId, None).flatMap { actorExists =>
         if (actorExists) {
           communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request)).map { labels =>
-            ResponseConstructor.constructBadRequestResponse(500, communityLabelManager.getLabel(labels, LabelType.Actor)+" already exists for this ID in the " + communityLabelManager.getLabel(labels, LabelType.Specification, single = true, lowercase = true)+".")
+            ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.actor.idAlreadyExistsForSpecification",
+              "actor" -> communityLabelManager.getLabel(labels, LabelType.Actor),
+              "specificationLower" -> communityLabelManager.getLabel(labels, LabelType.Specification, single = true, lowercase = true)
+            ))
           }
         } else {
           val badgeInfo = ParameterExtractor.extractBadges(request, paramMap, forReport = false)
@@ -511,8 +547,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             } else {
               val domainId = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.DOMAIN_ID).toLong
               val actorDocumentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeEditorContent)
-              actorManager.createActorWrapper(actor.toCaseObject(CryptoUtil.generateApiKey(), domainId), specificationId, actorDocumentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get)).map { _ =>
-                ResponseConstructor.constructEmptyResponse
+              ParameterExtractor.extractTranslations(DataTranslationManager.EntityActor, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+                case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+                case Right(translations) =>
+                  actorManager.createActorWrapper(actor.toCaseObject(CryptoUtil.generateApiKey(), domainId), specificationId, actorDocumentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                    ResponseConstructor.constructEmptyResponse
+                  }
               }
             }
           }
@@ -527,7 +567,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       endpointManager.checkEndPointExistsForActor(endpoint.name, endpoint.actor, None).flatMap { endpointExists =>
         if (endpointExists) {
           communityLabelManager.getLabelsByUserId(ParameterExtractor.extractUserId(request)).map { labels =>
-            ResponseConstructor.constructBadRequestResponse(500, communityLabelManager.getLabel(labels, LabelType.Endpoint)+" with this name already exists for the "+communityLabelManager.getLabel(labels, LabelType.Actor, single = true, lowercase = true))
+            ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.endpoint.nameAlreadyExists",
+              "endpoint" -> communityLabelManager.getLabel(labels, LabelType.Endpoint),
+              "actorLower" -> communityLabelManager.getLabel(labels, LabelType.Actor, single = true, lowercase = true)
+            ))
           }
         } else{
           endpointManager.createEndpointWrapper(endpoint).map { _ =>
@@ -542,24 +585,28 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
     authorizationManager.canManageActor(request, actorId).flatMap { _ =>
       val parameter = ParameterExtractor.extractParameter(request)
-      if (parameter.endpoint == 0L) {
-        // New endpoint.
-        parameterManager.createParameterAndEndpoint(parameter, actorId).map { createdIds =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(createdIds._1).toString)
-        }
-      } else {
-        // Existing endpoint.
-        parameterManager.checkParameterExistsForEndpoint(parameter.name, parameter.endpoint, None).flatMap { exists =>
-          if (exists) {
-            communityLabelManager.getLabel(request, LabelType.Endpoint, single = true, lowercase = true).map { endpointLabel =>
-              ResponseConstructor.constructBadRequestResponse(500, "A parameter with this name already exists for the " + endpointLabel + ".")
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityEndpointParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          if (parameter.endpoint == 0L) {
+            // New endpoint.
+            parameterManager.createParameterAndEndpoint(parameter, actorId, translations).map { createdIds =>
+              ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(createdIds._1).toString)
             }
           } else {
-            parameterManager.createParameterWrapper(parameter).map { _ =>
-              ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(parameter.endpoint).toString)
+            // Existing endpoint.
+            parameterManager.checkParameterExistsForEndpoint(parameter.name, parameter.endpoint, None).flatMap { exists =>
+              if (exists) {
+                communityLabelManager.getLabel(request, LabelType.Endpoint, single = true, lowercase = true).map { endpointLabel =>
+                  ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.endpoint.parameterNameAlreadyExists", "endpointLower" -> endpointLabel))
+                }
+              } else {
+                parameterManager.createParameterWrapper(parameter, translations).map { _ =>
+                  ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(parameter.endpoint).toString)
+                }
+              }
             }
           }
-        }
       }
     }
   }
@@ -577,8 +624,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           Future.successful(badgeInfoForReport._2.get)
         } else {
           val specDocumentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeEditorContent)
-          specificationManager.createSpecifications(specification, specDocumentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get)).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntitySpecification, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              specificationManager.createSpecifications(specification, specDocumentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         }
       }
@@ -587,19 +638,31 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getEndpointsForActor(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewEndpoints(request, actorId).flatMap { _ =>
-      endpointManager.getEndpointsForActor(actorId).map { endpoints =>
-        val json = JsonUtil.jsEndpoints(endpoints).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      endpointManager.getEndpointsForActor(actorId).flatMap { endpoints =>
+        endpointsResponse(request, endpoints)
       }
+    }
+  }
+
+  /**
+   * The endpoints with their parameters. When requested for editing the translations of the parameters are included.
+   */
+  private def endpointsResponse(request: play.api.mvc.Request[AnyContent], endpoints: List[Endpoint]): Future[play.api.mvc.Result] = {
+    if (ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.EDIT).getOrElse(false)) {
+      val parameterIds = endpoints.flatMap(_.parameters.getOrElse(List.empty)).map(_.id.toString)
+      dataTranslationManager.getAllOf(DataTranslationManager.EntityEndpointParameter, parameterIds).map { translations =>
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpoints(endpoints, Some(translations)).toString())
+      }
+    } else {
+      Future.successful(ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpoints(endpoints).toString()))
     }
   }
 
   def getEndpoints: Action[AnyContent] = authorizedAction.async { request =>
     val ids = ParameterExtractor.extractLongIdsQueryParameter(request)
     authorizationManager.canViewEndpointsById(request, ids).flatMap { _ =>
-      endpointManager.getEndpoints(ids).map { endpoints =>
-        val json = JsonUtil.jsEndpoints(endpoints).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      endpointManager.getEndpoints(ids).flatMap { endpoints =>
+        endpointsResponse(request, endpoints)
       }
     }
   }
@@ -653,7 +716,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             val actions = JsonUtil.parseJsPendingTestSuiteActions(actionsStr.get)
             if (!sharedTestSuite && !specsMatch(specificationIds.get.toSet, actions.filter(_.specification.isDefined))) {
               Future.successful {
-                TestSuiteUploadInfo.withFailure(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, "Provided actions don't match selected specifications"))
+                TestSuiteUploadInfo.withFailure(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.testSuite.actionsDoNotMatchSpecifications")))
               }
             } else {
               Future.successful {
@@ -676,7 +739,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
               }
             } else {
               Future.successful {
-                TestSuiteUploadInfo.withFailure(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, "Either a shared test suite is expected or a set of specifications"))
+                TestSuiteUploadInfo.withFailure(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.testSuite.sharedOrSpecificationsExpected")))
               }
             }
           }
@@ -751,10 +814,13 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                   .map(Right(_): Either[Result, File])
                   .recover {
                     case e: UnacceptableUriException =>
-                      Left(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, e.getMessage, Some(ParameterNames.TEST_SUITE_URI)))
+                      Left(
+                        e.i18nMessage.map(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, _, Some(ParameterNames.TEST_SUITE_URI)))
+                          .getOrElse(ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, e.getMessage, Some(ParameterNames.TEST_SUITE_URI)))
+                      )
                   }
               case None =>
-                Future.successful(Left(ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, "[" + ParameterNames.FILE + "] parameter is missing.")))
+                Future.successful(Left(ResponseConstructor.constructBadRequestResponse(ErrorCodes.MISSING_PARAMS, I18nMessage.of("error.parameter.missing", "parameter" -> ParameterNames.FILE))))
             }
         }
       }
@@ -766,11 +832,11 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
             val scanResult = virusScanner.scan(file)
             if (!ClamAVClient.isCleanReply(scanResult)) {
-              virusCheckResponse = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Test suite failed virus scan.")
+              virusCheckResponse = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.testSuite"))
             }
           }
           if (virusCheckResponse == null) {
-            testSuiteManager.deployTestSuiteFromZipFile(domainId, specIds, sharedTestSuite, file).map { result =>
+            testSuiteManager.deployTestSuiteFromZipFile(domainId, specIds, sharedTestSuite, file, i18nManager.resolveLanguage(request)).map { result =>
               ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteUploadResult(result).toString())
             }
           } else {
@@ -786,7 +852,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getConformanceStatus(actorId: Long, sutId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
     authorizationManager.canViewConformanceStatus(request, actorId, sutId, snapshotId).flatMap { _ =>
-      conformanceManager.getConformanceStatus(actorId, sutId, None, includeDisabled = true, snapshotId).map { results =>
+      conformanceManager.getConformanceStatus(actorId, sutId, None, includeDisabled = true, snapshotId, Some(i18nManager.resolveLanguage(request))).map { results =>
         if (results.isEmpty) {
           ResponseConstructor.constructEmptyResponse
         } else {
@@ -799,9 +865,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceStatusForTestSuiteExecution(actorId: Long, sutId: Long, testSuite: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewConformanceStatus(request, actorId, sutId).flatMap { _ =>
-      conformanceManager.getConformanceStatus(actorId, sutId, Some(testSuite), includeDisabled = false).map { results =>
+      conformanceManager.getConformanceStatus(actorId, sutId, Some(testSuite), includeDisabled = false, language = Some(i18nManager.resolveLanguage(request))).map { results =>
         if (results.isEmpty) {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "No details could be found for the provided parameters")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.conformanceStatus.noDetails"))
         } else {
           val json: String = JsonUtil.jsConformanceStatus(results.get).toString
           ResponseConstructor.constructJsonResponse(json)
@@ -812,13 +878,21 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getTestSuiteTestCaseForExecution(testCaseId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestSuiteByTestCaseId(request, testCaseId).flatMap { _ =>
-      testCaseManager.getTestCase(testCaseId.toString).map { testCase =>
+      (for {
+        testCase <- testCaseManager.getTestCase(testCaseId.toString)
+        texts <- dataTranslationManager.testCaseTexts(Map(testCaseId -> None), None, Some(i18nManager.resolveLanguage(request)))
+      } yield (testCase, texts.get(testCaseId))).map { case (testCase, texts) =>
         if (testCase.isEmpty) {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "The requested test case could not be found.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testCase.notFound"))
         } else if (testCase.get.isDisabled) {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "The requested test case is disabled.")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testCase.disabled"))
         } else {
-          val json: String = JsonUtil.jsTestCase(testCase.get).toString
+          var jsonObject = JsonUtil.jsTestCase(testCase.get)
+          texts.foreach { translated =>
+            translated.name.foreach(name => jsonObject = jsonObject + ("sname" -> JsString(name)) + ("fname" -> JsString(name)))
+            translated.description.foreach(description => jsonObject = jsonObject + ("description" -> JsString(description)))
+          }
+          val json: String = jsonObject.toString
           ResponseConstructor.constructJsonResponse(json)
         }
       }
@@ -871,8 +945,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         // Return only the requested page
         val count = results.size
         val pageResults = results.slice((page - 1) * limit, (page - 1) * limit + limit)
-        val json = JsonUtil.jsConformanceResultFullList(SearchResult(pageResults, count), None).toString()
-        Future.successful(ResponseConstructor.constructJsonResponse(json))
+        conformanceManager.translateStatements(pageResults, snapshotId, i18nManager.resolveLanguage(request)).map { translatedResults =>
+          val json = JsonUtil.jsConformanceResultFullList(SearchResult(translatedResults, count), None).toString()
+          ResponseConstructor.constructJsonResponse(json)
+        }
       }
     } yield result
   }
@@ -895,8 +971,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       systemIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS))
       page <- Future.successful(getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE)))
       limit <- Future.successful(getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT)))
+      snapshotId <- Future.successful(ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT))
       results <- {
-        val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
         val fullResults = ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL).toBoolean
         val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
@@ -933,8 +1009,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         // Return only the requested page
         val count = results.size
         val pageResults = results.slice((page - 1) * limit, (page - 1) * limit + limit)
-        val json = JsonUtil.jsConformanceResultFullList(SearchResult(pageResults, count), parameterData).toString()
-        Future.successful(ResponseConstructor.constructJsonResponse(json))
+        conformanceManager.translateStatements(pageResults, snapshotId, i18nManager.resolveLanguage(request)).map { translatedResults =>
+          val json = JsonUtil.jsConformanceResultFullList(SearchResult(translatedResults, count), parameterData).toString()
+          ResponseConstructor.constructJsonResponse(json)
+        }
       }
     } yield result
   }
@@ -1016,12 +1094,22 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  /** The language to present the texts of a certificate in: the one requested (query parameter `locale`) or the default one. */
+  private def reportLanguage(request: Request[AnyContent]): String = {
+    i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))
+  }
+
   def getConformanceCertificateSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewConformanceCertificateSettings(request, communityId).flatMap { _ =>
-      communityManager.getConformanceCertificateSettingsWrapper(communityId, defaultIfMissing = true, None).map { settings =>
-        if (settings.isDefined) {
-          val json = JsonUtil.jsConformanceSettings(settings.get)
-          ResponseConstructor.constructJsonResponse(json.toString)
+      // The settings are either loaded for editing (with their translations) or presented in a report language.
+      val settings = if (ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.EDIT).getOrElse(false)) {
+        communityManager.getConformanceCertificateSettingsForEditing(communityId).map(_.map(x => JsonUtil.jsConformanceSettings(x._1, Some(x._2))))
+      } else {
+        communityManager.getTranslatedConformanceCertificateSettings(communityId, reportLanguage(request)).map(_.map(JsonUtil.jsConformanceSettings(_)))
+      }
+      settings.map { json =>
+        if (json.isDefined) {
+          ResponseConstructor.constructJsonResponse(json.get.toString)
         } else {
           ResponseConstructor.constructEmptyResponse
         }
@@ -1034,7 +1122,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val identifier = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.ID)
       val level = OverviewLevelType.withName(ParameterExtractor.requiredQueryParameter(request, ParameterNames.LEVEL))
       val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
-      communityManager.getConformanceOverviewCertificateSettingsWrapper(communityId, defaultIfMissing = true, snapshotId, Some(level), identifier).map { settings =>
+      communityManager.getTranslatedConformanceOverviewCertificateSettings(communityId, snapshotId, Some(level), identifier, reportLanguage(request)).map { settings =>
         if (settings.isDefined) {
           val json = JsonUtil.jsConformanceOverviewSettings(settings.get)
           ResponseConstructor.constructJsonResponse(json.toString)
@@ -1049,7 +1137,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canViewConformanceCertificateSettings(request, communityId).flatMap { _ =>
       val id = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ID).toLong
       val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
-      communityManager.getConformanceOverviewCertificateMessage(snapshotId.isDefined, id).flatMap { message =>
+      val language = reportLanguage(request)
+      communityManager.getTranslatedConformanceOverviewCertificateMessage(snapshotId, id, communityId, language).flatMap { message =>
         if (message.isDefined) {
           if (message.get.indexOf("$") > 0) {
             // Resolve placeholders for message
@@ -1057,7 +1146,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             val domainId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.DOMAIN_ID)
             val groupId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.GROUP_ID)
             val specificationId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SPECIFICATION_ID)
-            reportManager.resolveConformanceOverviewCertificateMessage(message.get, systemId, domainId, groupId, specificationId, snapshotId, communityId).map { message =>
+            reportManager.resolveConformanceOverviewCertificateMessage(message.get, systemId, domainId, groupId, specificationId, snapshotId, communityId, Some(language)).map { message =>
               ResponseConstructor.constructStringResponse(message)
             }
           } else {
@@ -1077,13 +1166,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getResolvedMessageForConformanceStatementCertificate(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewConformanceCertificateSettings(request, communityId).flatMap { _ =>
       val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
-      communityManager.getConformanceStatementCertificateMessage(snapshotId, communityId).flatMap { message =>
+      val language = reportLanguage(request)
+      communityManager.getTranslatedConformanceStatementCertificateMessage(snapshotId, communityId, language).flatMap { message =>
         if (message.isDefined) {
           if (message.get.indexOf("$") > 0) {
             // Resolve placeholders for message
             val systemId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SYSTEM_ID).toLong
             val actorId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ACTOR_ID).toLong
-            reportManager.resolveConformanceStatementCertificateMessage(message.get, actorId, systemId, communityId, snapshotId).map { message =>
+            reportManager.resolveConformanceStatementCertificateMessage(message.get, actorId, systemId, communityId, snapshotId, Some(language)).map { message =>
               ResponseConstructor.constructStringResponse(message)
             }
           } else {
@@ -1102,9 +1192,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceOverviewCertificateSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewConformanceCertificateSettings(request, communityId).flatMap { _ =>
-      communityManager.getConformanceOverviewCertificateSettingsWrapper(communityId, defaultIfMissing = true, None, None, None).map { settings =>
+      communityManager.getConformanceOverviewCertificateSettingsForEditing(communityId).map { settings =>
         if (settings.isDefined) {
-          val json = JsonUtil.jsConformanceOverviewSettings(settings.get)
+          val json = JsonUtil.jsConformanceOverviewSettings(settings.get._1, Some(settings.get._2))
           ResponseConstructor.constructJsonResponse(json.toString)
         } else {
           ResponseConstructor.constructEmptyResponse
@@ -1126,7 +1216,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
             val scanResult = virusScanner.scan(files(ParameterNames.FILE).file)
             if (!ClamAVClient.isCleanReply(scanResult)) {
-              response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Keystore file failed virus scan."))
+              response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.keystore")))
             }
           }
           if (response.isEmpty) {
@@ -1198,7 +1288,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
             val scanResult = virusScanner.scan(keystoreFile.get)
             if (!ClamAVClient.isCleanReply(scanResult)) {
-              response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "Keystore file failed virus scan."))
+              response = Some(ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.keystore")))
             }
           }
         }
@@ -1339,7 +1429,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         }
         if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(files.map(entry => entry._2.file))) {
           Future.successful {
-            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+            ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
           }
         } else {
           val userId = ParameterExtractor.extractUserId(request)
@@ -1358,7 +1448,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val system = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SYSTEM_ID).toLong
     authorizationManager.canViewEndpointConfigurationsForSystem(request, system).flatMap { _ =>
       val actor = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ACTOR_ID).toLong
-      conformanceManager.getStatementParameterValues(system, actor).map { values =>
+      for {
+        values <- conformanceManager.getStatementParameterValues(system, actor)
+        // Present the parameters in the language of the request.
+        translated <- parameterManager.translateParameters(values.map(_.parameter), Some(i18nManager.resolveLanguage(request)))
+      } yield {
+        values.foreach(value => translated.get(value.parameter.id).foreach(translatedParameter => value.parameter = translatedParameter))
         val json: String = JsonUtil.jsParametersWithValues(values, includeValues = true).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1369,7 +1464,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val system = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SYSTEM_ID).toLong
     authorizationManager.canViewEndpointConfigurationsForSystem(request, system).flatMap { _ =>
       val actor = ParameterExtractor.requiredQueryParameter(request, ParameterNames.ACTOR_ID).toLong
-      conformanceManager.getSystemConfigurationStatus(system, actor).map { status =>
+      conformanceManager.getSystemConfigurationStatus(system, actor).flatMap { status =>
         status.map { configStatus =>
           if (configStatus.endpointParameters.isDefined) {
             // Filter out values with missing prerequisites.
@@ -1377,8 +1472,13 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           }
           configStatus
         }
-        val json = JsonUtil.jsSystemConfigurationEndpoints(status, addValues = false, isAdmin = false) // The isAdmin flag only affects whether or a hidden value will be added (i.e. not applicable is addValues is false)
-        ResponseConstructor.constructJsonResponse(json.toString)
+        // Present the parameters in the language of the request.
+        val parameters = status.flatMap(_.endpointParameters.getOrElse(List.empty))
+        parameterManager.translateParameters(parameters.map(_.parameter), Some(i18nManager.resolveLanguage(request))).map { translated =>
+          parameters.foreach(parameter => translated.get(parameter.parameter.id).foreach(translatedParameter => parameter.parameter = translatedParameter))
+          val json = JsonUtil.jsSystemConfigurationEndpoints(status, addValues = false, isAdmin = false) // The isAdmin flag only affects whether or a hidden value will be added (i.e. not applicable is addValues is false)
+          ResponseConstructor.constructJsonResponse(json.toString)
+        }
       }
     }
   }
@@ -1392,7 +1492,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getTestCaseDocumentation(id: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestCase(request, id.toString).flatMap { _ =>
-      testCaseManager.getTestCaseDocumentation(id).map { documentation =>
+      (for {
+        documentation <- testCaseManager.getTestCaseDocumentation(id)
+        translations <- dataTranslationManager.overlay(DataTranslationManager.EntityTestCase, List(id.toString), List(DataTranslationManager.FieldDocumentation), i18nManager.resolveLanguage(request))
+      } yield translations.get((id.toString, DataTranslationManager.FieldDocumentation)).orElse(documentation)).map { documentation =>
         if (documentation.isDefined) {
           ResponseConstructor.constructStringResponse(documentation.get)
         } else {
@@ -1404,7 +1507,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getTestSuiteDocumentation(id: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestSuite(request, id).flatMap { _ =>
-      testSuiteManager.getTestSuiteDocumentation(id).map { documentation =>
+      (for {
+        documentation <- testSuiteManager.getTestSuiteDocumentation(id)
+        translations <- dataTranslationManager.overlay(DataTranslationManager.EntityTestSuite, List(id.toString), List(DataTranslationManager.FieldDocumentation), i18nManager.resolveLanguage(request))
+      } yield translations.get((id.toString, DataTranslationManager.FieldDocumentation)).orElse(documentation)).map { documentation =>
         if (documentation.isDefined) {
           ResponseConstructor.constructStringResponse(documentation.get)
         } else {
@@ -1441,7 +1547,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val actions = JsonUtil.parseJsPendingTestSuiteActions(actionsStr)
       if (!specsMatch(specificationIds.toSet, actions.filter(_.specification.isDefined))) {
         Future.successful {
-          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, "Provided actions don't match selected specifications")
+          ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.testSuite.actionsDoNotMatchSpecifications"))
         }
       } else {
         testSuiteManager.linkSharedTestSuiteWrapper(testSuiteId, actions).map { result =>
@@ -1467,8 +1573,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val label = ParameterExtractor.requiredBodyParameter(request, ParameterNames.LABEL)
       val publicLabel = ParameterExtractor.optionalBodyParameter(request, ParameterNames.PUBLIC_LABEL)
       val isPublic = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PUBLIC).toBoolean
-      conformanceManager.createConformanceSnapshot(communityId, label, publicLabel, isPublic).map { snapshot =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshot(snapshot, public = false, withApiKey = true).toString)
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityConformanceSnapshot, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          conformanceManager.createConformanceSnapshot(communityId, label, publicLabel, isPublic, translations).map { snapshot =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshot(snapshot, public = false, withApiKey = true, translations).toString)
+          }
       }
     }
   }
@@ -1481,8 +1591,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       authorizationManager.canManageConformanceSnapshot(request, snapshotId)
     }
     auth.flatMap { _ =>
-      conformanceManager.getConformanceSnapshot(snapshotId).map { snapshot =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshot(snapshot, public, withApiKey = false).toString)
+      conformanceManager.getConformanceSnapshotForPresentation(snapshotId, public, i18nManager.resolveLanguage(request)).map { result =>
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshot(result.snapshot, public, withApiKey = false, result.translations).toString)
       }
     }
   }
@@ -1500,8 +1610,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       }
       result <- {
         val withApiKeys = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.KEYS).getOrElse(false)
-        conformanceManager.getConformanceSnapshotsWithLatest(communityId, public).map { snapshotData =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshotList(snapshotData._2, snapshotData._1, public, withApiKeys).toString)
+        // Users see the translated labels; administrators get the stored labels with their translations.
+        conformanceManager.getConformanceSnapshotList(communityId, public, i18nManager.resolveLanguage(request)).map { list =>
+          ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshotList(list.latestLabel, list.snapshots, public, withApiKeys, list.translations, list.latestTranslations).toString)
         }
       }
     } yield result
@@ -1510,8 +1621,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def setLatestConformanceStatusLabel(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageCommunity(request, communityId).flatMap { _ =>
       val label = ParameterExtractor.optionalBodyParameter(request, ParameterNames.LABEL)
-      conformanceManager.setLatestConformanceStatusLabel(communityId, label).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityCommunity, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          conformanceManager.setLatestConformanceStatusLabel(communityId, label, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -1521,8 +1636,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val label = ParameterExtractor.requiredBodyParameter(request, ParameterNames.LABEL)
       val publicLabel = ParameterExtractor.optionalBodyParameter(request, ParameterNames.PUBLIC_LABEL)
       val isPublic = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PUBLIC).toBoolean
-      conformanceManager.editConformanceSnapshot(snapshotId, label, publicLabel, isPublic).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntityConformanceSnapshot, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          conformanceManager.editConformanceSnapshot(snapshotId, label, publicLabel, isPublic, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -1620,7 +1739,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
       val searchCriteria = ParameterExtractor.extractConformanceStatementSearchCriteria(request)
-      conformanceManager.getConformanceStatementsForSystemPaged(page, limit, searchCriteria, systemId, snapshotId).map { result =>
+      conformanceManager.getConformanceStatementsForSystemPaged(page, limit, searchCriteria, systemId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { result =>
         val json = JsonUtil.jsSearchResult(result, JsonUtil.jsConformanceStatementItems).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1630,12 +1749,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getConformanceStatement(systemId: Long, actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
     authorizationManager.canViewConformanceStatements(request, systemId, snapshotId).flatMap { _ =>
-      conformanceManager.getConformanceStatementsForSystem(systemId, Some(actorId), snapshotId, withDescriptions = true, withResults = false).flatMap { result =>
+      conformanceManager.getConformanceStatementsForSystem(systemId, Some(actorId), snapshotId, withDescriptions = true, withResults = false, language = Some(i18nManager.resolveLanguage(request))).flatMap { result =>
         val conformanceStatement = result.headOption
         if (conformanceStatement.isDefined) {
           val page = ParameterExtractor.extractPageNumber(request)
           val limit = ParameterExtractor.extractPageLimit(request)
-          conformanceManager.getConformanceStatusWithPagedTests(actorId, systemId, None, snapshotId, page, limit).flatMap { results =>
+          conformanceManager.getConformanceStatusWithPagedTests(actorId, systemId, None, snapshotId, page, limit, Some(i18nManager.resolveLanguage(request))).flatMap { results =>
             if (results.isDefined) {
               val systemInfoTask = if (systemId >= 0) {
                 systemManager.getSystemProfile(systemId)
@@ -1646,7 +1765,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                 throw new IllegalStateException("The conformance statement's system could not be found.")
               }
               systemInfoTask.flatMap { systemInfo =>
-                conformanceManager.getConformanceStatementDocumentation(actorId, snapshotId).map { documentation =>
+                conformanceManager.getConformanceStatementDocumentation(actorId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { documentation =>
                   val json = JsonUtil.jsConformanceStatement(conformanceStatement.get, results.get, systemInfo, documentation).toString()
                   ResponseConstructor.constructJsonResponse(json)
                 }
@@ -1672,7 +1791,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val searchCriteria = ParameterExtractor.extractConformanceStatementTestSearchCriteria(request)
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
-      conformanceManager.getConformanceStatementTests(actorId, systemId, snapshotId, searchCriteria, page, limit).map { result =>
+      conformanceManager.getConformanceStatementTests(actorId, systemId, snapshotId, searchCriteria, page, limit, Some(i18nManager.resolveLanguage(request))).map { result =>
         val json = JsonUtil.jsSearchResult(result, JsonUtil.jsConformanceStatusForPaging).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1682,7 +1801,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getConformanceStatementTestSuitesForFiltering(systemId: Long, actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
     authorizationManager.canViewConformanceStatements(request, systemId, snapshotId).flatMap { _ =>
-      conformanceManager.getConformanceStatementTestSuitesForFiltering(systemId, actorId, snapshotId).map { results =>
+      conformanceManager.getConformanceStatementTestSuitesForFiltering(systemId, actorId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { results =>
         val json = JsonUtil.jsTestSuiteMinimalInformations(results).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1692,7 +1811,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   def getConformanceStatementTagsForFiltering(systemId: Long, actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
     authorizationManager.canViewConformanceStatements(request, systemId, snapshotId).flatMap { _ =>
-      conformanceManager.getConformanceStatementTagsForFiltering(systemId, actorId, snapshotId).map { case (tags, untagged) =>
+      conformanceManager.getConformanceStatementTagsForFiltering(systemId, actorId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { case (tags, untagged) =>
         val json = JsonUtil.jsTestCaseTagsForFiltering(tags, untagged).toString()
         ResponseConstructor.constructJsonResponse(json)
       }

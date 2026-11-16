@@ -92,10 +92,10 @@ export class ConformanceStatementsComponent extends BaseConformanceItemDisplayCo
       textField: "fname",
       singleSelection: true,
       singleSelectionPersistent: true,
-      filterLabel: 'Select ' + this.dataService.labelSystemLower()+ '...',
+      filterLabel: this.i18n.t('statements.list.selectSystem'),
       filterLabelIcon: Constants.BUTTON_ICON.SYSTEM,
-      noItemsMessage: 'No ' + this.dataService.labelSystemsLower() + ' available.',
-      searchPlaceholder: 'Search ' + this.dataService.labelSystemsLower() + "...",
+      noItemsMessage: this.i18n.t('statements.list.noSystemsAvailable'),
+      searchPlaceholder: this.i18n.t('statements.list.searchSystems'),
       replaceSelectedItems: new EventEmitter(),
       replaceItems: new EventEmitter()
     }
@@ -114,7 +114,7 @@ export class ConformanceStatementsComponent extends BaseConformanceItemDisplayCo
       this.conformanceSnapshots = results[1].snapshots
       this.latestSnapshotButtonLabel = results[1].latest
       if (this.latestSnapshotButtonLabel == undefined || this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        this.latestSnapshotButtonLabel = Constants.LATEST_CONFORMANCE_STATUS_LABEL
+        this.latestSnapshotButtonLabel = this.dataService.latestConformanceStatusLabel()
       }
       if (snapshotId != undefined) {
         const referencedSnapshot = this.conformanceSnapshots.find((snapshot) => snapshot.id == snapshotId)

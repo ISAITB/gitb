@@ -20,7 +20,7 @@ import com.gitb.core.ErrorCode;
 import com.gitb.engine.utils.TestCaseConverter;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.repository.ITestCaseRepository;
-import com.gitb.tdl.TestCase;
+import com.gitb.repository.TestCaseDefinition;
 import com.gitb.utils.ErrorUtils;
 
 import java.util.List;
@@ -34,11 +34,11 @@ public class TestCaseManager {
      * Return the TestCase Description (TDL) given TestCase.id
      *
      */
-    public static TestCase getTestCaseDescription(String testCaseId) {
+    public static TestCaseDefinition getTestCaseDescription(String testCaseId) {
 	    ITestCaseRepository repository = ModuleManager.getInstance().getTestCaseRepository();
-        TestCase testCase = repository.getTestCase(testCaseId);
-        if (testCase != null) {
-            return testCase;
+        TestCaseDefinition definition = repository.getTestCase(testCaseId);
+        if (definition != null && definition.testCase() != null) {
+            return definition;
         }
         throw new GITBEngineInternalError(ErrorUtils.errorInfo(ErrorCode.ARTIFACT_NOT_FOUND, "No test case definition found for ID [" + testCaseId + "]!"));
     }
@@ -54,7 +54,7 @@ public class TestCaseManager {
         if (ctx == null) {
             throw new GITBEngineInternalError(ErrorUtils.errorInfo(ErrorCode.INVALID_SESSION, "No test session could be found for ID [" + sessionId + "]!"));
         }
-        return new TestCaseConverter(ctx.getTestCase(), ctx.getScriptletCache(), configs).convertTestCase(ctx.getTestCase().getId());
+        return new TestCaseConverter(ctx.getTestCase(), ctx.getSuiteTranslations(), ctx.getScriptletCache(), configs).convertTestCase(ctx.getTestCase().getId());
     }
 
     /**
@@ -64,10 +64,10 @@ public class TestCaseManager {
      * @return The test case.
      */
     public static com.gitb.tpl.TestCase getTestCasePresentationByTestCaseId(String testCaseId, List<ActorConfiguration> configs) {
-        TestCase testCaseDescription = getTestCaseDescription(testCaseId);
+        TestCaseDefinition definition = getTestCaseDescription(testCaseId);
         // Ensure we replace the text ID with the internal fully unique ID
-        testCaseDescription.setId(testCaseId);
-        return new TestCaseConverter(testCaseDescription, configs).convertTestCase(testCaseId);
+        definition.testCase().setId(testCaseId);
+        return new TestCaseConverter(definition.testCase(), definition.suiteTranslations(), null, configs).convertTestCase(testCaseId);
     }
 
 }

@@ -15,11 +15,14 @@
 
 package models.automation
 
+import managers.translations.Translations.FieldTranslations
+
 case class UpdateSpecificationGroupRequest(groupApiKey: String,
                                            shortName: Option[String],
                                            fullName: Option[String],
                                            description: Option[Option[String]],
                                            reportMetadata: Option[Option[String]],
                                            displayOrder: Option[Short],
-                                           communityApiKey: String) {
+                                           communityApiKey: String,
+                                           translations: FieldTranslations = Map.empty) {
  }

@@ -1,8 +1,8 @@
 <div class="card rounded">
     <div class="api-grid-table">
-        <div class="api-cell api-header">API key type</div>
-        <div class="api-cell api-header">Name</div>
-        <div class="api-cell api-header">API key</div>
+        <div class="api-cell api-header">{{ 'apiKey.keyType' | t }}</div>
+        <div class="api-cell api-header">{{ 'common.term.name' | t }}</div>
+        <div class="api-cell api-header">{{ 'apiKey.key' | t }}</div>
         @if (state.status != Constants.STATUS.FINISHED) {
             <div class="api-cell colspan"><app-pending-block></app-pending-block></div>
         }
@@ -23,7 +23,7 @@
                                   (update)="updateOrganisationKey()"></app-api-key-text>
             </div>
             @if (state.conformanceSnapshots != undefined && state.conformanceSnapshots.length > 0) {
-                <div class="api-cell">Conformance snapshot</div>
+                <div class="api-cell">{{ 'apiKey.conformanceSnapshot' | t }}</div>
                 <div class="api-cell">
                     <app-multi-select-filter [(ngModel)]="state.selectedSnapshot" [config]="snapshotSelectionConfig" (apply)="snapshotChanged()"></app-multi-select-filter>
                 </div>
@@ -64,9 +64,9 @@
                     </div>
                     <div class="api-cell" [class.disable-events]="snapshotKeysLoading">
                         @if (state.assignedSpecifications.length == 1) {
-                            <div app-tooltip class="col-auto" [tbTooltip]="'The following '+dataService.labelActorLower()+', test suite and test case API keys are relevant to this '+dataService.labelSpecificationLower()+'.'"></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'apiKey.specificationKeysTooltip' | t"></div>
                         } @else {
-                            <div app-tooltip class="col-auto" [tbTooltip]="'Select the '+dataService.labelSpecificationLower()+' to view the API keys for its '+dataService.labelActorsLower()+', test suites and test cases.'"></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'apiKey.selectSpecificationTooltip' | t"></div>
                         }
                     </div>
                     @if (state.selectedAssignedSpecification && state.selectedAssignedActor) {
@@ -83,7 +83,7 @@
                         </div>
                     }
                     @if (state.selectedAssignedActor && state.selectedAssignedTestSuite) {
-                        <div class="api-cell" [class.disable-events]="snapshotKeysLoading">Test suite</div>
+                        <div class="api-cell" [class.disable-events]="snapshotKeysLoading">{{ 'common.term.testSuite' | t }}</div>
                         <div class="api-cell" [class.disable-events]="snapshotKeysLoading">
                             @if (state.selectedAssignedActor.testSuites.length == 1) {
                                 <input type="text" name="selectedAssignedTestSuite" [(ngModel)]="state.selectedAssignedTestSuite.name" readonly="readonly" class="form-control"/>
@@ -96,7 +96,7 @@
                         </div>
                     }
                     @if (state.selectedAssignedTestSuite && state.selectedAssignedTestCase) {
-                        <div class="api-cell" [class.disable-events]="snapshotKeysLoading">Test case</div>
+                        <div class="api-cell" [class.disable-events]="snapshotKeysLoading">{{ 'common.term.testCase' | t }}</div>
                         <div class="api-cell" [class.disable-events]="snapshotKeysLoading">
                             @if (state.selectedAssignedTestSuite.testCases.length == 1) {
                                 <input type="text" name="selectedTestCase" [(ngModel)]="state.selectedAssignedTestCase.name" readonly="readonly" class="form-control"/>

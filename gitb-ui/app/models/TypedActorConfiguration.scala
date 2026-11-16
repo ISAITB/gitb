@@ -32,13 +32,22 @@ object TypedActorConfiguration {
     TypedActorConfiguration(PropertyConstants.ACTOR_CONFIG_VARIABLES, PropertyConstants.ACTOR_CONFIG_VARIABLES, configs)
   }
 
-  def fromSettings(): TypedActorConfiguration = {
+  /**
+   * @param locale The language of the test session (only for per-session settings; the global push has none).
+   */
+  def fromSettings(locale: Option[String] = None): TypedActorConfiguration = {
     val settings = TestEngineCallbackSettings.fromEnvironment()
-    TypedActorConfiguration(PropertyConstants.ACTOR_CONFIG_SETTINGS, PropertyConstants.ACTOR_CONFIG_SETTINGS, List(
+    val configs = List(
       TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_REST_ENABLED, settings.restEnabled), PropertyKind.SIMPLE),
       TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_SOAP_ENABLED, settings.soapEnabled), PropertyKind.SIMPLE),
       TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED, settings.apiKeysEnabled), PropertyKind.SIMPLE)
-    ))
+    ) ++ locale.map { value =>
+      val config = new Configuration()
+      config.setName(PropertyConstants.LOCALE)
+      config.setValue(value)
+      TypedConfiguration(config, PropertyKind.SIMPLE)
+    }
+    TypedActorConfiguration(PropertyConstants.ACTOR_CONFIG_SETTINGS, PropertyConstants.ACTOR_CONFIG_SETTINGS, configs)
   }
 
   private def createBooleanConfig(name: String, value: Boolean): Configuration = {

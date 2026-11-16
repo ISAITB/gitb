@@ -27,6 +27,7 @@ import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.messaging.MessagingContext;
 import com.gitb.engine.messaging.handlers.utils.MessagingHandlerUtils;
 import com.gitb.engine.testcase.TestCaseScope;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.engine.utils.TemplateUtils;
@@ -441,7 +442,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
         var withValue = fixedValueOrVariable(step.getWith(), expressionHandler.getVariableResolver(), getSUTActor().getId());
         // Prepare the message to send to the frontend.
         UserInteractionRequest userInteractionRequest = new UserInteractionRequest();
-        userInteractionRequest.setInputTitle(fixedValueOrVariable(step.getInputTitle(), expressionHandler.getVariableResolver(), "User interaction"));
+        userInteractionRequest.setInputTitle(fixedValueOrVariable(step.getInputTitle(), expressionHandler.getVariableResolver(), EngineTexts.text(EngineTexts.locale(scope.getContext()), "interaction.defaultTitle")));
         userInteractionRequest.setWith(withValue);
         userInteractionRequest.setAdmin(step.isAdmin());
         userInteractionRequest.setDesc(step.getDesc());

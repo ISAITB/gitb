@@ -20,6 +20,7 @@ import {ConformanceService} from 'src/app/services/conformance.service';
 import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {ConformanceCertificateSettings} from 'src/app/types/conformance-certificate-settings';
+import {DataTranslations} from 'src/app/types/data-translations';
 import {map, Observable, of, share} from 'rxjs';
 import {BaseCertificateSettingsFormComponent} from '../base-certificate-settings-form.component';
 import {ReportService} from 'src/app/services/report.service';
@@ -52,19 +53,19 @@ export class ConformanceCertificateFormComponent extends BaseCertificateSettings
 
   getPlaceholders(): PlaceholderInfo[] {
     return [
-      { key: Constants.PLACEHOLDER__DOMAIN, value: 'The name of the ' + this.dataService.labelDomainLower() + '.' },
-      { key: Constants.PLACEHOLDER__SPECIFICATION, value: 'The name of the ' + this.dataService.labelSpecificationLower() + '.' },
-      { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP, value: 'The name of the ' + this.dataService.labelSpecificationGroupLower() + '.' },
-      { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION, value: 'The name of the ' + this.dataService.labelSpecificationInGroupLower() + '.' },
-      { key: Constants.PLACEHOLDER__ACTOR, value: 'The name of the ' + this.dataService.labelActorLower() + ' linked to the conformance statement.' },
-      { key: Constants.PLACEHOLDER__ORGANISATION, value: 'The name of the ' + this.dataService.labelOrganisationLower() + ' to be granted the certificate.' },
-      { key: Constants.PLACEHOLDER__SYSTEM, value: 'The name of the ' + this.dataService.labelSystemLower() + ' that was used in the tests.' },
-      { key: Constants.PLACEHOLDER__SNAPSHOT, value: 'The public name of the relevant conformance snapshot.' },
-      { key: Constants.PLACEHOLDER__BADGE, value: 'The badge image corresponding to the current conformance status (original image size).'},
-      { key: Constants.PLACEHOLDER__BADGE+'{width}', value: 'The badge image corresponding to the current conformance status (with fixed width in pixels).', select: () => Constants.PLACEHOLDER__BADGE+'{100}' },
-      { key: Constants.PLACEHOLDER__REPORT_DATE+'{format}', value: 'The report generation date (with date format).', select: () => Constants.PLACEHOLDER__REPORT_DATE+'{dd/MM/yyyy}' },
-      { key: Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{format}', value: 'The conformance last update time (with date format).', select: () => Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{dd/MM/yyyy}' },
-      { key: Constants.PLACEHOLDER__PAGE_BREAK, value: 'A page break that can be used to force a new page at the specific location.' }
+      { key: Constants.PLACEHOLDER__DOMAIN, value: this.i18n.t('placeholders.domainName') },
+      { key: Constants.PLACEHOLDER__SPECIFICATION, value: this.i18n.t('placeholders.specificationName') },
+      { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP, value: this.i18n.t('placeholders.specificationGroupName') },
+      { key: Constants.PLACEHOLDER__SPECIFICATION_GROUP_OPTION, value: this.i18n.t('placeholders.specificationInGroupName') },
+      { key: Constants.PLACEHOLDER__ACTOR, value: this.i18n.t('placeholders.actorNameStatement') },
+      { key: Constants.PLACEHOLDER__ORGANISATION, value: this.i18n.t('placeholders.organisationName') },
+      { key: Constants.PLACEHOLDER__SYSTEM, value: this.i18n.t('placeholders.systemName') },
+      { key: Constants.PLACEHOLDER__SNAPSHOT, value: this.i18n.t('placeholders.snapshot') },
+      { key: Constants.PLACEHOLDER__BADGE, value: this.i18n.t('placeholders.badge')},
+      { key: Constants.PLACEHOLDER__BADGE+'{width}', value: this.i18n.t('placeholders.badgeWidth'), select: () => Constants.PLACEHOLDER__BADGE+'{100}' },
+      { key: Constants.PLACEHOLDER__REPORT_DATE+'{format}', value: this.i18n.t('placeholders.reportDate'), select: () => Constants.PLACEHOLDER__REPORT_DATE+'{dd/MM/yyyy}' },
+      { key: Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{format}', value: this.i18n.t('placeholders.lastUpdateDate'), select: () => Constants.PLACEHOLDER__LAST_UPDATE_DATE+'{dd/MM/yyyy}' },
+      { key: Constants.PLACEHOLDER__PAGE_BREAK, value: this.i18n.t('placeholders.pageBreak') }
     ]
   }
 
@@ -85,12 +86,13 @@ export class ConformanceCertificateFormComponent extends BaseCertificateSettings
   }
 
   getSettings(): Observable<ConformanceCertificateSettings|undefined> {
-    return this.conformanceService.getConformanceCertificateSettings(this.communityId)
+    return this.conformanceService.getConformanceCertificateSettings(this.communityId, true)
   }
 
   prepareSettingsForUse(): ConformanceCertificateSettings {
     const settingsToUse: ConformanceCertificateSettings = {
       title: this.settings!.title,
+      translations: this.preparedTranslations(),
       includeTitle: this.settings!.includeTitle == true,
       includeDetails: this.settings!.includeDetails == true,
       includeMessage: this.settings!.includeMessage == true,
@@ -105,6 +107,16 @@ export class ConformanceCertificateFormComponent extends BaseCertificateSettings
       settingsToUse.message = this.settings!.message
     }
     return settingsToUse
+  }
+
+  /** The translations to send: those of the message only count if the message is included. */
+  private preparedTranslations(): DataTranslations|undefined {
+    const translations = this.settings!.translations
+    if (translations && !this.settings!.includeMessage) {
+      const { message, ...withoutMessage } = translations
+      return withoutMessage
+    }
+    return translations
   }
 
   exportDemoReport(): Observable<HttpResponse<ArrayBuffer>> {

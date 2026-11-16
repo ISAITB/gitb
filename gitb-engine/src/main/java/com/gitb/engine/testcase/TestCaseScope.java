@@ -137,6 +137,17 @@ public class TestCaseScope {
 		return null;
 	}
 
+	/**
+	 * Look up the value of a variable recorded in this scope or its ancestors. As opposed to {@link #getVariable(String)}
+	 * this does not consider (and load) imported artifacts.
+	 *
+	 * @param name The name of the variable.
+	 * @return The value or null if no such variable was recorded.
+	 */
+	public DataType getSymbolValue(String name) {
+		return getValue(name);
+	}
+
 	private DataType valueToStore(DataType value) {
 		if (TestEngineConfiguration.TEMP_STORAGE_ENABLED && value != null && value.getValue() != null) {
 			if (value instanceof BinaryType && TestEngineConfiguration.TEMP_STORAGE_BINARY_ENABLED && ((TestEngineConfiguration.TEMP_STORAGE_BINARY_THRESHOLD_BYTES <= 0) || (((byte[]) value.getValue()).length > TestEngineConfiguration.TEMP_STORAGE_BINARY_THRESHOLD_BYTES))) {

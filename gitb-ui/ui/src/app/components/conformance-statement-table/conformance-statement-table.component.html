@@ -13,7 +13,7 @@
         <tr>
             @if (organisationId == undefined) {
                 @if (!dataService.isCommunityAdmin) {
-                    <th class="sortableHeader" (click)="sort(Constants.FILTER_TYPE.COMMUNITY)"><div class="cell-content">Community<app-sort-indicator [columnType]="Constants.FILTER_TYPE.COMMUNITY" [sortColumn]="sortColumn" [sortOrder]="sortOrder"></app-sort-indicator></div></th>
+                    <th class="sortableHeader" (click)="sort(Constants.FILTER_TYPE.COMMUNITY)"><div class="cell-content">{{ 'common.term.community' | t }}<app-sort-indicator [columnType]="Constants.FILTER_TYPE.COMMUNITY" [sortColumn]="sortColumn" [sortOrder]="sortOrder"></app-sort-indicator></div></th>
                 }
                 <th class="sortableHeader" (click)="sort(Constants.FILTER_TYPE.ORGANISATION)"><div class="cell-content">{{dataService.labelOrganisation()}}<app-sort-indicator [columnType]="Constants.FILTER_TYPE.ORGANISATION" [sortColumn]="sortColumn" [sortOrder]="sortOrder"></app-sort-indicator></div></th>
             }
@@ -23,9 +23,9 @@
             }
             <th class="sortableHeader" (click)="sort(Constants.FILTER_TYPE.SPECIFICATION)"><div class="cell-content">{{dataService.labelSpecification()}}<app-sort-indicator [columnType]="Constants.FILTER_TYPE.SPECIFICATION" [sortColumn]="sortColumn" [sortOrder]="sortOrder"></app-sort-indicator></div></th>
             <th class="sortableHeader" (click)="sort(Constants.FILTER_TYPE.ACTOR)"><div class="cell-content">{{dataService.labelActor()}}<app-sort-indicator [columnType]="Constants.FILTER_TYPE.ACTOR" [sortColumn]="sortColumn" [sortOrder]="sortOrder"></app-sort-indicator></div></th>
-            <th class="th-min centered"><div class="cell-content">Last update</div></th>
-            <th class="th-min centered"><div class="cell-content">Test results</div></th>
-            <th class="th-min centered"><div class="cell-content">Status</div></th>
+            <th class="th-min centered"><div class="cell-content">{{ 'statements.detail.lastUpdate' | t }}</div></th>
+            <th class="th-min centered"><div class="cell-content">{{ 'statements.detail.testResults' | t }}</div></th>
+            <th class="th-min centered"><div class="cell-content">{{ 'statements.table.status' | t }}</div></th>
             @if (showExportControls) {
                 <th class="th-min centered"></th>
             }
@@ -46,7 +46,7 @@
                 <tr>
                     <td [attr.colspan]="columnCount" class="td-no-data">
                         <div class="cell-content">
-                            <span>No conformance data found</span>
+                            <span>{{ 'statements.table.noData' | t }}</span>
                         </div>
                     </td>
                 </tr>

@@ -67,7 +67,7 @@ export class CreateEndpointComponent extends BaseComponent implements OnInit, Af
 			this.conformanceService.createEndpoint(this.endpoint.name!, this.endpoint.description, this.actorId)
       .subscribe(() => {
         this.cancel()
-        this.popupService.success(this.dataService.labelEndpoint()+' created.')
+        this.popupService.success(this.i18n.t('admin.domain.endpointCreated'))
       }).add(() => {
         this.pending = false
       })

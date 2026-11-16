@@ -14,11 +14,15 @@
  */
 
 import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Constants} from 'src/app/common/constants';
 import {AuthProviderService} from 'src/app/services/auth-provider.service';
 import {DataService} from 'src/app/services/data.service';
 import {RoutingService} from 'src/app/services/routing.service';
 import {Utils} from 'src/app/common/utils';
+import {LanguageService} from 'src/app/services/language.service';
+import {I18nService} from 'src/app/services/i18n.service';
+import {languageName, languageNameIn} from 'src/app/common/languages';
 
 @Component({
     selector: 'app-header-menu',
@@ -35,11 +39,83 @@ export class HeaderMenuComponent {
   isOverHeader = false
   private allowedToHide = false
 
+  languageExpanded = false
+  private isOverLanguagePopup = false
+  private isOverLanguageHeader = false
+  private languageAllowedToHide = false
+
   constructor(
     public readonly dataService: DataService,
     private readonly authProviderService: AuthProviderService,
-    public readonly routingService: RoutingService
-  ) { }
+    public readonly routingService: RoutingService,
+    public readonly languageService: LanguageService,
+    private readonly i18n: I18nService
+  ) {
+    // The language in use may be removed from the available languages (switch to the default one in this case).
+    this.dataService.onLanguageSettingsChange$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.languageService.switchIfUnavailable(this.i18n.language)
+    })
+  }
+
+  get currentLanguage(): string {
+    return this.i18n.language
+  }
+
+  get currentLanguageName(): string {
+    return languageName(this.i18n.language)
+  }
+
+  /** The other languages, ordered by their name in their own language. */
+  get otherLanguages(): {code: string, name: string}[] {
+    return this.languageService.options.filter(option => option.code != this.i18n.language)
+  }
+
+  sessionLanguageName(code: string): string {
+    return languageNameIn(code, this.i18n.language)
+  }
+
+  selectLanguage(code: string) {
+    if (code != this.i18n.language) {
+      this.languageService.selectLanguage(code)
+    }
+    this.languageExpanded = false
+  }
+
+  overLanguageHeader() {
+    this.isOverLanguageHeader = true
+    this.expandLanguagePopup()
+  }
+
+  leftLanguageHeader() {
+    this.isOverLanguageHeader = false
+    setTimeout(() => this.checkToHideLanguagePopup(), 5)
+  }
+
+  overLanguagePopup() {
+    this.isOverLanguagePopup = true
+    this.expandLanguagePopup()
+  }
+
+  leftLanguagePopup() {
+    this.isOverLanguagePopup = false
+    setTimeout(() => this.checkToHideLanguagePopup(), 5)
+  }
+
+  private checkToHideLanguagePopup() {
+    if (!this.isOverLanguageHeader && !this.isOverLanguagePopup && this.languageAllowedToHide) {
+      this.languageExpanded = false
+    }
+  }
+
+  private expandLanguagePopup() {
+    if (!this.languageExpanded) {
+      this.languageExpanded = true
+      setTimeout(() => {
+        this.languageAllowedToHide = true
+        this.checkToHideLanguagePopup()
+      }, 50)
+    }
+  }
 
 	userLoaded(): boolean {
 		return this.dataService.user != undefined && this.dataService.user.name != undefined

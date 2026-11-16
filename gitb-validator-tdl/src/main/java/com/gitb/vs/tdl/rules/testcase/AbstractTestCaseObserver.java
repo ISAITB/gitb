@@ -133,7 +133,7 @@ public class AbstractTestCaseObserver implements TestCaseObserver {
     public void addReportItem(ErrorCode error, String... parameters) {
         if (error.isPrefixWithResourceType()) {
             String[] newParameters = new String[(parameters == null)?1:parameters.length+1];
-            newParameters[0] = testCaseIsWrappedScriptlet?"Scriptlet":"Test case";
+            newParameters[0] = report.text(testCaseIsWrappedScriptlet?"resourceType.scriptlet":"resourceType.testCase");
             if (parameters != null) {
                 System.arraycopy(parameters, 0, newParameters, 1, parameters.length);
             }

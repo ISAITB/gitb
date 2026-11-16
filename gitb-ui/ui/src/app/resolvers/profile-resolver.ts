@@ -15,8 +15,11 @@
 
 import {Injectable} from '@angular/core';
 import {ActivatedRouteSnapshot, RouterStateSnapshot} from '@angular/router';
-import {forkJoin, Observable, of, switchMap, tap} from 'rxjs';
+import {catchError, forkJoin, Observable, of, switchMap, tap} from 'rxjs';
 import {map} from 'rxjs/operators';
+import {I18nService} from '../services/i18n.service';
+import {LanguageService} from '../services/language.service';
+import {AppStartupService} from '../services/app-startup.service';
 import {AuthProviderService} from '../services/auth-provider.service';
 import {AccountService} from '../services/account.service';
 import {DataService} from '../services/data.service';
@@ -38,6 +41,9 @@ export class ProfileResolver {
     private readonly userGuideService: UserGuideService,
     private readonly communityService: CommunityService,
     private readonly authService: AuthService,
+    private readonly i18nService: I18nService,
+    private readonly languageService: LanguageService,
+    private readonly appStartupService: AppStartupService,
   ) { }
 
   resolve(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Observable<void> {
@@ -46,6 +52,7 @@ export class ProfileResolver {
 
   resolveData(state: RouterStateSnapshot): Observable<void> {
     return this.loadConfiguration().pipe(
+      switchMap(() => this.loadTranslations(this.languageService.resolveEntryLanguage())),
       switchMap(() => {
         const authStatus = this.authProviderService.getAuthenticatedStatus()
         if (authStatus === AuthenticationStatus.AuthenticatedWithAccessToken) {
@@ -54,18 +61,65 @@ export class ProfileResolver {
           return this.loadUnauthenticatedData(authStatus);
         }
       }),
+      switchMap(() => this.applyUserLanguage()),
+      map(() => void 0)
+    )
+  }
+
+  /**
+   * - Before login: record that this tab was entered before login.
+   * - After login: the language in use never changes. If the user explicitly selected a language before login, it is
+   *   synchronised to the user's preferences (when different).
+   * - Direct access to an authenticated page (this tab was not entered before login): the language cookie is kept, and
+   *   without one the language of the user's preferences is used (if set).
+   */
+  private applyUserLanguage(): Observable<void> {
+    if (this.authProviderService.getAuthenticatedStatus() !== AuthenticationStatus.AuthenticatedWithAccessToken) {
+      this.languageService.markEnteredBeforeLogin()
+      return of(void 0)
+    }
+    const selectedBeforeLogin = this.languageService.languageSelectedBeforeLogin()
+    this.languageService.clearSelectedBeforeLogin()
+    const active = this.i18nService.language
+    const preferred = this.languageService.userLanguage()
+    if (selectedBeforeLogin) {
+      return this.synchronisePreference(active, preferred)
+    }
+    if (!this.languageService.enteredBeforeLogin() && this.languageService.cookieLanguage() == undefined && preferred && preferred !== active) {
+      // The page shell is not yet presented when entering directly, so the texts can be replaced without reloading.
+      this.languageService.rememberLanguage(preferred)
+      return this.loadTranslations(preferred, true)
+    }
+    return of(void 0)
+  }
+
+  /**
+   * Store the language in use as the user's preference, if different. This does not change the language in use.
+   */
+  private synchronisePreference(active: string, preferred?: string): Observable<void> {
+    if (preferred === active) {
+      return of(void 0)
+    }
+    return this.accountService.updatePreferenceForLanguage(active).pipe(
+      tap(() => {
+        if (this.dataService.user?.preferences) {
+          this.dataService.user.preferences.language = active
+        }
+      }),
+      catchError(error => {
+        console.error('Unable to save the language preference', error)
+        return of(void 0)
+      }),
       map(() => void 0)
     )
   }
 
   private loadConfiguration(): Observable<void> {
-    if (this.dataService.configurationLoaded) {
-      return of(void 0);
-    }
-    return this.accountService.getConfiguration().pipe(
-      tap(data => this.dataService.setConfiguration(data)),
-      map(() => void 0)
-    );
+    return this.appStartupService.loadConfiguration()
+  }
+
+  private loadTranslations(language: string, force = false): Observable<void> {
+    return this.appStartupService.loadTranslations(language, force)
   }
 
   private loadAuthenticatedData(): Observable<any> {

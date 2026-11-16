@@ -18,6 +18,7 @@ import { ROUTES } from '../common/global';
 import { ApiKeyInfo } from '../types/api-key-info';
 import { CustomProperty } from '../types/custom-property.type';
 import { ErrorDescription } from '../types/error-description';
+import { DataTranslations } from '../types/data-translations';
 import { FileParam } from '../types/file-param.type';
 import { MergeRequest } from '../types/merge-request';
 import { Organisation } from '../types/organisation.type';
@@ -112,7 +113,7 @@ export class OrganisationService {
     })
   }
 
-  createOrganisation(shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, communityId: number, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean) {
+  createOrganisation(shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, communityId: number, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean, translations?: DataTranslations) {
     let data: any = {
       vendor_sname: shortName,
       vendor_fname: fullName,
@@ -122,6 +123,7 @@ export class OrganisationService {
       data.template =  template
       if (template && templateName != undefined) {
         data.template_name = templateName
+        if (translations != undefined) data.translations = JSON.stringify(translations)
       }
     }
     if (landingPage != undefined) {
@@ -170,7 +172,7 @@ export class OrganisationService {
     })
   }
 
-  updateOrganisation(orgId: number, shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean) {
+  updateOrganisation(orgId: number, shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean, translations?: DataTranslations) {
     let data: any = {
       vendor_sname: shortName,
       vendor_fname: fullName
@@ -179,6 +181,7 @@ export class OrganisationService {
       data.template =  template
       if (template && templateName != undefined) {
         data.template_name = templateName
+        if (translations != undefined) data.translations = JSON.stringify(translations)
       }
     }
 

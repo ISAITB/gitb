@@ -1,0 +1,1 @@
+Aby włączyć sprawdzanie, przejdź do [ekranu administracji systemem](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) i sprawdź ustawienia sprawdzania aktualizacji oprogramowania.

@@ -15,8 +15,18 @@
 
 package exceptions
 
-case class InvalidAuthorizationException(error:Int, msg:String) extends Exception(msg:String){
+import models.I18nMessage
+
+case class InvalidAuthorizationException(error:Int, msg:String, i18nMessage: Option[I18nMessage] = None) extends Exception(msg:String){
   def getError: Int = {
     return error
   }
+}
+
+object InvalidAuthorizationException {
+
+  def apply(error: Int, message: I18nMessage): InvalidAuthorizationException = {
+    new InvalidAuthorizationException(error, message.text, Some(message))
+  }
+
 }

@@ -4,9 +4,9 @@
         <div class="empty-message">
             @if (loading) {
                 <app-pending-block [pending]="true"></app-pending-block>
-                <span>Loading message...</span>
+                <span>{{ 'messages.loading' | t }}</span>
             } @else {
-                <span>Select a message to view its content.</span>
+                <span>{{ 'messages.selectToView' | t }}</span>
             }
         </div>
     } @else {

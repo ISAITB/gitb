@@ -1,7 +1,7 @@
 <div #conformanceItemPage class="page conformance create">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Create conformance statements</div>
+            <div class="card-title">{{ 'statements.create.title' | t }}</div>
         </div>
         <div class="card-body">
             @if (dataStatus.status == Constants.STATUS.PENDING) {
@@ -9,64 +9,58 @@
                     <div class="pending-icon">
                         <app-pending-block [pending]="true"></app-pending-block>
                     </div>
-                    <div class="pending-message">Loading available conformance statements...</div>
+                    <div class="pending-message">{{ 'statements.create.loading' | t }}</div>
                 </div>
             } @else {
                 @if (!hasStatementsBeforeFiltering) {
                     <div class="statement-alert-container">
                         <div class="alert alert-info rounded mb-0">
                             @if (hasOtherStatements) {
-                                <span>All available conformance statements are already created.</span>
+                                <span>{{ 'statements.create.allCreated' | t }}</span>
                             } @else {
-                                <span>There are currently no conformance statements available to create.</span>
+                                <span>{{ 'statements.create.noneAvailable' | t }}</span>
                             }
                         </div>
                     </div>
                 } @else {
                     <div #controlContainer class="control-container" [class.wrapped]="controlsWrapped" [class.not-wrapped]="!controlsWrapped">
                         <div class="btn-toolbar">
-                            <app-text-filter name="statementFilter" [width]="300" [placeholder]="'Search statements...'" [(ngModel)]="searchCriteria.filterText" (apply)="loadStatements()"></app-text-filter>
+                            <app-text-filter name="statementFilter" [width]="300" [placeholder]="'statements.filter.searchPlaceholder' | t" [(ngModel)]="searchCriteria.filterText" (apply)="loadStatements()"></app-text-filter>
                             <app-checkbox-option-panel
                                 #showStatementFilter
-                                label="Show statements..."
+                                [label]="'statements.filter.showStatements' | t"
                                 [labelIcon]="Constants.BUTTON_ICON.FILTER"
                                 [options]="statusOptions"
                                 (updated)="filterByStatus($event)"></app-checkbox-option-panel>
                             <div class="btn-group select-group" ngbDropdown>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" [disable]="!hasVisibleItems" class="btn btn-secondary" (click)="selectAllStatements()">Select current statements</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.SELECT" [disable]="!hasVisibleItems" class="btn btn-secondary" (click)="selectAllStatements()">{{ 'statements.create.selectCurrent' | t }}</button>
                                 <button id="button-select" type="button" [disabled]="!hasVisibleItems" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                     <span class="caret"></span>
-                                    <span class="sr-only visually-hidden">Select all statements</span>
+                                    <span class="sr-only visually-hidden">{{ 'statements.create.selectAll' | t }}</span>
                                 </button>
                                 <div id="dropdown-select" ngbDropdownMenu aria-labelledby="button-select">
-                                    <button ngbDropdownItem type="button" (click)="deselectAllStatements()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>Unselect current statements</button>
+                                    <button ngbDropdownItem type="button" (click)="deselectAllStatements()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NONE"></i>{{ 'statements.create.unselectCurrent' | t }}</button>
                                 </div>
                             </div>
                             <div class="btn-group collapse-group" ngbDropdown>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.COLLAPSE" [disable]="!hasVisibleItems" class="btn btn-secondary" (click)="toggleCollapse(true)">Collapse statements</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.COLLAPSE" [disable]="!hasVisibleItems" class="btn btn-secondary" (click)="toggleCollapse(true)">{{ 'statements.create.collapse' | t }}</button>
                                 <button id="button-collapse" type="button" [disabled]="!hasVisibleItems" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                     <span class="caret"></span>
-                                    <span class="sr-only visually-hidden">Collapse statements</span>
+                                    <span class="sr-only visually-hidden">{{ 'statements.create.collapse' | t }}</span>
                                 </button>
                                 <div id="dropdown-collapse" ngbDropdownMenu aria-labelledby="button-collapse">
-                                    <button ngbDropdownItem type="button" (click)="toggleCollapse(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.EXPAND"></i>Expand statements</button>
+                                    <button ngbDropdownItem type="button" (click)="toggleCollapse(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.EXPAND"></i>{{ 'statements.create.expand' | t }}</button>
                                 </div>
                             </div>
                         </div>
                         <div #statusContainer class="total-container"><span>
-                            @if (selectedActorIds.size == 0) {
-                                No statements currently selected
-                            } @else if (selectedActorIds.size == 1) {
-                                1 statement currently selected
-                            } @else {
-                                {{ selectedActorIds.size }} statements currently selected
-                            }</span>
+                            {{ 'statements.create.selectedCount' | t:{count: selectedActorIds.size} }}</span>
                         </div>
                     </div>
                     @if (!hasVisibleItems) {
                         <div class="statement-alert-container">
                             <div class="alert alert-info rounded mb-0 mt-3">
-                                <span>No available conformance statements match your search criteria.</span>
+                                <span>{{ 'statements.create.noMatching' | t }}</span>
                             </div>
                         </div>
                     } @else {
@@ -82,8 +76,8 @@
         </div>
         <div class="card-footer">
             <div class="btn-toolbar">
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-secondary" (click)="create()" [disable]="createDisabled" [pending]="createPending">Confirm</button>
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancel()" [disable]="createPending">Cancel</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-secondary" (click)="create()" [disable]="createDisabled" [pending]="createPending">{{ 'common.button.confirm' | t }}</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancel()" [disable]="createPending">{{ 'common.button.cancel' | t }}</button>
             </div>
         </div>
     </div>

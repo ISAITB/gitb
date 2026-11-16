@@ -45,6 +45,11 @@ public class ScriptletAsTestCase extends TestCase {
     }
 
     @Override
+    public Translations getTranslations() {
+        return scriptlet.getTranslations();
+    }
+
+    @Override
     public Imports getImports() {
         return scriptlet.getImports();
     }

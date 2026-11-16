@@ -1,4 +1,4 @@
-<button #button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" (click)="toggle(); $event.stopPropagation()">More</button>
+<button #button type="button" class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" (click)="toggle(); $event.stopPropagation()">{{ 'common.button.more' | t }}</button>
 <ng-template #popupTemplate>
     <div class="session-info-panel">
         <div class="session-info-panel-close" (click)="close(); $event.stopPropagation()"><span><i [class]="Constants.BUTTON_ICON.CANCEL"></i></span></div>
@@ -18,7 +18,7 @@
         </div>
         <div class="session-info-panel-section">
             <div class="session-info-panel-row">
-                <span class="session-info-panel-label">Community</span>
+                <span class="session-info-panel-label">{{ 'common.term.community' | t }}</span>
                 <span class="session-info-panel-value">{{row.community}}</span>
             </div>
             <div class="session-info-panel-row">
@@ -32,12 +32,12 @@
         </div>
         <div class="session-info-panel-section">
             <div class="session-info-panel-row">
-                <span class="session-info-panel-label">Start time</span>
+                <span class="session-info-panel-label">{{ 'common.term.startTime' | t }}</span>
                 <span class="session-info-panel-value">{{row.startTime}}</span>
             </div>
             @if (row.endTime) {
                 <div class="session-info-panel-row">
-                    <span class="session-info-panel-label">End time</span>
+                    <span class="session-info-panel-label">{{ 'common.term.endTime' | t }}</span>
                     <span class="session-info-panel-value">{{row.endTime}}</span>
                 </div>
             }

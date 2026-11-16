@@ -23,6 +23,7 @@ import {ConformanceCertificateSettings} from '../types/conformance-certificate-s
 import {ConformanceStatementDocumentationReportSettings} from '../types/conformance-statement-documentation-report-settings';
 import {ConformanceResultFullList} from '../types/conformance-result-full-list';
 import {Domain} from '../types/domain';
+import {DataTranslations} from '../types/data-translations';
 import {Endpoint} from '../types/endpoint';
 import {EndpointParameter} from '../types/endpoint-parameter';
 import {FileData} from '../types/file-data.type';
@@ -63,6 +64,7 @@ import {TestCaseTagsForFiltering} from '../types/test-case-tag-filter-info';
 import {Observable, tap} from 'rxjs';
 import {share} from 'rxjs/operators';
 import {PopupService} from './popup.service';
+import {I18nService} from './i18n.service';
 import {TagData} from '../types/tag-data';
 
 @Injectable({
@@ -73,7 +75,8 @@ export class ConformanceService {
   constructor(
     private readonly restService: RestService,
     private readonly dataService: DataService,
-    private readonly popupService: PopupService
+    private readonly popupService: PopupService,
+    private readonly i18n: I18nService
   ) { }
 
   getDomainTags(domainId: number) {
@@ -90,8 +93,11 @@ export class ConformanceService {
     })
   }
 
-  getDomains(ids?: number[], withApiKeys?: boolean, snapshotId?: number) {
+  getDomains(ids?: number[], withApiKeys?: boolean, snapshotId?: number, translate?: boolean) {
     let params:any = {}
+    if (translate) {
+      params['translate'] = true
+    }
     if (ids !== undefined && ids.length > 0) {
       params['ids'] = ids.join(',')
     }
@@ -197,8 +203,11 @@ export class ConformanceService {
     })
   }
 
-  getSpecificationsWithIds(ids?: number[], domainIds?: number[], groupIds?: number[], snapshotId?: number) {
+  getSpecificationsWithIds(ids?: number[], domainIds?: number[], groupIds?: number[], snapshotId?: number, translate?: boolean) {
     let params: any = {}
+    if (translate) {
+      params['translate'] = true
+    }
     if (ids != undefined && ids.length > 0) {
       params['ids'] = ids.join(',')
     }
@@ -218,8 +227,11 @@ export class ConformanceService {
     })
   }
 
-  searchActors(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, snapshotId?: number) {
+  searchActors(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, snapshotId?: number, translate?: boolean) {
     const data: any = {}
+    if (translate) {
+      data['translate'] = true
+    }
     if (domainIds && domainIds.length > 0) {
       data["domain_ids"] = domainIds.join(',')
     }
@@ -239,9 +251,12 @@ export class ConformanceService {
     })
   }
 
-  searchActorsInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, snapshotId?: number) {
+  searchActorsInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, snapshotId?: number, translate?: boolean) {
     const data: any = {
       domain_id: domainId
+    }
+    if (translate) {
+      data['translate'] = true
     }
     if (specificationIds && specificationIds.length > 0) {
       data["specification_ids"] = specificationIds.join(',')
@@ -425,10 +440,21 @@ export class ConformanceService {
     })
   }
 
-  getConformanceCertificateSettings(communityId: number) {
+  /**
+   * The certificate settings either for editing (with their translations) or, otherwise, with the title and message in
+   * the given report language.
+   */
+  getConformanceCertificateSettings(communityId: number, forEditing: boolean, language?: string) {
+    const params: any = {}
+    if (forEditing) {
+      params.edit = true
+    } else if (language != undefined) {
+      params.locale = language
+    }
     return this.restService.get<ConformanceCertificateSettings|undefined>({
       path: ROUTES.controllers.ConformanceService.getConformanceCertificateSettings(communityId).url,
-      authenticate: true
+      authenticate: true,
+      params: params
     })
   }
 
@@ -439,10 +465,11 @@ export class ConformanceService {
     })
   }
 
-  getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId: number, level: 'all'|'domain'|'group'|'specification', identifier: number|undefined, snapshotId: number|undefined) {
+  getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId: number, level: 'all'|'domain'|'group'|'specification', identifier: number|undefined, snapshotId: number|undefined, language?: string) {
     const params:any = {
       level: level
     }
+    if (language != undefined) params.locale = language
     if (identifier != undefined) params.id = identifier
     if (snapshotId != undefined) params.snapshot = snapshotId
     return this.restService.get<ConformanceOverviewCertificateSettings|undefined>({
@@ -452,11 +479,12 @@ export class ConformanceService {
     })
   }
 
-  getResolvedMessageForConformanceOverviewCertificate(communityId: number, messageId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specificationId: number|undefined, snapshotId: number|undefined) {
+  getResolvedMessageForConformanceOverviewCertificate(communityId: number, messageId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specificationId: number|undefined, snapshotId: number|undefined, language?: string) {
     const params:any = {
       id: messageId,
       system_id: systemId
     }
+    if (language != undefined) params.locale = language
     if (domainId != undefined) params.domain_id = domainId
     if (groupId != undefined) params.group_id = groupId
     if (specificationId != undefined) params.spec_id = specificationId
@@ -469,11 +497,12 @@ export class ConformanceService {
     })
   }
 
-  getResolvedMessageForConformanceStatementCertificate(communityId: number, systemId: number, actorId: number, snapshotId: number|undefined) {
+  getResolvedMessageForConformanceStatementCertificate(communityId: number, systemId: number, actorId: number, snapshotId: number|undefined, language?: string) {
     const params:any = {
       system_id: systemId,
       actor_id: actorId
     }
+    if (language != undefined) params.locale = language
     if (snapshotId != undefined) params.snapshot = snapshotId
     return this.restService.get<string|undefined>({
       path: ROUTES.controllers.ConformanceService.getResolvedMessageForConformanceStatementCertificate(communityId).url,
@@ -570,7 +599,7 @@ export class ConformanceService {
     })
   }
 
-  updateDomain(domainId: number, shortName: string, fullName: string, description?: string, reportMetadata?: string, tags?: string) {
+  updateDomain(domainId: number, shortName: string, fullName: string, description?: string, reportMetadata?: string, tags?: string, translations?: DataTranslations) {
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.updateDomain(domainId).url,
       data: {
@@ -578,13 +607,14 @@ export class ConformanceService {
         fname: fullName,
         description: description,
         metadata: reportMetadata,
-        tags: tags
+        tags: tags,
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })
   }
 
-  createDomain(shortName: string, fullName: string, description?: string, reportMetadata?: string, tags?: string) {
+  createDomain(shortName: string, fullName: string, description?: string, reportMetadata?: string, tags?: string, translations?: DataTranslations) {
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.createDomain().url,
       authenticate: true,
@@ -593,7 +623,8 @@ export class ConformanceService {
         fname: fullName,
         description: description,
         metadata: reportMetadata,
-        tags: tags
+        tags: tags,
+        translations: translations ? JSON.stringify(translations) : undefined
       }
     })
   }
@@ -634,12 +665,15 @@ export class ConformanceService {
     })
   }
 
-  createSpecification(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, domainId: number, groupId: number|undefined, badges: BadgesInfo) {
+  createSpecification(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, domainId: number, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations) {
     const params:any = {
       sname: shortName,
       fname: fullName,
       hidden: false,
       domain_id: domainId
+    }
+    if (translations != undefined) {
+      params.translations = JSON.stringify(translations)
     }
     if (hidden != undefined) {
       params.hidden = hidden
@@ -725,7 +759,7 @@ export class ConformanceService {
     })
   }
 
-  createActor(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined,defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo) {
+  createActor(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined,defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations) {
     if (hiddenActor == undefined) {
       hiddenActor = false
     }
@@ -746,6 +780,9 @@ export class ConformanceService {
     if (displayOrder != undefined) {
       data.displayOrder = Number(displayOrder)
     }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
+    }
     const files = this.dataService.parametersForBadgeUpdate(badges, data)
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.createActor().url,
@@ -758,7 +795,8 @@ export class ConformanceService {
   getEndpointsForActor(actorId: number) {
     return this.restService.get<Endpoint[]>({
       path: ROUTES.controllers.ConformanceService.getEndpointsForActor(actorId).url,
-      authenticate: true
+      authenticate: true,
+      params: { edit: true } // The parameters are loaded for editing (with their translations).
     })
   }
 
@@ -775,7 +813,7 @@ export class ConformanceService {
   }
 
   getEndpoints(endpointIds: number[]) {
-    const params: any = {}
+    const params: any = { edit: true } // The parameters are loaded for editing (with their translations).
     if (endpointIds != undefined) params["ids"] = endpointIds.join(",")
     return this.restService.get<Endpoint[]>({
       path: ROUTES.controllers.ConformanceService.getEndpoints().url,
@@ -784,7 +822,7 @@ export class ConformanceService {
     })
   }
 
-  createParameter(name: string, testKey: string, description: string|undefined, use: string, kind: string, adminOnly: boolean, notForTests: boolean, hidden: boolean, allowedValues: string|undefined, dependsOn: string|undefined, dependsOnValue: string|undefined, defaultValue: string|undefined, endpointId: number|undefined, actorId: number) {
+  createParameter(name: string, testKey: string, description: string|undefined, use: string, kind: string, adminOnly: boolean, notForTests: boolean, hidden: boolean, allowedValues: string|undefined, dependsOn: string|undefined, dependsOnValue: string|undefined, defaultValue: string|undefined, endpointId: number|undefined, actorId: number, translations?: DataTranslations) {
     const data:any = {
       name: name,
       test_key: testKey,
@@ -802,6 +840,9 @@ export class ConformanceService {
     }
     if (endpointId) {
       data.endpoint_id = endpointId
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
     }
     return this.restService.post<{endpoint: number}>({
       path: ROUTES.controllers.ConformanceService.createParameter().url,
@@ -1033,7 +1074,7 @@ export class ConformanceService {
     })
   }
 
-  createConformanceSnapshot(communityId: number, label: string, publicLabel: string|undefined, isPublic: boolean) {
+  createConformanceSnapshot(communityId: number, label: string, publicLabel: string|undefined, isPublic: boolean, translations?: DataTranslations) {
     const data: any = {
       label: label,
       public: isPublic,
@@ -1041,6 +1082,9 @@ export class ConformanceService {
     }
     if (publicLabel != undefined) {
       data.publicLabel = publicLabel
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.createConformanceSnapshot().url,
@@ -1071,10 +1115,13 @@ export class ConformanceService {
     })
   }
 
-  setLatestConformanceStatusLabel(communityId: number, label: string|undefined) {
+  setLatestConformanceStatusLabel(communityId: number, label: string|undefined, translations?: DataTranslations) {
     const data: any = {}
     if (label != undefined) {
       data.label = label
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.setLatestConformanceStatusLabel(communityId).url,
@@ -1083,13 +1130,16 @@ export class ConformanceService {
     })
   }
 
-  editConformanceSnapshot(snapshotId: number, label: string, publicLabel: string|undefined, isPublic: boolean) {
+  editConformanceSnapshot(snapshotId: number, label: string, publicLabel: string|undefined, isPublic: boolean, translations?: DataTranslations) {
     const data: any = {
       label: label,
       public: isPublic
     }
     if (publicLabel != undefined) {
       data.publicLabel = publicLabel
+    }
+    if (translations != undefined) {
+      data.translations = JSON.stringify(translations)
     }
     return this.restService.post<void>({
       path: ROUTES.controllers.ConformanceService.editConformanceSnapshot(snapshotId).url,
@@ -1155,7 +1205,7 @@ export class ConformanceService {
             data = prefix + data
           }
           this.dataService.copyToClipboard(data).subscribe(() => {
-            this.popupService.success('Badge URL copied.')
+            this.popupService.success(this.i18n.t('service.conformance.badgeUrlCopied'))
           })
         }
       }),

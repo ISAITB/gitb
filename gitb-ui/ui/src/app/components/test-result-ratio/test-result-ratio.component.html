@@ -1,20 +1,20 @@
 <div class="root-container" (click)="$event.stopPropagation();$event.preventDefault()">
     @if (hasIgnored) {
-        <div class="expand-icon" (click)="expand()" ngbTooltip="Expand" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
+        <div class="expand-icon" (click)="expand()" [ngbTooltip]="'common.button.expand' | t" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
     }
     <div class="ratio-container">
         @if (hasRequired) {
             @if (completed > 0) {
-                <div [ngbTooltip]="completedPercentage+'% of required '+tooltipRequiredTestDescription+' are passed'" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio completed" [class.start]="true" [class.end]="failed == 0 && other == 0" [ngStyle]="{'width': completedPercentage+'%'}">{{completedPercentage}}%</div>
+                <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.completedRequiredGroups' : 'testResults.ratio.completedRequired') | t:{percentage: completedPercentage}" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio completed" [class.start]="true" [class.end]="failed == 0 && other == 0" [ngStyle]="{'width': completedPercentage+'%'}">{{completedPercentage}}%</div>
             }
             @if (failed > 0) {
-                <div [ngbTooltip]="failedPercentage+'% of required '+tooltipRequiredTestDescription+' are failed'" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio failed" [class.start]="completed == 0" [class.end]="other == 0" [ngStyle]="{'width': failedPercentage+'%'}">{{failedPercentage}}%</div>
+                <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.failedRequiredGroups' : 'testResults.ratio.failedRequired') | t:{percentage: failedPercentage}" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio failed" [class.start]="completed == 0" [class.end]="other == 0" [ngStyle]="{'width': failedPercentage+'%'}">{{failedPercentage}}%</div>
             }
             @if (other > 0) {
-                <div [ngbTooltip]="otherPercentage+'% of required '+tooltipRequiredTestDescription+' are incomplete'" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio other" [class.start]="completed == 0 && failed == 0" [class.end]="true" [ngStyle]="{'width': otherPercentage+'%'}">{{otherPercentage}}%</div>
+                <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.incompleteRequiredGroups' : 'testResults.ratio.incompleteRequired') | t:{percentage: otherPercentage}" tooltipClass="ratioTooltip" [openDelay]="Constants.TOOLTIP_DELAY" class="ratio other" [class.start]="completed == 0 && failed == 0" [class.end]="true" [ngStyle]="{'width': otherPercentage+'%'}">{{otherPercentage}}%</div>
             }
         } @else {
-            <div ngbTooltip="No required test cases defined" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="true" [ngStyle]="{'width': '100%'}">100%</div>
+            <div [ngbTooltip]="'testResults.ratio.noRequiredCases' | t" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="true" [ngStyle]="{'width': '100%'}">100%</div>
         }
     </div>
     @if (expanded) {
@@ -22,35 +22,35 @@
             <div class="popup-panel-container">
                 <div class="ratio-root-containers">
                     <div class="ratio-root-container">
-                        <div class="ratio-title">Required</div>
+                        <div class="ratio-title">{{ 'testResults.ratio.required' | t }}</div>
                         <div class="ratio-container">
                             @if (hasRequired) {
                                 @if (completed > 0) {
-                                    <div [ngbTooltip]="completedPercentage+'% of required '+tooltipRequiredTestDescription+' are passed'" tooltipClass="ratioTooltip" class="ratio completed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="failed == 0 && other == 0" [ngStyle]="{'width': completedPercentage+'%'}">{{completedPercentage}}%</div>
+                                    <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.completedRequiredGroups' : 'testResults.ratio.completedRequired') | t:{percentage: completedPercentage}" tooltipClass="ratioTooltip" class="ratio completed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="failed == 0 && other == 0" [ngStyle]="{'width': completedPercentage+'%'}">{{completedPercentage}}%</div>
                                 }
                                 @if (failed > 0) {
-                                    <div [ngbTooltip]="failedPercentage+'% of required '+tooltipRequiredTestDescription+' are failed'" tooltipClass="ratioTooltip" class="ratio failed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completed == 0" [class.end]="other == 0" [ngStyle]="{'width': failedPercentage+'%'}">{{failedPercentage}}%</div>
+                                    <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.failedRequiredGroups' : 'testResults.ratio.failedRequired') | t:{percentage: failedPercentage}" tooltipClass="ratioTooltip" class="ratio failed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completed == 0" [class.end]="other == 0" [ngStyle]="{'width': failedPercentage+'%'}">{{failedPercentage}}%</div>
                                 }
                                 @if (other > 0) {
-                                    <div [ngbTooltip]="otherPercentage+'% of required '+tooltipRequiredTestDescription+' are incomplete'" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completed == 0 && failed == 0" [class.end]="true" [ngStyle]="{'width': otherPercentage+'%'}">{{otherPercentage}}%</div>
+                                    <div [ngbTooltip]="(tooltipIncludesGroups ? 'testResults.ratio.incompleteRequiredGroups' : 'testResults.ratio.incompleteRequired') | t:{percentage: otherPercentage}" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completed == 0 && failed == 0" [class.end]="true" [ngStyle]="{'width': otherPercentage+'%'}">{{otherPercentage}}%</div>
                                 }
                             } @else {
-                                <div ngbTooltip="No required tests defined" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="true" [ngStyle]="{'width': '100%'}">100%</div>
+                                <div [ngbTooltip]="'testResults.ratio.noRequiredTests' | t" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="true" [ngStyle]="{'width': '100%'}">100%</div>
                             }
                         </div>
                     </div>
                     @if (hasIgnored) {
                         <div class="ratio-root-container optional">
-                            <div class="ratio-title optional">Ignored</div>
+                            <div class="ratio-title optional">{{ 'testResults.ratio.ignored' | t }}</div>
                             <div class="ratio-container">
                                 @if (completedIgnored > 0) {
-                                    <div [ngbTooltip]="completedIgnoredPercentage+'% of ignored test cases are passed'" tooltipClass="ratioTooltip" class="ratio completed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="failedIgnored == 0 && otherIgnored == 0" [ngStyle]="{'width': completedIgnoredPercentage+'%'}">{{completedIgnoredPercentage}}%</div>
+                                    <div [ngbTooltip]="'testResults.ratio.completedIgnored' | t:{percentage: completedIgnoredPercentage}" tooltipClass="ratioTooltip" class="ratio completed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="true" [class.end]="failedIgnored == 0 && otherIgnored == 0" [ngStyle]="{'width': completedIgnoredPercentage+'%'}">{{completedIgnoredPercentage}}%</div>
                                 }
                                 @if (failedIgnored > 0) {
-                                    <div [ngbTooltip]="failedIgnoredPercentage+'% of ignored test cases are failed'" tooltipClass="ratioTooltip" class="ratio failed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completedIgnored == 0" [class.end]="otherIgnored == 0" [ngStyle]="{'width': failedIgnoredPercentage+'%'}">{{failedIgnoredPercentage}}%</div>
+                                    <div [ngbTooltip]="'testResults.ratio.failedIgnored' | t:{percentage: failedIgnoredPercentage}" tooltipClass="ratioTooltip" class="ratio failed" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completedIgnored == 0" [class.end]="otherIgnored == 0" [ngStyle]="{'width': failedIgnoredPercentage+'%'}">{{failedIgnoredPercentage}}%</div>
                                 }
                                 @if (otherIgnored > 0) {
-                                    <div [ngbTooltip]="otherIgnoredPercentage+'% of ignored test cases are incomplete'" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completedIgnored == 0 && failedIgnored == 0" [class.end]="true" [ngStyle]="{'width': otherIgnoredPercentage+'%'}">{{otherIgnoredPercentage}}%</div>
+                                    <div [ngbTooltip]="'testResults.ratio.incompleteIgnored' | t:{percentage: otherIgnoredPercentage}" tooltipClass="ratioTooltip" class="ratio other" [openDelay]="Constants.TOOLTIP_DELAY" [class.start]="completedIgnored == 0 && failedIgnored == 0" [class.end]="true" [ngStyle]="{'width': otherIgnoredPercentage+'%'}">{{otherIgnoredPercentage}}%</div>
                                 }
                             </div>
                         </div>

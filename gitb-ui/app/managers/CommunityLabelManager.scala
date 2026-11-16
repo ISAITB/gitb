@@ -15,6 +15,7 @@
 
 package managers
 
+import config.Configurations
 import controllers.util.{ParameterExtractor, RequestWithAttributes}
 import models.Enums.LabelType.LabelType
 import models.{CommunityLabels, Enums}
@@ -25,7 +26,7 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class CommunityLabelManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
+class CommunityLabelManager @Inject() (dbConfigProvider: DatabaseConfigProvider, i18nManager: I18nManager)
                                       (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -62,10 +63,14 @@ class CommunityLabelManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
   }
 
   def getLabelsByUserId(userId: Long): Future[Map[Short, CommunityLabels]]  = {
-    DB.run(getLabelsByUserIdInternal(userId))
+    getLabelsByUserId(userId, i18nManager.defaultLanguage())
   }
 
-  private def getLabelsByUserIdInternal(userId: Long): DBIO[Map[Short, CommunityLabels]]  = {
+  def getLabelsByUserId(userId: Long, language: String): Future[Map[Short, CommunityLabels]]  = {
+    DB.run(getLabelsByUserIdInternal(userId, language))
+  }
+
+  private def getLabelsByUserIdInternal(userId: Long, language: String): DBIO[Map[Short, CommunityLabels]]  = {
     for {
       communityId <- PersistenceSchema.users
         .join(PersistenceSchema.organizations).on(_.organization === _.id)
@@ -73,39 +78,60 @@ class CommunityLabelManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
         .map(x => x._2.community)
         .result
         .head
-      labels <- getLabelsInternal(communityId)
+      labels <- getLabelsInternal(communityId, language)
     } yield labels
   }
 
   def getLabelsInternal(communityId: Long): DBIO[Map[Short, CommunityLabels]] = {
+    getLabelsInternal(communityId, i18nManager.defaultLanguage())
+  }
+
+  /**
+   * The labels of a community in a language. For each type of label this is, in order of precedence: the label defined
+   * for the language, the label defined for all languages, and the built-in term in the language.
+   */
+  def getLabelsInternal(communityId: Long, language: String): DBIO[Map[Short, CommunityLabels]] = {
     PersistenceSchema.communityLabels
       .filter(_.community === communityId)
+      .filter(x => x.language === "" || x.language === language)
       .result
       .map { labels =>
         val labelMap: scala.collection.mutable.Map[Short, CommunityLabels] = scala.collection.mutable.Map.empty[Short, CommunityLabels]
-        labels.foreach { label =>
-          labelMap += (label.labelType -> label)
+        // Labels for all languages first, so that the labels specific to the language replace them.
+        labels.filter(_.language == "").foreach { label => labelMap += (label.labelType -> label) }
+        labels.filter(_.language != "").foreach { label => labelMap += (label.labelType -> label) }
+        BuiltInLabelKeys.foreach { case (labelType, keyPart) =>
+          if (!labelMap.contains(labelType.id.toShort)) {
+            labelMap += (labelType.id.toShort -> CommunityLabels(
+              -1, labelType.id.toShort,
+              i18nManager.text(language, "label.%s.singular".formatted(keyPart)),
+              i18nManager.text(language, "label.%s.plural".formatted(keyPart)),
+              Configurations.FIXED_CASE_LANGUAGES.contains(language)
+            ))
+          }
         }
-        checkToAddDefault(labelMap, Enums.LabelType.Domain.id.toShort, "Domain", "Domains", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.Specification.id.toShort, "Specification", "Specifications", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.Actor.id.toShort, "Actor", "Actors", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.Endpoint.id.toShort, "Endpoint", "Endpoints", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.Organisation.id.toShort, "Organisation", "Organisations", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.System.id.toShort, "System", "Systems", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.SpecificationInGroup.id.toShort, "Option", "Options", fixedCase = false)
-        checkToAddDefault(labelMap, Enums.LabelType.SpecificationGroup.id.toShort, "Specification group", "Specification groups", fixedCase = false)
         labelMap.toMap
       }
   }
 
   def getLabels(communityId: Long): Future[Map[Short, CommunityLabels]] = {
-    DB.run(getLabelsInternal(communityId))
+    getLabels(communityId, i18nManager.defaultLanguage())
   }
 
-  private def checkToAddDefault(labelMap: scala.collection.mutable.Map[Short, CommunityLabels], labelType: Short, singularForm: String, pluralForm: String, fixedCase: Boolean) = {
-    if (!labelMap.contains(labelType)) {
-      labelMap += (labelType -> CommunityLabels(-1, labelType, singularForm , pluralForm, fixedCase))
-    }
+  def getLabels(communityId: Long, language: String): Future[Map[Short, CommunityLabels]] = {
+    DB.run(getLabelsInternal(communityId, language))
   }
+
+  // The keys (label.[name].singular|plural|fixedCase) of the built-in terms of each type of label.
+  private val BuiltInLabelKeys: List[(LabelType, String)] = List(
+    Enums.LabelType.Domain -> "domain",
+    Enums.LabelType.Specification -> "specification",
+    Enums.LabelType.Actor -> "actor",
+    Enums.LabelType.Endpoint -> "endpoint",
+    Enums.LabelType.Organisation -> "organisation",
+    Enums.LabelType.System -> "system",
+    Enums.LabelType.SpecificationInGroup -> "specificationInGroup",
+    Enums.LabelType.SpecificationGroup -> "specificationGroup"
+  )
 
 }

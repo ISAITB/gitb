@@ -61,7 +61,7 @@ export class BaseCodeEditorModalComponent extends BaseComponent implements After
   copyToClipboard() {
     if (this.codeEditor?.view) {
       this.dataService.copyToClipboard(this.codeEditor.getValue()).subscribe(() => {
-        this.popupService.success('Content copied to clipboard.')
+        this.popupService.success(this.i18n.t('common.contentCopied'))
       })
     }
   }

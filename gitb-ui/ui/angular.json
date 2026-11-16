@@ -43,7 +43,8 @@
             "assets": [
               "src/favicon.ico",
               "src/assets",
-              { "glob": "**/*", "input": "node_modules/hugerte", "output": "/hugerte/" }
+              { "glob": "**/*", "input": "node_modules/hugerte", "output": "/hugerte/" },
+              { "glob": "*.js", "input": "src/hugerte-langs", "output": "/hugerte/langs/" }
             ],
             "styles": [
               "src/styles/styles.scss",

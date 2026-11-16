@@ -1,0 +1,142 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+@import '../../../styles/less/_common.less';
+
+// The component is never wider than its container (e.g. a flex item in a table cell), whatever the language pills need.
+:host {
+    min-width: 0;
+}
+
+.translatable-input {
+    width: 100%;
+    min-width: 0;
+    .translate-button {
+        padding: 4px;
+    }
+    .translatable-area {
+        min-height: 70px;
+        resize: vertical;
+    }
+    // The button of a text area is attached to its top right, outside it, like the button of a line of text: the text
+    // area loses its top right rounding and the button its left rounding. The text area keeps its bottom right corner.
+    .translatable-area-side {
+        display: flex;
+        align-items: flex-start;
+        textarea.has-side-button {
+            flex: 1 1 auto;
+            min-width: 0;
+            border-top-right-radius: 0;
+            &:focus {
+                position: relative;
+                z-index: 3;
+            }
+        }
+    }
+    // The same for the rich text editor: the button is attached to the top right of the editor's frame.
+    .translatable-rich-side {
+        display: flex;
+        align-items: flex-start;
+        .translatable-rich-editor {
+            flex: 1 1 auto;
+            min-width: 0;
+            app-editor {
+                display: block;
+            }
+            &.has-side-button ::ng-deep .tox-hugerte {
+                border-top-right-radius: 0;
+            }
+        }
+    }
+    .translatable-area-side, .translatable-rich-side {
+        .translate-side {
+            flex: 0 0 auto;
+            margin-left: -1px;
+            // The height of a line of text, which is the height of the button next to it.
+            height: calc(1.5em + 0.75rem + calc(var(--bs-border-width) * 2));
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            &:hover, &:focus {
+                z-index: 2;
+            }
+        }
+    }
+    .translation-panel {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding-top: 6px;
+        width: 100%;
+        .translation-pills {
+            display: flex;
+            flex: 1 1 auto;
+            gap: 4px;
+            min-width: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+        .translation-chevron {
+            flex: 0 0 auto;
+            border: 0;
+            background: transparent;
+            color: @gray-dark;
+            padding: 0 4px;
+            // The same height as the pills, so that the row does not grow when the chevrons are displayed (after the
+            // animation, once it is known that the pills need scrolling).
+            height: 22px;
+            line-height: 22px;
+            &:disabled {
+                opacity: 0.3;
+            }
+            &:focus-visible {
+                outline: 2px solid @blue-info-border;
+                outline-offset: -2px;
+                border-radius: 4px;
+            }
+        }
+    }
+    .translation-pill {
+        flex: 0 0 auto;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.4;
+        height: 22px;
+        padding: 1px 10px;
+        border-radius: 20px;
+        border: 1px solid @gray-medium;
+        background: @gray-light-1;
+        color: @gray-dark;
+        cursor: pointer;
+        &.has-value {
+            background: @green-success-background;
+            border-color: @green-success-border;
+            color: @green-success-text;
+        }
+        &.active {
+            // An inset ring: unlike an outline it is never clipped by the collapse animation or the scrolling area, so no
+            // margins or padding are needed to make room for it (which interfered with the height of the collapse).
+            box-shadow: inset 0 0 0 2px @blue-info-border;
+        }
+        // The keyboard focus indicator is drawn inside the pill: the default outline is outside it and gets clipped by
+        // the scrolling area (seen in Firefox).
+        &:focus-visible {
+            outline: 2px solid @blue-info-border;
+            outline-offset: -2px;
+        }
+    }
+}

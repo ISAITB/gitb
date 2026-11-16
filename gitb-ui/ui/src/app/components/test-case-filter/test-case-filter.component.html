@@ -1,4 +1,4 @@
-<app-checkbox-option-panel #optionPanel label="Show tests..."
+<app-checkbox-option-panel #optionPanel [label]="'testFilter.showTests' | t"
     [options]="testDisplayOptions"
     [optionProvider]="tagsLoaderProvider"
     [bulkSelection]="true"

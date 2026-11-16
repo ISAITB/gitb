@@ -59,6 +59,7 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
                                             rateLimitManager: RateLimitManager,
                                             actorSystem: ActorSystem,
                                             testbedClient: TestbedBackendClient,
+                                            i18nManager: I18nManager,
                                             dbConfigProvider: DatabaseConfigProvider)
                                            (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -69,7 +70,7 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
     Constants.SessionAliveTime, Constants.RestApiEnabled, Constants.RestApiAdminKey, Constants.RestApiDevelopmentKey, Constants.RestApiRateLimits, Constants.SelfRegistrationEnabled,
     Constants.DemoAccount, Constants.WelcomeMessage, Constants.WelcomeMessageHidden, Constants.AccountRetentionPeriod,
     Constants.EmailSettings, Constants.SoftwareVersionCheck, Constants.WelcomeTexts, Constants.StartupWizard, Constants.UsageTips,
-    Constants.TestServiceCallbacks, Constants.ReportSettings
+    Constants.TestServiceCallbacks, Constants.ReportSettings, Constants.LanguageSettings
   )
   // Configuration types whose value changes need to be pushed eagerly to the test engine (gitb-srv).
   private final val testEngineNotifiedConfigurationTypes = Set(Constants.TestServiceCallbacks)
@@ -283,6 +284,11 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
         val testEngineCallbacksConfig = persistedConfigs.find(config => config.config.name == Constants.TestServiceCallbacks)
         val rateLimitConfig = persistedConfigs.find(config => config.config.name == Constants.RestApiRateLimits)
         val reportSettingsConfig = persistedConfigs.find(config => config.config.name == Constants.ReportSettings)
+        val languageSettingsConfig = persistedConfigs.find(config => config.config.name == Constants.LanguageSettings)
+        if (languageSettingsConfig.isEmpty || languageSettingsConfig.get.config.parameter.isEmpty) {
+          persistedConfigs = persistedConfigs.filterNot(config => config.config.name == Constants.LanguageSettings) :+
+            SystemConfigurationsWithEnvironment(SystemConfigurations(Constants.LanguageSettings, Some(JsonUtil.jsLanguageSettings(LanguageSettings.fromEnvironment()).toString()), None), defaultSetting = true, environmentSetting = sys.env.contains("DEFAULT_LANGUAGE") || sys.env.contains("AVAILABLE_LANGUAGES"))
+        }
         if (restApiEnabledConfig.isEmpty) {
           persistedConfigs = persistedConfigs :+ SystemConfigurationsWithEnvironment(SystemConfigurations(Constants.RestApiEnabled, Some(Configurations.AUTOMATION_API_ENABLED.toString), None), defaultSetting = true, environmentSetting = sys.env.contains("AUTOMATION_API_ENABLED"))
         }
@@ -437,6 +443,9 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
       } else {
         None
       }
+    } else if (name == Constants.LanguageSettings && providedValue.isDefined) {
+      // Parse and re-serialize so that what is stored is always valid (a default language that is also available).
+      Some(JsonUtil.jsLanguageSettings(JsonUtil.parseJsLanguageSettings(providedValue.get)).toString())
     } else if (name == Constants.WelcomeTexts && providedValue.isDefined) {
       // Parse and re-serialize so that what is stored is always a complete set of texts (any missing
       // or blank property is backfilled with its built-in default).
@@ -449,7 +458,7 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
       exists <- PersistenceSchema.systemConfigurations.filter(_.name === name).exists.result
       _ <- {
         if (exists) {
-          if ((name == Constants.SoftwareVersionCheck || name == Constants.TestServiceCallbacks || name == Constants.WelcomeMessage || name == Constants.WelcomeMessageHidden || name == Constants.WelcomeTexts || name == Constants.EmailSettings || name == Constants.AccountRetentionPeriod || name == Constants.SessionAliveTime || name == Constants.ReportSettings) && value.isEmpty) {
+          if ((name == Constants.SoftwareVersionCheck || name == Constants.TestServiceCallbacks || name == Constants.WelcomeMessage || name == Constants.WelcomeMessageHidden || name == Constants.WelcomeTexts || name == Constants.EmailSettings || name == Constants.AccountRetentionPeriod || name == Constants.SessionAliveTime || name == Constants.ReportSettings || name == Constants.LanguageSettings) && value.isEmpty) {
             PersistenceSchema.systemConfigurations.filter(_.name === name).delete
           } else {
             PersistenceSchema.systemConfigurations.filter(_.name === name).map(_.parameter).update(value)
@@ -613,6 +622,12 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
             )
             DBIO.successful(Some(
               SystemConfigurationsWithEnvironment(SystemConfigurations(Constants.ReportSettings, Some(JsonUtil.jsReportSettings(settingsToReport).toString()), None), defaultSetting = !settings.enabled, environmentSetting = false)
+            ))
+          case Constants.LanguageSettings =>
+            val settings = value.map(JsonUtil.parseJsLanguageSettings).getOrElse(LanguageSettings.fromEnvironment())
+            Configurations.LANGUAGE_SETTINGS = settings
+            DBIO.successful(Some(
+              SystemConfigurationsWithEnvironment(SystemConfigurations(Constants.LanguageSettings, Some(JsonUtil.jsLanguageSettings(settings).toString()), None), defaultSetting = value.isEmpty, environmentSetting = value.isEmpty && (sys.env.contains("DEFAULT_LANGUAGE") || sys.env.contains("AVAILABLE_LANGUAGES")))
             ))
           case _ => DBIO.successful(None)
         }
@@ -1066,9 +1081,10 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
     }
     val promise = Promise[Option[List[String]]]()
     val future = Future {
-      val subject = "Test Bed test email"
-      var content = "<h2>Test Bed email settings verification</h2>"
-      content += "Receiving this email confirms that your Test Bed instance's email settings are correctly configured."
+      val language = i18nManager.defaultLanguage()
+      val subject = i18nManager.internal(language, "email.test.subject")
+      var content = "<h2>%s</h2>".formatted(i18nManager.internal(language, "email.test.title"))
+      content += i18nManager.internal(language, "email.test.message")
       EmailUtil.sendEmail(settingsToUse, Array[String](toAddress), null, subject, content, null)
       None
     }

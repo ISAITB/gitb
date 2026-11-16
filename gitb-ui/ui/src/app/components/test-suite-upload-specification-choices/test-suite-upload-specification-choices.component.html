@@ -8,12 +8,12 @@
                         <div class="ts-upload-result-spec-controls">
                             <div class="btn-toolbar">
                                 @if (!choice.skipUpdate) {
-                                    <button [labelIcon]="Constants.BUTTON_ICON.COPY" class="btn btn-secondary btn-sm" type="button" (click)="applyChoiceToAll(choice)">Apply to all</button>
+                                    <button [labelIcon]="Constants.BUTTON_ICON.COPY" class="btn btn-secondary btn-sm" type="button" (click)="applyChoiceToAll(choice)">{{ 'testSuite.applyToAll' | t }}</button>
                                     @if (!sharedTestSuite) {
-                                        <button [labelIcon]="Constants.BUTTON_ICON.SKIP" class="btn btn-secondary btn-sm" type="button" (click)="skipUpdate(choice)">Skip</button>
+                                        <button [labelIcon]="Constants.BUTTON_ICON.SKIP" class="btn btn-secondary btn-sm" type="button" (click)="skipUpdate(choice)">{{ 'common.button.skip' | t }}</button>
                                     }
                                 } @else if (!sharedTestSuite) {
-                                    <button [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-secondary btn-sm" type="button" (click)="processUpdate(choice)">Process</button>
+                                    <button [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-secondary btn-sm" type="button" (click)="processUpdate(choice)">{{ 'testSuite.process' | t }}</button>
                                 }
                             </div>
                         </div>
@@ -22,41 +22,41 @@
                 <div [ngbCollapse]="choice.skipUpdate" [animation]="true" class="ts-upload-result-actions col-12">
                     @if ((!sharedTestSuite && choice.sharedTestSuite) || (sharedTestSuite && !choice.sharedTestSuite)) {
                         @if (!sharedTestSuite && choice.sharedTestSuite) {
-                            <div class="alert alert-info rounded internal-warning">The {{dataService.labelSpecificationLower()}} contains a shared test suite with the same identifier. Upload will be skipped.</div>
+                            <div class="alert alert-info rounded internal-warning">{{ 'testSuite.skippedSharedExists' | t }}</div>
                         } @else if (sharedTestSuite && !choice.sharedTestSuite) {
-                            <div class="alert alert-info rounded internal-warning">The {{dataService.labelSpecificationLower()}} contains a different test suite with the same identifier. Linking will be skipped.</div>
+                            <div class="alert alert-info rounded internal-warning">{{ 'testSuite.skippedDifferentExists' | t }}</div>
                         }
                     } @else {
                         <div class="row"
                              [class.pt-3]="(!sharedTestSuite && (choice.testCasesInArchiveAndDB.length > 0 || choice.testCasesInArchive.length > 0 || choice.testCasesInDB.length > 0))"
                              [class.py-3]="!(!sharedTestSuite && (choice.testCasesInArchiveAndDB.length > 0 || choice.testCasesInArchive.length > 0 || choice.testCasesInDB.length > 0))">
-                            <legend class="col-3 col-form-label text-end py-0">* {{dataService.labelSpecification()}} data:</legend>
+                            <legend class="col-3 col-form-label text-end py-0">* {{ 'testSuite.specificationData' | t }}</legend>
                             <div class="col-9">
                                 @if (sharedTestSuite) {
                                     <div class="form-check form-check-inline my-0">
                                         <input class="form-check-input" type="radio" [attr.id]="'choice_metadata_skip_'+choice.specification" [name]="'choice_metadata_skip_'+choice.specification" [(ngModel)]="choice.updateActors" [ngModelOptions]="{standalone: true}" [value]="false">
-                                        <label class="form-check-label" [attr.for]="'choice_metadata_skip_'+choice.specification">Keep existing values
-                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Keep the current '+dataService.labelActorLower()+' definitions (including configuration parameters) when the test suite contains matching definitions.'"></div>
+                                        <label class="form-check-label" [attr.for]="'choice_metadata_skip_'+choice.specification">{{ 'testSuite.metadataKeep' | t }}
+                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.actorsKeepTooltip' | t"></div>
                                         </label>
                                     </div>
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="radio" [attr.id]="'choice_metadata_update_'+choice.specification" [name]="'choice_metadata_update_'+choice.specification" [(ngModel)]="choice.updateActors" [ngModelOptions]="{standalone: true}" [value]="true">
-                                        <label class="form-check-label" [attr.for]="'choice_metadata_update_'+choice.specification">Update using test suite definitions
-                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Update any existing '+dataService.labelActorLower()+' definitions (including configuration parameters) to match the information contained in the test suite definition. Only '+dataService.labelActorsLower()+' matching those contained in the test suite will be updated.'"></div>
+                                        <label class="form-check-label" [attr.for]="'choice_metadata_update_'+choice.specification">{{ 'testSuite.actorsUpdateFromTestSuite' | t }}
+                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.actorsUpdateFromTestSuiteTooltip' | t"></div>
                                         </label>
                                     </div>
                                 } @else {
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="checkbox" [attr.id]="'choice_metadata_actors_'+choice.specification" [name]="'choice_metadata_actors_'+choice.specification" [(ngModel)]="choice.updateActors" [ngModelOptions]="{standalone: true}">
-                                        <label class="form-check-label" [attr.for]="'choice_metadata_actors_'+choice.specification">Update {{dataService.labelActorLower()}} definitions?
-                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Update any existing '+dataService.labelActorLower()+' definitions (including configuration parameters) to match the information contained in the provided archive. Only '+dataService.labelActorsLower()+' matching those contained in the archive will be updated.'"></div>
+                                        <label class="form-check-label" [attr.for]="'choice_metadata_actors_'+choice.specification">{{ 'testSuite.actorsUpdate' | t }}
+                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.actorsUpdateFromArchiveTooltip' | t"></div>
                                         </label>
                                     </div>
                                     @if (choice.testSuiteExists) {
                                         <div class="form-check form-check-inline">
                                             <input class="form-check-input" type="checkbox" [attr.id]="'choice_metadata_test_suite_'+choice.specification" [name]="'choice_metadata_test_suite_'+choice.specification" [(ngModel)]="choice.updateTestSuite" [ngModelOptions]="{standalone: true}">
-                                            <label class="form-check-label" [attr.for]="'choice_metadata_test_suite_'+choice.specification">Update test suite metadata?
-                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Update the metadata of the existing test suite (its name, description and documentation) to match the information contained in the provided archive. Note that test cases are always processed regardless of this option."></div>
+                                            <label class="form-check-label" [attr.for]="'choice_metadata_test_suite_'+choice.specification">{{ 'testSuite.metadataUpdateQuestion' | t }}
+                                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'testSuite.metadataUpdateArchiveTooltip' | t"></div>
                                             </label>
                                         </div>
                                     }
@@ -69,8 +69,8 @@
                             @if (choice.testCasesInArchiveAndDB.length > 0) {
                                 <!-- Test cases to update -->
                                 <app-test-case-update-list
-                                    [title]="'Existing test cases to update ('+choice.testCasesInArchiveAndDB.length+')'"
-                                    [titleTooltip]="'These are the test cases defined in the provided archive that match existing ones from the '+dataService.labelSpecificationLower()+'. The test steps of each of these will be updated, whereas the metadata (name, description, documentation) and test history will be updated according to your below choices.'"
+                                    [title]="'testSuite.testCasesToUpdate' | t:{count: choice.testCasesInArchiveAndDB.length}"
+                                    [titleTooltip]="'testSuite.testCasesToUpdateTooltip' | t"
                                     [testCases]="choice.testCasesInArchiveAndDB"
                                     [showUpdateDefinition]="!sharedTestSuite"
                                     [showResetTestHistory]="true"
@@ -79,16 +79,16 @@
                             @if (choice.testCasesInArchive.length > 0) {
                                 <!-- Test cases to add -->
                                 <app-test-case-update-list
-                                    [title]="'New test cases to add ('+choice.testCasesInArchive.length+')'"
-                                    [titleTooltip]="'These are the test cases defined in the provided archive for which no match was found in the '+dataService.labelSpecificationLower()+'. They will be included as new test cases in the test suite.'"
+                                    [title]="'testSuite.testCasesToAdd' | t:{count: choice.testCasesInArchive.length}"
+                                    [titleTooltip]="'testSuite.testCasesToAddTooltip' | t"
                                     [testCases]="choice.testCasesInArchive"
                                 ></app-test-case-update-list>
                             }
                             @if (choice.testCasesInDB.length > 0) {
                                 <!-- Test cases to delete -->
                                 <app-test-case-update-list
-                                    [title]="'Missing test cases to delete ('+choice.testCasesInDB.length+')'"
-                                    [titleTooltip]="'These are the test cases that exist in the '+dataService.labelSpecificationLower()+' for which no match was found in the provided archive. They will be deleted from the test suite, with any relevant test sessions considered obsolete.'"
+                                    [title]="'testSuite.testCasesToDelete' | t:{count: choice.testCasesInDB.length}"
+                                    [titleTooltip]="'testSuite.testCasesToDeleteTooltip' | t"
                                     [testCases]="choice.testCasesInDB"
                                 ></app-test-case-update-list>
                             }

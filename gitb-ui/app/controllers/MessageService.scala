@@ -17,7 +17,8 @@ package controllers
 
 import controllers.util._
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, MessageManager, UserManager}
+import managers.{AuthorizationManager, I18nManager, MessageManager, UserManager}
+import models.I18nMessage
 import org.apache.commons.lang3.StringUtils
 import play.api.libs.json.Json
 import play.api.mvc._
@@ -30,7 +31,8 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
                                cc: ControllerComponents,
                                messageManager: MessageManager,
                                userManager: UserManager,
-                               authorizationManager: AuthorizationManager)
+                               authorizationManager: AuthorizationManager,
+                               i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def getReceivedMessages(): Action[AnyContent] = authorizedAction.async { request =>
@@ -47,7 +49,7 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
       val sortOrder = ParameterExtractor.optionalQueryParameter(request, ParameterNames.SORT_ORDER)
       val peerTargets = ParameterExtractor.optionalQueryParameter(request, ParameterNames.PEER_TARGETS).map(JsonUtil.parseJsMessageTargets).getOrElse(List())
       val userId = ParameterExtractor.extractUserId(request)
-      messageManager.getReceivedMessages(userId, page, limit, filterText, showRead, showUnread, showImportant, deliveredAfter, deliveredBefore, sortColumn, sortOrder, peerTargets).map { result =>
+      messageManager.getReceivedMessages(userId, page, limit, filterText, showRead, showUnread, showImportant, deliveredAfter, deliveredBefore, sortColumn, sortOrder, peerTargets, i18nManager.resolveLanguage(request)).map { result =>
         val json: String = JsonUtil.jsSearchResult(result, JsonUtil.jsReceivedMessages).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -66,7 +68,7 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
       val sortOrder = ParameterExtractor.optionalQueryParameter(request, ParameterNames.SORT_ORDER)
       val peerTargets = ParameterExtractor.optionalQueryParameter(request, ParameterNames.PEER_TARGETS).map(JsonUtil.parseJsMessageTargets).getOrElse(List())
       val userId = ParameterExtractor.extractUserId(request)
-      messageManager.getSentMessages(userId, page, limit, filterText, showImportant, createdAfter, createdBefore, sortColumn, sortOrder, peerTargets).map { result =>
+      messageManager.getSentMessages(userId, page, limit, filterText, showImportant, createdAfter, createdBefore, sortColumn, sortOrder, peerTargets, i18nManager.resolveLanguage(request)).map { result =>
         val json: String = JsonUtil.jsSearchResult(result, JsonUtil.jsSentMessages).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -88,34 +90,34 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
   def getMessageWithChainAsCommunityAdmin(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val sent = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SENT).getOrElse(false)
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = false, requireCommunityAdmin = true, sentMessage = Some(sent)).flatMap { case (_, orgId, userId) =>
-      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = true, isTestBedAdmin = false)
+      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = true, isTestBedAdmin = false, i18nManager.resolveLanguage(request))
     }
   }
 
   def getMessageWithChainAsTestBedAdmin(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val sent = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SENT).getOrElse(false)
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = true, requireCommunityAdmin = false, sentMessage = Some(sent)).flatMap { case (_, orgId, userId) =>
-      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = true)
+      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = true, i18nManager.resolveLanguage(request))
     }
   }
 
   def getMessageWithChain(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val sent = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SENT).getOrElse(false)
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = false, requireCommunityAdmin = false, sentMessage = Some(sent)).flatMap { case (_, orgId, userId) =>
-      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = false)
+      getMessageWithChainInternal(messageId, sent, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = false, i18nManager.resolveLanguage(request))
     }
   }
 
-  private def getMessageWithChainInternal(messageId: Long, sentMessage: Boolean, userOrganisation: Long, userId: Long, isCommunityAdmin: Boolean, isTestBedAdmin: Boolean): Future[Result] = {
+  private def getMessageWithChainInternal(messageId: Long, sentMessage: Boolean, userOrganisation: Long, userId: Long, isCommunityAdmin: Boolean, isTestBedAdmin: Boolean, language: String): Future[Result] = {
     if (sentMessage) {
-      messageManager.getSentMessageWithChain(messageId, userId, userOrganisation, isCommunityAdmin, isTestBedAdmin).map {
+      messageManager.getSentMessageWithChain(messageId, userId, userOrganisation, isCommunityAdmin, isTestBedAdmin, language).map {
         case Some((detail, chain)) => ResponseConstructor.constructJsonResponse(JsonUtil.jsSentMessageWithChain(detail, chain).toString)
-        case None => ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "The requested message could not be found.")
+        case None => ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.message.notFound"))
       }
     } else {
-      messageManager.getReceivedMessageWithChain(messageId, userId, userOrganisation, isCommunityAdmin, isTestBedAdmin).map {
+      messageManager.getReceivedMessageWithChain(messageId, userId, userOrganisation, isCommunityAdmin, isTestBedAdmin, language).map {
         case Some((detail, chain)) => ResponseConstructor.constructJsonResponse(JsonUtil.jsReceivedMessageWithChain(detail, chain).toString)
-        case None => ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "The requested message could not be found.")
+        case None => ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.message.notFound"))
       }
     }
   }
@@ -123,7 +125,7 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
   def getMessageRecipients(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewOwnMessages(request).flatMap { _ =>
       val userId = ParameterExtractor.extractUserId(request)
-      messageManager.getMessageRecipientNames(userId, messageId).map { names =>
+      messageManager.getMessageRecipientNames(userId, messageId, i18nManager.resolveLanguage(request)).map { names =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsMessageRecipientNames(names).toString)
       }
     }
@@ -131,24 +133,24 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
 
   def getMessageChainAsCommunityAdmin(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = false, requireCommunityAdmin = true, sentMessage = None).flatMap { case (_, orgId, userId) =>
-      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = true, isTestBedAdmin = false)
+      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = true, isTestBedAdmin = false, i18nManager.resolveLanguage(request))
     }
   }
 
   def getMessageChainAsTestBedAdmin(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = true, requireCommunityAdmin = false, sentMessage = None).flatMap { case (_, orgId, userId) =>
-      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = true)
+      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = true, i18nManager.resolveLanguage(request))
     }
   }
 
   def getMessageChain(messageId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewMessage(request, messageId, requireTestBedAdmin = false, requireCommunityAdmin = false, sentMessage = None).flatMap { case (_, orgId, userId) =>
-      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = false)
+      getMessageChainInternal(messageId, orgId, userId, isCommunityAdmin = false, isTestBedAdmin = false, i18nManager.resolveLanguage(request))
     }
   }
 
-  private def getMessageChainInternal(messageId: Long, userOrganisation: Long, userId: Long, isCommunityAdmin: Boolean, isTestBedAdmin: Boolean): Future[Result] = {
-    messageManager.getMessageChain(messageId, userOrganisation, userId, isTestBedAdmin, isCommunityAdmin).map { chain =>
+  private def getMessageChainInternal(messageId: Long, userOrganisation: Long, userId: Long, isCommunityAdmin: Boolean, isTestBedAdmin: Boolean, language: String): Future[Result] = {
+    messageManager.getMessageChain(messageId, userOrganisation, userId, isTestBedAdmin, isCommunityAdmin, language).map { chain =>
       ResponseConstructor.constructJsonResponse(JsonUtil.jsMessageChain(chain).toString)
     }
   }

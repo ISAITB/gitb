@@ -15,6 +15,7 @@
 
 package managers
 
+import managers.translations.Translations.FieldTranslations
 import models.Enums.CustomContentType
 import models._
 import org.apache.commons.lang3.StringUtils
@@ -29,7 +30,8 @@ import scala.concurrent.{ExecutionContext, Future}
  * Manages the custom rich content (landing pages, legal notices and error templates) defined at Test Bed or community level.
  */
 @Singleton
-class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
+class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider,
+                                      dataTranslationManager: DataTranslationManager)
                                      (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -180,8 +182,34 @@ class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
     }
   }
 
-  def createCustomContent(customContent: CustomContents): Future[Long] = {
-    DB.run(createCustomContentInternal(customContent).transactionally)
+  /**
+   * Presents custom content in a language: the content is replaced by its translation if there is one. The content is
+   * returned as is if no language is given (or translations are not enabled).
+   */
+  def translateContent(content: Option[CustomContents], language: Option[String]): Future[Option[CustomContents]] = {
+    content match {
+      case Some(value) =>
+        dataTranslationManager.fieldTexts(DataTranslationManager.EntityCustomContent, List(value.id), DataTranslationManager.FieldContent, language).map { texts =>
+          texts.get(value.id).map(text => value.copy(content = text)).orElse(content)
+        }
+      case None => Future.successful(None)
+    }
+  }
+
+  /**
+   * Gets the translations of a custom content for editing (field to language to text).
+   */
+  def getTranslations(contentId: Long): Future[FieldTranslations] = {
+    dataTranslationManager.getAll(DataTranslationManager.EntityCustomContent, contentId.toString)
+  }
+
+  def createCustomContent(customContent: CustomContents, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run((for {
+      newId <- createCustomContentInternal(customContent)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCustomContent, newId.toString, translations)
+    } yield newId).transactionally).flatMap { newId =>
+      (if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCustomContent, Some(newId.toString)) else Future.successful(())).map(_ => newId)
+    }
   }
 
   def createCustomContentInternal(customContent: CustomContents): DBIO[Long] = {
@@ -202,8 +230,13 @@ class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
     } yield newId
   }
 
-  def updateCustomContent(contentId: Long, name: String, description: Option[String], content: String, default: Boolean, communityId: Long): Future[Unit] = {
-    DB.run(updateCustomContentInternal(contentId, name, description, content, default, communityId).transactionally)
+  def updateCustomContent(contentId: Long, name: String, description: Option[String], content: String, default: Boolean, communityId: Long, translations: FieldTranslations = Map.empty): Future[Unit] = {
+    DB.run((for {
+      _ <- updateCustomContentInternal(contentId, name, description, content, default, communityId)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCustomContent, contentId.toString, translations)
+    } yield ()).transactionally).flatMap { _ =>
+      if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCustomContent, Some(contentId.toString)) else Future.successful(())
+    }
   }
 
   def updateCustomContentInternal(contentId: Long, name: String, description: Option[String], content: String, default: Boolean, communityId: Long): DBIO[Unit] = {
@@ -240,7 +273,9 @@ class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
   }
 
   def deleteCustomContent(contentId: Long): Future[Unit] = {
-    DB.run(deleteCustomContentInternal(contentId).transactionally).map(_ => ())
+    DB.run(deleteCustomContentInternal(contentId).transactionally).flatMap { _ =>
+      dataTranslationManager.changed(DataTranslationManager.EntityCustomContent, Some(contentId.toString))
+    }
   }
 
   def deleteCustomContentInternal(contentId: Long): DBIO[_] = {
@@ -255,6 +290,7 @@ class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
         }
       }
       _ <- PersistenceSchema.customContents.filter(_.id === contentId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityCustomContent, List(contentId.toString))
       _ <- {
         if (info.exists(x => isTestBedLegalNotice(x._1, x._3) && x._2)) {
           // Remove the cached global legal notice
@@ -364,7 +400,9 @@ class CustomContentManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
 
   def deleteCustomContentByCommunity(communityId: Long): DBIO[Unit] = {
     for {
+      contentIds <- PersistenceSchema.customContents.filter(_.community === communityId).map(_.id).result
       _ <- PersistenceSchema.customContents.filter(_.community === communityId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityCustomContent, contentIds.map(_.toString))
       _ <- {
         if (communityId == Constants.DefaultCommunityId) {
           // Remove the cached global legal notice

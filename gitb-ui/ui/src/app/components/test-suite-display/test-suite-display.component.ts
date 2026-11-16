@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, EventEmitter, Input, OnInit, Output, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
 import {tap} from 'rxjs';
 import {saveAs} from 'file-saver';
 import {Constants} from 'src/app/common/constants';
@@ -27,6 +27,7 @@ import {TestSuiteDisplayComponentApi} from './test-suite-display-component-api';
 import {TestCaseDisplayComponentApi} from '../test-case-display/test-case-display-component-api';
 import {Utils} from 'src/app/common/utils';
 import {NavigationTarget} from 'src/app/types/navigation-target';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-test-suite-display',
@@ -36,6 +37,7 @@ import {NavigationTarget} from 'src/app/types/navigation-target';
     standalone: false
 })
 export class TestSuiteDisplayComponent implements OnInit, TestSuiteDisplayComponentApi {
+  private readonly i18n = inject(I18nService)
 
   @Input() testSuites?: ConformanceTestSuite[] = []
   @Input() showExecute? = true
@@ -143,7 +145,7 @@ export class TestSuiteDisplayComponent implements OnInit, TestSuiteDisplayCompon
     this.dataService.setImplicitCommunity(this.communityId)
     this.conformanceService.getTestSuiteDocumentation(testSuite.id)
     .subscribe((data) => {
-      this.htmlService.showHtml("Test suite documentation", data, undefined, () => {
+      this.htmlService.showHtml(this.i18n.t('testResults.testSuiteDocumentationTitle'), data, undefined, () => {
         return this.reportService.exportTestSuiteDocumentationReport(testSuite.id).pipe(
           tap((response) => {
             const blobData = new Blob([response.body as ArrayBuffer], {type: 'application/pdf'});

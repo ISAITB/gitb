@@ -40,11 +40,12 @@ public class Validator {
     private final String tmpFolderPath;
     private final ExternalConfiguration externalConfiguration;
 
-    private final ValidationReport report = new ValidationReport();
+    private final ValidationReport report;
 
     public Validator(String tmpFolderPath, ExternalConfiguration externalConfiguration) {
         this.tmpFolderPath = tmpFolderPath;
         this.externalConfiguration = externalConfiguration;
+        this.report = new ValidationReport(externalConfiguration.getLocale());
     }
 
     private Path storeTestSuite(InputStream testSuite) throws IOException {

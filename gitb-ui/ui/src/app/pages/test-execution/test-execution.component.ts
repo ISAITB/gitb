@@ -31,6 +31,8 @@ import {
 } from 'src/app/components/simulated-configuration-display-modal/simulated-configuration-display-modal.component';
 import {ProvideInputModalComponent} from 'src/app/modals/provide-input-modal/provide-input-modal.component';
 import {ConformanceService} from 'src/app/services/conformance.service';
+import {currentLanguage} from 'src/app/services/i18n.service';
+import {TestCaseSearchCriteria} from 'src/app/types/test-case-search-criteria';
 import {DataService} from 'src/app/services/data.service';
 import {ErrorService} from 'src/app/services/error.service';
 import {HtmlService} from 'src/app/services/html.service';
@@ -141,11 +143,11 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
   private static CONTINUE_AUTOMATICALLY = '2'
   testOptions: CheckboxOption[][] = [
     [
-      {key: TestExecutionComponent.SHOW_COMPLETED, label: 'Show completed tests', default: false },
-      {key: TestExecutionComponent.SHOW_PENDING, label: 'Show pending tests', default: true }
+      {key: TestExecutionComponent.SHOW_COMPLETED, label: this.i18n.t('testExecution.showCompleted'), default: false },
+      {key: TestExecutionComponent.SHOW_PENDING, label: this.i18n.t('testExecution.showPending'), default: true }
     ],
     [
-      {key: TestExecutionComponent.CONTINUE_AUTOMATICALLY, label: 'Continue automatically', default: true }
+      {key: TestExecutionComponent.CONTINUE_AUTOMATICALLY, label: this.i18n.t('testExecution.continueAutomatically'), default: true }
     ]
   ]
   @ViewChild("testOptionsControl") testOptionsControl?: CheckBoxOptionPanelComponentApi
@@ -283,7 +285,12 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
   private loadTestCases(): Observable<ConformanceTestCase[]> {
     const testsToExecute = this.dataService.getTestsToExecute()
     if (testsToExecute != undefined) {
-      return of(testsToExecute)
+      if (this.dataService.getTestsToExecuteLanguage() == currentLanguage()) {
+        return of(testsToExecute)
+      } else {
+        // The tests were recorded in another language (the language was changed): refresh their texts.
+        return this.refreshTestTexts(testsToExecute)
+      }
     } else {
       // We lost our state following a refresh - recreate state.
       const testSuiteId = this.queryParamToNumber('ts')
@@ -318,6 +325,33 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
         )
       }
     }
+  }
+
+  /**
+   * Replace the texts (name and description) of the tests to execute by those in the language in use. The tests
+   * themselves are unchanged and, if the texts cannot be retrieved, those that were recorded are used.
+   */
+  private refreshTestTexts(tests: ConformanceTestCase[]): Observable<ConformanceTestCase[]> {
+    const criteria: TestCaseSearchCriteria = {
+      succeeded: true, failed: true, incomplete: true, optional: true, disabled: true,
+      testSuiteId: undefined, testCaseFilterText: undefined, tagKeys: undefined, untagged: undefined
+    }
+    return this.conformanceService.getConformanceStatementTests(this.systemId, this.actorId, undefined, criteria, 1, 1000000).pipe(
+      map((data) => {
+        const current = new Map<number, ConformanceTestCase>()
+        data.data[0]?.testSuites?.forEach(testSuite => testSuite.testCases.forEach(testCase => current.set(testCase.id, testCase)))
+        tests.forEach(test => {
+          const latest = current.get(test.id)
+          if (latest) {
+            test.sname = latest.sname
+            test.description = latest.description
+          }
+        })
+        this.dataService.setTestsToExecute(tests)
+        return tests
+      }),
+      catchError(() => of(tests))
+    )
   }
 
   getTestCaseDefinition(testCaseToLookup: number): Observable<void> {
@@ -381,8 +415,8 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
 
   progressIconTooltip(testCaseId: number): string {
     switch (this.testCaseStatus[testCaseId]) {
-      case Constants.TEST_CASE_STATUS.ERROR:  return 'Failure'
-      case Constants.TEST_CASE_STATUS.COMPLETED: return 'Success'
+      case Constants.TEST_CASE_STATUS.ERROR:  return this.i18n.t('enum.testResult.failure')
+      case Constants.TEST_CASE_STATUS.COMPLETED: return this.i18n.t('enum.testResult.success')
       default: return ''
     }
   }
@@ -480,7 +514,7 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
           this.updateTestCaseStatus(this.currentTest.id, Constants.TEST_CASE_STATUS.STOPPED)
         }
         if (error instanceof TimeoutError) {
-          this.errorService.showSimpleErrorMessage('Communication error', 'Unable to establish communication with the Test Bed to follow the test session\'s progress. Please refresh the page and try again.')
+          this.errorService.showSimpleErrorMessage(this.i18n.t('testExecution.communicationErrorTitle'), this.i18n.t('testExecution.communicationErrorMessage'))
         }
         return throwError(() => error)
       })
@@ -489,26 +523,26 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
 
   private definitionLoadFailed(testCaseId: number, error: any) {
     // Record the failure in the test case's log (no test session exists yet to provide one).
-    const description = error?.error?.error_description ?? 'An unexpected error occurred while loading the test case definition.'
+    const description = this.i18n.errorText(error?.error) ?? this.i18n.t('testExecution.definitionLoadUnexpectedError')
     this.processLogMessage(`[${formatDate(new Date(), 'yyyy-MM-dd HH:mm:ss', 'en')}] ERROR - ${description}`, testCaseId)
     let message: string
     if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-      message = "An error occurred while loading the test case definition. Details on the cause are included in the test session log."
+      message = this.i18n.t('testExecution.definitionLoadErrorAdmin')
     } else {
-      message = "An error occurred while loading the test case definition. Please contact your community administrator to resolve this."
+      message = this.i18n.t('testExecution.definitionLoadErrorUser')
     }
-    this.errorService.showSimpleErrorMessage("Test case loading error", message)
+    this.errorService.showSimpleErrorMessage(this.i18n.t('testExecution.definitionLoadErrorTitle'), message)
   }
 
   private configurationFailed() {
     this.updateTestCaseStatus(this.currentTest!.id, Constants.TEST_CASE_STATUS.READY)
     let message: string
     if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-      message = "An error occurred during the test session's configuration. Details on the cause are included in the test session log."
+      message = this.i18n.t('testExecution.configurationErrorAdmin')
     } else {
-      message = "An error occurred during the test session's configuration. Please contact your community administrator to resolve this."
+      message = this.i18n.t('testExecution.configurationErrorUser')
     }
-    this.errorService.showSimpleErrorMessage("Configuration error", message)
+    this.errorService.showSimpleErrorMessage(this.i18n.t('testExecution.configurationErrorTitle'), message)
   }
 
   private configurationReady(configs: SUTConfiguration[]) {
@@ -654,7 +688,7 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
     if (step?.desc) {
       return step.desc
     } else {
-      return "Interaction " + (index + 1)
+      return this.i18n.t('testExecution.interactionLabel', {number: index + 1})
     }
   }
 
@@ -721,9 +755,9 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
           // Stopped by other user or API call.
           this.popupService.closeAll(true)
           if (this.dataService.configuration.automationApiEnabled) {
-            this.popupService.warning('The test session was terminated by another user or an external process.', true)
+            this.popupService.warning(this.i18n.t('testExecution.terminatedByOtherOrExternal'), true)
           } else {
-            this.popupService.warning('The test session was terminated by another user.', true)
+            this.popupService.warning(this.i18n.t('testExecution.terminatedByOther'), true)
           }
         }
         this.started = false
@@ -748,7 +782,7 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
             report.reports.assertionReports[0].value?.description != undefined) {
             msg = report.reports.assertionReports[0].value.description
           }
-          this.errorService.showSimpleErrorMessage('Preliminary step error', msg)
+          this.errorService.showSimpleErrorMessage(this.i18n.t('testExecution.preliminaryStepErrorTitle'), msg)
         }
       }
     }
@@ -1254,7 +1288,7 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
   showTestCaseDocumentation(testCaseId: number) {
     this.conformanceService.getTestCaseDocumentation(testCaseId)
       .subscribe((data) => {
-        this.htmlService.showHtml("Test case documentation", data)
+        this.htmlService.showHtml(this.i18n.t('testExecution.testCaseDocumentationTitle'), data)
       })
   }
 
@@ -1326,10 +1360,10 @@ export class TestExecutionComponent extends BaseComponent implements OnInit, OnD
           const pendingTestIds = pendingTests.map((test) => { return test.id } )
           if (pendingTestIds.length > 0) {
             this.testService.startHeadlessTestSessions(pendingTestIds, this.specificationId!, this.systemId, this.actorId, false).subscribe(() => {})
-            this.popupService.success('Continuing test execution in background.')
+            this.popupService.success(this.i18n.t('testExecution.continuingInBackground'))
           } else {
             if (this.testCaseStatus[this.currentTest!.id] == Constants.TEST_CASE_STATUS.PROCESSING) {
-              this.popupService.success('Continuing test execution in background.')
+              this.popupService.success(this.i18n.t('testExecution.continuingInBackground'))
             }
           }
         }

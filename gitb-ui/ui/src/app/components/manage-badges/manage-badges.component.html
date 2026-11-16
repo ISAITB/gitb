@@ -1,19 +1,19 @@
 @if (badges) {
     <div class="row mt-3 pt-1">
-        <label class="col-3 col-form-label text-end pt-0" for="badgesEnabled">Badges enabled:</label>
+        <label class="col-3 col-form-label text-end pt-0" for="badgesEnabled">{{ 'badges.enabled' | t }}</label>
         <div class="col-8 col-md-6">
             <div class="form-check">
                 <input class="form-check-input" id="badgesEnabled" name="badgesEnabled" [(ngModel)]="badges.enabled" [ngModelOptions]="{standalone: true}" type="checkbox">
-                <div app-tooltip class="col-auto d-inline-flex" tbTooltip="Check to define conformance badges as visual indications of a conformance statement's status." [inline]="true"></div>
+                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'badges.enabledTooltip' | t" [inline]="true"></div>
             </div>
         </div>
     </div>
     @if (badges.enabled != undefined) {
         <div [ngbCollapse]="!badges.enabled" [animation]="true">
             <div class="pt-3">
-                <app-form-section sectionTitle="Conformance badges" [collapsed]="badgesCollapsed">
+                <app-form-section [sectionTitle]="'badges.sectionTitle' | t" [collapsed]="badgesCollapsed">
                     <div class="row pt-3">
-                        <label class="col-3 col-form-label text-end">* Success badge:</label>
+                        <label class="col-3 col-form-label text-end">* {{ 'badges.success' | t }}</label>
                         <div class="col-8 col-md-6">
                             <app-manage-badge
                                 [badge]="badges.success"
@@ -22,19 +22,19 @@
                                 [actorId]="badges.actorId"
                             ></app-manage-badge>
                         </div>
-                        <div app-tooltip class="col-auto" tbTooltip="The badge image to display for a successful conformance statement."></div>
+                        <div app-tooltip class="col-auto" [tbTooltip]="'badges.successTooltip' | t"></div>
                     </div>
                     <div class="row mt-3">
                         <div class="col-9 offset-3">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="distinctSuccessReportBadge" name="distinctSuccessReportBadge" [(ngModel)]="badges.successBadgeForReportActive" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="false" [falseValue]="true">
-                                <label for="distinctSuccessReportBadge">Same badge for PDF reports?</label>
+                                <label for="distinctSuccessReportBadge">{{ 'badges.sameForReports' | t }}</label>
                             </div>
                         </div>
                     </div>
                     <div [ngbCollapse]="!badges.successBadgeForReportActive" [animation]="true">
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end">* Success badge for reports:</label>
+                            <label class="col-3 col-form-label text-end">* {{ 'badges.successForReports' | t }}</label>
                             <div class="col-8 col-md-6">
                                 <app-manage-badge
                                     [badge]="badges.successForReport"
@@ -44,11 +44,11 @@
                                     [forReport]="true"
                                 ></app-manage-badge>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The badge image to display specifically in PDF reports for a successful conformance statement."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'badges.successForReportsTooltip' | t"></div>
                         </div>
                     </div>
                     <div class="row mt-3">
-                        <label class="col-3 col-form-label text-end">* Other badge:</label>
+                        <label class="col-3 col-form-label text-end">* {{ 'badges.other' | t }}</label>
                         <div class="col-8 col-md-6">
                             <app-manage-badge
                                 [badge]="badges.other"
@@ -57,23 +57,23 @@
                                 [actorId]="badges.actorId"
                             ></app-manage-badge>
                         </div>
-                        <div app-tooltip class="col-auto" tbTooltip="The badge image to display for a non-successful conformance statement."></div>
+                        <div app-tooltip class="col-auto" [tbTooltip]="'badges.otherTooltip' | t"></div>
                     </div>
                     <div class="row mt-3">
                         <div class="col-9 offset-3">
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" id="distinctOtherReportBadge" name="distinctOtherReportBadge" [(ngModel)]="badges.otherBadgeForReportActive" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="false" [falseValue]="true">
-                                <label for="distinctOtherReportBadge">Same badge for PDF reports?</label>
+                                <label for="distinctOtherReportBadge">{{ 'badges.sameForReports' | t }}</label>
                             </div>
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" id="distinctFailureBadge" name="distinctFailureBadge" [(ngModel)]="badges.failureBadgeActive" [ngModelOptions]="{standalone: true}">
-                                <label for="distinctFailureBadge">Use distinct badge for failed statements?</label>
+                                <label for="distinctFailureBadge">{{ 'badges.useDistinctFailure' | t }}</label>
                             </div>
                         </div>
                     </div>
                     <div [ngbCollapse]="!badges.otherBadgeForReportActive" [animation]="true">
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end">* Other badge for reports:</label>
+                            <label class="col-3 col-form-label text-end">* {{ 'badges.otherForReports' | t }}</label>
                             <div class="col-8 col-md-6">
                                 <app-manage-badge
                                     [badge]="badges.otherForReport"
@@ -83,12 +83,12 @@
                                     [forReport]="true"
                                 ></app-manage-badge>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The badge image to display specifically in PDF reports for a non-successful conformance statement."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'badges.otherForReportsTooltip' | t"></div>
                         </div>
                     </div>
                     <div [ngbCollapse]="!badges.failureBadgeActive" [animation]="true">
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end">* Failure badge:</label>
+                            <label class="col-3 col-form-label text-end">* {{ 'badges.failure' | t }}</label>
                             <div class="col-8 col-md-6">
                                 <app-manage-badge
                                     [badge]="badges.failure"
@@ -97,19 +97,19 @@
                                     [actorId]="badges.actorId"
                                 ></app-manage-badge>
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The badge image to display specifically for a failed conformance statement. If this is not provided the 'other' badge will be used instead."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'badges.failureTooltip' | t"></div>
                         </div>
                         <div class="row mt-3">
                             <div class="col-9 offset-3">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="distinctFailureReportBadge" name="distinctFailureReportBadge" [(ngModel)]="badges.failureBadgeForReportActive" [ngModelOptions]="{standalone: true}" appTrueFalseValue [trueValue]="false" [falseValue]="true">
-                                    <label for="distinctFailureReportBadge">Same badge for PDF reports?</label>
+                                    <label for="distinctFailureReportBadge">{{ 'badges.sameForReports' | t }}</label>
                                 </div>
                             </div>
                         </div>
                         <div [ngbCollapse]="!badges.failureBadgeForReportActive" [animation]="true">
                             <div class="row pt-3">
-                                <label class="col-3 col-form-label text-end">* Failure badge for reports:</label>
+                                <label class="col-3 col-form-label text-end">* {{ 'badges.failureForReports' | t }}</label>
                                 <div class="col-8 col-md-6">
                                     <app-manage-badge
                                         [badge]="badges.failureForReport"
@@ -119,7 +119,7 @@
                                         [forReport]="true"
                                     ></app-manage-badge>
                                 </div>
-                                <div app-tooltip class="col-auto" tbTooltip="The badge image to display in PDF reports specifically for a failed conformance statement. If this is not provided the 'other' badge will be used instead."></div>
+                                <div app-tooltip class="col-auto" [tbTooltip]="'badges.failureForReportsTooltip' | t"></div>
                             </div>
                         </div>
                     </div>

@@ -14,10 +14,13 @@
  */
 
 import { ConformanceSnapshot } from "./conformance-snapshot";
+import { DataTranslations } from "./data-translations";
 
 export interface ConformanceSnapshotList {
 
     latest?: string
+    /** The translations of the label of the latest status (field 'latestStatusLabel'), for administrators. */
+    latestTranslations?: DataTranslations
     snapshots: ConformanceSnapshot[]
 
 }

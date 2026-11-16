@@ -49,6 +49,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
                                apiHelper: AutomationApiHelper,
                                testResultManager: TestResultManager,
                                triggerHelper: TriggerHelper,
+                               dataTranslationManager: DataTranslationManager,
                                dbConfigProvider: DatabaseConfigProvider)
                               (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -1041,7 +1042,21 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
       .map(x => x._2.community).result.head
   }
 
-  def getSystemParameterValues(systemId: Long, onlySimple: Option[Boolean] = None, forExports: Option[Boolean] = None): Future[List[SystemParametersWithValue]] = {
+  /**
+   * Get the property definitions of a system's community with the system's values. If a language is given the
+   * definitions are presented in that language (name, description and labels of allowed values).
+   */
+  def getSystemParameterValues(systemId: Long, onlySimple: Option[Boolean] = None, forExports: Option[Boolean] = None, language: Option[String] = None): Future[List[SystemParametersWithValue]] = {
+    for {
+      values <- getSystemParameterValuesInternal(systemId, onlySimple, forExports)
+      translated <- if (language.isDefined) dataTranslationManager.translateSystemParameters(values.map(_.parameter), language) else Future.successful(Map.empty[Long, SystemParameters])
+    } yield {
+      values.foreach(value => translated.get(value.parameter.id).foreach(translatedParameter => value.parameter = translatedParameter))
+      values
+    }
+  }
+
+  private def getSystemParameterValuesInternal(systemId: Long, onlySimple: Option[Boolean], forExports: Option[Boolean]): Future[List[SystemParametersWithValue]] = {
     var typesToCheck: Option[Set[String]] = None
     if (onlySimple.isDefined && onlySimple.get) {
       typesToCheck = Some(PropertyKind.SIMPLE_LIKE)

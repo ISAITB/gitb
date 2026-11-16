@@ -46,16 +46,16 @@ export class ConformanceStatementReportFormComponent extends CommunityXmlReportF
       previewFileNamePdf: "conformance_report.pdf",
       supportsOptionalTests: true,
       previewFileNameXml: "conformance_report.xml",
-      previewTitleXml: "Conformance statement report preview",
+      previewTitleXml: this.i18n.t('admin.reports.statementReportPreviewTitle'),
       reportType: this.Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_REPORT,
       previewOptions: [
         [
-          { label: "XML report", isXml: true },
-          { label: "XML report with test case details", isXml: true, data: { tests: "true" } }
+          { label: this.i18n.t('admin.reports.xmlReport'), isXml: true },
+          { label: this.i18n.t('admin.reports.xmlReportWithTestCaseDetails'), isXml: true, data: { tests: "true" } }
         ],
         [
-          { label: "PDF report", isXml: false },
-          { label: "PDF report with test case details", isXml: false, data: { tests: "true" } }
+          { label: this.i18n.t('admin.reports.pdfReport'), isXml: false },
+          { label: this.i18n.t('admin.reports.pdfReportWithTestCaseDetails'), isXml: false, data: { tests: "true" } }
         ]
       ]
     }

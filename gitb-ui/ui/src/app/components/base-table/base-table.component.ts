@@ -31,11 +31,13 @@ import {NavigationTarget} from '../../types/navigation-target';
 })
 export abstract class BaseTableComponent extends BaseComponent {
 
+	// Named to avoid clashes with private members of subclasses.
+
 	@Input() data?: any[]
 	@Input() columns: TableColumnDefinition[] = [] // e.g.: {'sname': 'Short Name', 'fname': 'Full Name'}
 	@Input() classes?: {[key: string]: string} // e.g.: {'sname': 'short-name', 'fname': 'full-name'}
   @Input() loadingStatus?: LoadingStatus
-	@Input() noDataMessage = 'No data found'
+	@Input() noDataMessage = this.i18n.t('table.noDataFound')
 	@Input() rowStyle?: (row: any) => string
 	@Input() actionVisible = false
 	@Input() actionVisibleForRow?: (row: any) => boolean
@@ -55,8 +57,8 @@ export abstract class BaseTableComponent extends BaseComponent {
   @Input() persistentSelection = true
   @Input() allowMultiSelect = false
   @Input() actionTooltip = ''
-  @Input() deleteTooltip = 'Delete'
-  @Input() exportTooltip = 'Export'
+  @Input() deleteTooltip = this.i18n.t('common.button.delete')
+  @Input() exportTooltip = this.i18n.t('common.button.export')
   @Input() contentRefreshing = false
   @Input() expandableRowProperty?: string
   @Input() clearSelection?: EventEmitter<void>

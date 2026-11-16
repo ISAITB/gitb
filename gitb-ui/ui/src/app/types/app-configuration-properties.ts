@@ -48,8 +48,20 @@ export interface AppConfigurationProperties {
   conformanceStatementReportMaxTestCases: number
   headerNameAuthenticationCookiePath: string
   welcomePageTitle: string
+   welcomePageTitleDefault: boolean
   preparingForShutdown: boolean
   dateFormat: string
   dateTimeFormat: string
+  defaultLanguage: string
+  availableLanguages: string[]
+  supportedLanguages: string[]
+  /** The name of each supported language in the language itself. */
+  languageEndonyms: Record<string, string>
+  /** The languages whose built-in label terms keep their case within sentences. */
+  fixedCaseLanguages: string[]
+  /** The default language that applies when the language settings are reset (as set by the environment). */
+  environmentDefaultLanguage: string
+  supportDataTranslations: boolean
+  highlightMissingTranslations: boolean
 
 }

@@ -15,4 +15,14 @@
 
 package exceptions
 
-case class UserException(errorCode: Int, message: String) extends Exception(message)
+import models.I18nMessage
+
+case class UserException(errorCode: Int, message: String, i18nMessage: Option[I18nMessage] = None) extends Exception(message)
+
+object UserException {
+
+  def apply(errorCode: Int, message: I18nMessage): UserException = {
+    new UserException(errorCode, message.text, Some(message))
+  }
+
+}

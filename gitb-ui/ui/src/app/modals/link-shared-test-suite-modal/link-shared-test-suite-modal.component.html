@@ -1,6 +1,6 @@
 <div class="modal-header">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
-    <div class="modal-title">Link shared test suite</div>
+    <div class="modal-title">{{ 'testSuite.linkShared' | t }}</div>
 </div>
 <div class="modal-body">
 	<form>
@@ -9,7 +9,7 @@
 			<div>
 				@if (availableSpecifications) {
 					<div class="row">
-						<label class="col-3 col-form-label text-end" for="specification">* Target {{dataService.labelSpecificationLower()}}:</label>
+						<label class="col-3 col-form-label text-end" for="specification">* {{ 'testSuite.targetSpecificationLabel' | t }}</label>
 						<div class="col-8">
 							@if (availableSpecifications.length == 1) {
 								<input class="form-control" id="specification" name="specification" [(ngModel)]="specifications[0].fname" readonly="readonly"/>
@@ -17,7 +17,7 @@
 								<app-multi-select-filter [config]="selectConfig" (apply)="specificationsChanged($event)"></app-multi-select-filter>
 							}
 						</div>
-						<div app-tooltip class="col-auto" [tbTooltip]="'The '+dataService.labelSpecificationLower()+' with which this shared test suite will be linked.'"></div>
+						<div app-tooltip class="col-auto" [tbTooltip]="'testSuite.linkTargetSpecificationTooltip' | t"></div>
 					</div>
 				}
 			</div>
@@ -27,9 +27,9 @@
 					<div class="col-12">
 						<div class="alert alert-info rounded mb-0">
 							@if (!hasMultipleChoices) {
-								<span>A selected {{dataService.labelSpecificationLower()}} defines matching data. Select how the update should take place.</span>
+								<span>{{ 'testSuite.matchSpecificationDefinesData' | t }}</span>
 							} @else {
-								<span>Selected {{dataService.labelSpecificationsLower()}} define matching data. Select how the updates should take place.</span>
+								<span>{{ 'testSuite.linkMatchSpecificationsDefineData' | t }}</span>
 							}
 						</div>
 					</div>
@@ -48,9 +48,9 @@
 </div>
 <div class="modal-footer">
 	<div class="btn-toolbar">
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()" [disable]="actionPending">{{step == 'results'?'Close':'Cancel'}}</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()" [disable]="actionPending">{{ (step == 'results' ? 'common.button.close' : 'common.button.cancel') | t }}</button>
 		@if (step != 'results') {
-			<button type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" class="btn btn-secondary" (click)="proceed()" [disable]="proceedDisabled()" [pending]="actionPending">Proceed</button>
+			<button type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" class="btn btn-secondary" (click)="proceed()" [disable]="proceedDisabled()" [pending]="actionPending">{{ 'common.button.proceed' | t }}</button>
 		}
 	</div>
 </div>

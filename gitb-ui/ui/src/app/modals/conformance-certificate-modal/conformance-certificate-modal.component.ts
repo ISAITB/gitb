@@ -22,6 +22,8 @@ import {ConformanceCertificateSettings} from 'src/app/types/conformance-certific
 import {saveAs} from 'file-saver';
 import {Observable} from 'rxjs';
 import {ConformanceService} from 'src/app/services/conformance.service';
+import {LanguageService} from 'src/app/services/language.service';
+import {I18nService} from 'src/app/services/i18n.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 
@@ -57,12 +59,19 @@ export class ConformanceCertificateModalComponent implements OnInit {
   editorHeight = 300
   editorSizeEmitter = new EventEmitter<number>()
 
+  reportLanguage: string
+
   constructor(
     private readonly dataService: DataService,
     private readonly modalInstance: NgbActiveModal,
     private readonly reportService: ReportService,
-    private readonly conformanceService: ConformanceService
-  ) { }
+    private readonly conformanceService: ConformanceService,
+    public readonly languageService: LanguageService,
+    i18n: I18nService
+  ) {
+    // Reports are by default produced in the language of the user interface.
+    this.reportLanguage = i18n.language
+  }
 
   ngOnInit(): void {
     this.statementReportDisabled = this.testCaseCount != undefined && this.testCaseCount > this.dataService.configuration.conformanceStatementReportMaxTestCases
@@ -84,7 +93,7 @@ export class ConformanceCertificateModalComponent implements OnInit {
     if (this.settings) {
       if (!this.messageLoaded) {
         this.messagePending = true
-        this.conformanceService.getResolvedMessageForConformanceStatementCertificate(this.communityId, this.systemId, this.actorId, this.snapshotId)
+        this.conformanceService.getResolvedMessageForConformanceStatementCertificate(this.communityId, this.systemId, this.actorId, this.snapshotId, this.reportLanguage)
           .subscribe((data) => {
             if (data) {
               this.settings!.message = this.conformanceService.replaceBadgePlaceholdersInCertificateMessage(data)
@@ -155,16 +164,16 @@ export class ConformanceCertificateModalComponent implements OnInit {
       fallbackFileName = "conformance_certificate.pdf"
       contentType = "application/pdf"
       if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        exportObservable = this.reportService.exportConformanceCertificate(this.communityId, this.actorId, this.systemId, this.settings, this.snapshotId)
+        exportObservable = this.reportService.exportConformanceCertificate(this.communityId, this.actorId, this.systemId, this.settings, this.snapshotId, this.reportLanguage)
       } else {
-        exportObservable = this.reportService.exportOwnConformanceCertificateReport(this.actorId, this.systemId, this.snapshotId)
+        exportObservable = this.reportService.exportOwnConformanceCertificateReport(this.actorId, this.systemId, this.snapshotId, this.reportLanguage)
       }
     } else {
       const includeDetails = this.choice == Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT && !this.statementReportDisabled
       if (this.format == 'pdf') {
         contentType = "application/pdf"
         fallbackFileName = "conformance_report.pdf"
-        exportObservable = this.reportService.exportConformanceStatementReport(this.actorId, this.systemId, includeDetails, this.snapshotId)
+        exportObservable = this.reportService.exportConformanceStatementReport(this.actorId, this.systemId, includeDetails, this.snapshotId, this.reportLanguage)
       } else {
         contentType = "application/xml"
         fallbackFileName = "conformance_report.xml"

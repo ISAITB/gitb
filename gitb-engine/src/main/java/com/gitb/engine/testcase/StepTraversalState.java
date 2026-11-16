@@ -30,9 +30,9 @@ public record StepTraversalState(String testSuiteContext, TestCaseContext contex
         return Objects.requireNonNull(expressionHandlerStack.peekLast(), "No available expression handler");
     }
 
-    public void scriptletStart(Scriptlet scriptlet, CallStep callStep) {
+    public void scriptletStart(Scriptlet scriptlet, CallStep callStep, String testSuiteContext) {
         scriptletCallStack.addLast(Pair.of(callStep, scriptlet));
-        expressionHandlerStack.addLast(getExpressionHandler().newForScriptlet(scriptlet, callStep));
+        expressionHandlerStack.addLast(getExpressionHandler().newForScriptlet(scriptlet, callStep, testSuiteContext));
     }
 
     public void scriptletEnd() {

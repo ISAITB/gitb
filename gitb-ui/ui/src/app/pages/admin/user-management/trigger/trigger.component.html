@@ -1,51 +1,51 @@
 <div class="page users create">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">{{ (update?'Update':'Create') + ' webhook' }}</div>
+            <div class="card-title">{{ (update ? 'admin.triggers.updateTitle' : 'admin.triggers.createTitle') | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form (ngSubmit)="save()">
             <div class="card-body" [pending]="!loaded" focus="name">
                 <!-- Trigger form -->
                 <div class="row">
-                    <label class="col-3 col-form-label text-end" for="name">* Name:</label>
+                    <label class="col-3 col-form-label text-end" for="name">* {{ 'common.label.name' | t }}</label>
                     <div class="col-8 col-md-6"><input id="name" name="name" [(ngModel)]="trigger.name" class="form-control" type="text" [invalid]="validation.get('name')"></div>
-                    <div app-tooltip class="col-auto" tbTooltip="The name of the webhook that will identify it and be displayed in selection lists."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.nameTooltip' | t"></div>
                 </div>
                 <div class="row mt-3">
-                    <label class="col-3 col-form-label text-end" for="description">Description:</label>
+                    <label class="col-3 col-form-label text-end" for="description">{{ 'common.label.description' | t }}</label>
                     <div class="col-8 col-md-6"><textarea ctrlEnterSubmit id="description" name="description" [(ngModel)]="trigger.description" class="form-control"></textarea></div>
-                    <div app-tooltip class="col-auto" tbTooltip="A description to help distinguish this webhook and summarise its purpose."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.descriptionTooltip' | t"></div>
                 </div>
                 <div class="row mt-3">
-                    <label class="col-3 col-form-label text-end" for="event">* Event type:</label>
+                    <label class="col-3 col-form-label text-end" for="event">* {{ 'admin.triggers.eventType' | t }}</label>
                     <div class="col-8 col-md-6">
                         <select id="event" name="event" (change)="eventTypeChanged()" [(ngModel)]="trigger.eventType" class="form-select">
-                            <optgroup label="{{dataService.labelOrganisation() + ' events'}}">
+                            <optgroup [label]="'admin.triggers.organisationEvents' | t">
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.ORGANISATION_CREATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.ORGANISATION_CREATED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.ORGANISATION_UPDATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.ORGANISATION_UPDATED)}}</option>
                             </optgroup>
-                            <optgroup label="{{dataService.labelSystem() + ' events'}}">
+                            <optgroup [label]="'admin.triggers.systemEvents' | t">
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.SYSTEM_CREATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.SYSTEM_CREATED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.SYSTEM_UPDATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.SYSTEM_UPDATED)}}</option>
                             </optgroup>
-                            <optgroup label="Conformance statement events">
+                            <optgroup [label]="'admin.triggers.statementEvents' | t">
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_CREATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_CREATED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_UPDATED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_UPDATED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_SUCCEEDED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.CONFORMANCE_STATEMENT_SUCCEEDED)}}</option>
                             </optgroup>
-                            <optgroup label="Test session events">
+                            <optgroup [label]="'admin.triggers.testSessionEvents' | t">
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_STARTED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_STARTED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_SUCCEEDED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_SUCCEEDED)}}</option>
                                 <option [ngValue]="Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_FAILED">{{dataService.triggerEventTypeLabel(Constants.TRIGGER_EVENT_TYPE.TEST_SESSION_FAILED)}}</option>
                             </optgroup>
                         </select>
                     </div>
-                    <div app-tooltip class="col-auto" tbTooltip="The event that will cause this webhook to fire."></div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.eventTypeTooltip' | t"></div>
                 </div>
                 @if (supportsFireCondition()) {
                     <div class="row mt-3">
-                        <legend class="col-3 col-form-label text-end">Fire condition:</legend>
+                        <legend class="col-3 col-form-label text-end">{{ 'admin.triggers.fireCondition' | t }}</legend>
                         <div class="col-8 col-md-6">
                             @for (expression of fireExpressions; track expression) {
                                 <div [class.mt-1]="!$first">
@@ -62,7 +62,7 @@
                             <div [class.mt-3]="fireExpressions.length > 0">
                                 <div class="row align-items-center">
                                     <div class="col-auto">
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addFireCondition()">Add condition clause</button>
+                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addFireCondition()">{{ 'admin.triggers.addConditionClause' | t }}</button>
                                     </div>
                                     @if (fireExpressions.length == 0) {
                                         <div app-tooltip class="col-auto d-inline-flex" inlineType="button" [tbTooltip]="fireConditionsTooltip"></div>
@@ -70,8 +70,8 @@
                                         <div class="col">
                                             <div class="form-check">
                                                 <input class="form-check-input" type="checkbox" id="testFireCondition" name="testFireCondition" [(ngModel)]="testFireCondition">
-                                                <label class="form-check-label" for="testFireCondition">Test condition?
-                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Verify the defined condition based on a test value."></div>
+                                                <label class="form-check-label" for="testFireCondition">{{ 'admin.triggers.testCondition' | t }}
+                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.triggers.testConditionTooltip' | t"></div>
                                                 </label>
                                             </div>
                                         </div>
@@ -96,11 +96,11 @@
                                                 }
                                             </div>
                                         </div>
-                                        <input id="testConditionValue" placeholder="Value to test" name="testConditionValue" [(ngModel)]="testValueForFireCondition" class="form-control" [class.is-invalid]="testedFireCondition && !testedFireConditionMatches" [class.is-valid]="testedFireCondition && testedFireConditionMatches">
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.TEST"  class="btn btn-secondary" [disable]="!textProvided(testValueForFireCondition)" (click)="testFireConditionWithSampleValue()">Test</button>
+                                        <input id="testConditionValue" [placeholder]="'admin.triggers.valueToTest' | t" name="testConditionValue" [(ngModel)]="testValueForFireCondition" class="form-control" [class.is-invalid]="testedFireCondition && !testedFireConditionMatches" [class.is-valid]="testedFireCondition && testedFireConditionMatches">
+                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.TEST"  class="btn btn-secondary" [disable]="!textProvided(testValueForFireCondition)" (click)="testFireConditionWithSampleValue()">{{ 'admin.triggers.test' | t }}</button>
                                         @if (testedFireCondition) {
                                             <div [class.valid-feedback]="testedFireConditionMatches" [class.invalid-feedback]="!testedFireConditionMatches">
-                                                {{ testedFireConditionMatches?'The condition is satisfied and the webhook will fire.':'The condition is not satisfied and the webhook will not fire.' }}
+                                                {{ (testedFireConditionMatches ? 'admin.triggers.conditionSatisfied' : 'admin.triggers.conditionNotSatisfied') | t }}
                                             </div>
                                         }
                                     </div>
@@ -110,67 +110,67 @@
                     }
                 }
                 <div class="row mt-3 pt-2">
-                    <label class="col-3 col-form-label text-end pt-0" for="active">Active:</label>
+                    <label class="col-3 col-form-label text-end pt-0" for="active">{{ 'admin.triggers.active' | t }}</label>
                     <div class="col-8 col-md-6">
                         <div class="form-check">
                             <input id="active" name="active" [(ngModel)]="trigger.active" type="checkbox" class="form-check-input">
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" tbTooltip="Check this to activate this webhook and have it fire when the defined event occurs. An inactive webhook is effectively disabled."></div>
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.triggers.activeTooltip' | t"></div>
                         </div>
                     </div>
                 </div>
-                <app-form-section sectionTitle="Web service details" titleTooltip="When the webhook's event occurs a call will be made to the web service configured below. For information on how to implement this service check the Test Bed's user guide (link in the screen's footer)." [marginBefore]="true">
+                <app-form-section [sectionTitle]="'admin.triggers.serviceDetails' | t" [titleTooltip]="'admin.triggers.serviceDetailsTooltip' | t" [marginBefore]="true">
                     <div class="pt-3">
                         <div class="row pt-2">
-                            <legend class="col-3 col-form-label text-end pt-0">* Service type:</legend>
+                            <legend class="col-3 col-form-label text-end pt-0">* {{ 'admin.triggers.serviceType' | t }}</legend>
                             <div class="col-8 col-md-6">
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="serviceType" [(ngModel)]="trigger.serviceType" id="service_type_0" [value]="Constants.TRIGGER_SERVICE_TYPE.GITB_REST">
-                                    <label class="form-check-label" for="service_type_0">GITB processing service (REST)
-                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A REST service endpoint that realises the GITB processing service API."></div>
+                                    <label class="form-check-label" for="service_type_0">{{ 'admin.triggers.serviceTypeGitbRest' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.triggers.serviceTypeGitbRestTooltip' | t"></div>
                                     </label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="serviceType" [(ngModel)]="trigger.serviceType" id="service_type_1" [value]="Constants.TRIGGER_SERVICE_TYPE.GITB">
-                                    <label class="form-check-label" for="service_type_1">GITB processing service (SOAP)
-                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A SOAP service endpoint that realises the GITB processing service API."></div>
+                                    <label class="form-check-label" for="service_type_1">{{ 'admin.triggers.serviceTypeGitbSoap' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.triggers.serviceTypeGitbSoapTooltip' | t"></div>
                                     </label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="serviceType" [(ngModel)]="trigger.serviceType" id="service_type_2" [value]="Constants.TRIGGER_SERVICE_TYPE.JSON">
-                                    <label class="form-check-label" for="service_type_2">JSON HTTP service
-                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="A HTTP service listening for POST operations. The payloads sent to and (optionally) received from the service will be JSON."></div>
+                                    <label class="form-check-label" for="service_type_2">{{ 'admin.triggers.serviceTypeJson' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.triggers.serviceTypeJsonTooltip' | t"></div>
                                     </label>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="row mt-3">
-                        <label class="col-3 col-form-label text-end" for="url">* Endpoint URL:</label>
+                        <label class="col-3 col-form-label text-end" for="url">* {{ 'admin.triggers.endpointUrl' | t }}</label>
                         <div class="col-8 col-md-6">
                             <div class="input-group">
                                 <input id="url" name="url" [(ngModel)]="trigger.url" class="form-control" type="text">
-                                <button class="btn btn-secondary" type="button" (click)="testEndpoint()" [labelIcon]="Constants.BUTTON_ICON.TEST_SERVICE" [pending]="testPending" [disable]="!trigger.url">Call</button>
+                                <button class="btn btn-secondary" type="button" (click)="testEndpoint()" [labelIcon]="Constants.BUTTON_ICON.TEST_SERVICE" [pending]="testPending" [disable]="!trigger.url">{{ 'admin.triggers.call' | t }}</button>
                             </div>
                         </div>
                         @if (trigger.serviceType == Constants.TRIGGER_SERVICE_TYPE.GITB) {
-                            <div app-tooltip class="col-auto" tbTooltip="The URL of the web service that will be called when the webhook fires. This URL must be provided as the full address needed to resolve the processing service's WSDL. Note that the URL provided is the one the Test Bed will use internally for the call (i.e. it doesn't have to be publicly available)."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.endpointUrlSoapTooltip' | t"></div>
                         } @else if (trigger.serviceType == Constants.TRIGGER_SERVICE_TYPE.GITB_REST) {
-                            <div app-tooltip class="col-auto" tbTooltip="The URL of the web service that will be called when the webhook fires. This URL must be provided as the full address for the service's API root. Note that the URL provided is the one the Test Bed will use internally for the call (i.e. it doesn't have to be publicly available)."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.endpointUrlRestTooltip' | t"></div>
                         } @else {
-                            <div app-tooltip class="col-auto" tbTooltip="The URL of the web service that will be called when the webhook fires. Note that the URL provided is the one the Test Bed will use internally for the call (i.e. it doesn't have to be publicly available)."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.endpointUrlJsonTooltip' | t"></div>
                         }
                     </div>
                     <div class="row mt-3">
-                        <label class="col-3 col-form-label text-end" for="operation">Operation:</label>
+                        <label class="col-3 col-form-label text-end" for="operation">{{ 'admin.triggers.operation' | t }}</label>
                         <div class="col-8 col-md-6"><input id="operation" name="operation" [(ngModel)]="trigger.operation" class="form-control" type="text"></div>
                         @if (trigger.serviceType == Constants.TRIGGER_SERVICE_TYPE.JSON) {
-                            <div app-tooltip class="col-auto" tbTooltip="An optional operation identifier to pass to the service. This could be used to identify the webhook's type in case the service is used in multiple scenarios."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.operationJsonTooltip' | t"></div>
                         } @else {
-                            <div app-tooltip class="col-auto" tbTooltip="An optional operation identifier to pass to the service. As a GITB processing service may define multiple operations this identifier can be used to determine the one intended by this webhook."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.operationGitbTooltip' | t"></div>
                         }
                     </div>
                     <div class="row mt-3 pt-1">
-                        <legend class="col-3 col-form-label text-end pt-0">Input data:</legend>
+                        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.triggers.inputData' | t }}</legend>
                         <div class="col-8 col-md-6">
                             @if (triggerData.community.visible) {
                                 <div class="form-check form-check-inline">
@@ -215,7 +215,7 @@
                                 </div>
                             }
                         </div>
-                        <div app-tooltip class="col-auto" tbTooltip="Optional data that will be provided as input to the service when it is called. The type of data available depends on the webhook's event type."></div>
+                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.inputDataTooltip' | t"></div>
                     </div>
                     <div class="parameter-check-rows">
                         @if (triggerData.domainParameter.visible) {
@@ -289,9 +289,9 @@
                     </div>
                 </app-form-section>
                 @if (update) {
-                    <app-form-section sectionTitle="Webhook status" titleTooltip="The presented result is the webhook's latest outcome from calling the configured web service. In case of failure you can also view the incremental error messages that were reported when the service call was attempted."  [marginBefore]="true">
+                    <app-form-section [sectionTitle]="'admin.triggers.status' | t" [titleTooltip]="'admin.triggers.statusTooltip' | t"  [marginBefore]="true">
                         <div class="pt-3 row">
-                            <label class="col-3 col-form-label text-end" for="url">Latest result:</label>
+                            <label class="col-3 col-form-label text-end" for="url">{{ 'admin.triggers.latestResult' | t }}</label>
                             <div class="col-2">
                                 <p class="rounded status-display alert mb-0" [ngClass]="{'alert-info': trigger.status == statusTextUnknown.id,'alert-success': trigger.status == statusTextOk.id,'alert-danger': trigger.status == statusTextError.id}">
                                     {{trigger.statusText}}
@@ -300,10 +300,10 @@
                             <div class="col-6">
                                 <div class="btn-toolbar">
                                     @if (trigger.status == statusTextError.id) {
-                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.VIEW" type="button" (click)="viewLatestErrors()">View errors</button>
+                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.VIEW" type="button" (click)="viewLatestErrors()">{{ 'admin.triggers.viewErrors' | t }}</button>
                                     }
                                     @if (trigger.status == statusTextOk.id || trigger.status == statusTextError.id) {
-                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="clearStatus()" [disable]="clearStatusDisabled()" [pending]="clearStatusPending">Clear</button>
+                                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="clearStatus()" [disable]="clearStatusDisabled()" [pending]="clearStatusPending">{{ 'common.button.clear' | t }}</button>
                                     }
                                 </div>
                             </div>
@@ -313,13 +313,13 @@
             </div>
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="saveDisabled()" [pending]="savePending">Save</button>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview()" [disable]="previewDisabled()" [pending]="previewPending">Preview and test service call</button>
-                    <button class="btn btn-secondary" [labelIcon]="update?Constants.BUTTON_ICON.BACK:Constants.BUTTON_ICON.CANCEL" type="button" (click)="back()">{{ update?'Back':'Cancel' }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="saveDisabled()" [pending]="savePending">{{ 'common.button.save' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview()" [disable]="previewDisabled()" [pending]="previewPending">{{ 'admin.triggers.testModalTitle' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="update?Constants.BUTTON_ICON.BACK:Constants.BUTTON_ICON.CANCEL" type="button" (click)="back()">{{ (update ? 'common.button.back' : 'common.button.cancel') | t }}</button>
                 </div>
                 @if (update) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" [disable]="deleteDisabled()" [pending]="deletePending" (click)="delete()">Delete</button>
+                        <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" [disable]="deleteDisabled()" [pending]="deletePending" (click)="delete()">{{ 'common.button.delete' | t }}</button>
                     </div>
                 }
             </div>

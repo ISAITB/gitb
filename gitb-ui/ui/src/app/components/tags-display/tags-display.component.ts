@@ -15,6 +15,7 @@
 
 import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
 import {TagData} from 'src/app/types/tag-data';
+import {compareText} from 'src/app/services/i18n.service';
 import {Constants} from '../../common/constants';
 import {CreateEditTagComponent} from '../../modals/create-edit-tag/create-edit-tag.component';
 import {Utils} from '../../common/utils';
@@ -33,6 +34,8 @@ export class TagsDisplayComponent implements OnInit {
   @Input() editable? = false
   @Input() tooltip?: string
   @Input() max?: number
+  /** Whether the names and descriptions of the tags can also be provided in other languages. */
+  @Input() translatable = false
   @Output() added = new EventEmitter<void>();
 
   private tagCounter = 0
@@ -45,7 +48,7 @@ export class TagsDisplayComponent implements OnInit {
     if (this.tags == undefined) {
       this.tags = []
     }
-    this.tags.sort((a, b) => a.name.localeCompare(b.name));
+    this.tags.sort((a, b) => compareText(a.name, b.name));
 
   }
 
@@ -78,6 +81,7 @@ export class TagsDisplayComponent implements OnInit {
     const modal = this.modalService.open(CreateEditTagComponent, { size: 'lg' })
     const modalInstance = modal.componentInstance as CreateEditTagComponent
     modalInstance.tag = tag
+    modalInstance.translatable = this.translatable
     modal.closed.subscribe((processedTag: TagData) => {
       if (this.tags == undefined) {
         this.tags = []
@@ -86,13 +90,13 @@ export class TagsDisplayComponent implements OnInit {
         // Create
         processedTag.id = this.tagCounter++
         this.tags.push(processedTag)
-        this.tags.sort((a, b) => a.name.localeCompare(b.name))
+        this.tags.sort((a, b) => compareText(a.name, b.name))
         this.added.emit()
       } else {
         // Update
         Utils.removeFromArray(this.tags, (tag) => tag.id == processedTag.id)
         this.tags.push(processedTag)
-        this.tags.sort((a, b) => a.name.localeCompare(b.name))
+        this.tags.sort((a, b) => compareText(a.name, b.name))
       }
     })
   }

@@ -3378,6 +3378,15 @@
             },
             "required": true,
             "description": "The API key identifying the target specification actor."
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to produce the report. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "responses": {
@@ -3457,6 +3466,15 @@
             },
             "required": true,
             "description": "The API key identifying the conformance snapshot."
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to produce the report. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "responses": {
@@ -3739,6 +3757,15 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to produce the report. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "responses": {
@@ -3807,6 +3834,15 @@
               "type": "string"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to produce the report. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "responses": {
@@ -3855,6 +3891,17 @@
         "security": [
           {
             "CommunityApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to report the findings of the test suite's validation. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "requestBody": {
@@ -3930,6 +3977,17 @@
             "MasterApiKeyAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to report the findings. If the language is not available on the instance the instance's default language is used."
+          }
+        ],
         "requestBody": {
           "description": "The test suite archive to validate.",
           "content": {
@@ -3993,6 +4051,17 @@
         "security": [
           {
             "CommunityApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "The language code (e.g. 'fr') in which to report the findings of the test suite's validation. If the language is not available on the instance the instance's default language is used."
           }
         ],
         "requestBody": {
@@ -4283,6 +4352,10 @@
           "executionDelay": {
             "description": "An optional delay (in milliseconds) before executing tests. This delay is applied between each test execution regardless of whether execution is sequential or parallel. Providing a negative value or zero is equivalent to no delay being applied.",
             "type": "number"
+          },
+          "locale": {
+            "description": "The language (e.g. \"fr\") in which to execute the test sessions, determining the translations used by test cases that define them. If not provided, or not one of the Test Bed's available languages, the default language is used.",
+            "type": "string"
           },
           "testSuite": {
             "description": "The identifier(s) of the test suites to execute.",
@@ -6263,12 +6336,40 @@
           "label": {
             "description": "The property's display label.",
             "type": "string"
+          },
+          "translations": {
+            "description": "The translations of the display label, per language code (e.g. \"fr\"). The label is its text in the default language. When updating a property, the translations of the labels are replaced by the ones provided (an empty text removes a translation).",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "value",
           "label"
         ],
+        "additionalProperties": false
+      },
+      "PropertyTranslations": {
+        "description": "The translations of the property's texts, per translated property and language. The property's own name and description are their texts in the default language. When updating, the translations of a provided text replace its existing ones (an empty text removes a translation) whereas texts that are not provided are left unchanged. The translations of the display labels of allowed values are provided with each allowed value.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The translations of the property's name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the property's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
         "additionalProperties": false
       },
       "OrganisationPropertyInfo": {
@@ -6344,6 +6445,9 @@
             "description": "The property's value type. Presets (allowedValues) and defaultValue only apply to properties of type SIMPLE, RADIO_BUTTON and CHECKBOX. A RADIO_BUTTON property requires presets and is set to one of their values. A CHECKBOX property is set to one or more of its presets as a comma-separated list, or to true or false if it has no presets. Defaults to SIMPLE when creating a property, and is left unchanged when omitted on an update.",
             "type": "string",
             "enum": ["SIMPLE", "BINARY", "SECRET", "MULTILINE_TEXT", "CODE", "RICH_TEXT", "RADIO_BUTTON", "CHECKBOX"]
+          },
+          "translations": {
+            "$ref": "#/components/schemas/PropertyTranslations"
           }
         },
         "required": [
@@ -6419,6 +6523,9 @@
             "description": "The property's value type. Presets (allowedValues) and defaultValue only apply to properties of type SIMPLE, RADIO_BUTTON and CHECKBOX. A RADIO_BUTTON property requires presets and is set to one of their values. A CHECKBOX property is set to one or more of its presets as a comma-separated list, or to true or false if it has no presets. Defaults to SIMPLE when creating a property, and is left unchanged when omitted on an update.",
             "type": "string",
             "enum": ["SIMPLE", "BINARY", "SECRET", "MULTILINE_TEXT", "CODE", "RICH_TEXT", "RADIO_BUTTON", "CHECKBOX"]
+          },
+          "translations": {
+            "$ref": "#/components/schemas/PropertyTranslations"
           }
         },
         "required": [
@@ -6494,6 +6601,9 @@
             "description": "The property's value type. Presets (allowedValues) and defaultValue only apply to properties of type SIMPLE, RADIO_BUTTON and CHECKBOX. A RADIO_BUTTON property requires presets and is set to one of their values. A CHECKBOX property is set to one or more of its presets as a comma-separated list, or to true or false if it has no presets. Defaults to SIMPLE when creating a property, and is left unchanged when omitted on an update.",
             "type": "string",
             "enum": ["SIMPLE", "BINARY", "SECRET", "MULTILINE_TEXT", "CODE", "RICH_TEXT", "RADIO_BUTTON", "CHECKBOX"]
+          },
+          "translations": {
+            "$ref": "#/components/schemas/PropertyTranslations"
           }
         },
         "required": [
@@ -6547,6 +6657,9 @@
           "domain": {
             "description": "The API key identifying a domain that should be linked to the community.",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/CommunityTranslations"
           }
         },
         "required": [
@@ -6582,6 +6695,37 @@
           "domain": {
             "description": "The API key identifying a domain that should be linked to the community. Skip this if no update should be made or set to an empty string to unlink the community from its existing domain (without deleting the domain).",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/CommunityTranslations"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityTranslations": {
+        "description": "The translations of the community's texts, per translated property and language. The community's own properties are its text in the default language. When updating, the translations of a provided property replace its existing ones (an empty text removes a translation) whereas properties that are not provided are left unchanged.",
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "description": "The translations of the community's short name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fullName": {
+            "description": "The translations of the community's full name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the community's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -6764,6 +6908,9 @@
           "apiKey": {
             "description": "The domain's API key.",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/DomainTranslations"
           }
         },
         "required": [
@@ -6796,6 +6943,9 @@
           "apiKey": {
             "description": "The API key to set for the domain. If this key is already assigned, a new one will be generated.",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/DomainTranslations"
           }
         },
         "required": [
@@ -6823,6 +6973,93 @@
           "reportMetadata": {
             "description": "The domain's additional metadata for XML reports.",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/DomainTranslations"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DomainTranslations": {
+        "description": "The translations of the domain's texts, per translated property and language. The domain's own properties are its text in the default language. When updating, the translations of a provided property replace its existing ones (an empty text removes a translation) whereas properties that are not provided are left unchanged.",
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "description": "The translations of the domain's short name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fullName": {
+            "description": "The translations of the domain's full name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the domain's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpecificationGroupTranslations": {
+        "description": "The translations of the specification group's texts, per translated property and language. The group's own properties are its text in the default language. When updating, the translations of a provided property replace its existing ones (an empty text removes a translation) whereas properties that are not provided are left unchanged.",
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "description": "The translations of the group's short name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fullName": {
+            "description": "The translations of the group's full name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the group's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpecificationTranslations": {
+        "description": "The translations of the specification's texts, per translated property and language. The specification's own properties are its text in the default language. When updating, the translations of a provided property replace its existing ones (an empty text removes a translation) whereas properties that are not provided are left unchanged. The specification's documentation is not supported via the API.",
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "description": "The translations of the specification's short name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fullName": {
+            "description": "The translations of the specification's full name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the specification's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -6850,6 +7087,9 @@
           "displayOrder": {
             "description": "The group's display order relative to other groups and specifications.",
             "type": "number"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationGroupTranslations"
           },
           "apiKey": {
             "description": "The group's API key.",
@@ -6891,6 +7131,9 @@
             "description": "The API key to set for the group. If this key is already assigned, a new one will be generated.",
             "type": "string"
           },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationGroupTranslations"
+          },
           "domain": {
             "description": "The API key of the domain within which to create the group. This can be omitted if the community identified by the community API key used for authorisation is linked to a specific domain.",
             "type": "string"
@@ -6913,6 +7156,9 @@
           "fullName": {
             "description": "The group's full name. Skip this if no update should be made.",
             "type": "string"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationGroupTranslations"
           },
           "description": {
             "description": "The group's description. Skip this if no update should be made or provide as an empty string to remove the current value.",
@@ -6953,6 +7199,9 @@
           "displayOrder": {
             "description": "The specification's display order relative to other groups and specifications.",
             "type": "number"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationTranslations"
           },
           "apiKey": {
             "description": "The specification's API key.",
@@ -6999,6 +7248,9 @@
             "description": "The API key to set for the specification. If this key is already assigned, a new one will be generated.",
             "type": "string"
           },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationTranslations"
+          },
           "group": {
             "description": "The API key of the specification group within which to create the specification. If not provided the specification will be created directly under the domain.",
             "type": "string"
@@ -7034,6 +7286,9 @@
             "description": "The specification's additional metadata for XML reports.",
             "type": "string"
           },
+          "translations": {
+            "$ref": "#/components/schemas/SpecificationTranslations"
+          },
           "hidden": {
             "description": "Whether the specification should be hidden. Skip this if no update should be made.",
             "type": "boolean"
@@ -7045,6 +7300,27 @@
           "group": {
             "description": "The API key of the specification group within which to move the specification. Skip this if no update should be made or provide as an empty string to remove the specification from its current group.",
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ActorTranslations": {
+        "description": "The translations of the actor's texts, per translated property and language. The actor's own properties are its text in the default language. When updating, the translations of a provided property replace its existing ones (an empty text removes a translation) whereas properties that are not provided are left unchanged. The actor's documentation is not supported via the API.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The translations of the actor's name, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "The translations of the actor's description, per language code (e.g. \"fr\").",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -7082,6 +7358,9 @@
           "displayOrder": {
             "description": "The actor's display order relative to other actors when presented in test execution diagrams.",
             "type": "number"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/ActorTranslations"
           },
           "apiKey": {
             "description": "The actor's API key.",
@@ -7133,6 +7412,9 @@
             "description": "The API key to set for the actor. If this key is already assigned, a new one will be generated.",
             "type": "string"
           },
+          "translations": {
+            "$ref": "#/components/schemas/ActorTranslations"
+          },
           "specification": {
             "description": "The API key of the specification within which to create the actor.",
             "type": "string"
@@ -7172,6 +7454,9 @@
           "hidden": {
             "description": "Whether the actor should be hidden. Skip this if no update should be made.",
             "type": "boolean"
+          },
+          "translations": {
+            "$ref": "#/components/schemas/ActorTranslations"
           },
           "displayOrder": {
             "description": "The actor's display order relative to other actors when presented in test execution diagrams. Skip this if no update should be made or set to a negative value to remove the ordering altogether.",

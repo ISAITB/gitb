@@ -1,33 +1,33 @@
 ﻿<div class="row">
-    <label class="col-3 col-form-label text-end" for="sname">* Short name:</label>
-    <div class="col-8 col-md-6"><input id="sname" name="sname" [(ngModel)]="community.sname" [ngModelOptions]="{standalone: true}" class="form-control" type="text"></div>
-     <div class="col-auto" app-tooltip tbTooltip="A short name used to refer to the community in selection lists and tabular displays where space is limited. If self-registration is enabled this is also displayed as the community's name along with its description."></div>
+    <label class="col-3 col-form-label text-end" for="sname">* {{ 'common.label.shortName' | t }}</label>
+    <div class="col-8 col-md-6"><app-translatable-input type="text" id="sname" name="sname" [maxlength]="254" [(value)]="community.sname" [translations]="translationsOf('shortName')" (translationsChange)="setTranslations('shortName', $event)"></app-translatable-input></div>
+     <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.shortNameTooltip' | t"></div>
 </div>
 <div class="mt-3 row">
-    <label class="col-3 col-form-label text-end" for="fname">* Full name:</label>
-    <div class="col-8 col-md-6"><input id="fname" name="fname" [(ngModel)]="community.fname" [ngModelOptions]="{standalone: true}" class="form-control" type="text"></div>
-     <div class="col-auto" app-tooltip tbTooltip="The full name used to refer to the community in reports and detail screens."></div>
+    <label class="col-3 col-form-label text-end" for="fname">* {{ 'common.label.fullName' | t }}</label>
+    <div class="col-8 col-md-6"><app-translatable-input type="text" id="fname" name="fname" [maxlength]="254" [(value)]="community.fname" [translations]="translationsOf('fullName')" (translationsChange)="setTranslations('fullName', $event)"></app-translatable-input></div>
+     <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.fullNameTooltip' | t"></div>
 </div>
 @if (admin) {
     <div class="mt-3 row">
-        <label class="col-3 col-form-label text-end" for="domainChoice">{{dataService.labelDomain()}}:</label>
+        <label class="col-3 col-form-label text-end" for="domainChoice">{{ 'admin.community.domainLabel' | t }}</label>
         <div class="col-8 col-md-6">
             <div class="row gx-3">
                 <div class="col-auto d-flex flex-grow-1">
                     <app-multi-select-filter class="flex-grow-1" [(ngModel)]="community.domain" [ngModelOptions]="{standalone: true}" [config]="domainSelectionConfig" (apply)="domainChanged()"></app-multi-select-filter>
                 </div>
                 <div class="col-auto">
-                    <a [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" [disable]="community.domainId == undefined" [navTarget]="viewDomainTarget()" (click)="optionNavigating($event)">View</a>
+                    <a [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" [disable]="community.domainId == undefined" [navTarget]="viewDomainTarget()" (click)="optionNavigating($event)">{{ 'common.button.view' | t }}</a>
                 </div>
             </div>
         </div>
-         <div class="col-auto" app-tooltip [tbTooltip]="'The linked '+dataService.labelDomainLower()+' determines the '+dataService.labelSpecificationsLower()+' that will be made available for testing to the community\'s members.'"></div>
+         <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.domainTooltip' | t"></div>
     </div>
 }
 <div class="mt-3 row">
-    <label class="col-3 col-form-label text-end" for="email">Support email:</label>
+    <label class="col-3 col-form-label text-end" for="email">{{ 'admin.community.supportEmailLabel' | t }}</label>
     <div class="col-8 col-md-6"><input id="email" name="email" [(ngModel)]="community.email" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [invalid]="validation.get('supportEmail')"></div>
-    <div class="col-auto" app-tooltip tbTooltip="This email address is used to receive contact form submissions (if supported) from community members and other notifications."></div>
+    <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.supportEmailTooltip' | t"></div>
 </div>
 @if (emailEnabled) {
     <div class="row mt-3">
@@ -35,29 +35,29 @@
             @if (selfRegEnabled && community.selfRegEnabled) {
                 <div class="form-check form-check-inline">
                     <input class="form-check-input" type="checkbox" id="selfRegNotification" name="selfRegNotification" [(ngModel)]="community.selfRegNotification" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="selfRegNotification">Notify for self-registrations
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to receive email notifications in the support mailbox for new self-registrations."></div>
+                    <label class="form-check-label" for="selfRegNotification">{{ 'admin.community.notifySelfRegistrations' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.notifySelfRegistrationsTooltip' | t"></div>
                     </label>
                 </div>
             }
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="interactionNotification" name="interactionNotification" [(ngModel)]="community.interactionNotification" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="interactionNotification">Notify for pending test interactions
-                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to receive email notifications in the support mailbox for new test sessions pending administrator interaction."></div>
+                <label class="form-check-label" for="interactionNotification">{{ 'admin.community.notifyInteractions' | t }}
+                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.notifyInteractionsTooltip' | t"></div>
                 </label>
             </div>
         </div>
     </div>
 }
 <div class="row mt-3">
-    <label class="col-3 col-form-label text-end">Tag:</label>
+    <label class="col-3 col-form-label text-end">{{ 'admin.community.tagLabel' | t }}</label>
     <div class="col-8 col-md-6">
         <div class="tag-container">
             <app-tags-display
                 [tags]="community.tags"
                 [editable]="true"
                 [max]="1"
-                [tooltip]="`An optional tag for the community, displayed to community administrators in the Test Bed's banner. For the Test Bed administrator this tag is displayed in lists, and on all screens used to manage its configuration. This is not visible to ${dataService.labelOrganisationLower()} users.`"
+                [tooltip]="'admin.community.tagTooltip' | t"
                 (added)="tagAdded()"
             ></app-tags-display>
         </div>
@@ -68,32 +68,32 @@
         <div class="offset-3 col-9">
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="tagForCommunityAdmin" name="tagForCommunityAdmin" [(ngModel)]="community.tagForCommunityAdmin" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="tagForCommunityAdmin">For community administrators</label>
+                <label class="form-check-label" for="tagForCommunityAdmin">{{ 'admin.community.tagForCommunityAdmins' | t }}</label>
             </div>
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="tagForTestBedAdmin" name="tagForTestBedAdmin" [(ngModel)]="community.tagForTestBedAdmin" [ngModelOptions]="{standalone: true}">
-                <label class="form-check-label" for="tagForTestBedAdmin">For Test Bed administrators</label>
+                <label class="form-check-label" for="tagForTestBedAdmin">{{ 'admin.community.tagForTestBedAdmins' | t }}</label>
             </div>
         </div>
     </div>
 </div>
 @if (dataService.configuration.automationApiEnabled && community.id != undefined) {
     <div class="mt-3 row">
-        <label class="col-3 col-form-label text-end" for="apiKey">API key:</label>
+        <label class="col-3 col-form-label text-end" for="apiKey">{{ 'common.label.apiKey' | t }}</label>
         <div class="col-8 col-md-6">
             <app-api-key-text idName="apiKey" name="apiKey" [key]="community.apiKey!"></app-api-key-text>
         </div>
-         <div class="col-auto" app-tooltip [tbTooltip]="'The key to use when calling the Test Bed\'s REST API to identify the community.'"></div>
+         <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.apiKeyTooltip' | t"></div>
     </div>
 }
 @if (selfRegEnabled) {
     <div class="mt-3 row">
-        <legend class="col-3 col-form-label text-end pt-0">Self-registration:</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.selfRegistrationLabel' | t }}</legend>
         <div class="col-8 col-md-6">
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="selfRegEnabled" name="selfRegEnabled" [(ngModel)]="community.selfRegEnabled" [ngModelOptions]="{standalone: true}" (change)="selfRegEnabledChanged()">
-                <label class="form-check-label" for="selfRegEnabled">Enabled
-                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow users to self-register to this community. When self-registration is disabled, new members can only be added by an administrator."></div>
+                <label class="form-check-label" for="selfRegEnabled">{{ 'common.term.enabled' | t }}
+                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.selfRegistrationEnabledTooltip' | t"></div>
                 </label>
             </div>
         </div>
@@ -101,71 +101,77 @@
 }
 @if (selfRegEnabled) {
     <div [ngbCollapse]="!community.selfRegEnabled" [animation]="animationsEnabled">
-        <app-form-section sectionTitle="Self-registration settings" [collapsed]="selfRegOptionsCollapsed" [marginBefore]="true">
+        <app-form-section [sectionTitle]="'admin.community.selfRegSettingsTitle' | t" [collapsed]="selfRegOptionsCollapsed" [marginBefore]="true">
             <div class="pt-3 row">
-                <label class="col-3 col-form-label text-end pt-0" for="description">Community description:</label>
+                <label class="col-3 col-form-label text-end pt-0" for="description">{{ 'admin.community.descriptionLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" (change)="descriptionCheckChanged()" [disabled]="community.domain?.id == undefined" id="descriptionCheck" name="descriptionCheck" [(ngModel)]="community.sameDescriptionAsDomain" [ngModelOptions]="{standalone: true}">
-                        <label class="form-check-label" for="descriptionCheck">Same as {{dataService.labelDomainLower()}}</label>
+                        <label class="form-check-label" for="descriptionCheck">{{ 'admin.community.sameAsDomain' | t }}</label>
                     </div>
                 </div>
             </div>
             <div class="mt-1 row">
                 <div class="offset-3 col-8 col-md-6">
-                    <textarea ctrlEnterSubmit id="description" name="description" [(ngModel)]="community.activeDescription" [ngModelOptions]="{standalone: true}" class="form-control" [readonly]="community.sameDescriptionAsDomain" (blur)="setSameDescription()"></textarea>
+                    @if (community.sameDescriptionAsDomain) {
+                        <textarea ctrlEnterSubmit id="description" name="description" [(ngModel)]="community.activeDescription" [ngModelOptions]="{standalone: true}" class="form-control" readonly></textarea>
+                    } @else {
+                        <div (focusout)="setSameDescription()">
+                            <app-translatable-input type="textarea" id="description" name="description" [(value)]="community.activeDescription" [translations]="translationsOf('description')" (translationsChange)="setTranslations('description', $event)"></app-translatable-input>
+                        </div>
+                    }
                 </div>
-                <div class="col-auto" app-tooltip tbTooltip="This description will be displayed in the self-registration screen to explain to prospective members the community's context and purpose."></div>
+                <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.descriptionTooltip' | t"></div>
             </div>
             @if (ssoEnabled) {
                 <div class="mt-3 row">
-                    <legend class="col-3 col-form-label text-end pt-0">* Restrictions:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">* {{ 'admin.community.restrictionsLabel' | t }}</legend>
                     <div class="col-9">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="selfRegRestriction" [(ngModel)]="community.selfRegRestriction" [ngModelOptions]="{standalone: true}" id="selfRegRestriction_1" [value]="Constants.SELF_REGISTRATION_RESTRICTION.NO_RESTRICTION">
-                            <label class="form-check-label" for="selfRegRestriction_1">No restriction
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'There is no restriction applied on self-registrations. As a result, users can self-register multiple times.'"></div>
+                            <label class="form-check-label" for="selfRegRestriction_1">{{ 'admin.community.noRestriction' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.noRestrictionTooltip' | t"></div>
                             </label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="selfRegRestriction" [(ngModel)]="community.selfRegRestriction" [ngModelOptions]="{standalone: true}" id="selfRegRestriction_2" [value]="Constants.SELF_REGISTRATION_RESTRICTION.USER_EMAIL">
-                            <label class="form-check-label" for="selfRegRestriction_2">One registration allowed per user
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Each user can self-register only once. The restriction is applied based on the user\'s email address.'"></div>
+                            <label class="form-check-label" for="selfRegRestriction_2">{{ 'admin.community.oneRegistrationPerUser' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.oneRegistrationPerUserTooltip' | t"></div>
                             </label>
                         </div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="selfRegRestriction" [(ngModel)]="community.selfRegRestriction" [ngModelOptions]="{standalone: true}" id="selfRegRestriction_3" [value]="Constants.SELF_REGISTRATION_RESTRICTION.USER_EMAIL_DOMAIN">
-                            <label class="form-check-label" for="selfRegRestriction_3">One registration allowed per user email domain
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Users with the same email domain can self-register only once. Use this to avoid multiple registrations from users in the same '+dataService.labelOrganisationLower()+'.'"></div>
+                            <label class="form-check-label" for="selfRegRestriction_3">{{ 'admin.community.oneRegistrationPerEmailDomain' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.oneRegistrationPerEmailDomainTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
                 </div>
             }
             <div class="mt-3 row">
-                <legend class="col-3 col-form-label text-end pt-0">Assigned user role:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.assignedRoleLabel' | t }}</legend>
                 <div class="col-9">
                     <div class="form-check form-check-inline">
                         <input class="form-check-input" type="radio" name="selfRegRole" [(ngModel)]="community.selfRegJoinAsAdmin" [ngModelOptions]="{standalone: true}" id="selfRegRole_1" [value]="true">
-                        <label class="form-check-label" for="selfRegRole_1">{{dataService.labelOrganisation()}} administrator
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'A role allowing to view and manage the '+dataService.labelOrganisationLower()+' (depending also on the community\'s configured permissions).'"></div>
+                        <label class="form-check-label" for="selfRegRole_1">{{ 'admin.community.organisationAdministrator' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.organisationAdministratorTooltip' | t"></div>
                         </label>
                     </div>
                     <div class="form-check form-check-inline">
                         <input class="form-check-input" type="radio" name="selfRegRole" [(ngModel)]="community.selfRegJoinAsAdmin" [ngModelOptions]="{standalone: true}" id="selfRegRole_2" [value]="false">
-                        <label class="form-check-label" for="selfRegRole_2">{{dataService.labelOrganisation()}} user
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'A restricted role that does not include '+dataService.labelOrganisationLower()+' management operations.'"></div>
+                        <label class="form-check-label" for="selfRegRole_2">{{ 'admin.community.organisationUser' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.organisationUserTooltip' | t"></div>
                         </label>
                     </div>
                 </div>
             </div>
             <div class="mt-3 row">
-                <legend class="col-3 col-form-label text-end pt-0">Instructions:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.instructionsLabel' | t }}</legend>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="selfRegInstructionsEnabled" name="selfRegInstructionsEnabled" [(ngModel)]="community.selfRegInstructionsEnabled" [ngModelOptions]="{standalone: true}">
-                        <label class="form-check-label" for="selfRegInstructionsEnabled">Enabled
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Enable short, explanatory instructions to provide information needed for the self-registration process. These could cover the steps to obtain community or {{dataService.labelOrganisationLower()}} tokens, or other information specific to the self-registration."></div>
+                        <label class="form-check-label" for="selfRegInstructionsEnabled">{{ 'common.term.enabled' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.instructionsTooltip' | t"></div>
                         </label>
                     </div>
                 </div>
@@ -173,17 +179,17 @@
             <div [ngbCollapse]="!community.selfRegInstructionsEnabled" [animation]="animationsEnabled">
                 <div class="pt-1 row">
                     <div class="offset-3 col-8 col-md-6">
-                        <app-editor id="selfRegTokenHelpText" name="selfRegTokenHelpText" [(ngModel)]="community.selfRegTokenHelpText" [ngModelOptions]="{standalone: true}" type="line"></app-editor>
+                        <app-translatable-input type="rich" editorType="line" id="selfRegTokenHelpText" name="selfRegTokenHelpText" [(value)]="community.selfRegTokenHelpText" [translations]="translationsOf('selfRegTokenHelpText')" (translationsChange)="setTranslations('selfRegTokenHelpText', $event)"></app-translatable-input>
                     </div>
                 </div>
             </div>
             <div class="mt-3 row">
-                <legend class="col-3 col-form-label text-end pt-0">Community token:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.communityTokenLabel' | t }}</legend>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="selfRegTokenEnabled" name="selfRegTokenEnabled" [(ngModel)]="community.selfRegTokenEnabled" [ngModelOptions]="{standalone: true}" (change)="selfRegEnabledChanged()">
-                        <label class="form-check-label" for="selfRegTokenEnabled">Enabled
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to require that users provide a community-specific token to complete their self-registration. This serves as a password for new users to provide during self-registration so that the community is not fully public."></div>
+                        <label class="form-check-label" for="selfRegTokenEnabled">{{ 'common.term.enabled' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.communityTokenTooltip' | t"></div>
                         </label>
                     </div>
                 </div>
@@ -201,19 +207,19 @@
                 </div>
             </div>
             <div class="mt-3 row">
-                <legend class="col-3 col-form-label text-end pt-0">{{dataService.labelOrganisation()}} tokens:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.organisationTokensLabel' | t }}</legend>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="selfRegAllowOrganisationTokens" name="selfRegAllowOrganisationTokens" [(ngModel)]="community.selfRegAllowOrganisationTokens" [ngModelOptions]="{standalone: true}">
-                        <label class="form-check-label" for="selfRegAllowOrganisationTokens">Enabled
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow self-registering users to enter a token for direct registration in a specific {{dataService.labelOrganisationLower()}}."></div>
+                        <label class="form-check-label" for="selfRegAllowOrganisationTokens">{{ 'common.term.enabled' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.organisationTokensTooltip' | t"></div>
                         </label>
                     </div>
                     <div [ngbCollapse]="community.selfRegAllowOrganisationTokens !== true" [animation]="animationsEnabled">
                         <div class="form-check pt-2">
                             <input class="form-check-input" type="checkbox" id="selfRegAllowOrganisationTokenManagement" name="selfRegAllowOrganisationTokenManagement" [(ngModel)]="community.selfRegAllowOrganisationTokenManagement" [ngModelOptions]="{standalone: true}">
-                            <label class="form-check-label" for="selfRegAllowOrganisationTokenManagement">Allow self-management of {{dataService.labelOrganisationLower()}} tokens
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow {{dataService.labelOrganisationLower()}} tokens to be managed by {{dataService.labelOrganisationLower()}} administrators. Otherwise existing tokens can only be created, updated and removed by community administrators."></div>
+                            <label class="form-check-label" for="selfRegAllowOrganisationTokenManagement">{{ 'admin.community.allowTokenSelfManagement' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.allowTokenSelfManagementTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
@@ -221,12 +227,12 @@
             </div>
             @if (community.id != undefined) {
                 <div class="mt-3 row">
-                    <legend class="col-3 col-form-label text-end pt-0">Default {{dataService.labelOrganisationLower()}}:</legend>
+                    <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.defaultOrganisationLabel' | t }}</legend>
                     <div class="col-8 col-md-6">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="selfRegDefaultOrganisationEnabled" name="selfRegDefaultOrganisationEnabled" [(ngModel)]="community.selfRegDefaultOrganisationEnabled" [ngModelOptions]="{standalone: true}">
-                            <label class="form-check-label" for="selfRegDefaultOrganisationEnabled">Enabled
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow self-registering users to register in a default {{dataService.labelOrganisationLower()}}."></div>
+                            <label class="form-check-label" for="selfRegDefaultOrganisationEnabled">{{ 'common.term.enabled' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.defaultOrganisationTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
@@ -239,7 +245,7 @@
                                     <app-multi-select-filter class="flex-grow-1" [config]="selfRegDefaultOrganisationSelectionConfig" (apply)="selfRegDefaultOrganisationSelected($event)"></app-multi-select-filter>
                                 </div>
                                 <div class="col-auto">
-                                    <a [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" [disable]="community.selfRegDefaultOrganisation == undefined" [navTarget]="viewSelfRegDefaultOrganisationTarget()" (click)="optionNavigating($event)">View</a>
+                                    <a [labelIcon]="Constants.BUTTON_ICON.GO" class="btn btn-secondary" [disable]="community.selfRegDefaultOrganisation == undefined" [navTarget]="viewSelfRegDefaultOrganisationTarget()" (click)="optionNavigating($event)">{{ 'common.button.view' | t }}</a>
                                 </div>
                             </div>
                         </div>
@@ -247,25 +253,25 @@
                 </div>
             }
             <div class="mt-3 row">
-                <legend class="col-3 col-form-label text-end pt-0">Require from users:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.requireFromUsersLabel' | t }}</legend>
                 <div class="col-9">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="selfRegJoinExisting" name="selfRegJoinExisting" [(ngModel)]="community.selfRegJoinExisting" [ngModelOptions]="{standalone: true}">
-                        <label class="form-check-label" for="selfRegJoinExisting">Join an existing {{dataService.labelOrganisationLower()}}
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to force users to join an existing '+dataService.labelOrganisationLower()+' (a specific one via provided token or the default one, depending on the enabled settings). With this option enabled you ensure that self-registration will never result in new '+dataService.labelOrganisationsLower()+' being created.'"></div>
+                        <label class="form-check-label" for="selfRegJoinExisting">{{ 'admin.community.joinExisting' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.joinExistingTooltip' | t"></div>
                         </label>
                     </div>
                     <div [ngbCollapse]="community.selfRegJoinExisting === true" [animation]="animationsEnabled">
                         <div class="form-check pt-2">
                             <input class="form-check-input" type="checkbox" id="forceTemplateSelection" name="selfRegForceTemplateSelection" [(ngModel)]="community.selfRegForceTemplateSelection" [ngModelOptions]="{standalone: true}">
-                            <label class="form-check-label" for="forceTemplateSelection">When registering a new {{dataService.labelOrganisationLower()}}, select one of the defined configuration templates
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to force users to select a configuration template when registering. This option applies only if configuration templates are defined."></div>
+                            <label class="form-check-label" for="forceTemplateSelection">{{ 'admin.community.forceTemplateSelection' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.forceTemplateSelectionTooltip' | t"></div>
                             </label>
                         </div>
                         <div class="form-check pt-2">
                             <input class="form-check-input" type="checkbox" id="forceRequiredProperties" name="selfRegForceRequiredProperties" [(ngModel)]="community.selfRegForceRequiredProperties" [ngModelOptions]="{standalone: true}">
-                            <label class="form-check-label" for="forceRequiredProperties">When registering a new {{dataService.labelOrganisationLower()}}, complete custom properties defined as required
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to force users to complete required custom '+dataService.labelOrganisationLower()+' properties on the self-registration screen. This option applies only if such properties are defined.'"></div>
+                            <label class="form-check-label" for="forceRequiredProperties">{{ 'admin.community.forceRequiredProperties' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.forceRequiredPropertiesTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
@@ -274,52 +280,52 @@
         </app-form-section>
     </div>
 }
-<app-form-section sectionTitle="User permissions" [collapsed]="userPermissionsCollapsed" [marginBefore]="true">
+<app-form-section [sectionTitle]="'admin.community.userPermissionsTitle' | t" [collapsed]="userPermissionsCollapsed" [marginBefore]="true">
     <div class="pt-3 row">
-        <legend class="col-3 col-form-label text-end pt-0">{{dataService.labelOrganisation()}} users may:</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.usersMayLabel' | t }}</legend>
         <div class="col-9 checkbox-columns">
             <div class="checkbox-column">
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowCertificateDownload" name="allowCertificateDownload" [(ngModel)]="community.allowCertificateDownload" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowCertificateDownload">Download conformance certificates
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to download a conformance certificate if they have successfully passed their tests. Otherwise only community administrators may create and share such certificates.'"></div>
+                    <label class="form-check-label" for="allowCertificateDownload">{{ 'admin.community.permCertificates' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permCertificatesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowXmlReports" name="allowXmlReports" [(ngModel)]="community.allowXmlReports" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowXmlReports">Download reports in XML format
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to download reports in XML format (besides PDF). Note that community administrators can always generate reports in both XML and PDF formats.'"></div>
+                    <label class="form-check-label" for="allowXmlReports">{{ 'admin.community.permXmlReports' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permXmlReportsTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowUserManagement" name="allowUserManagement" [(ngModel)]="community.allowUserManagement" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowUserManagement">Manage {{ dataService.labelOrganisationLower()}} users
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' administrators to manage users within their own '+dataService.labelOrganisationLower()+'. Otherwise only community administrators may manage '+dataService.labelOrganisationLower()+' users.'"></div>
+                    <label class="form-check-label" for="allowUserManagement">{{ 'admin.community.permUserManagement' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permUserManagementTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowSystemManagement" name="allowSystemManagement" [(ngModel)]="community.allowSystemManagement" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowSystemManagement">Create or delete {{dataService.labelSystemsLower()}}
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' administrators to create and delete '+dataService.labelSystemsLower()+' (editing an existing '+dataService.labelSystemLower()+' is always possible). You may want to restrict this if you predefine fully the setup for your users, either through community administrator actions or via self-registration templates.'"></div>
+                    <label class="form-check-label" for="allowSystemManagement">{{ 'admin.community.permSystemManagement' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permSystemManagementTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowStatementManagement" name="allowStatementManagement" [(ngModel)]="community.allowStatementManagement" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowStatementManagement">Create or delete conformance statements
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' administrators to create and delete conformance statements. You may want to restrict this if you predefine fully the setup for your users, either through community administrator actions or via self-registration templates.'"></div>
+                    <label class="form-check-label" for="allowStatementManagement">{{ 'admin.community.permStatementManagement' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permStatementManagementTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowObsoleteSessionDeletion" name="allowObsoleteSessionDeletion" [(ngModel)]="community.allowObsoleteSessionDeletion" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowObsoleteSessionDeletion">Delete obsolete test sessions
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' administrators to delete their own obsolete test sessions.'"></div>
+                    <label class="form-check-label" for="allowObsoleteSessionDeletion">{{ 'admin.community.permObsoleteSessions' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permObsoleteSessionsTooltip' | t"></div>
                     </label>
                 </div>
                 @if (dataService.configuration.automationApiEnabled) {
                     <div class="form-check pb-2">
                         <input class="form-check-input" type="checkbox" id="allowAutomationApi" name="allowAutomationApi" [(ngModel)]="community.allowAutomationApi" [ngModelOptions]="{standalone: true}">
-                        <label class="form-check-label" for="allowAutomationApi">Manage test sessions via REST API
-                             <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to use the Test Bed\'s REST API to start test sessions, stop them, and view their status.'"></div>
+                        <label class="form-check-label" for="allowAutomationApi">{{ 'admin.community.permRestApi' | t }}
+                             <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permRestApiTooltip' | t"></div>
                         </label>
                     </div>
                 }
@@ -327,97 +333,97 @@
             <div class="checkbox-column">
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowPostTestOrganisationUpdates" name="allowPostTestOrganisationUpdates" [(ngModel)]="community.allowPostTestOrganisationUpdates" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowPostTestOrganisationUpdates">Update {{dataService.labelOrganisationLower()}} data after testing
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to update '+dataService.labelOrganisationLower()+' data and custom properties once tests have been recorded.'"></div>
+                    <label class="form-check-label" for="allowPostTestOrganisationUpdates">{{ 'admin.community.permOrganisationUpdates' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permOrganisationUpdatesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowPostTestSystemUpdates" name="allowPostTestSystemUpdates" [(ngModel)]="community.allowPostTestSystemUpdates" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowPostTestSystemUpdates">Update {{dataService.labelSystemLower()}} data after testing
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to update '+dataService.labelSystemLower()+' data and custom properties once tests have been recorded.'"></div>
+                    <label class="form-check-label" for="allowPostTestSystemUpdates">{{ 'admin.community.permSystemUpdates' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permSystemUpdatesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowPostTestStatementUpdates" name="allowPostTestStatementUpdates" [(ngModel)]="community.allowPostTestStatementUpdates" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowPostTestStatementUpdates">Update conformance statement after testing
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to update the configuration parameters for a conformance statement once tests have been recorded.'"></div>
+                    <label class="form-check-label" for="allowPostTestStatementUpdates">{{ 'admin.community.permStatementUpdates' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permStatementUpdatesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowCommunityView" name="allowCommunityView" [(ngModel)]="community.allowCommunityView" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowCommunityView">View community test history
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to have a readonly view of the testing history of other '+dataService.labelOrganisationsLower()+'.'"></div>
+                    <label class="form-check-label" for="allowCommunityView">{{ 'admin.community.permCommunityView' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permCommunityViewTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowAdminSenderNames" name="allowAdminSenderNames" [(ngModel)]="community.allowAdminSenderNames" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowAdminSenderNames">View sender name for administrator messages
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow message recipients to view the name of the sender that sent a given message. This applies to messages sent by community administrators."></div>
+                    <label class="form-check-label" for="allowAdminSenderNames">{{ 'admin.community.permAdminSenderNames' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permAdminSenderNamesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="allowOrganisationSenderNames">View sender name for {{dataService.labelOrganisationLower()}} messages
-                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow message recipients to view the name of the sender that sent a given message. This applies to messages sent within the same '+dataService.labelOrganisationLower()+'.'"></div>
+                    <label class="form-check-label" for="allowOrganisationSenderNames">{{ 'admin.community.permOrganisationSenderNames' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permOrganisationSenderNamesTooltip' | t"></div>
                     </label>
                 </div>
             </div>
         </div>
     </div>
 </app-form-section>
-<app-form-section sectionTitle="Default user preferences" [collapsed]="userPreferencesCollapsed" [marginBefore]="true">
+<app-form-section [sectionTitle]="'admin.community.defaultPreferencesTitle' | t" [collapsed]="userPreferencesCollapsed" [marginBefore]="true">
     <div class="row pt-3">
-        <legend class="col-3 col-form-label text-end pt-0">Display preferences:</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.displayPreferencesLabel' | t }}</legend>
         <div class="col-9 checkbox-columns">
             <div class="checkbox-column">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="menuCollapsed" name="menuCollapsed" [(ngModel)]="community.preferences!.menuCollapsed" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="menuCollapsed">Collapsed left-side menu
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, the left-side menu will be presented to users as collapsed by default."></div>
+                    <label class="form-check-label" for="menuCollapsed">{{ 'admin.community.prefMenuCollapsed' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.prefMenuCollapsedTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pt-2">
                     <input class="form-check-input" type="checkbox" id="statementsCollapsed" name="statementsCollapsed" [(ngModel)]="community.preferences!.statementsCollapsed" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="statementsCollapsed">Collapsed conformance statement details
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, conformance statements will be displayed to users by default with their details collapsed."></div>
+                    <label class="form-check-label" for="statementsCollapsed">{{ 'admin.community.prefStatementsCollapsed' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.prefStatementsCollapsedTooltip' | t"></div>
                     </label>
                 </div>
             </div>
             <div class="checkbox-column">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="statementsListView" name="statementsListView" [(ngModel)]="community.preferences!.statementsListView" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="statementsListView">List view for conformance statements
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, conformance statement dashboards will be presented to users as a flat list by default."></div>
+                    <label class="form-check-label" for="statementsListView">{{ 'admin.community.prefStatementsListView' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.prefStatementsListViewTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pt-2">
                     <input class="form-check-input" type="checkbox" id="messagesSplitView" name="messagesSplitView" [(ngModel)]="community.preferences!.messagesSplitView" [ngModelOptions]="{standalone: true}">
-                    <label class="form-check-label" for="messagesSplitView">Split view for message lists and details
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="When checked, message lists and the details of the selected message will be presented to users as a split view by default."></div>
+                    <label class="form-check-label" for="messagesSplitView">{{ 'admin.community.prefMessagesSplitView' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.prefMessagesSplitViewTooltip' | t"></div>
                     </label>
                 </div>
             </div>
         </div>
     </div>
     <div class="row pt-3">
-        <legend class="col-3 col-form-label text-end pt-0">Post-login page:</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.postLoginPageLabel' | t }}</legend>
         <div class="col-9">
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" [(ngModel)]="community.preferences!.homePageType" [ngModelOptions]="{standalone: true}" name="homePageType" id="homePageTypeLanding" [value]="Constants.HOME_PAGE_TYPE.LANDING_PAGE">
-                <label class="form-check-label" for="homePageTypeLanding">Community landing page
-                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="`After logging in, users will be displayed the default landing page for the community, or the specific one for their ${dataService.labelOrganisationLower()} (if configured).`"></div>
+                <label class="form-check-label" for="homePageTypeLanding">{{ 'admin.community.homeLandingPage' | t }}
+                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.homeLandingPageTooltip' | t"></div>
                 </label>
             </div>
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" [(ngModel)]="community.preferences!.homePageType" [ngModelOptions]="{standalone: true}" name="homePageType" id="homePageTypeConformance" [value]="Constants.HOME_PAGE_TYPE.CONFORMANCE_DASHBOARD">
-                <label class="form-check-label" for="homePageTypeConformance">Conformance statements
-                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="`After logging in, users will be displayed the list of conformance statements. For community administrators this is the conformance dashboard, whereas for ${dataService.labelOrganisationLower()} users this is the 'My conformance statements' page.`"></div>
+                <label class="form-check-label" for="homePageTypeConformance">{{ 'admin.community.homeConformanceStatements' | t }}
+                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.homeConformanceStatementsTooltip' | t"></div>
                 </label>
             </div>
         </div>
     </div>
     <div class="row pt-3">
-        <label class="col-3 col-form-label text-end" for="pageSize">Items per page:</label>
+        <label class="col-3 col-form-label text-end" for="pageSize">{{ 'admin.community.itemsPerPageLabel' | t }}</label>
         <div class="col-auto">
             <select name="pageSize" class="form-select" id="pageSize" [(ngModel)]="community.preferences!.pageSize" [ngModelOptions]="{standalone: true}">
                 @for (supportedSize of Constants.SUPPORTED_PAGE_SIZES; track $index) {
@@ -425,16 +431,16 @@
                 }
             </select>
         </div>
-        <div app-tooltip class="col-auto" tbTooltip="The number of items to display by default in each page, when items are presented in lists or tables."></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="'admin.community.itemsPerPageTooltip' | t"></div>
     </div>
     <div class="row pt-3">
-        <legend class="col-3 col-form-label text-end pt-0">Session table columns (own):</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.sessionColumnsOwnLabel' | t }}</legend>
         <div class="col-9">
             <app-session-column-preferences [columnCase]="SessionColumnCase.Own" [isSystemAdmin]="false" [tooltip]="OWN_SESSIONS_TOOLTIP" [(value)]="community.preferences!.ownSessions!" (validityChange)="onOwnSessionsValidityChange($event)"></app-session-column-preferences>
         </div>
     </div>
     <div class="row pt-3">
-        <legend class="col-3 col-form-label text-end pt-0">Session table columns (dashboard):</legend>
+        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.community.sessionColumnsDashboardLabel' | t }}</legend>
         <div class="col-9">
             <app-session-column-preferences [columnCase]="SessionColumnCase.All" [isSystemAdmin]="false" [tooltip]="ALL_SESSIONS_TOOLTIP" [(value)]="community.preferences!.allSessions!" (validityChange)="onAllSessionsValidityChange($event)"></app-session-column-preferences>
         </div>

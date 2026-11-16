@@ -1,7 +1,7 @@
 <div class="page">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Data management</div>
+            <div class="card-title">{{ 'admin.dataManagement.title' | t }}</div>
         </div>
         <div class="card-body">
             <div class="operation-container">
@@ -10,16 +10,16 @@
                                 (select)="operationChanged()"
                                 radioId="operation_export"
                                 radioName="operationType"
-                                radioLabel="Data export">
-                    Export selected data into a portable archive. Exported data archives can be stored as configuration backups, be used to import data in bulk, or serve to bootstrap preconfigured Test Bed instances.
+                                [radioLabel]="'admin.dataManagement.exportLabel' | t">
+                    {{ 'admin.dataManagement.exportDescription' | t }}
                 </app-radio-card>
                 <app-radio-card [radioValue]="OPERATION_IMPORT"
                                 [(ngModel)]="operationType"
                                 (select)="operationChanged()"
                                 radioId="operation_import"
                                 radioName="operationType"
-                                radioLabel="Data import">
-                    Modify data in bulk by importing a data archive. Items created, updated and deleted based on the imported archive and current data, will be previewed for review and fine-tuning before proceeding.
+                                [radioLabel]="'admin.dataManagement.importLabel' | t">
+                    {{ 'admin.dataManagement.importDescription' | t }}
                 </app-radio-card>
             </div>
             @if (operationSelected) {
@@ -34,7 +34,7 @@
         </div>
         @if (operationType == undefined) {
             <div class="card-footer">
-                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="button" [disable]="true">Proceed</button>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="button" [disable]="true">{{ 'common.button.proceed' | t }}</button>
             </div>
         }
     </div>

@@ -1,22 +1,22 @@
 <div class="tabControls">
     <div class="btn-toolbar">
         @if (manageDocumentation) {
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageActorDocumentation()">Manage documentation</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageActorDocumentation()">{{ 'admin.domain.manageDocumentation' | t }}</button>
         }
-        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderParametersDisabled" [pending]="orderPending" (click)="orderParameters()">Save parameter order</button>
+        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderParametersDisabled" [pending]="orderPending" (click)="orderParameters()">{{ 'parameters.saveOrder' | t }}</button>
         @if (manageEndpoints) {
             <div class="btn-group create-group" ngbDropdown>
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">Create parameter</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
                 <button id="button-create" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                     <span class="caret"></span>
-                    <span class="sr-only visually-hidden">Create parameter</span>
+                    <span class="sr-only visually-hidden">{{ 'parameters.create' | t }}</span>
                 </button>
                 <div id="dropdown-create" ngbDropdownMenu aria-labelledby="button-create">
-                    <button ngbDropdownItem type="button" (click)="addEndpoint()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>Create {{dataService.labelEndpointLower()}}</button>
+                    <button ngbDropdownItem type="button" (click)="addEndpoint()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>{{ 'admin.domain.endpointCreate' | t }}</button>
                 </div>
             </div>
         } @else {
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">Create parameter</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
         }
     </div>
 </div>
@@ -24,9 +24,9 @@
     <table class="table table-directive">
         <thead>
             <tr>
-                <th><div class="cell-content">Label</div></th>
-                <th><div class="cell-content">Key</div></th>
-                <th class="th-min"><div class="cell-content">Type</div></th>
+                <th><div class="cell-content">{{ 'common.term.label' | t }}</div></th>
+                <th><div class="cell-content">{{ 'common.term.key' | t }}</div></th>
+                <th class="th-min"><div class="cell-content">{{ 'common.term.type' | t }}</div></th>
                 <th class="th-min"></th>
                 <th class="th-min"></th>
             </tr>
@@ -44,7 +44,7 @@
                 <tr>
                     <td colspan="5" class="td-no-data">
                         <div class="cell-content">
-                            <span>No parameters found</span>
+                            <span>{{ 'parameters.noneFound' | t }}</span>
                         </div>
                     </td>
                 </tr>
@@ -62,11 +62,11 @@
                     <td class="drag-preview"><div class="cell-content">{{parameter.name}}</div></td>
                     <td><div class="cell-content">{{parameter.testKey}}</div></td>
                     <td class="td-min"><div class="cell-content"><app-value-pill [text]="parameter.kindLabel"></app-value-pill></div></td>
-                    <td class="td-min td-padded-icon"><div class="cell-content marker-cell">@if (parameter.useLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.REQUIRED" tooltip="Required"></app-marker-icon>}@if (!parameter.adminOnlyLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.USER_ADMIN" tooltip="Editable by administrators only"></app-marker-icon>}@if (!parameter.notForTestsLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.NOT_IN_TESTS" tooltip="Not used in tests"></app-marker-icon>}@if (parameter.hidden) {<app-marker-icon [icon]="Constants.BUTTON_ICON.HIDE" tooltip="Hidden"></app-marker-icon>}</div></td>
+                    <td class="td-min td-padded-icon"><div class="cell-content marker-cell">@if (parameter.useLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.REQUIRED" [tooltip]="'common.term.required' | t"></app-marker-icon>}@if (!parameter.adminOnlyLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.USER_ADMIN" [tooltip]="'parameters.adminOnlyTooltip' | t"></app-marker-icon>}@if (!parameter.notForTestsLabel) {<app-marker-icon [icon]="Constants.BUTTON_ICON.NOT_IN_TESTS" [tooltip]="'parameters.notForTestsTooltip' | t"></app-marker-icon>}@if (parameter.hidden) {<app-marker-icon [icon]="Constants.BUTTON_ICON.HIDE" [tooltip]="'common.term.hidden' | t"></app-marker-icon>}</div></td>
                     <td class="drag-handle" (click)="$event.stopPropagation();">
                         @if (parameters.length > 1) {
                             <div class="cell-content">
-                                <button cdkDragHandle #pop="ngbTooltip" (mousedown)="mouseDownOnDragButton(pop)" (mouseout)="mouseOutOnDragButton(pop)" class="btn btn-sm btn-secondary" type="button" tooltipClass="shortTooltip" container="body" ngbTooltip="Reorder" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
+                                <button cdkDragHandle #pop="ngbTooltip" (mousedown)="mouseDownOnDragButton(pop)" (mouseout)="mouseOutOnDragButton(pop)" class="btn btn-sm btn-secondary" type="button" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.reorder' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
                             </div>
                         }
                     </td>

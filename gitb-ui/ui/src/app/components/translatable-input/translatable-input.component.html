@@ -1,0 +1,46 @@
+<div class="translatable-input" [class.is-open]="open">
+    @switch (type) {
+        @case ('text') {
+            <div class="input-group">
+                <input #textInput type="text" class="form-control" [attr.id]="id" [name]="name ?? ''" [attr.maxlength]="maxlength" [placeholder]="placeholder" [readonly]="readonly" [(ngModel)]="text" [ngModelOptions]="{standalone: true}" [invalid]="invalid">
+                @if (canTranslate) {
+                <button type="button" class="btn btn-secondary translate-button position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                }
+            </div>
+        }
+        @case ('textarea') {
+            <!-- The button is attached to the top right of the text area, outside it (as for the line of text). -->
+            <div class="translatable-area-side">
+                <textarea #textarea ctrlEnterSubmit class="form-control" [class.translatable-area]="canTranslate" [class.has-side-button]="canTranslate" [attr.id]="id" [name]="name ?? ''" [attr.maxlength]="maxlength" [placeholder]="placeholder" [rows]="rows" [(ngModel)]="text" [ngModelOptions]="{standalone: true}" [invalid]="invalid"></textarea>
+                @if (canTranslate) {
+                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                }
+            </div>
+        }
+        @case ('rich') {
+            <!-- The button is attached to the top right of the editor, outside it (as for the line of text and the text area). -->
+            <div class="translatable-rich-side">
+                <div class="translatable-rich-editor" [class.has-side-button]="canTranslate">
+                    <app-editor [type]="editorType" [height]="editorHeight" [ngModel]="text" (ngModelChange)="text = $event" [ngModelOptions]="{standalone: true}"></app-editor>
+                </div>
+                @if (canTranslate) {
+                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                }
+            </div>
+        }
+    }
+    <div #collapse [ngbCollapse]="!open" [animation]="true" (shown)="panelShown()">
+        <div class="translation-panel">
+            @if (defaultPill; as pill) {
+                <button type="button" class="translation-pill default-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" #pop=ngbTooltip [ngbTooltip]="'common.translations.defaultLanguage' | t:{language: pill.name}" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();select(pill.code)">{{ pill.code }}</button>
+            }
+            <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollBack" [attr.aria-label]="'common.translations.previous' | t" (click)="scrollBy(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+            <div class="translation-pills" #scroller (scroll)="updateScrollState()">
+                @for (pill of otherPills; track pill.code) {
+                    <button type="button" class="translation-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" #pop=ngbTooltip [ngbTooltip]="pill.name" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();select(pill.code)">{{ pill.code }}</button>
+                }
+            </div>
+            <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollForward" [attr.aria-label]="'common.translations.next' | t" (click)="scrollBy(1)"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+    </div>
+</div>

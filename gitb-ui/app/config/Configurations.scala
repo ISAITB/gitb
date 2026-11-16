@@ -18,7 +18,7 @@ package config
 import authentication.ecas.AuthenticationLevel
 import com.gitb.utils.HmacUtils
 import com.typesafe.config.{Config, ConfigFactory}
-import models.{Constants, ReportSettings, UsageTipsConfiguration, WelcomeTexts}
+import models.{Constants, I18nMessage, LanguageSettings, ReportSettings, UsageTipsConfiguration, WelcomeTexts}
 import models.Enums.ReportType
 import org.apache.commons.lang3.{StringUtils, Strings}
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
@@ -238,11 +238,36 @@ object Configurations {
   val TESTSUITE_DEPLOY_ALLOWED_URIS_NAME = "TESTSUITE_DEPLOY_ALLOWED_URIS"
   var TESTSUITE_DEPLOY_ALLOWED_URIS: Set[String] = Set.empty
 
-  val WELCOME_MESSAGE_DEFAULT = "<h4>The Interoperability Test Bed is a platform for self-service conformance testing against semantic and technical specifications.</h4>"
-  // Raw persisted state from which WELCOME_MESSAGE is derived - see refreshWelcomeMessage().
+  private val WELCOME_MESSAGE_DEFAULT_KEY = "welcomePage.default.message"
+  // The built-in default message in the default language of the instance (resolved when needed, as the bundles are loaded at startup).
+  def WELCOME_MESSAGE_DEFAULT: String = "<h4>" + I18nMessage(WELCOME_MESSAGE_DEFAULT_KEY).textInDefaultLanguage + "</h4>"
+  // Raw persisted state from which WELCOME_MESSAGE is derived.
   private var welcomeMessageValue: Option[String] = None
   private var welcomeMessageHidden: Boolean = false
-  var WELCOME_MESSAGE: String = WELCOME_MESSAGE_DEFAULT
+  // An empty message means the welcome message is not to be displayed at all - see controllers.Application#index and views.index.
+  def WELCOME_MESSAGE: String = if (welcomeMessageHidden) "" else welcomeMessageValue.getOrElse(WELCOME_MESSAGE_DEFAULT)
+
+  /**
+   * The welcome message to present in a language. A message that is not customised (or still equal to the built-in
+   * default of the instance's default language) is replaced by the built-in default of the requested language
+   * (given by textOf).
+   */
+  def welcomeMessageForLanguage(language: String, textOf: (String, String) => String): String = {
+    if (welcomeMessageHidden) {
+      ""
+    } else if (welcomeMessageValue.forall(_ == WELCOME_MESSAGE_DEFAULT)) {
+      "<h4>" + textOf(language, WELCOME_MESSAGE_DEFAULT_KEY) + "</h4>"
+    } else {
+      welcomeMessageValue.get
+    }
+  }
+  /** Whether the welcome message is customised, i.e. different to the built-in default of the instance's default language. */
+  def welcomeMessageCustomised: Boolean = !welcomeMessageValue.forall(_ == WELCOME_MESSAGE_DEFAULT)
+
+  /** The built-in default welcome message in a language (given by textOf). */
+  def welcomeMessageBuiltIn(language: String, textOf: (String, String) => String): String = {
+    "<h4>" + textOf(language, WELCOME_MESSAGE_DEFAULT_KEY) + "</h4>"
+  }
   var WELCOME_TEXTS: WelcomeTexts = WelcomeTexts.defaultConfiguration()
 
   var SESSION_COOKIE_SECURE: Boolean = false
@@ -277,6 +302,16 @@ object Configurations {
   // Test Bed-wide report settings (loaded from the DB at startup - see PostStartHook#adaptSystemConfiguration).
   // Not sourced from the environment.
   var REPORT_SETTINGS: ReportSettings = ReportSettings.defaultConfiguration()
+
+  // The instance-level language settings (the default environment values can be overridden by administrators and are
+  // loaded from the DB at startup - see PostStartHook#adaptSystemConfiguration).
+  var LANGUAGE_SETTINGS: LanguageSettings = LanguageSettings.fromEnvironment()
+  // The languages for which translations exist (set by the I18nManager).
+  @volatile var SUPPORTED_LANGUAGES: List[String] = List(LanguageSettings.BuiltInDefaultLanguage)
+  // The name of each supported language in the language itself (set by the I18nManager).
+  @volatile var LANGUAGE_ENDONYMS: Map[String, String] = Map.empty
+  // The languages whose built-in community label terms keep their case within sentences (see application.conf).
+  var FIXED_CASE_LANGUAGES: Set[String] = Set.empty
 
   def versionInfo(): String = {
     if (Constants.VersionNumber.toLowerCase.endsWith("snapshot")) {
@@ -449,22 +484,12 @@ object Configurations {
   }
 
   /**
-   * Recomputes [[WELCOME_MESSAGE]] from the raw persisted message value and hidden flag. An empty
-   * [[WELCOME_MESSAGE]] means the welcome message is not to be displayed at all - see
-   * controllers.Application#index and views.index.
-   */
-  private def refreshWelcomeMessage(): Unit = {
-    WELCOME_MESSAGE = if (welcomeMessageHidden) "" else welcomeMessageValue.getOrElse(WELCOME_MESSAGE_DEFAULT)
-  }
-
-  /**
    * Applies both raw welcome message settings at once. Used when loading the persisted settings at
    * startup (see hooks.PostStartHook#adaptSystemConfiguration).
    */
   def applyWelcomeMessageSettings(value: Option[String], hidden: Boolean): Unit = {
     welcomeMessageValue = value
     welcomeMessageHidden = hidden
-    refreshWelcomeMessage()
   }
 
   /**
@@ -473,7 +498,6 @@ object Configurations {
    */
   def applyWelcomeMessage(value: Option[String]): Unit = {
     welcomeMessageValue = value
-    refreshWelcomeMessage()
   }
 
   /**
@@ -482,7 +506,6 @@ object Configurations {
    */
   def applyWelcomeMessageHidden(hidden: Boolean): Unit = {
     welcomeMessageHidden = hidden
-    refreshWelcomeMessage()
   }
 
   def loadConfigurations(): Unit = {
@@ -717,6 +740,7 @@ object Configurations {
         }
         INPUT_SANITIZER_PARAMETER_WHITELIST_EXPRESSIONS = tempMap.iterator.toMap
       }
+      FIXED_CASE_LANGUAGES = conf.getStringList("itb.i18n.fixedCaseLanguages").asScala.map(_.trim.toLowerCase).toSet
       val sanitizerSkipped = conf.getStringList("inputSanitizer.parametersToSkip")
       if (sanitizerSkipped == null) {
         INPUT_SANITIZER_PARAMETERS_TO_SKIP = Set()

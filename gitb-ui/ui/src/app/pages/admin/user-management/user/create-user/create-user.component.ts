@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, ChangeDetectionStrategy, Component, OnInit} from '@angular/core';
 import {ActivatedRoute} from '@angular/router';
 import {EMPTY, Observable} from 'rxjs';
 import {map, mergeMap, share} from 'rxjs/operators';
@@ -73,7 +73,7 @@ export class CreateUserComponent extends BaseComponent implements OnInit, AfterV
     } else {
       this.routingService.ownOrganisationBreadcrumbs()
     }
-    this.roleCreateChoices = Constants.VENDOR_USER_ROLES
+    this.roleCreateChoices = this.dataService.vendorUserRoles()
   }
 
   saveDisabled() {
@@ -92,7 +92,7 @@ export class CreateUserComponent extends BaseComponent implements OnInit, AfterV
     if (isSSO) {
       ok = this.isValidEmail(this.user.email)
       if (!ok) {
-        this.validation.invalid('email', 'Please enter a valid email address.')
+        this.validation.invalid('email', this.i18n.t('admin.users.invalidEmail'))
       }
       if (this.fromCommunityManagement) {
         emailCheckResult = this.authService.checkEmailOfOrganisationUser(this.user.email!, this.orgId!, this.user.role!)
@@ -102,7 +102,7 @@ export class CreateUserComponent extends BaseComponent implements OnInit, AfterV
     } else {
       ok = this.isValidUsername(this.user.email)
       if (!ok) {
-        this.validation.invalid('email', 'The username cannot contain spaces.')
+        this.validation.invalid('email', this.i18n.t('admin.users.usernameWithSpaces'))
       }
       emailCheckResult = this.authService.checkEmail(this.user.email!)
     }
@@ -120,15 +120,15 @@ export class CreateUserComponent extends BaseComponent implements OnInit, AfterV
             return result.pipe(
               map(() => {
                 this.cancelCreateUser()
-                this.popupService.success('User created.')
+                this.popupService.success(this.i18n.t('admin.users.created'))
               })
             )
           } else {
             let feedback: string
             if (isSSO) {
-              feedback = "A user with this email address has already been registered with the specified role for this organisation."
+              feedback = this.i18n.t('admin.users.emailAlreadyRegistered')
             } else {
-              feedback = "A user with this username has already been registered."
+              feedback = this.i18n.t('admin.users.usernameAlreadyRegistered')
             }
             this.validation.invalid('email', feedback)
             return EMPTY

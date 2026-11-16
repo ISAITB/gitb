@@ -13,10 +13,11 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, inject, Input, Output, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {ConfigStatus} from '../config-status';
 import {ConfigurationEntryComponentApi} from './configuration-entry-component-api';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-configuration-entry',
@@ -33,6 +34,8 @@ export class ConfigurationEntryComponent implements ConfigurationEntryComponentA
   @Output() beforeExpand = new EventEmitter<ConfigStatus>()
   @Output() afterExpand = new EventEmitter<ConfigStatus>()
   @Output() statusChange = new EventEmitter<ConfigStatus>()
+
+  private readonly i18n = inject(I18nService)
 
   Constants = Constants
   hovering = false
@@ -96,17 +99,17 @@ export class ConfigurationEntryComponent implements ConfigurationEntryComponentA
 
   statusText() {
     if (this.status.enabled && this.status.fromEnv) {
-      return "ENABLED (ENVIRONMENT SETTING)"
+      return this.i18n.t('admin.systemSettings.statusEnabledEnvironment')
     } else if (this.status.enabled && this.status.fromDefault) {
-      return "ENABLED (DEFAULT SETTING)"
+      return this.i18n.t('admin.systemSettings.statusEnabledDefault')
     } else if (this.status.enabled) {
-      return "ENABLED"
+      return this.i18n.t('admin.systemSettings.statusEnabled')
     } else if (this.status.fromEnv) {
-      return "DISABLED (ENVIRONMENT SETTING)"
+      return this.i18n.t('admin.systemSettings.statusDisabledEnvironment')
     } else if (this.status.fromDefault) {
-      return "DISABLED (DEFAULT SETTING)"
+      return this.i18n.t('admin.systemSettings.statusDisabledDefault')
     } else {
-      return "DISABLED"
+      return this.i18n.t('admin.systemSettings.statusDisabled')
     }
   }
 }

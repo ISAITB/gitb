@@ -23,6 +23,7 @@ import com.gitb.tdl.Scriptlet;
 import com.gitb.types.DataType;
 import com.gitb.types.DataTypeFactory;
 import com.gitb.types.StringType;
+import com.gitb.types.TranslationMapType;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashMap;
@@ -49,8 +50,20 @@ public class StaticExpressionHandler extends ExpressionHandler {
         throw new IllegalStateException("Template processing is not allowed when resolving expressions that are expected to be static");
     }
 
-    public StaticExpressionHandler newForScriptlet(Scriptlet scriptlet, CallStep callStep) {
+    /**
+     * Check whether the provided variable name refers, in the current scope, to a translation bundle map (e.g. "TXT").
+     *
+     * @param name The name of the variable.
+     * @return The check result.
+     */
+    public boolean isTranslationMap(String name) {
+        return scope.getSymbolValue(name) instanceof TranslationMapType;
+    }
+
+    public StaticExpressionHandler newForScriptlet(Scriptlet scriptlet, CallStep callStep, String testSuiteContext) {
         TestCaseScope newScope = scope.createChildScope();
+        // The translations of the scriptlet's test suite and of the scriptlet itself.
+        scope.getContext().getTranslations().registerForScriptlet(newScope, testSuiteContext, scriptlet);
         if (scriptlet.getParams() != null && !scriptlet.getParams().getVar().isEmpty()) {
             var parameters = new HashMap<String, Supplier<DataType>>();
             // Record the parameters and their default values.

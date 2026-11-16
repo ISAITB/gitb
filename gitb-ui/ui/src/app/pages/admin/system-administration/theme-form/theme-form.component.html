@@ -1,189 +1,189 @@
 <div class="row">
-    <label class="col-3 col-form-label text-end" for="key">* Theme key:</label>
+    <label class="col-3 col-form-label text-end" for="key">* {{ 'admin.systemSettings.themeKey' | t }}</label>
     <div class="col-8 col-md-5"><input #themeKey id="key" name="key" [(ngModel)]="theme.key" [ngModelOptions]="{standalone: true}" class="form-control" type="text" [readonly]="readonly" [invalid]="validation.get('key')"></div>
-    <div class="col-auto" app-tooltip tbTooltip="A unique key used to identify the theme and refer to it when specified as an environment variable."></div>
+    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.themeKeyTooltip' | t"></div>
 </div>
 <div class="row mt-3">
-    <label class="col-3 col-form-label text-end" for="description">Description:</label>
+    <label class="col-3 col-form-label text-end" for="description">{{ 'common.label.description' | t }}</label>
     <div class="col-8 col-md-5"><textarea ctrlEnterSubmit id="description" name="description" [(ngModel)]="theme.description" [ngModelOptions]="{standalone: true}" class="form-control" [readonly]="readonly"></textarea></div>
-    <div app-tooltip class="col-auto" tbTooltip="A description to explain the purpose and concept of this theme."></div>
+    <div app-tooltip class="col-auto" [tbTooltip]="'admin.systemSettings.themeDescriptionTooltip' | t"></div>
 </div>
-<app-form-section sectionTitle="Theme colours" [marginBefore]="true">
+<app-form-section [sectionTitle]="'admin.systemSettings.themeColoursSection' | t" [marginBefore]="true">
     <div class="row pt-3">
         <div class="offset-1 col-10">
             <div class="row gy-2 gx-3 align-items-center flex-wrap">
                 <div class="col-auto">
                     <app-color-picker
-                        label="Header background"
-                        tooltipText="The background colour for the header displayed on the top of each page."
+                        [label]="'admin.systemSettings.themeColourHeaderBackground' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourHeaderBackgroundTooltip' | t"
                         [(ngModel)]="theme.headerBackgroundColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Header border"
-                        tooltipText="The colour of the border appearing at the bottom of the header."
+                        [label]="'admin.systemSettings.themeColourHeaderBorder' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourHeaderBorderTooltip' | t"
                         [(ngModel)]="theme.headerBorderColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Header separator"
-                        tooltipText="The colour of the separator just above the header, between the header and the logo."
+                        [label]="'admin.systemSettings.themeColourHeaderSeparator' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourHeaderSeparatorTooltip' | t"
                         [(ngModel)]="theme.headerSeparatorColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Page titles"
-                        tooltipText="The colour for the title of each page displayed on the header."
+                        [label]="'admin.systemSettings.themeColourPageTitles' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourPageTitlesTooltip' | t"
                         [(ngModel)]="theme.pageTitleColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Footer background"
-                        tooltipText="The background colour for the footer displayed on the bottom of each page."
+                        [label]="'admin.systemSettings.themeColourFooterBackground' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourFooterBackgroundTooltip' | t"
                         [(ngModel)]="theme.footerBackgroundColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Footer border"
-                        tooltipText="The colour of the border appearing at the top of the footer."
+                        [label]="'admin.systemSettings.themeColourFooterBorder' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourFooterBorderTooltip' | t"
                         [(ngModel)]="theme.footerBorderColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Footer text"
-                        tooltipText="The colour for the text appearing in the footer."
+                        [label]="'admin.systemSettings.themeColourFooterText' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourFooterTextTooltip' | t"
                         [(ngModel)]="theme.footerTextColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Card titles"
-                        tooltipText="The colour for the title texts of all cards used to visually group forms and panels."
+                        [label]="'admin.systemSettings.themeColourCardTitles' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourCardTitlesTooltip' | t"
                         [(ngModel)]="theme.cardTitleColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Popup titles"
-                        tooltipText="The colour for popup dialog title texts."
+                        [label]="'admin.systemSettings.themeColourPopupTitles' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourPopupTitlesTooltip' | t"
                         [(ngModel)]="theme.modalTitleColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Table titles"
-                        tooltipText="The colour for table title texts. These are titles appearing as headings above certain tables."
+                        [label]="'admin.systemSettings.themeColourTableTitles' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourTableTitlesTooltip' | t"
                         [(ngModel)]="theme.tableTitleColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Tab titles"
-                        tooltipText="The colour for tab titles in all pages using tabs."
+                        [label]="'admin.systemSettings.themeColourTabTitles' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourTabTitlesTooltip' | t"
                         [(ngModel)]="theme.tabLinkColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Form separators"
-                        tooltipText="The colour for separators defining form sections."
+                        [label]="'admin.systemSettings.themeColourFormSeparators' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourFormSeparatorsTooltip' | t"
                         [(ngModel)]="theme.separatorTitleColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Headings"
-                        tooltipText="The colour for headings appearing in custom rich content such as landing pages."
+                        [label]="'admin.systemSettings.themeColourHeadings' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourHeadingsTooltip' | t"
                         [(ngModel)]="theme.headingColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Primary button labels"
-                        tooltipText="The colour for texts or icons in primary buttons."
+                        [label]="'admin.systemSettings.themeColourPrimaryButtonLabels' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourPrimaryButtonLabelsTooltip' | t"
                         [(ngModel)]="theme.primaryButtonLabelColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Primary buttons"
-                        tooltipText="The background colour for primary buttons."
+                        [label]="'admin.systemSettings.themeColourPrimaryButtons' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourPrimaryButtonsTooltip' | t"
                         [(ngModel)]="theme.primaryButtonColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Normal button labels"
-                        tooltipText="The colour for texts or icons in normal buttons."
+                        [label]="'admin.systemSettings.themeColourNormalButtonLabels' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourNormalButtonLabelsTooltip' | t"
                         [(ngModel)]="theme.secondaryButtonLabelColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Normal buttons"
-                        tooltipText="The background colour for normal buttons."
+                        [label]="'admin.systemSettings.themeColourNormalButtons' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourNormalButtonsTooltip' | t"
                         [(ngModel)]="theme.secondaryButtonColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Welcome login"
-                        tooltipText="The background colour used for the main login card, as well as the highlight colour for secondary login option cards."
+                        [label]="'admin.systemSettings.themeColourWelcomeLogin' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourWelcomeLoginTooltip' | t"
                         [(ngModel)]="theme.welcomeLoginColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Welcome login label"
-                        tooltipText="The colour used for texts and icons in the welcome page's main login card."
+                        [label]="'admin.systemSettings.themeColourWelcomeLoginLabel' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourWelcomeLoginLabelTooltip' | t"
                         [(ngModel)]="theme.welcomeLoginLabelColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Welcome option label"
-                        tooltipText="The colour used for texts and icons in the welcome page's secondary login option cards (when available)."
+                        [label]="'admin.systemSettings.themeColourWelcomeOptionLabel' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourWelcomeOptionLabelTooltip' | t"
                         [(ngModel)]="theme.welcomeOptionLabelColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Info alert background"
-                        tooltipText="The background colour used for info-level alert boxes, notification popups and the welcome page's info panel."
+                        [label]="'admin.systemSettings.themeColourInfoAlertBackground' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourInfoAlertBackgroundTooltip' | t"
                         [(ngModel)]="theme.alertInfoBackgroundColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
                 </div>
                 <div class="col-auto">
                     <app-color-picker
-                        label="Info alert text"
-                        tooltipText="The colour used for texts and icons in info-level alert boxes, notification popups and the welcome page's info panel."
+                        [label]="'admin.systemSettings.themeColourInfoAlertText' | t"
+                        [tooltipText]="'admin.systemSettings.themeColourInfoAlertTextTooltip' | t"
                         [(ngModel)]="theme.alertInfoTextColor" [ngModelOptions]="{standalone: true}"
                         [readonly]="readonly"
                     ></app-color-picker>
@@ -192,69 +192,69 @@
         </div>
     </div>
 </app-form-section>
-<app-form-section sectionTitle="Theme images" [marginBefore]="true">
+<app-form-section [sectionTitle]="'admin.systemSettings.themeImagesSection' | t" [marginBefore]="true">
     <div class="row pt-3">
-        <label class="col-3 col-form-label text-end">* Favicon:</label>
+        <label class="col-3 col-form-label text-end">* {{ 'admin.systemSettings.favicon' | t }}</label>
         <div class="col-8 col-md-5">
             @if (readonly) {
                 <div class="input-group">
                     <input type="text" class="form-control" readonly="readonly" [value]="faviconNameToShow">
-                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'Favicon preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </div>
             } @else {
                 <app-file-select [fileName]="faviconNameToShow" (onUpload)="selectFavicon($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('faviconFile')">
-                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'Favicon preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </app-file-select>
             }
         </div>
-        <div class="col-auto" app-tooltip tbTooltip="The favicon to use."></div>
+        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.faviconTooltip' | t"></div>
     </div>
     <div class="row mt-3">
-        <label class="col-3 col-form-label text-end">* Header logo:</label>
+        <label class="col-3 col-form-label text-end">* {{ 'admin.systemSettings.headerLogo' | t }}</label>
         <div class="col-8 col-md-5">
             @if (readonly) {
                 <div class="input-group">
                     <input type="text" class="form-control" readonly="readonly" [value]="headerLogoNameToShow">
-                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'Header logo preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </div>
             } @else {
                 <app-file-select [fileName]="headerLogoNameToShow" (onUpload)="selectHeaderLogo($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('headerLogoFile')">
-                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'Header logo preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </app-file-select>
             }
         </div>
-        <div class="col-auto" app-tooltip tbTooltip="The image to display as a logo at the top of the page above the header."></div>
+        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.headerLogoTooltip' | t"></div>
     </div>
     <div class="row mt-3">
         <div class="col-8 col-md-5 offset-3">
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="hasFooterLogo" name="hasFooterLogo" [ngModel]="theme.footerLogoDisplay != 'none'" [ngModelOptions]="{standalone: true}" (ngModelChange)="theme.footerLogoDisplay=($event?'inherit':'none')" [disabled]="readonly">
-                <label for="hasFooterLogo">Show footer logo?</label>
+                <label for="hasFooterLogo">{{ 'admin.systemSettings.showFooterLogo' | t }}</label>
             </div>
         </div>
     </div>
     <div [ngbCollapse]="theme.footerLogoDisplay == 'none'" [animation]="true">
         <div class="row pt-3">
-            <label class="col-3 col-form-label text-end">* Footer logo:</label>
+            <label class="col-3 col-form-label text-end">* {{ 'admin.systemSettings.footerLogo' | t }}</label>
             <div class="col-8 col-md-5">
                 @if (readonly) {
                     <div class="input-group">
                         <input type="text" class="form-control" readonly="readonly" [value]="footerLogoNameToShow">
-                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'Footer logo preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                     </div>
                 } @else {
                     <app-file-select [fileName]="footerLogoNameToShow" (onUpload)="selectFooterLogo($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('footerLogoFile')">
-                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" ngbTooltip="Download" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'Footer logo preview')" tooltipClass="shortTooltip" container="body" ngbTooltip="Preview" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                     </app-file-select>
                 }
             </div>
-            <div class="col-auto" app-tooltip tbTooltip="The image to display in the footer."></div>
+            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.footerLogoTooltip' | t"></div>
         </div>
     </div>
 </app-form-section>

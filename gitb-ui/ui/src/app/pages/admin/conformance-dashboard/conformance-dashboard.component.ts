@@ -57,6 +57,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
   @ViewChild("organisationDropdown") organisationDropdown?: MultiSelectFilterComponentApi<Organisation>
   @ViewChild("systemDropdown") systemDropdown?: MultiSelectFilterComponentApi<System>
 
+
   selectedCommunityId?: number
   selectedOrganisationId?: number
   selectedSystemId?: number
@@ -85,7 +86,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
   ) { super(dataService, zone, conformanceService) }
 
   ngOnInit(): void {
-    this.latestSnapshotButtonLabel = Constants.LATEST_CONFORMANCE_STATUS_LABEL
+    this.latestSnapshotButtonLabel = this.dataService.latestConformanceStatusLabel()
     this.snapshotButtonLabel = this.latestSnapshotButtonLabel
 		if (this.dataService.isCommunityAdmin) {
 			this.communityId = this.dataService.community!.id
@@ -108,7 +109,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
       this.communitySelectConfig = {
         name: 'availableCommunities',
         textField: 'fname',
-        filterLabel: 'Select community',
+        filterLabel: this.i18n.t('admin.conformanceDashboard.selectCommunity'),
         filterLabelIcon: Constants.BUTTON_ICON.COMMUNITY,
         singleSelection: true,
         singleSelectionPersistent: true,
@@ -117,7 +118,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
     this.organisationSelectConfig = {
       name: 'availableOrganisations',
       textField: 'fname',
-      filterLabel: `Select ${this.dataService.labelOrganisationLower()}`,
+      filterLabel: this.i18n.t('admin.conformanceDashboard.selectOrganisation'),
       filterLabelIcon: Constants.BUTTON_ICON.ORGANISATION,
       singleSelection: true,
       singleSelectionPersistent: true,
@@ -125,7 +126,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
     this.systemSelectConfig = {
       name: 'availableSystems',
       textField: 'fname',
-      filterLabel: `Select ${this.dataService.labelSystemLower()}`,
+      filterLabel: this.i18n.t('admin.conformanceDashboard.selectSystemFilter'),
       filterLabelIcon: Constants.BUTTON_ICON.SYSTEM,
       singleSelection: true,
       singleSelectionPersistent: true,

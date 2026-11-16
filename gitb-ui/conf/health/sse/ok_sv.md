@@ -1,0 +1,1 @@
+Kommunikationen med användargränssnittet fungerar **korrekt**. Detta innebär att komponenten `gitb-ui` kan skicka händelser till sitt frontend-program (som körs i användarens webbläsare) med server-sända händelser (server-sent events), vilket gör det möjligt att interaktivt köra testsessioner via användargränssnittet.

@@ -134,7 +134,7 @@ export class TestResultCommentsModalComponent extends BaseComponent implements O
       this.comments = result;
       this.parseCommentData(true);
       this.editMode = false;
-      this.popupService.success('Comment saved.')
+      this.popupService.success(this.i18n.t('testResults.comments.saved'))
     }).add(() => {
       this.savePending = false;
     })
@@ -154,11 +154,11 @@ export class TestResultCommentsModalComponent extends BaseComponent implements O
     if (hasNewForcedResult) {
       let message: string;
       if (!this.overrideResult && this.comments != undefined) {
-        message = "Are you sure you want to revert to the test session's original result?";
+        message = this.i18n.t('testResults.comments.revertConfirmMessage');
       } else {
-        message = "Are you sure you want to change the test session's result?";
+        message = this.i18n.t('testResults.comments.changeConfirmMessage');
       }
-      proceed$ = this.confirmationDialogService.confirmed("Confirm result change", message, "Change", "Cancel");
+      proceed$ = this.confirmationDialogService.confirmed(this.i18n.t('testResults.comments.changeConfirmTitle'), message, this.i18n.t('common.button.change'), this.i18n.t('common.button.cancel'));
     } else {
       proceed$ = of(true);
     }
@@ -185,9 +185,9 @@ export class TestResultCommentsModalComponent extends BaseComponent implements O
             this.sessionOutputMessage = this.originalSessionOutputMessage;
           }
           this.signalResultUpdate();
-          this.popupService.success('Comment saved and result changed.');
+          this.popupService.success(this.i18n.t('testResults.comments.savedAndChanged'));
         } else {
-          this.popupService.success('Comment saved.');
+          this.popupService.success(this.i18n.t('testResults.comments.saved'));
         }
       }).add(() => {
         this.savePending = false;
@@ -250,13 +250,13 @@ export class TestResultCommentsModalComponent extends BaseComponent implements O
   }
 
   private deleteUserComment() {
-    this.confirmationDialogService.confirmedDangerous("Delete comment", "Are you sure you want to delete this comment?", "Delete", "Cancel").subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('testResults.comments.deleteConfirmTitle'), this.i18n.t('testResults.comments.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel')).subscribe(() => {
       this.deletePending = true;
       this.testService.updateTestSessionUserComment(this.sessionId, undefined).subscribe((result) => {
         this.comments = result;
         this.parseCommentData(true);
         this.editMode = false;
-        this.popupService.success('Comment deleted.')
+        this.popupService.success(this.i18n.t('testResults.comments.deleted'))
       }).add(() => {
         this.deletePending = false;
       })
@@ -269,15 +269,15 @@ export class TestResultCommentsModalComponent extends BaseComponent implements O
     let popupMessage: string;
     const hasForcedResult = this.comments?.resultForced != undefined;
     if (hasForcedResult) {
-      message = "Are you sure you want to delete this comment? Doing so will also revert to the original test session result.";
-      actionButton = "Delete and reset result";
-      popupMessage = "Comment deleted and result reverted.";
+      message = this.i18n.t('testResults.comments.deleteAndResetConfirmMessage');
+      actionButton = this.i18n.t('testResults.comments.deleteAndReset');
+      popupMessage = this.i18n.t('testResults.comments.deletedAndReverted');
     } else {
-      message = "Are you sure you want to delete this comment?";
-      actionButton = "Delete";
-      popupMessage = "Comment deleted.";
+      message = this.i18n.t('testResults.comments.deleteConfirmMessage');
+      actionButton = this.i18n.t('common.button.delete');
+      popupMessage = this.i18n.t('testResults.comments.deleted');
     }
-    this.confirmationDialogService.confirmedDangerous("Delete comment", message, actionButton, "Cancel").subscribe(() => {
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('testResults.comments.deleteConfirmTitle'), message, actionButton, this.i18n.t('common.button.cancel')).subscribe(() => {
       this.testService.updateTestSessionAdminComment(this.sessionId, undefined, undefined, undefined, undefined).subscribe((result) => {
         this.comments = result;
         this.sessionResult = this.originalSessionResult;

@@ -31,32 +31,32 @@
             @if (logoutInProgress) {
                 <div class="logout-notification">
                     <app-pending-block [pending]="true"></app-pending-block>
-                    <div class="logout-message">Logout in progress</div>
+                    <div class="logout-message">{{ 'app.logoutInProgress' | t }}</div>
                 </div>
             }
             <div class="page-root" [class.disable-events]="logoutInProgress">
                 @if (dataService.showNavigationControls) {
                     <div class="page-menu">
-                        <app-menu-item [target]="routingService.linkToHome()" [type]="MenuItem.home" label="Home"
+                        <app-menu-item [target]="routingService.linkToHome()" [type]="MenuItem.home" [label]="'common.term.home' | t"
                                        [icon]="Constants.BUTTON_ICON.LANDING_PAGE" [expanded]="dataService.menuVisibility"></app-menu-item>
                         @if (dataService.showSystemAdminMenu || dataService.showCommunityAdminMenu) {
-                            <app-menu-group label="Administration" [expanded]="dataService.menuVisibility"></app-menu-group>
+                            <app-menu-group [label]="'menu.administration' | t" [expanded]="dataService.menuVisibility"></app-menu-group>
                             <app-menu-item [target]="routingService.linkToConformanceDashboard()"
-                                           [type]="MenuItem.conformanceDashboard" label="Conformance dashboard"
+                                           [type]="MenuItem.conformanceDashboard" [label]="'menu.conformanceDashboard' | t"
                                            [icon]="Constants.BUTTON_ICON.CONFORMANCE_DASHBOARD"
                                            [expanded]="dataService.menuVisibility"></app-menu-item>
                             <app-menu-item [target]="routingService.linkToSessionDashboard()"
-                                           [type]="MenuItem.sessionDashboard" label="Session dashboard"
+                                           [type]="MenuItem.sessionDashboard" [label]="'menu.sessionDashboard' | t"
                                            [icon]="Constants.BUTTON_ICON.SESSION_DASHBOARD" [expanded]="dataService.menuVisibility"></app-menu-item>
                             <app-menu-item [target]="domainManagementTarget()" [type]="MenuItem.domainManagement"
-                                           [label]="dataService.labelDomain() +' management'"
+                                           [label]="'menu.domainManagement' | t"
                                            [icon]="Constants.BUTTON_ICON.DOMAIN"
                                            [expanded]="dataService.menuVisibility"></app-menu-item>
                             <app-menu-item [target]="communityManagementTarget()"
-                                           [type]="MenuItem.communityManagement" label="Community management"
+                                           [type]="MenuItem.communityManagement" [label]="'menu.communityManagement' | t"
                                            [icon]="Constants.BUTTON_ICON.COMMUNITY_MANAGEMENT" [expanded]="dataService.menuVisibility"></app-menu-item>
                             <app-menu-item [target]="routingService.linkToDataManagement()" [type]="MenuItem.dataManagement"
-                                           label="Data management"
+                                           [label]="'menu.dataManagement' | t"
                                            [expanded]="dataService.menuVisibility">
                                 <ng-template>
                                     <div class="menu-icon">
@@ -70,47 +70,47 @@
                             @if (dataService.showSystemAdminMenu || dataService.showCommunityAdminMenu) {
                                 @if (dataService.showSystemAdminMenu) {
                                     <app-menu-item [target]="routingService.linkToSystemAdministration()"
-                                                   [type]="MenuItem.systemAdministration" label="System administration"
+                                                   [type]="MenuItem.systemAdministration" [label]="'menu.systemAdministration' | t"
                                                    [icon]="Constants.BUTTON_ICON.SYSTEM_ADMINISTRATION" [expanded]="dataService.menuVisibility"></app-menu-item>
                                 }
                                 <app-menu-item [target]="routingService.linkToServiceHealthDashboard()"
-                                               [type]="MenuItem.serviceHealthDashboard" label="Service health"
+                                               [type]="MenuItem.serviceHealthDashboard" [label]="'menu.serviceHealth' | t"
                                                [icon]="Constants.BUTTON_ICON.HEALTH_DASHBOARD" [expanded]="dataService.menuVisibility"></app-menu-item>
                             }
                         }
                         @if (dataService.showCommunityViewMenu) {
-                            <app-menu-group label="My community" [expanded]="dataService.menuVisibility"></app-menu-group>
+                            <app-menu-group [label]="'menu.myCommunity' | t" [expanded]="dataService.menuVisibility"></app-menu-group>
                             <app-menu-item [target]="routingService.linkToCommunitySessionDashboard()"
-                                           [type]="MenuItem.communitySessionDashboard" label="Community test sessions"
+                                           [type]="MenuItem.communitySessionDashboard" [label]="'menu.communityTestSessions' | t"
                                            [icon]="Constants.BUTTON_ICON.SESSION_DASHBOARD" [expanded]="dataService.menuVisibility"></app-menu-item>
                         }
-                        <app-menu-group label="My tests" [expanded]="dataService.menuVisibility"></app-menu-group>
+                        <app-menu-group [label]="'menu.myTests' | t" [expanded]="dataService.menuVisibility"></app-menu-group>
                         <app-menu-item [target]="routingService.linkToOwnConformanceStatements(dataService.vendor?.id ?? -1)"
                                        [type]="MenuItem.myConformanceStatements"
-                                       label="My conformance statements"
+                                       [label]="'menu.myConformanceStatements' | t"
                                        [icon]="Constants.BUTTON_ICON.CONFORMANCE_STATEMENT" [expanded]="dataService.menuVisibility"></app-menu-item>
                         <app-menu-item [target]="routingService.linkToTestHistory(dataService.vendor?.id ?? -1)"
                                        [type]="MenuItem.myTestSessions"
-                                       label="My test sessions"
+                                       [label]="'menu.myTestSessions' | t"
                                        [icon]="Constants.BUTTON_ICON.MY_SESSION_DASHBOARD" [expanded]="dataService.menuVisibility"></app-menu-item>
                         <app-menu-item [target]="routingService.linkToOwnOrganisationDetails()"
                                        [type]="MenuItem.myOrganisation"
-                                       [label]="'My '+dataService.labelOrganisationLower()"
+                                       [label]="'menu.myOrganisation' | t"
                                        [icon]="Constants.BUTTON_ICON.ORGANISATION"
                                        [expanded]="dataService.menuVisibility"></app-menu-item>
                         @if (!dataService.isDemoAccount()) {
                             <app-menu-item [target]="routingService.linkToMyMessages()"
                                            [type]="MenuItem.myMessages"
-                                           label="My messages"
+                                           [label]="'menu.myMessages' | t"
                                            [icon]="Constants.BUTTON_ICON.MESSAGE"
                                            [expanded]="dataService.menuVisibility"></app-menu-item>
                         }
                         <app-menu-group [expanded]="dataService.menuVisibility"></app-menu-group>
-                        <app-menu-item label="Link to current page"
+                        <app-menu-item [label]="'menu.linkToCurrentPage' | t"
                                        [icon]="Constants.BUTTON_ICON.COPY_LINK"
                                        (click)="copyExternalLink()"
                                        [expanded]="dataService.menuVisibility"></app-menu-item>
-                        <app-menu-item [label]="dataService.menuVisibility?'Collapse menu':'Expand menu'"
+                        <app-menu-item [label]="(dataService.menuVisibility?'menu.collapseMenu':'menu.expandMenu') | t"
                                        [icon]="'fa-solid '+(dataService.menuVisibility?'fa-angles-left':'fa-angles-right')"
                                        (click)="toggleMenu()" [expanded]="dataService.menuVisibility"></app-menu-item>
                     </div>
@@ -135,29 +135,28 @@
             </div>
             @if (dataService.isDevelopmentMode()) {
                 <div class="footer-devmode-container">
-                    <div class="footer-devmode"><span><i class="fa-solid fa-exclamation-circle" aria-hidden="true"></i></span><span>Development mode</span></div>
+                    <div class="footer-devmode"><span><i class="fa-solid fa-exclamation-circle" aria-hidden="true"></i></span><span>{{ 'menu.developmentMode' | t }}</span></div>
                 </div>
             }
             <div class="version-div">
                 <div class="footer-links">
                     @if (showUserGuide()) {
-                        <div class="footer-link"><a href (click)="userGuideLink();$event.preventDefault()" target="blank">User guide</a></div>
+                        <div class="footer-link"><a href (click)="userGuideLink();$event.preventDefault()" target="blank">{{ 'menu.userGuide' | t }}</a></div>
                     }
                     @if (showRestApi()) {
-                        <div class="footer-link"><a href="api/rest/swagger" target="blank">REST API</a></div>
+                        <div class="footer-link"><a href="api/rest/swagger" target="blank">{{ 'menu.restApi' | t }}</a></div>
                     }
                     @if (showProvideFeedback()) {
-                        <div class="footer-link"><a [href]="provideFeedbackLink()" target="blank">Provide feedback</a></div>
+                        <div class="footer-link"><a [href]="provideFeedbackLink()" target="blank">{{ 'menu.provideFeedback' | t }}</a></div>
                     }
                     @if (showContactUs()) {
-                        <div class="footer-link"><a href="#" (click)="contactUs();$event.preventDefault()">Contact support</a></div>
+                        <div class="footer-link"><a href="#" (click)="contactUs();$event.preventDefault()">{{ 'menu.contactSupport' | t }}</a></div>
                     }
                     @if (showLegalNotice()) {
-                        <div class="footer-link"><a href (click)="onLegalNotice();$event.preventDefault()">Legal
-                            notice</a></div>
+                        <div class="footer-link"><a href (click)="onLegalNotice();$event.preventDefault()">{{ 'menu.legalNotice' | t }}</a></div>
                     }
                     @if (showMoreInfo()) {
-                        <div class="footer-link"><a [href]="moreInfoLink()" target="blank">Find out more</a></div>
+                        <div class="footer-link"><a [href]="moreInfoLink()" target="blank">{{ 'menu.findOutMore' | t }}</a></div>
                     }
                     @if (showReleaseInfo()) {
                         <div class="footer-link"><a [href]="releaseInfoLink()" target="blank">{{ version }}</a></div>

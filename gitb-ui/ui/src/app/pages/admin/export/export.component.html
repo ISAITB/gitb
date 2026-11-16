@@ -7,31 +7,31 @@
             <div class="card-body pt-0" [pending]="!loaded">
                 @if (showDomainOption) {
                     <div class="row pt-2">
-                        <legend class="col-3 col-form-label text-end pt-0">* Data to export:</legend>
+                        <legend class="col-3 col-form-label text-end pt-0">* {{ 'admin.export.dataToExportLabel' | t }}</legend>
                         <div class="col-9">
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_domain" [value]="'domain'" (change)="resetSettings()">
-                                <label class="form-check-label" for="choice_domain">{{dataService.labelDomain()}} configuration
-                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Export the data linked to the conformance testing scenarios, including '+dataService.labelSpecificationsLower()+' and configured test suites. Select this if you want to fully skip the configuration linked to the community\'s members.'"></div>
+                                <label class="form-check-label" for="choice_domain">{{ 'admin.export.domainConfiguration' | t }}
+                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.domainOptionTooltip' | t"></div>
                                 </label>
                             </div>
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_community" [value]="'community'" (change)="resetSettings()">
-                                <label class="form-check-label" for="choice_community">Community configuration
-                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Export the data linked to the community. As part of a community's data you may also select to export the data linked to its conformance testing scenarios. Select this to obtain a complete export of all information linked to a community's testing setup."></div>
+                                <label class="form-check-label" for="choice_community">{{ 'admin.export.communityConfiguration' | t }}
+                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.communityOptionTooltip' | t"></div>
                                 </label>
                             </div>
                             @if (dataService.isSystemAdmin) {
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_system" [value]="'settings'" (change)="resetSettings()">
-                                    <label class="form-check-label" for="choice_system">System settings
-                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Export the settings linked to the entire Test Bed instance."></div>
+                                    <label class="form-check-label" for="choice_system">{{ 'admin.export.systemSettings' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.systemSettingsOptionTooltip' | t"></div>
                                     </label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" [(ngModel)]="exportType" name="choice" id="choice_deletions" [value]="'deletions'" (change)="resetSettings()">
-                                    <label class="form-check-label" for="choice_deletions">Deletions
-                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" tbTooltip="Export data references that are to be deleted on a target Test Bed instance."></div>
+                                    <label class="form-check-label" for="choice_deletions">{{ 'admin.export.deletions' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.deletionsOptionTooltip' | t"></div>
                                     </label>
                                 </div>
                             }
@@ -41,7 +41,7 @@
                 <div [ngbCollapse]="formCollapsed" [animation]="true">
                     @if (exportType == 'domain') {
                         <div class="row" [class.pt-3]="showDomainOption">
-                            <label class="col-3 col-form-label text-end" for="domain">* {{dataService.labelDomain()}}:</label>
+                            <label class="col-3 col-form-label text-end" for="domain">* {{ 'admin.export.domainLabel' | t }}</label>
                             <div class="col-8 col-sm-6">
                                 @if (dataService.isSystemAdmin || (dataService.isCommunityAdmin && dataService.community?.domainId == undefined)) {
                                     <app-multi-select-filter [config]="domainSelectionConfig" (apply)="domainSelected($event)" [disable]="domains.length == 0"></app-multi-select-filter>
@@ -49,11 +49,11 @@
                                     <input class="form-control" id="domain" name="domain" [(ngModel)]="domain.fname" readonly="readonly"/>
                                 }
                             </div>
-                            <div app-tooltip class="col-auto" [tbTooltip]="'The '+dataService.labelDomainLower()+' to export.'"></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.export.domainTooltip' | t"></div>
                         </div>
                     } @else if (exportType == 'community') {
                         <div class="row" [class.pt-3]="showDomainOption">
-                            <label class="col-3 col-form-label text-end" for="community">* Community:</label>
+                            <label class="col-3 col-form-label text-end" for="community">* {{ 'admin.export.communityLabel' | t }}</label>
                             <div class="col-8 col-sm-6">
                                 @if (dataService.isSystemAdmin) {
                                     <app-multi-select-filter [config]="communitySelectionConfig" (apply)="communitySelected($event)" [disable]="communities.length == 0"></app-multi-select-filter>
@@ -62,15 +62,15 @@
                                     <input class="form-control" id="community" name="community" [(ngModel)]="community!.fname" readonly="readonly"/>
                                 }
                             </div>
-                            <div app-tooltip class="col-auto" tbTooltip="The community to export."></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.export.communityTooltip' | t"></div>
                         </div>
                     }
                     <div class="row pt-3">
-                        <label class="col-3 col-form-label text-end" for="encryptionPassword">* Export password:</label>
+                        <label class="col-3 col-form-label text-end" for="encryptionPassword">* {{ 'admin.export.passwordLabel' | t }}</label>
                         <div class="col-8 col-sm-4">
                             <app-secret-input inputId="encryptionPassword" inputName="encryptionPassword" name="encryptionPasswordSecret" [(ngModel)]="settings.encryptionKey"></app-secret-input>
                         </div>
-                        <div app-tooltip class="col-auto" tbTooltip="Used to encrypt the exported ZIP archive and also any sensitive values it may include. This password will need to be provided when importing or opening the archive."></div>
+                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.export.passwordTooltip' | t"></div>
                     </div>
                     @if (exportType != 'deletions') {
                         <div class="row pt-3">
@@ -81,16 +81,16 @@
                                         <tr>
                                             <th class="first-column">
                                                 <div>
-                                                    <div>Include</div>
-                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" tbTooltip="The types of data to include in the export."></div>
+                                                    <div>{{ 'admin.export.include' | t }}</div>
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.export.includeTooltip' | t"></div>
                                                 </div>
                                             </th>
-                                            <th class="td-centered second-column"><span>All</span></th>
-                                            <th>Specific</th>
+                                            <th class="td-centered second-column"><span>{{ 'common.term.all' | t }}</span></th>
+                                            <th>{{ 'admin.export.specific' | t }}</th>
                                             <th class="last-column">
                                                 <div class="btn-toolbar d-flex justify-content-end">
-                                                    <button class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.SELECT" type="button" (click)="allIncludes()" [disable]="disableAllIncludes()">All</button>
-                                                    <button class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.NONE" type="button" (click)="clearIncludes()" [disable]="disableClearIncludes()">None</button>
+                                                    <button class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.SELECT" type="button" (click)="allIncludes()" [disable]="disableAllIncludes()">{{ 'common.term.all' | t }}</button>
+                                                    <button class="btn btn-secondary btn-sm" [labelIcon]="Constants.BUTTON_ICON.NONE" type="button" (click)="clearIncludes()" [disable]="disableClearIncludes()">{{ 'common.term.none' | t }}</button>
                                                 </div>
                                             </th>
                                         </tr>
@@ -100,8 +100,8 @@
                                                 <tr>
                                                     <td class="row-header">
                                                         <div>
-                                                            <div class="fw-bold pt-0">Community data</div>
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" tbTooltip="Data linked to the community and its members."></div>
+                                                            <div class="fw-bold pt-0">{{ 'admin.export.communityData' | t }}</div>
+                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.export.communityDataTooltip' | t"></div>
                                                         </div>
                                                     </td>
                                                     <td class="td-centered second-column">
@@ -111,44 +111,44 @@
                                                         @if (!dataService.configuration.ssoEnabled) {
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsCommunityAdministrators" name="settingsCommunityAdministrators" [(ngModel)]="settings.communityAdministrators" [disabled]="allCommunityData">
-                                                                <label class="form-check-label" for="settingsCommunityAdministrators">Administrators</label>
+                                                                <label class="form-check-label" for="settingsCommunityAdministrators">{{ 'admin.export.administrators' | t }}</label>
                                                             </div>
                                                         }
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsLandingPages" name="settingsLandingPages" [(ngModel)]="settings.landingPages" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsLandingPages">Landing pages</label>
+                                                            <label class="form-check-label" for="settingsLandingPages">{{ 'admin.export.landingPages' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsLegalNotices" name="settingsLegalNotices" [(ngModel)]="settings.legalNotices" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsLegalNotices">Legal notices</label>
+                                                            <label class="form-check-label" for="settingsLegalNotices">{{ 'admin.export.legalNotices' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsErrorTemplates" name="settingsErrorTemplates" [(ngModel)]="settings.errorTemplates" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsErrorTemplates">Error templates</label>
+                                                            <label class="form-check-label" for="settingsErrorTemplates">{{ 'admin.export.errorTemplates' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsTriggers" name="settingsTriggers" [(ngModel)]="settings.triggers" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsTriggers">Webhooks</label>
+                                                            <label class="form-check-label" for="settingsTriggers">{{ 'admin.export.webhooks' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsResources" name="settingsResources" [(ngModel)]="settings.resources" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsResources">Resources</label>
+                                                            <label class="form-check-label" for="settingsResources">{{ 'admin.export.resources' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsTestFlags" name="settingsTestFlags" [(ngModel)]="settings.testFlags" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsTestFlags">Test flags</label>
+                                                            <label class="form-check-label" for="settingsTestFlags">{{ 'admin.export.testFlags' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsCertificateSettings" name="settingsCertificateSettings" [(ngModel)]="settings.certificateSettings" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsCertificateSettings">Report settings</label>
+                                                            <label class="form-check-label" for="settingsCertificateSettings">{{ 'admin.export.reportSettings' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsCustomLabels" name="settingsCustomLabels" [(ngModel)]="settings.customLabels" [disabled]="allCommunityData">
-                                                            <label class="form-check-label" for="settingsCustomLabels">Custom labels</label>
+                                                            <label class="form-check-label" for="settingsCustomLabels">{{ 'admin.export.customLabels' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsCustomProperties" name="settingsCustomProperties" [(ngModel)]="settings.customProperties" [disabled]="allCommunityData || isPrerequisiteCustomProperties()">
-                                                            <label class="form-check-label" for="settingsCustomProperties">Custom property definitions</label>
+                                                            <label class="form-check-label" for="settingsCustomProperties">{{ 'admin.export.customPropertyDefinitions' | t }}</label>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -157,8 +157,8 @@
                                                 <tr>
                                                     <td class="row-header">
                                                         <div>
-                                                            <div class="fw-bold pt-0">{{dataService.labelDomain()}} data</div>
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'Data linked to '+dataService.labelSpecificationsLower()+' and the test suites available for testing.'"></div>
+                                                            <div class="fw-bold pt-0">{{ 'admin.export.domainData' | t }}</div>
+                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.export.domainDataTooltip' | t"></div>
                                                         </div>
                                                     </td>
                                                     <td class="td-centered second-column">
@@ -168,16 +168,16 @@
                                                         @if (exportType == 'community') {
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsDomain" name="settingsDomain" [(ngModel)]="settings.domain" [disabled]="allDomainData || isPrerequisiteDomain()">
-                                                                <label class="form-check-label" for="settingsDomain">{{dataService.labelDomain()}} configuration</label>
+                                                                <label class="form-check-label" for="settingsDomain">{{ 'admin.export.domainConfiguration' | t }}</label>
                                                             </div>
                                                         }
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsDomainParameters" name="settingsDomainParameters" [(ngModel)]="settings.domainParameters" (change)="domainParametersChanged()" [disabled]="allDomainData || isPrerequisiteDomainParameters()">
-                                                            <label class="form-check-label" for="settingsDomainParameters">{{dataService.labelDomain()}} parameters</label>
+                                                            <label class="form-check-label" for="settingsDomainParameters">{{ 'admin.export.domainParameters' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsTestServices" name="settingsTestServices" [(ngModel)]="settings.testServices" (change)="testServicesChanged()" [disabled]="allDomainData">
-                                                            <label class="form-check-label" for="settingsTestServices">Test services</label>
+                                                            <label class="form-check-label" for="settingsTestServices">{{ 'admin.export.testServices' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsSpecifications" name="settingsSpecifications" [(ngModel)]="settings.specifications" (change)="specificationsChanged()" [disabled]="allDomainData || isPrerequisiteSpecifications()">
@@ -189,7 +189,7 @@
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsTestSuites" name="settingsTestSuites" [(ngModel)]="settings.testSuites" (change)="testSuitesChanged()" [disabled]="allDomainData">
-                                                            <label class="form-check-label" for="settingsTestSuites">Test suites</label>
+                                                            <label class="form-check-label" for="settingsTestSuites">{{ 'admin.export.testSuites' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsEndpoints" name="settingsEndpoints" [(ngModel)]="settings.endpoints" (change)="endpointsChanged()" [disabled]="allDomainData || isPrerequisiteEndpoints()">
@@ -202,8 +202,8 @@
                                                 <tr>
                                                     <td class="row-header">
                                                         <div>
-                                                            <div class="fw-bold pt-0">{{dataService.labelOrganisation()}} data</div>
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'Data linked to the community\'s '+dataService.labelOrganisationsLower()+' and their test configuration.'"></div>
+                                                            <div class="fw-bold pt-0">{{ 'admin.export.organisationData' | t }}</div>
+                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.export.organisationDataTooltip' | t"></div>
                                                         </div>
                                                     </td>
                                                     <td class="td-centered second-column">
@@ -217,12 +217,12 @@
                                                         @if (!dataService.configuration.ssoEnabled) {
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsOrganisationUsers" name="settingsOrganisationUsers" [(ngModel)]="settings.organisationUsers" (change)="organisationUsersChanged()" [disabled]="allOrganisationData">
-                                                                <label class="form-check-label" for="settingsOrganisationUsers">Users</label>
+                                                                <label class="form-check-label" for="settingsOrganisationUsers">{{ 'admin.export.users' | t }}</label>
                                                             </div>
                                                         }
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsOrganisationPropertyValues" name="settingsOrganisationPropertyValues" [(ngModel)]="settings.organisationPropertyValues" (change)="organisationPropertyValuesChanged()" [disabled]="allOrganisationData">
-                                                            <label class="form-check-label" for="settingsOrganisationPropertyValues">Custom {{dataService.labelOrganisationLower()}} property values</label>
+                                                            <label class="form-check-label" for="settingsOrganisationPropertyValues">{{ 'admin.export.organisationPropertyValues' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsSystems" name="settingsSystems" [(ngModel)]="settings.systems" (change)="systemsChanged()" [disabled]="allOrganisationData || isPrerequisiteSystems()">
@@ -230,16 +230,16 @@
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsSystemPropertyValues" name="settingsSystemPropertyValues" [(ngModel)]="settings.systemPropertyValues" (change)="systemPropertyValuesChanged()" [disabled]="allOrganisationData">
-                                                            <label class="form-check-label" for="settingsSystemPropertyValues">Custom {{dataService.labelSystemLower()}} property values</label>
+                                                            <label class="form-check-label" for="settingsSystemPropertyValues">{{ 'admin.export.systemPropertyValues' | t }}</label>
                                                         </div>
                                                         @if (showDomainOption) {
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsStatements" name="settingsStatements" [(ngModel)]="settings.statements" (change)="statementsChanged()" [disabled]="allOrganisationData || isPrerequisiteStatements()">
-                                                                <label class="form-check-label" for="settingsStatements">Conformance statements</label>
+                                                                <label class="form-check-label" for="settingsStatements">{{ 'admin.export.conformanceStatements' | t }}</label>
                                                             </div>
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsStatementConfigurations" name="settingsStatementConfigurations" [(ngModel)]="settings.statementConfigurations" (change)="statementConfigurationsChanged()" [disabled]="allOrganisationData">
-                                                                <label class="form-check-label" for="settingsStatementConfigurations">Conformance statement property configurations</label>
+                                                                <label class="form-check-label" for="settingsStatementConfigurations">{{ 'admin.export.statementConfigurations' | t }}</label>
                                                             </div>
                                                         }
                                                     </td>
@@ -249,8 +249,8 @@
                                                 <tr>
                                                     <td class="row-header">
                                                         <div>
-                                                            <div class="fw-bold pt-0">System settings</div>
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'System settings for the overall Test Bed instance.'"></div>
+                                                            <div class="fw-bold pt-0">{{ 'admin.export.systemSettings' | t }}</div>
+                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.export.systemSettingsDataTooltip' | t"></div>
                                                         </div>
                                                     </td>
                                                     <td class="td-centered second-column">
@@ -259,33 +259,37 @@
                                                     <td colspan="2">
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsSystemConfigurations" name="settingsSystemConfigurations" [(ngModel)]="settings.systemConfigurations" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsSystemConfigurations">Configuration settings</label>
+                                                            <label class="form-check-label" for="settingsSystemConfigurations">{{ 'admin.export.configurationSettings' | t }}</label>
+                                                        </div>
+                                                        <div class="form-check form-check-inline">
+                                                            <input class="form-check-input" type="checkbox" id="settingsTranslationOverrides" name="settingsTranslationOverrides" [(ngModel)]="settings.translationOverrides" [disabled]="allSystemSettingData">
+                                                            <label class="form-check-label" for="settingsTranslationOverrides">{{ 'admin.export.translations' | t }}</label>
                                                         </div>
                                                         @if (!dataService.configuration.ssoEnabled) {
                                                             <div class="form-check form-check-inline">
                                                                 <input class="form-check-input" type="checkbox" id="settingsSystemAdministrators" name="settingsSystemAdministrators" [(ngModel)]="settings.systemAdministrators" [disabled]="allSystemSettingData">
-                                                                <label class="form-check-label" for="settingsSystemAdministrators">Administrators</label>
+                                                                <label class="form-check-label" for="settingsSystemAdministrators">{{ 'admin.export.administrators' | t }}</label>
                                                             </div>
                                                         }
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsDefaultLandingPages" name="settingsDefaultLandingPages" [(ngModel)]="settings.defaultLandingPages" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsDefaultLandingPages">Default landing pages</label>
+                                                            <label class="form-check-label" for="settingsDefaultLandingPages">{{ 'admin.export.defaultLandingPages' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsDefaultLegalNotices" name="settingsDefaultLegalNotices" [(ngModel)]="settings.defaultLegalNotices" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsDefaultLegalNotices">Default legal notices</label>
+                                                            <label class="form-check-label" for="settingsDefaultLegalNotices">{{ 'admin.export.defaultLegalNotices' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsDefaultErrorTemplates" name="settingsDefaultErrorTemplates" [(ngModel)]="settings.defaultErrorTemplates" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsDefaultErrorTemplates">Default error templates</label>
+                                                            <label class="form-check-label" for="settingsDefaultErrorTemplates">{{ 'admin.export.defaultErrorTemplates' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsThemes" name="settingsThemes" [(ngModel)]="settings.themes" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsThemes">Themes</label>
+                                                            <label class="form-check-label" for="settingsThemes">{{ 'admin.export.themes' | t }}</label>
                                                         </div>
                                                         <div class="form-check form-check-inline">
                                                             <input class="form-check-input" type="checkbox" id="settingsSystemResources" name="settingsThemes" [(ngModel)]="settings.systemResources" [disabled]="allSystemSettingData">
-                                                            <label class="form-check-label" for="settingsSystemResources">Resources</label>
+                                                            <label class="form-check-label" for="settingsSystemResources">{{ 'admin.export.resources' | t }}</label>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -297,18 +301,18 @@
                         </div>
                     } @else {
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end" for="community">{{dataService.labelDomains()}} to delete:</label>
+                            <label class="col-3 col-form-label text-end" for="community">{{ 'admin.export.domainsToDeleteLabel' | t }}</label>
                             <div class="col-8 col-sm-7 col-md-5">
                                 <app-multi-select-filter [config]="domainsToDeleteConfig!" (apply)="domainsToDeleteChanged($event)"></app-multi-select-filter>
                             </div>
-                            <div app-tooltip class="col-auto" [tbTooltip]="'The '+dataService.labelDomainsLower()+' to mark for deletion when the archive will be imported. The matching of existing '+dataService.labelDomainsLower()+' is based on the '+dataService.labelDomainLower()+' API keys.'"></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.export.domainsToDeleteTooltip' | t"></div>
                         </div>
                         <div class="row pt-3">
                             <div class="col-8 offset-3">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="addExtraDomainsForDeletion" name="addExtraDomainsForDeletion" [(ngModel)]="addExtraDomainsForDeletion">
-                                    <label class="form-check-label" for="addExtraDomainsForDeletion">Add more API keys for deletion
-                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Directly add API keys for deletion upon import."></div>
+                                    <label class="form-check-label" for="addExtraDomainsForDeletion">{{ 'admin.export.addMoreApiKeys' | t }}
+                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.addMoreApiKeysTooltip' | t"></div>
                                     </label>
                                 </div>
                             </div>
@@ -330,8 +334,8 @@
                             <div class="row pt-3">
                                 <div class="col-8 col-sm-7 col-md-5 offset-3">
                                     <div class="input-group">
-                                        <input type="text" name="extraDomainKey" class="form-control" placeholder="API key" [(ngModel)]="extraDomainKey">
-                                        <button class="btn btn-secondary" [disabled]="!textProvided(extraDomainKey)" type="button" (click)="addExtraDomainKey()" tooltipClass="shortTooltip" container="body" ngbTooltip="Add" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                                        <input type="text" name="extraDomainKey" class="form-control" [placeholder]="'admin.export.apiKeyPlaceholder' | t" [(ngModel)]="extraDomainKey">
+                                        <button class="btn btn-secondary" [disabled]="!textProvided(extraDomainKey)" type="button" (click)="addExtraDomainKey()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
                                             <i [class]="Constants.BUTTON_ICON.NEW"></i>
                                         </button>
                                     </div>
@@ -339,18 +343,18 @@
                             </div>
                         </div>
                         <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end" for="community">Communities to delete:</label>
+                            <label class="col-3 col-form-label text-end" for="community">{{ 'admin.export.communitiesToDeleteLabel' | t }}</label>
                             <div class="col-8 col-sm-7 col-md-5">
                                 <app-multi-select-filter [config]="communitiesToDeleteConfig!" (apply)="communitiesToDeleteChanged($event)"></app-multi-select-filter>
                             </div>
-                            <div app-tooltip class="col-auto" [tbTooltip]="'The communities to mark for deletion when the archive will be imported. The matching of existing communities is based on the community API keys.'"></div>
+                            <div app-tooltip class="col-auto" [tbTooltip]="'admin.export.communitiesToDeleteTooltip' | t"></div>
                         </div>
                         <div class="row pt-3 pt-0">
                             <div class="col-8 offset-3">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="addExtraCommunitiesForDeletion" name="addExtraCommunitiesForDeletion" [(ngModel)]="addExtraCommunitiesForDeletion">
-                                    <label class="form-check-label" for="addExtraCommunitiesForDeletion">Add more API keys for deletion
-                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Directly add API keys for deletion upon import."></div>
+                                    <label class="form-check-label" for="addExtraCommunitiesForDeletion">{{ 'admin.export.addMoreApiKeys' | t }}
+                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.export.addMoreApiKeysTooltip' | t"></div>
                                     </label>
                                 </div>
                             </div>
@@ -372,8 +376,8 @@
                             <div class="row pt-3">
                                 <div class="col-8 col-sm-7 col-md-5 offset-3">
                                     <div class="input-group">
-                                        <input type="text" name="extraCommunityKey" class="form-control" placeholder="API key" [(ngModel)]="extraCommunityKey">
-                                        <button class="btn btn-secondary" [disabled]="!textProvided(extraCommunityKey)" type="button" (click)="addExtraCommunityKey()" tooltipClass="shortTooltip" container="body" ngbTooltip="Add" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                                        <input type="text" name="extraCommunityKey" class="form-control" [placeholder]="'admin.export.apiKeyPlaceholder' | t" [(ngModel)]="extraCommunityKey">
+                                        <button class="btn btn-secondary" [disabled]="!textProvided(extraCommunityKey)" type="button" (click)="addExtraCommunityKey()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
                                             <i [class]="Constants.BUTTON_ICON.NEW"></i>
                                         </button>
                                     </div>
@@ -385,7 +389,7 @@
             </div>
         </div>
         <div class="card-footer">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="submit" (click)="export()" [disable]="exportDisabled()" [pending]="pending">Proceed</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEXT" type="submit" (click)="export()" [disable]="exportDisabled()" [pending]="pending">{{ 'common.button.proceed' | t }}</button>
         </div>
     </form>
 </div>

@@ -13,6 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
+import {DataTranslations} from './data-translations';
+
 /**
  * Minimal flag record cached client-side (loaded once at login, refreshed only when the currently
  * cached community's flags are edited by an admin). For administrators (Test Bed or community) this
@@ -28,5 +30,10 @@ export interface TestFlagForUser {
     name: string
     colour: string
     adminOnly: boolean
+    /**
+     * The translations of the name presented to the user (field 'name' to language to text), as sent by the server. They
+     * are applied when the flags are cached (see DataService), so the name is already the one to display.
+     */
+    translations?: DataTranslations
 
 }

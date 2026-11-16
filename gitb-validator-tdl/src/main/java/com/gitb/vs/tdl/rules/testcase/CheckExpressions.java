@@ -24,6 +24,9 @@ import com.gitb.vs.tdl.ErrorCode;
 import com.gitb.vs.tdl.rules.TestCaseSection;
 import com.gitb.vs.tdl.rules.testcase.expression.VariableResolver;
 import com.gitb.vs.tdl.rules.testcase.expression.VariableResolverProvider;
+import com.gitb.utils.TranslationBundles;
+import com.gitb.utils.XMLUtils;
+import com.gitb.vs.tdl.util.TranslationDeclarations;
 import com.gitb.vs.tdl.util.Utils;
 import net.sf.saxon.expr.ArithmeticExpression;
 import net.sf.saxon.expr.instruct.DummyNamespaceResolver;
@@ -55,6 +58,11 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
 
     private final Map<String, Boolean> testCaseScope = new HashMap<>();
     private final Map<String, Boolean> internalScriptletScope = new HashMap<>();
+    private TranslationDeclarations.Layer suiteLayer = new TranslationDeclarations.Layer();
+    private TranslationDeclarations.Layer testCaseLayer = new TranslationDeclarations.Layer();
+    private TranslationDeclarations.Layer scriptletLayer;
+    // False if no translation bundles are declared anywhere, in which case no translation-related checks are made.
+    private boolean translationsUsed = false;
     private VariableResolver variableResolver;
     private final List<String> importVariableExpressionsToCheck = new ArrayList<>();
     private boolean inInternalScriptlet = false;
@@ -71,6 +79,15 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
         testCaseScope.put(Utils.STEP_SUCCESS, true);
         testCaseScope.put(Utils.STEP_STATUS, true);
         testCaseScope.put(Utils.TEST_SUCCESS, true);
+        // Translation bundles (a standalone scriptlet never sees the bundles of its test suite).
+        var declarations = context.getTranslationDeclarations();
+        translationsUsed = declarations.anyDeclared();
+        var testSuite = context.getTestSuite();
+        suiteLayer = (testCaseIsWrappedScriptlet || testSuite == null)?new TranslationDeclarations.Layer():declarations.layer(testSuite.getTranslations());
+        testCaseLayer = declarations.layer(currentTestCase.getTranslations());
+        scriptletLayer = null;
+        suiteLayer.names().forEach(name -> testCaseScope.put(name, true));
+        testCaseLayer.names().forEach(name -> testCaseScope.put(name, true));
         variableResolver = new VariableResolver(this);
     }
 
@@ -86,11 +103,14 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
         inInternalScriptlet = true;
         internalScriptletScope.clear();
         internalScriptletScope.putAll(testCaseScope);
+        scriptletLayer = context.getTranslationDeclarations().layer(scriptlet.getTranslations());
+        scriptletLayer.names().forEach(name -> internalScriptletScope.put(name, true));
     }
 
     @Override
     public void finaliseScriptlet() {
         inInternalScriptlet = false;
+        scriptletLayer = null;
         internalScriptletScope.clear();
         super.finaliseScriptlet();
     }
@@ -433,6 +453,12 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
 
     private void checkConstantReferenceInScriptlet(String value, String attribute) {
         if (!testCaseIsWrappedScriptlet && Utils.isVariableExpression(value)) {
+            var reference = translationsUsed ? TranslationBundles.parseReference(value) : Optional.<TranslationBundles.Reference>empty();
+            if (reference.isPresent() && isTranslationBundle(reference.get().name())) {
+                // A text of a translation bundle is allowed (and resolved) wherever the attribute is shown.
+                translationKeyReferenced(reference.get().name(), reference.get().key());
+                return;
+            }
             addReportItem(ErrorCode.CONSTANT_REFERENCE_OUTSIDE_SCRIPTLET, currentTestCase.getId(), Utils.stepNameWithScriptlet(currentStep, currentScriptlet), value, attribute, attribute);
         }
     }
@@ -475,7 +501,7 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
                                 // This is an arithmetic expression. We need to ensure variables are evaluated as numbers.
                                 variableResolver.setResolveVariablesAsNumber(true);
                             }
-                            expression.evaluate(Utils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
+                            expression.evaluate(XMLUtils.getSecureDocumentBuilderFactory().newDocumentBuilder().newDocument());
                         } catch (XPathExpressionException e) {
                             if (Utils.isRestrictedResourceFailure(e)) {
                                 // The expression refers to a resource that cannot be looked up while checking. It cannot be fully verified but is not considered invalid.
@@ -509,7 +535,32 @@ public class CheckExpressions extends AbstractTestCaseObserver implements Variab
     }
 
     private void recordVariable(String name, Boolean isContainer) {
+        if (translationsUsed && (inInternalScriptlet ? scriptletLayer.declares(name) : (testCaseLayer.declares(name) || suiteLayer.declares(name)))) {
+            addReportItem(ErrorCode.TRANSLATION_BUNDLE_NAME_CLASH, currentTestCase.getId(), name);
+        }
         getScope().put(name, isContainer);
+    }
+
+    @Override
+    public boolean isTranslationBundle(String name) {
+        return translationsUsed && ((inInternalScriptlet && scriptletLayer.declares(name)) || testCaseLayer.declares(name) || suiteLayer.declares(name));
+    }
+
+    @Override
+    public void translationKeyReferenced(String name, String key) {
+        List<TranslationDeclarations.Layer> chain;
+        if (inInternalScriptlet) {
+            if (!scriptletLayer.declares(name)) {
+                // Relies on the bundles of the scriptlet's callers, which cannot be determined.
+                return;
+            }
+            chain = List.of(scriptletLayer, testCaseLayer, suiteLayer);
+        } else {
+            chain = List.of(testCaseLayer, suiteLayer);
+        }
+        if (context.getTranslationDeclarations().keyStatus(name, key, chain) == TranslationDeclarations.KeyStatus.NOT_FOUND) {
+            addReportItem(ErrorCode.TRANSLATION_KEY_NOT_FOUND, currentTestCase.getId(), key, name);
+        }
     }
 
     private void recordVariable(String name, String type) {

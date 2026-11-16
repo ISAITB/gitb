@@ -20,6 +20,7 @@ import {Constants} from '../common/constants';
 import {CustomContent} from '../types/custom-content';
 import {ErrorDescription} from '../types/error-description';
 import {SearchResult} from '../types/search-result';
+import {DataTranslations} from '../types/data-translations';
 
 @Injectable({
   providedIn: 'root'
@@ -82,7 +83,7 @@ export class CustomContentService {
     })
   }
 
-  createCustomContent(type: number, name: string, description: string|undefined, content: string|undefined, defaultFlag: boolean, communityId: number) {
+  createCustomContent(type: number, name: string, description: string|undefined, content: string|undefined, defaultFlag: boolean, communityId: number, translations?: DataTranslations) {
     return this.restService.post<ErrorDescription|undefined>({
       path: ROUTES.controllers.CustomContentService.createCustomContent().url,
       data: {
@@ -91,7 +92,8 @@ export class CustomContentService {
         description: description,
         content: content,
         default_flag: defaultFlag,
-        community_id: communityId
+        community_id: communityId,
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })
@@ -104,7 +106,7 @@ export class CustomContentService {
     })
   }
 
-  updateCustomContent(contentId: number, name: string, description: string|undefined, content: string|undefined, defaultFlag: boolean, communityId: number) {
+  updateCustomContent(contentId: number, name: string, description: string|undefined, content: string|undefined, defaultFlag: boolean, communityId: number, translations?: DataTranslations) {
     return this.restService.post<ErrorDescription|undefined>({
       path: ROUTES.controllers.CustomContentService.updateCustomContent(contentId).url,
       data: {
@@ -112,7 +114,8 @@ export class CustomContentService {
         description: description,
         content: content,
         default_flag: defaultFlag,
-        community_id: communityId
+        community_id: communityId,
+        translations: translations ? JSON.stringify(translations) : undefined
       },
       authenticate: true
     })

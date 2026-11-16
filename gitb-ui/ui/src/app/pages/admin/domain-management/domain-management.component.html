@@ -3,16 +3,16 @@
 		<div class="card-header">
 			<div class="card-title">{{dataService.labelDomains()}}</div>
             <div class="btn-toolbar">
-                <app-text-filter name="domainFilter" [width]="300" [placeholder]="'Search '+dataService.labelDomainsLower()+'...'" [(ngModel)]="domainFilter" (apply)="applyFilter()"></app-text-filter>
+                <app-text-filter name="domainFilter" [width]="300" [placeholder]="'admin.domain.searchPlaceholder' | t" [(ngModel)]="domainFilter" (apply)="applyFilter()"></app-text-filter>
         		@if (dataService.isSystemAdmin) {
-					<a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateDomain()">Create {{dataService.labelDomainLower()}}</a>
+					<a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateDomain()">{{ 'admin.domain.create' | t }}</a>
 	    		}
             </div>
         </div>
 		<div #domainTable table-directive
 			[columns]="tableColumns"
 			[data]="domains"
-			[noDataMessage]="'No '+dataService.labelDomainsLower()+' found'"
+			[noDataMessage]="'admin.domain.noneFound' | t"
 			[loadingStatus]="domainStatus"
 			[allowSelect]="true"
             [contentRefreshing]="domainsRefreshing"

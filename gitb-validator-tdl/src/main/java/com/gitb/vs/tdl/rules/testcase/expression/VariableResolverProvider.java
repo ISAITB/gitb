@@ -33,4 +33,14 @@ public interface VariableResolverProvider {
     boolean isInternalScriptlet();
     boolean isStandaloneScriptlet();
 
+    /**
+     * Whether the name is that of a translation bundle declared in the current scope.
+     */
+    boolean isTranslationBundle(String name);
+
+    /**
+     * Called when a text of a translation bundle is referenced with a fixed key ($NAME{key}).
+     */
+    void translationKeyReferenced(String name, String key);
+
 }

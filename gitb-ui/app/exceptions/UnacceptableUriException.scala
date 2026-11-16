@@ -15,4 +15,14 @@
 
 package exceptions
 
-case class UnacceptableUriException(msg: String) extends Exception(msg)
+import models.I18nMessage
+
+case class UnacceptableUriException(msg: String, i18nMessage: Option[I18nMessage] = None) extends Exception(msg)
+
+object UnacceptableUriException {
+
+  def apply(message: I18nMessage): UnacceptableUriException = {
+    new UnacceptableUriException(message.text, Some(message))
+  }
+
+}

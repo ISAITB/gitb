@@ -16,6 +16,7 @@
 package managers
 
 import exceptions.{AutomationApiException, ErrorCodes}
+import managers.translations.Translations.FieldTranslations
 import models.Enums.TestResultStatus
 import models.automation.{CreateActorRequest, UpdateActorRequest}
 import models._
@@ -34,6 +35,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
                               testResultManager: TestResultManager,
                               endPointManager: EndPointManager,
                               automationApiHelper: AutomationApiHelper,
+                              dataTranslationManager: DataTranslationManager,
                               dbConfigProvider: DatabaseConfigProvider)
                              (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -102,16 +104,18 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- PersistenceSchema.actorDocumentation.filter(_.id === actorId).delete
       _ <- PersistenceSchema.actorPropertyDocumentation.filter(_.actor === actorId).delete
       _ <- PersistenceSchema.actors.filter(_.id === actorId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityActor, List(actorId.toString))
       _ <- {
+        onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityActor, Some(actorId.toString)))
         onSuccessCalls += (() => repositoryUtils.deleteActorBadges(specificationId, actorId))
         DBIO.successful(())
       }
     } yield ()
   }
 
-  def updateActorWrapper(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, documentation: Option[String], badges: BadgeInfo): Future[Unit] = {
+  def updateActorWrapper(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = updateActor(id, actorId, name, description, reportMetadata, default, hidden, displayOrder, specificationId, None, checkApiKeyUniqueness = false, Some(documentation), Some(badges), onSuccessCalls)
+    val dbAction = updateActor(id, actorId, name, description, reportMetadata, default, hidden, displayOrder, specificationId, None, checkApiKeyUniqueness = false, Some(documentation), Some(badges), onSuccessCalls, translations = translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map(_ => ())
   }
 
@@ -160,13 +164,14 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
         checkApiKeyUniqueness = false,
         None, // documentation not supported via automation API
         None,
-        onSuccessCalls
+        onSuccessCalls,
+        translations = updateRequest.translations
       )
     } yield ()
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally)
   }
 
-  def updateActor(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, apiKey: Option[String], checkApiKeyUniqueness: Boolean, documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[Option[String]] = None): DBIO[_] = {
+  def updateActor(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, apiKey: Option[String], checkApiKeyUniqueness: Boolean, documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[Option[String]] = None, translations: FieldTranslations = Map.empty): DBIO[_] = {
     var defaultToSet: Option[Boolean] = null
     if (default.isEmpty) {
       defaultToSet = Some(false)
@@ -219,6 +224,13 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
           case None => DBIO.successful(())
         }
       }
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityActor, id.toString, translations)
+      _ <- {
+        if (translations.nonEmpty) {
+          onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityActor, Some(id.toString)))
+        }
+        DBIO.successful(())
+      }
       _ <- testResultManager.updateForUpdatedActor(id, name)
     } yield()
   }
@@ -253,8 +265,29 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(PersistenceSchema.actorPropertyDocumentation.filter(_.actor === actorId).map(_.documentation).result.headOption)
   }
 
-  def updateActorPropertyDocumentationWrapper(actorId: Long, documentation: Option[String]): Future[Unit] = {
-    DB.run(upsertOrDeleteActorPropertyDocumentation(actorId, documentation).transactionally).map(_ => ())
+  def updateActorPropertyDocumentationWrapper(actorId: Long, documentation: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+    val action = for {
+      _ <- upsertOrDeleteActorPropertyDocumentation(actorId, documentation)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityActor, actorId.toString, translations)
+    } yield ()
+    DB.run(action.transactionally).flatMap { _ =>
+      if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityActor, Some(actorId.toString)) else Future.successful(())
+    }
+  }
+
+  /**
+   * The documentation of the properties of an actor in a language (if translated, otherwise as recorded).
+   */
+  def getActorPropertyDocumentationForLanguage(actorId: Long, language: String): Future[Option[String]] = {
+    getActorPropertyDocumentation(actorId).flatMap { documentation =>
+      if (documentation.isEmpty) {
+        Future.successful(documentation)
+      } else {
+        dataTranslationManager.overlay(DataTranslationManager.EntityActor, List(actorId.toString), List(DataTranslationManager.FieldPropertyDocumentation), language).map { translations =>
+          translations.get((actorId.toString, DataTranslationManager.FieldPropertyDocumentation)).orElse(documentation)
+        }
+      }
+    }
   }
 
   def getById(id: Long): Future[Option[Actors]] = {
@@ -299,9 +332,9 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     actions
   }
 
-  def createActorWrapper(actor: Actors, specificationId: Long, documentation: Option[String], badges: BadgeInfo): Future[Long] = {
+  def createActorWrapper(actor: Actors, specificationId: Long, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Long] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = createActor(actor, specificationId, checkApiKeyUniqueness = false, documentation, Some(badges), onSuccessCalls)
+    val dbAction = createActor(actor, specificationId, checkApiKeyUniqueness = false, documentation, Some(badges), onSuccessCalls, translations = translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
   }
 
@@ -417,14 +450,15 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
           checkApiKeyUniqueness = false,
           None, // documentation not supported via automation API
           None,
-          onSuccessCalls
+          onSuccessCalls,
+          translations = input.translations
         )
       }
     } yield apiKeyToUse
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally)
   }
 
-  def createActor(actor: Actors, specificationId: Long, checkApiKeyUniqueness: Boolean, documentation: Option[String], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[String] = None): DBIO[Long] = {
+  def createActor(actor: Actors, specificationId: Long, checkApiKeyUniqueness: Boolean, documentation: Option[String], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[String] = None, translations: FieldTranslations = Map.empty): DBIO[Long] = {
     for {
       replaceApiKey <- if (checkApiKeyUniqueness) {
         PersistenceSchema.actors.filter(_.apiKey === actor.apiKey).exists.result
@@ -446,6 +480,13 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       _ <- upsertOrDeleteActorDocumentation(savedActorId, documentation)
       _ <- upsertOrDeleteActorPropertyDocumentation(savedActorId, propertyDocumentation)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityActor, savedActorId.toString, translations)
+      _ <- {
+        if (translations.nonEmpty) {
+          onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntityActor, Some(savedActorId.toString)))
+        }
+        DBIO.successful(())
+      }
       _ <- {
         if (badges.isDefined) {
           onSuccessCalls += (() => updateActorBadges(specificationId, savedActorId, badges.get.forWeb, badges.get.forReport))
@@ -480,7 +521,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     if (badges.failure.isDefined) repositoryUtils.setActorBadge(specId, actorId, badges.failure.get, TestResultStatus.FAILURE.toString, forReport)
   }
 
-  def searchActors(domainIds: Option[List[Long]], specificationIds: Option[List[Long]], specificationGroupIds: Option[List[Long]], snapshotId: Option[Long] = None): Future[List[Actor]] = {
+  def searchActors(domainIds: Option[List[Long]], specificationIds: Option[List[Long]], specificationGroupIds: Option[List[Long]], snapshotId: Option[Long] = None, language: Option[String] = None): Future[List[Actor]] = {
     val query = if (snapshotId.isDefined) {
       PersistenceSchema.conformanceSnapshotResults
         .join(PersistenceSchema.conformanceSnapshotActors).on((q, a) => q.snapshotId === a.snapshotId && q.actorId === a.id)
@@ -512,7 +553,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
           }
         }
     }
-    DB.run(query).map(_.toList)
+    DB.run(query).flatMap(actors => dataTranslationManager.translateActors(actors.toList, snapshotId, language))
   }
 
   def getActorIdsOfSpecifications(specIds: List[Long]): Future[Map[Long, Set[String]]] = {

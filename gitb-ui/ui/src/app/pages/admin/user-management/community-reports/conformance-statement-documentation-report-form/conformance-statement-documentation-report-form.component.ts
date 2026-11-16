@@ -98,7 +98,7 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
           // ensure that the community admin can see the report option immediately.
           this.dataService.community.statementDocumentationReportEnabled = this.settings?.enabled === true
         }
-        this.popupService.success('Report settings updated.')
+        this.popupService.success(this.i18n.t('admin.reports.settingsUpdated'))
       }).add(() => {
         this.updatePending = false
       })
@@ -124,7 +124,7 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
       .subscribe((response) => {
         const modal = this.modalService.open(CodeEditorModalComponent, { size: 'lg' })
         const modalInstance = modal.componentInstance as CodeEditorModalComponent
-        modalInstance.documentName = 'Conformance statement documentation report (XML)'
+        modalInstance.documentName = this.i18n.t('admin.reports.statementDocumentationXmlPreviewTitle')
         modalInstance.editorOptions = {
           value: response.body ?? '',
           readOnly: true,

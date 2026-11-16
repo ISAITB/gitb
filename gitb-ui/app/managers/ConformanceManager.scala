@@ -19,6 +19,8 @@ import actors.events.{ConformanceStatementSucceededEvent, ConformanceStatementUp
 import com.gitb.tr.TestResultType
 import config.Configurations
 import managers.ConformanceManager._
+import managers.translations.TagTranslations
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
 import managers.triggers.TriggerHelper
 import models.Enums.{ConformanceStatementItemType, OrganizationType, TestResultStatus, UserRole}
 import models.snapshot._
@@ -41,6 +43,17 @@ import scala.concurrent.{ExecutionContext, Future}
 import models.statement.TestSuiteMinimalInformation
 
 object ConformanceManager {
+
+	/**
+	 * The snapshots of a community with its latest status label. For users the labels are those to present (see
+	 * ConformanceManager.translateSnapshotLabels) and there are no translations. For administrators the labels are the
+	 * stored ones, with their translations (snapshot ID to field to language to text) and those of the latest status label.
+	 */
+	case class SnapshotList(snapshots: Seq[ConformanceSnapshot], latestLabel: Option[String], translations: EntityTranslations[Long], latestTranslations: FieldTranslations)
+
+	/** A snapshot with its translations (only for administrators, as for SnapshotList). */
+	case class SnapshotWithTranslations(snapshot: ConformanceSnapshot, translations: FieldTranslations)
+
 
 	private type ConformanceResultFullDbTuple = (
 		(Rep[Long], Rep[String]), // Community
@@ -128,6 +141,26 @@ object ConformanceManager {
 
 	private class ResultCounter(var failed: Int, var completed: Int, var undefined: Int)
   private case class AvailableConformanceStatementInfo(hasOtherStatements: Boolean, availableStatements: Iterable[ConformanceStatementItem])
+
+	/**
+	 * The identifiers of the entities (of conformance statements) whose texts can be translated.
+	 */
+	private class TranslatableIds {
+		val domains = new mutable.LinkedHashSet[Long]()
+		val groups = new mutable.LinkedHashSet[Long]()
+		val specifications = new mutable.LinkedHashSet[Long]()
+		val actors = new mutable.LinkedHashSet[Long]()
+	}
+
+	/**
+	 * The translated texts of the entities of a set of identifiers.
+	 */
+	private case class TranslatedTexts(domains: Map[Long, DataTranslationManager.DomainTexts],
+																		 groups: Map[Long, DataTranslationManager.SpecificationGroupTexts],
+																		 specifications: Map[Long, DataTranslationManager.SpecificationTexts],
+																		 actors: Map[Long, DataTranslationManager.ActorTexts]) {
+		def isEmpty: Boolean = domains.isEmpty && groups.isEmpty && specifications.isEmpty && actors.isEmpty
+	}
 }
 
 @Singleton
@@ -138,13 +171,14 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																		repositoryUtils: RepositoryUtils,
 																		triggerHelper: TriggerHelper,
 																		communityHelper: CommunityHelper,
+																		dataTranslationManager: DataTranslationManager,
 																		dbConfigProvider: DatabaseConfigProvider)
 																	 (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
 	import dbConfig.profile.api._
 
-  def getAvailableConformanceStatementIds(domainId: Option[Long], systemId: Long, searchCriteria: AvailableStatementsSearchCriteria): Future[Iterable[Long]] = {
-    getAvailableConformanceStatementsInternal(domainId, systemId).map { results =>
+  def getAvailableConformanceStatementIds(domainId: Option[Long], systemId: Long, searchCriteria: AvailableStatementsSearchCriteria, language: Option[String] = None): Future[Iterable[Long]] = {
+    getAvailableConformanceStatementsInternal(domainId, systemId, language).map { results =>
       val filteredResults = if (searchCriteria.isApplicable()) {
         filterAvailableStatements(results.availableStatements, searchCriteria, onlyCheckStatus = false)
       } else {
@@ -156,8 +190,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     }
   }
 
-	def getAvailableConformanceStatements(domainId: Option[Long], systemId: Long, searchCriteria: AvailableStatementsSearchCriteria, page: Long, limit: Long): Future[SearchResult[ConformanceStatementItem]] = {
-    getAvailableConformanceStatementsInternal(domainId, systemId).map { results =>
+	def getAvailableConformanceStatements(domainId: Option[Long], systemId: Long, searchCriteria: AvailableStatementsSearchCriteria, page: Long, limit: Long, language: Option[String] = None): Future[SearchResult[ConformanceStatementItem]] = {
+    getAvailableConformanceStatementsInternal(domainId, systemId, language).map { results =>
       var filteredResults = if (searchCriteria.isApplicable()) {
         filterAvailableStatements(results.availableStatements, searchCriteria, onlyCheckStatus = false)
       } else {
@@ -175,7 +209,77 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     }
 	}
 
-  private def getAvailableConformanceStatementsInternal(domainId: Option[Long], systemId: Long): Future[AvailableConformanceStatementInfo] = {
+  private def getAvailableConformanceStatementsInternal(domainId: Option[Long], systemId: Long, language: Option[String]): Future[AvailableConformanceStatementInfo] = {
+    getAvailableConformanceStatementsForLanguage(domainId, systemId).flatMap { info =>
+      // Present the domains, specification groups and specifications in the language of the request (live data only).
+      val ids = new TranslatableIds()
+      collectTranslatableIds(info.availableStatements, ids)
+      loadTranslatedTexts(ids, None, language).map { texts =>
+        if (texts.isEmpty) {
+          info
+        } else {
+          AvailableConformanceStatementInfo(info.hasOtherStatements, info.availableStatements.map(translateAvailableStatementItem(_, texts)))
+        }
+      }
+    }
+  }
+
+  /**
+   * Collect, in a single pass, the identifiers of the domains, specification groups and specifications of a tree of items.
+   */
+  private def collectTranslatableIds(items: Iterable[ConformanceStatementItem], ids: TranslatableIds): Unit = {
+    items.foreach { item =>
+      item.itemType match {
+        case ConformanceStatementItemType.DOMAIN => ids.domains += item.id
+        case ConformanceStatementItemType.SPECIFICATION_GROUP => ids.groups += item.id
+        case ConformanceStatementItemType.SPECIFICATION => ids.specifications += item.id
+        case ConformanceStatementItemType.ACTOR => ids.actors += item.id
+        case _ => // Nothing to translate.
+      }
+      item.items.foreach(collectTranslatableIds(_, ids))
+    }
+  }
+
+  /**
+   * Collect, in a single pass, the identifiers of the domains, specification groups and specifications of statements.
+   */
+  private def collectTranslatableIdsOfStatements(statements: Iterable[ConformanceStatement]): TranslatableIds = {
+    val ids = new TranslatableIds()
+    statements.foreach { statement =>
+      ids.domains += statement.domainId
+      ids.specifications += statement.specificationId
+      ids.actors += statement.actorId
+      statement.specificationGroupId.foreach(ids.groups += _)
+    }
+    ids
+  }
+
+  private def loadTranslatedTexts(ids: TranslatableIds, snapshotId: Option[Long], language: Option[String]): Future[TranslatedTexts] = {
+    for {
+      domains <- dataTranslationManager.domainTexts(ids.domains, snapshotId, language)
+      groups <- dataTranslationManager.specificationGroupTexts(ids.groups, snapshotId, language)
+      specifications <- dataTranslationManager.specificationTexts(ids.specifications, snapshotId, language)
+      actors <- dataTranslationManager.actorTexts(ids.actors, snapshotId, language)
+    } yield TranslatedTexts(domains, groups, specifications, actors)
+  }
+
+  private def translateAvailableStatementItem(item: ConformanceStatementItem, texts: TranslatedTexts): ConformanceStatementItem = {
+    val children = item.items.map(_.map(translateAvailableStatementItem(_, texts)))
+    val (name, description) = item.itemType match {
+      case ConformanceStatementItemType.DOMAIN =>
+        (texts.domains.get(item.id).flatMap(_.fullName).getOrElse(item.name), texts.domains.get(item.id).flatMap(_.description).orElse(item.description))
+      case ConformanceStatementItemType.SPECIFICATION_GROUP =>
+        (texts.groups.get(item.id).flatMap(_.fullName).getOrElse(item.name), texts.groups.get(item.id).flatMap(_.description).orElse(item.description))
+      case ConformanceStatementItemType.SPECIFICATION =>
+        (texts.specifications.get(item.id).flatMap(_.fullName).getOrElse(item.name), texts.specifications.get(item.id).flatMap(_.description).orElse(item.description))
+      case ConformanceStatementItemType.ACTOR =>
+        (texts.actors.get(item.id).flatMap(_.name).getOrElse(item.name), texts.actors.get(item.id).flatMap(_.description).orElse(item.description))
+      case _ => (item.name, item.description)
+    }
+    ConformanceStatementItem(item.id, name, description, item.reportMetadata, item.itemType, children, item.displayOrder, item.results, item.actorToShow)
+  }
+
+  private def getAvailableConformanceStatementsForLanguage(domainId: Option[Long], systemId: Long): Future[AvailableConformanceStatementInfo] = {
     DB.run {
       for {
         // Load the actors for which the system already has statements (these will be later skipped).
@@ -545,7 +649,60 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     status
   }
 
-  def getConformanceStatus(actorId: Long, sutId: Long, testSuiteId: Option[Long], includeDisabled: Boolean = true, snapshotId: Option[Long] = None): Future[Option[ConformanceStatus]] = {
+  /**
+   * Replace the texts of the test suites and test cases of a status by their translations (nothing happens if there is no
+   * language or translations are not enabled). The tags are not touched but returned with the other test case texts
+   * to be applied by `translateStatusTags`, so that tag filtering can use the stored tags.
+   */
+  private def translateStatusTexts(status: ConformanceStatus, snapshotId: Option[Long], language: Option[String]): Future[Map[Long, DataTranslationManager.TestCaseTexts]] = {
+    if (language.isEmpty || !dataTranslationManager.enabled) {
+      Future.successful(Map.empty)
+    } else {
+      val testSuites = status.testSuites
+      val testCases = testSuites.flatMap(_.testCases)
+      for {
+        suiteTexts <- dataTranslationManager.testSuiteTexts(testSuites.map(_.id), snapshotId, language)
+        caseTexts <- dataTranslationManager.testCaseTexts(testCases.map(testCase => testCase.id -> testCase.tags).toMap, snapshotId, language)
+        groupTexts <- dataTranslationManager.groupTexts(testSuites.flatMap(_.testCaseGroups.map(_.id)), snapshotId, language)
+      } yield {
+        testSuites.foreach { testSuite =>
+          suiteTexts.get(testSuite.id).foreach { texts =>
+            texts.name.foreach(testSuite.name = _)
+            texts.description.foreach(x => testSuite.description = Some(x))
+            texts.specDescription.foreach(x => testSuite.specDescription = Some(x))
+          }
+          if (groupTexts.nonEmpty) {
+            testSuite.testCaseGroups = testSuite.testCaseGroups.map { group =>
+              groupTexts.get(group.id).map(texts => group.copy(name = texts.name.orElse(group.name), description = texts.description.orElse(group.description))).getOrElse(group)
+            }
+          }
+        }
+        testCases.foreach { testCase =>
+          caseTexts.get(testCase.id).foreach { texts =>
+            texts.name.foreach(testCase.name = _)
+            texts.description.foreach(x => testCase.description = Some(x))
+            texts.specDescription.foreach(x => testCase.specDescription = Some(x))
+          }
+        }
+        caseTexts
+      }
+    }
+  }
+
+  /** Replace the tags of the test cases of a status by their translations (see `translateStatusTexts`). */
+  private def translateStatusTags(status: ConformanceStatus, caseTexts: Map[Long, DataTranslationManager.TestCaseTexts]): Unit = {
+    if (caseTexts.nonEmpty) {
+      status.testSuites.foreach { testSuite =>
+        testSuite.testCases.foreach { testCase =>
+          caseTexts.get(testCase.id).filter(_.tagTexts.nonEmpty).foreach { texts =>
+            testCase.tags = TagTranslations.translateTags(testCase.tags, texts.tagTexts)
+          }
+        }
+      }
+    }
+  }
+
+  def getConformanceStatus(actorId: Long, sutId: Long, testSuiteId: Option[Long], includeDisabled: Boolean = true, snapshotId: Option[Long] = None, language: Option[String] = None): Future[Option[ConformanceStatus]] = {
 		if (snapshotId.isEmpty && (actorId < 0 || sutId < 0 || testSuiteId.isDefined && testSuiteId.get < 0)) {
 			Future.successful(None)
 		} else {
@@ -566,17 +723,20 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					results <- getConformanceStatusItemsInternal(actorId, sutId, snapshotId, testSuiteId, includeDisabled)
 					specificationIds <- specificationIdsQuery
 				} yield (results, specificationIds)
-			).map { statusItems =>
+			).flatMap { statusItems =>
 				// Check to see if we have badges. We use the SUCCESS badge as this will always be present if badges are defined.
 				val hasBadge = repositoryUtil.getConformanceBadge(statusItems._2._1, Some(actorId), snapshotId, TestResultType.SUCCESS.toString, exactMatch = false, forReport = false).isDefined
         val status = conformanceStatusItemsToStatus(statusItems._1, sutId, actorId, Some(hasBadge), Some(statusItems._2._2), Some(statusItems._2._1))
-				Some(status)
+				translateStatusTexts(status, snapshotId, language).map { caseTexts =>
+					translateStatusTags(status, caseTexts)
+					Some(status)
+				}
 			}
 		}
 	}
 
-  def getConformanceStatusWithPagedTests(actorId: Long, sutId: Long, testSuiteId: Option[Long], snapshotId: Option[Long], page: Long, limit: Long): Future[Option[SearchResult[ConformanceStatus]]] = {
-    getConformanceStatus(actorId, sutId, testSuiteId, includeDisabled = false, snapshotId).map {
+  def getConformanceStatusWithPagedTests(actorId: Long, sutId: Long, testSuiteId: Option[Long], snapshotId: Option[Long], page: Long, limit: Long, language: Option[String] = None): Future[Option[SearchResult[ConformanceStatus]]] = {
+    getConformanceStatus(actorId, sutId, testSuiteId, includeDisabled = false, snapshotId, language).map {
       case Some(status) =>
         val pagingInfo = new PagingStatus(page, limit)
         status.testSuites = pageConformanceTestSuites(status.testSuites, pagingInfo)
@@ -588,29 +748,34 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     }
   }
 
-  def getConformanceStatementTests(actorId: Long, systemId: Long, snapshotId: Option[Long], criteria: ConformanceStatementTestSearchCriteria, page: Long, limit: Long): Future[SearchResult[ConformanceStatus]] = {
-    DB.run(getConformanceStatusItemsInternal(actorId, systemId, snapshotId, None, includeDisabled = true)).map { items =>
+  def getConformanceStatementTests(actorId: Long, systemId: Long, snapshotId: Option[Long], criteria: ConformanceStatementTestSearchCriteria, page: Long, limit: Long, language: Option[String] = None): Future[SearchResult[ConformanceStatus]] = {
+    DB.run(getConformanceStatusItemsInternal(actorId, systemId, snapshotId, None, includeDisabled = true)).flatMap { items =>
       val status = conformanceStatusItemsToStatus(items, systemId, actorId, None, None, None)
-			status.testSuites = filterConformanceTestSuites(status.testSuites, criteria)
-      val pagingInfo = new PagingStatus(page, limit)
-      status.testSuites = pageConformanceTestSuites(status.testSuites, pagingInfo)
-      SearchResult(
-        List(status),
-        pagingInfo.count
-      )
+      // The text filter applies to the names as presented and as stored; tag filtering uses the stored tags.
+      val storedNames = items.map(item => item.testCaseId -> item.testCaseName).toMap
+      translateStatusTexts(status, snapshotId, language).map { caseTexts =>
+        status.testSuites = filterConformanceTestSuites(status.testSuites, criteria, storedNames)
+        val pagingInfo = new PagingStatus(page, limit)
+        status.testSuites = pageConformanceTestSuites(status.testSuites, pagingInfo)
+        translateStatusTags(status, caseTexts)
+        SearchResult(
+          List(status),
+          pagingInfo.count
+        )
+      }
     }
   }
 
-  private def filterConformanceTestSuites(testSuites: Iterable[ConformanceTestSuite], criteria: ConformanceStatementTestSearchCriteria): Iterable[ConformanceTestSuite] = {
+  private def filterConformanceTestSuites(testSuites: Iterable[ConformanceTestSuite], criteria: ConformanceStatementTestSearchCriteria, storedNames: Map[Long, String]): Iterable[ConformanceTestSuite] = {
 		testSuites.filter { childItem =>
-			filterConformanceTestSuite(childItem, criteria)
+			filterConformanceTestSuite(childItem, criteria, storedNames)
 		}
   }
 
-	private def filterConformanceTestSuite(testSuite: ConformanceTestSuite, criteria: ConformanceStatementTestSearchCriteria): Boolean = {
+	private def filterConformanceTestSuite(testSuite: ConformanceTestSuite, criteria: ConformanceStatementTestSearchCriteria, storedNames: Map[Long, String]): Boolean = {
 		var matches = criteria.matchesTestSuite(testSuite)
 		if (matches) {
-			testSuite.testCases = testSuite.testCases.filter(testCase => criteria.matchesTestCase(testCase))
+			testSuite.testCases = testSuite.testCases.filter(testCase => criteria.matchesTestCase(testCase, storedNames.get(testCase.id)))
 			matches = testSuite.testCases.nonEmpty
 		}
 		matches
@@ -975,8 +1140,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		}
 	}
 
-  def getConformanceStatementsForSystemPaged(page: Long, limit: Long, searchCriteria: ConformanceStatementSearchCriteria, systemId: Long, snapshotId: Option[Long] = None): Future[SearchResult[ConformanceStatementItem]] = {
-    getConformanceStatementsForSystem(systemId, None, snapshotId).map { statements =>
+  def getConformanceStatementsForSystemPaged(page: Long, limit: Long, searchCriteria: ConformanceStatementSearchCriteria, systemId: Long, snapshotId: Option[Long] = None, language: Option[String] = None): Future[SearchResult[ConformanceStatementItem]] = {
+    getConformanceStatementsForSystem(systemId, None, snapshotId, language = language).map { statements =>
       // Apply paging.
       val filteredResults = if (searchCriteria.filteringNeeded()) {
         filterStatements(statements, searchCriteria, onlyCheckStatus = false)
@@ -1036,7 +1201,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     }
   }
 
-  def getConformanceStatementsForSystem(systemId: Long, actorId: Option[Long] = None, snapshotId: Option[Long] = None, withDescriptions: Boolean = false, withResults: Boolean = true): Future[Iterable[ConformanceStatementItem]] = {
+  def getConformanceStatementsForSystem(systemId: Long, actorId: Option[Long] = None, snapshotId: Option[Long] = None, withDescriptions: Boolean = false, withResults: Boolean = true, language: Option[String] = None): Future[Iterable[ConformanceStatementItem]] = {
 		DB.run(
 			for {
 				statements <- {
@@ -1097,7 +1262,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				actorIdsToDisplay <- getActorIdsToDisplayInStatements(statements, snapshotId)
 			} yield (statements, actorIdsToDisplay)
 		).flatMap { results =>
-			createConformanceItemTree(ConformanceItemTreeData(results._1, Some(results._2)), withResults, snapshotId)
+			createConformanceItemTree(ConformanceItemTreeData(results._1, Some(results._2)), withResults, snapshotId, language = language)
 		}
 	}
 
@@ -1106,8 +1271,9 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 	 * Actor documentation takes precedence; if absent, specification documentation is used.
 	 * Queries live tables or snapshot tables depending on whether snapshotId is defined.
 	 */
-	def getConformanceStatementDocumentation(actorId: Long, snapshotId: Option[Long]): Future[Option[String]] = {
-		DB.run(
+	def getConformanceStatementDocumentation(actorId: Long, snapshotId: Option[Long], language: Option[String] = None): Future[Option[String]] = {
+		// The result includes the specification whose documentation applies (if the actor has none).
+		DB.run[(Option[String], Option[Long])](
 			if (snapshotId.isDefined) {
 				for {
 					actorDoc <- PersistenceSchema.conformanceSnapshotActorDocumentation
@@ -1115,7 +1281,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 						.map(_.documentation).result.headOption
 					result <- {
 						if (actorDoc.isDefined) {
-							DBIO.successful(actorDoc)
+							DBIO.successful((actorDoc, None))
 						} else {
 							// Fall back to specification documentation from the snapshot.
 							PersistenceSchema.conformanceSnapshotResults
@@ -1127,7 +1293,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 										PersistenceSchema.conformanceSnapshotSpecificationDocumentation
 											.filter(d => d.id === specId && d.snapshotId === snapshotId.get)
 											.map(_.documentation).result.headOption
-									case None => DBIO.successful(None)
+											.map(doc => (doc, Some(specId)))
+									case None => DBIO.successful((None, None))
 								}
 						}
 					}
@@ -1137,20 +1304,34 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					actorDoc <- PersistenceSchema.actorDocumentation.filter(_.id === actorId).map(_.documentation).result.headOption
 					result <- {
 						if (actorDoc.isDefined) {
-							DBIO.successful(actorDoc)
+							DBIO.successful((actorDoc, None))
 						} else {
 							// Fall back to specification documentation.
 							PersistenceSchema.specificationHasActors.filter(_.actorId === actorId).map(_.specId).result.headOption
 								.flatMap {
 									case Some(specId) =>
 										PersistenceSchema.specificationDocumentation.filter(_.id === specId).map(_.documentation).result.headOption
-									case None => DBIO.successful(None)
+											.map(doc => (doc, Some(specId)))
+									case None => DBIO.successful((None, None))
 								}
 						}
 					}
 				} yield result
 			}
-		)
+		).flatMap { case (documentation, specificationId) =>
+			if (documentation.isDefined && specificationId.isEmpty && language.isDefined) {
+				// The documentation of the actor applies.
+				dataTranslationManager.actorTexts(List(actorId), snapshotId, language).map { translations =>
+					translations.get(actorId).flatMap(_.documentation).orElse(documentation)
+				}
+			} else if (documentation.isDefined && specificationId.isDefined && language.isDefined) {
+				dataTranslationManager.specificationTexts(List(specificationId.get), snapshotId, language).map { translations =>
+					translations.get(specificationId.get).flatMap(_.documentation).orElse(documentation)
+				}
+			} else {
+				Future.successful(documentation)
+			}
+		}
 	}
 
 	def getActorIdsToDisplayInStatementsWrapper(statements: Iterable[ConformanceStatement], snapshotId: Option[Long]): Future[Set[Long]] = {
@@ -1225,13 +1406,107 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		}
 	}
 
-	def createConformanceItemTree(data: ConformanceItemTreeData, withResults: Boolean, snapshotId: Option[Long], testSuiteMapper: Option[ConformanceStatement => List[ConformanceTestSuite]] = None): Future[List[ConformanceStatementItem]] = {
+	/**
+	 * Present the domain, specification group and specification of statements in a language (for reports and
+	 * overviews): their names and descriptions are replaced by their translations, if any.
+	 */
+	def translateStatements(statements: List[ConformanceStatementFull], snapshotId: Option[Long], language: String): Future[List[ConformanceStatementFull]] = {
+		translateStatementsExceptTests(statements, snapshotId, language).flatMap { translatedStatements =>
+			// Texts of the test suites and test cases.
+			val testCases = translatedStatements.flatMap(statement => statement.testCaseId.map(_ -> statement.testCaseTags)).toMap
+			val testSuiteIds = translatedStatements.flatMap(_.testSuiteId).toSet
+			if (testCases.isEmpty && testSuiteIds.isEmpty) {
+				Future.successful(translatedStatements)
+			} else {
+				for {
+					suiteTexts <- dataTranslationManager.testSuiteTexts(testSuiteIds, snapshotId, Some(language))
+					caseTexts <- dataTranslationManager.testCaseTexts(testCases, snapshotId, Some(language))
+          groupTexts <- dataTranslationManager.groupTexts(translatedStatements.flatMap(_.testCaseGroupId).toSet, snapshotId, Some(language))
+				} yield {
+					if (suiteTexts.isEmpty && caseTexts.isEmpty && groupTexts.isEmpty) {
+						translatedStatements
+					} else {
+						translatedStatements.map { statement =>
+							val suite = statement.testSuiteId.flatMap(suiteTexts.get)
+							val testCase = statement.testCaseId.flatMap(caseTexts.get)
+							val group = statement.testCaseGroupId.flatMap(groupTexts.get)
+							if (suite.isEmpty && testCase.isEmpty && group.isEmpty) {
+								statement
+							} else {
+								statement.copyWithTests(
+									suite.flatMap(_.name).orElse(statement.testSuiteName),
+									suite.flatMap(_.description).orElse(statement.testSuiteDescription),
+									suite.flatMap(_.specDescription).orElse(statement.testSuiteSpecDescription),
+									testCase.flatMap(_.name).orElse(statement.testCaseName),
+									testCase.flatMap(_.description).orElse(statement.testCaseDescription),
+									testCase.filter(_.tagTexts.nonEmpty).map(x => TagTranslations.translateTags(statement.testCaseTags, x.tagTexts)).getOrElse(statement.testCaseTags),
+									testCase.flatMap(_.specDescription).orElse(statement.testCaseSpecDescription),
+                  group.flatMap(_.name).orElse(statement.testCaseGroupName),
+                  group.flatMap(_.description).orElse(statement.testCaseGroupDescription)
+								)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private def translateStatementsExceptTests(statements: List[ConformanceStatementFull], snapshotId: Option[Long], language: String): Future[List[ConformanceStatementFull]] = {
+		loadTranslatedTexts(collectTranslatableIdsOfStatements(statements), snapshotId, Some(language)).map { translated =>
+			if (translated.isEmpty) {
+				statements
+			} else {
+				statements.map { statementWithoutActorTexts =>
+					val statement = translated.actors.get(statementWithoutActorTexts.actorId).map { texts =>
+						statementWithoutActorTexts.copyWithActor(texts.name.getOrElse(statementWithoutActorTexts.actorFull), texts.description.orElse(statementWithoutActorTexts.actorDescription))
+					}.getOrElse(statementWithoutActorTexts)
+					val withDomain = translated.domains.get(statement.domainId).map { texts =>
+						statement.copyWithDomain(texts.shortName.getOrElse(statement.domainName), texts.fullName.getOrElse(statement.domainNameFull), texts.description.orElse(statement.domainDescription))
+					}.getOrElse(statement)
+					val group = statement.specificationGroupId.flatMap(translated.groups.get)
+					val specification = translated.specifications.get(statement.specificationId)
+					if (group.isEmpty && specification.isEmpty) {
+						withDomain
+					} else {
+						// The names of the specification include the group's name if the statement was presented with it.
+						val withGroupPrefix = statement.specificationGroupId.isDefined && statement.specificationName != statement.specificationGroupOptionName
+						val optionName = specification.flatMap(_.shortName).getOrElse(statement.specificationGroupOptionName)
+						val optionNameFull = specification.flatMap(_.fullName).getOrElse(statement.specificationGroupOptionNameFull)
+						val groupName = group.flatMap(_.shortName).orElse(statement.specificationGroupName)
+						val groupNameFull = if (withGroupPrefix) {
+							group.flatMap(_.fullName).getOrElse(statement.specificationNameFull.stripSuffix(" - " + statement.specificationGroupOptionNameFull))
+						} else {
+							""
+						}
+						withDomain.copyWithSpecification(
+							if (withGroupPrefix) groupName.getOrElse("") + " - " + optionName else optionName,
+							if (withGroupPrefix) groupNameFull + " - " + optionNameFull else optionNameFull,
+							specification.flatMap(_.description).orElse(statement.specificationDescription),
+							groupName,
+							group.flatMap(_.description).orElse(statement.specificationGroupDescription),
+							group.flatMap(_.shortName).orElse(statement.specificationGroupNameFull),
+							optionName,
+							optionNameFull
+						)
+					}
+				}
+			}
+		}
+	}
+
+	def createConformanceItemTree(data: ConformanceItemTreeData, withResults: Boolean, snapshotId: Option[Long], testSuiteMapper: Option[ConformanceStatement => List[ConformanceTestSuite]] = None, language: Option[String] = None): Future[List[ConformanceStatementItem]] = {
 		val actorIdsToDisplay = if (data.actorIdsToDisplay.isDefined) {
 			Future.successful(data.actorIdsToDisplay.get)
 		} else {
 			DB.run(getActorIdsToDisplayInStatements(data.statements, snapshotId))
 		}
-		actorIdsToDisplay.map { actorIds =>
+		// Translated texts (live ones, or the copies of a snapshot).
+		val translatedTexts = loadTranslatedTexts(collectTranslatableIdsOfStatements(data.statements), snapshotId, language)
+		(for {
+			ids <- actorIdsToDisplay
+			translated <- translatedTexts
+		} yield (ids, translated.domains, translated.groups, translated.specifications, translated.actors)).map { case (actorIds, translatedDomains, translatedGroups, translatedSpecifications, translatedActors) =>
 			// Convert to hierarchical item structure.
 			val domainMap = new mutable.HashMap[Long, (ConformanceStatementItem,
 				mutable.HashMap[Long, (ConformanceStatementItem, mutable.HashMap[Long, (ConformanceStatementItem, ListBuffer[ConformanceStatementItem])])], // Specification groups pointing to specifications
@@ -1250,26 +1525,26 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				} else {
 					None
 				}
-				val actorItem = ConformanceStatementItem(statement.actorId, statement.actorFull, statement.actorDescription, statement.actorReportMetadata, ConformanceStatementItemType.ACTOR, None, 0,
+				val actorItem = ConformanceStatementItem(statement.actorId, translatedActors.get(statement.actorId).flatMap(_.name).getOrElse(statement.actorFull), translatedActors.get(statement.actorId).flatMap(_.description).orElse(statement.actorDescription), statement.actorReportMetadata, ConformanceStatementItemType.ACTOR, None, 0,
 					actorResults, actorIds.contains(statement.actorId)
 				)
 				if (!domainMap.contains(statement.domainId)) {
-					domainMap += (statement.domainId -> (ConformanceStatementItem(statement.domainId, statement.domainNameFull, statement.domainDescription, statement.domainReportMetadata, ConformanceStatementItemType.DOMAIN, None, 0), new mutable.HashMap(), new mutable.HashMap()))
+					domainMap += (statement.domainId -> (ConformanceStatementItem(statement.domainId, translatedDomains.get(statement.domainId).flatMap(_.fullName).getOrElse(statement.domainNameFull), translatedDomains.get(statement.domainId).flatMap(_.description).orElse(statement.domainDescription), statement.domainReportMetadata, ConformanceStatementItemType.DOMAIN, None, 0), new mutable.HashMap(), new mutable.HashMap()))
 				}
 				val domainEntry = domainMap(statement.domainId)
 				if (statement.specificationGroupId.isDefined) {
 					// Specification group
 					if (!domainEntry._2.contains(statement.specificationGroupId.get)) {
-						// Record the specification group
+						// Record the specification group (its name is the short name for full statements and the full name otherwise).
 						domainEntry._2 += (statement.specificationGroupId.get -> (
-							ConformanceStatementItem(statement.specificationGroupId.get, statement.specificationGroupName.get, statement.specificationGroupDescription, statement.specificationGroupReportMetadata, ConformanceStatementItemType.SPECIFICATION_GROUP, None, statement.specificationGroupDisplayOrder.getOrElse(0)),
+							ConformanceStatementItem(statement.specificationGroupId.get, translatedGroups.get(statement.specificationGroupId.get).flatMap(texts => if (statement.isInstanceOf[ConformanceStatementFull]) texts.shortName else texts.fullName).getOrElse(statement.specificationGroupName.get), translatedGroups.get(statement.specificationGroupId.get).flatMap(_.description).orElse(statement.specificationGroupDescription), statement.specificationGroupReportMetadata, ConformanceStatementItemType.SPECIFICATION_GROUP, None, statement.specificationGroupDisplayOrder.getOrElse(0)),
 							new mutable.HashMap())
 							)
 					}
 					val specificationGroupEntry = domainEntry._2(statement.specificationGroupId.get)
 					if (!specificationGroupEntry._2.contains(statement.specificationId)) {
 						// Record the specification
-						specificationGroupEntry._2 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, statement.specificationNameFull, statement.specificationDescription, statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder), new ListBuffer))
+						specificationGroupEntry._2 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), translatedSpecifications.get(statement.specificationId).flatMap(_.description).orElse(statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder), new ListBuffer))
 					}
 					// Record the actor
 					val specificationEntry = specificationGroupEntry._2(statement.specificationId)
@@ -1277,7 +1552,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				} else {
 					// Specification not in group
 					if (!domainEntry._3.contains(statement.specificationId)) {
-						domainEntry._3 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, statement.specificationNameFull, statement.specificationDescription, statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder), new ListBuffer))
+						domainEntry._3 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), translatedSpecifications.get(statement.specificationId).flatMap(_.description).orElse(statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder), new ListBuffer))
 					}
 					// Record the actor
 					val specificationEntry = domainEntry._3(statement.specificationId)
@@ -1558,7 +1833,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		}
 	}
 
-	def createConformanceSnapshot(communityId: Long, label: String, publicLabel: Option[String], isPublic: Boolean): Future[ConformanceSnapshot] = {
+	def createConformanceSnapshot(communityId: Long, label: String, publicLabel: Option[String], isPublic: Boolean, translations: FieldTranslations = Map.empty): Future[ConformanceSnapshot] = {
 		val snapshotTime = TimeUtil.getCurrentTimestamp()
 		val apiKey = CryptoUtil.generateApiKey()
 		val onSuccessCalls = mutable.ListBuffer[() => _]()
@@ -1593,6 +1868,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			}
 			// Create snapshot
 			snapshotId <- PersistenceSchema.insertConformanceSnapshot += ConformanceSnapshot(0L, label, publicLabel, snapshotTime, apiKey, isPublic, communityId)
+			_ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceSnapshot, snapshotId.toString, translations)
 			// Determine which actor IDs should be displayed when viewing conformance statements.
 			visibleActorsIds <- getActorIdsToDisplayInStatementsByCommunity(communityId)
 			// Populate snapshot
@@ -1658,8 +1934,43 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					): _*)
 				} yield ()
 			}
+			// Copy the translations of the domains to the snapshot.
+			_ <- {
+				val domainIds = communityResults.map(_._3._1).toSet
+				onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySnapshotDomain, None))
+					onSuccessCalls += (() => dataTranslationManager.changed(DataTranslationManager.EntitySnapshotActor, None))
+				dataTranslationManager.copyAction(DataTranslationManager.EntityDomain, DataTranslationManager.EntitySnapshotDomain, domainIds.map(id => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap)
+			}
+			// Copy the translations of the specifications and specification groups to the snapshot.
+			_ <- {
+				val specificationIds = communityResults.map(_._5._1).toSet
+				val groupIds = communityResults.flatMap(_._6._1).toSet
+				onSuccessCalls += (() => {
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotSpecification, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotSpecificationGroup, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotTestSuite, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotTestCase, None)
+				})
+				DBIO.seq(
+					dataTranslationManager.copyAction(DataTranslationManager.EntitySpecification, DataTranslationManager.EntitySnapshotSpecification, specificationIds.map(id => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap),
+					dataTranslationManager.copyAction(DataTranslationManager.EntitySpecificationGroup, DataTranslationManager.EntitySnapshotSpecificationGroup, groupIds.map(id => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap),
+						// Actors (the documentation of the properties is not part of snapshots).
+						dataTranslationManager.copyAction(DataTranslationManager.EntityActor, DataTranslationManager.EntitySnapshotActor, communityResults.map(_._4._1).toSet.map((id: Long) => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap, Set(DataTranslationManager.FieldPropertyDocumentation)),
+						// Test suites and test cases (the documentation is not part of snapshots).
+						dataTranslationManager.copyAction(DataTranslationManager.EntityTestSuite, DataTranslationManager.EntitySnapshotTestSuite, communityResults.map(_._8._1).toSet.map((id: Long) => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap, Set(DataTranslationManager.FieldDocumentation)),
+						dataTranslationManager.copyAction(DataTranslationManager.EntityTestCase, DataTranslationManager.EntitySnapshotTestCase, communityResults.map(_._7._1).toSet.map((id: Long) => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap, Set(DataTranslationManager.FieldDocumentation)),
+						// Test case groups.
+						dataTranslationManager.copyAction(DataTranslationManager.EntityTestCaseGroup, DataTranslationManager.EntitySnapshotTestCaseGroup, communityResults.flatMap(_._10._1).toSet.map((id: Long) => id.toString -> DataTranslationManager.snapshotEntityId(snapshotId, id)).toMap)
+				)
+			}
 			// Copy conformance and conformance overview certificate settings
-			_ <- copyConformanceCertificateSettingsToSnapshot(snapshotId, communityId)
+			_ <- {
+				onSuccessCalls += (() => {
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotConformanceCertificate, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotConformanceOverviewCertificateMessage, None)
+				})
+				copyConformanceCertificateSettingsToSnapshot(snapshotId, communityId)
+			}
 			// Copy badges
 			_ <- {
 				onSuccessCalls += (() => {
@@ -1681,8 +1992,31 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 
 	private def copyConformanceCertificateSettingsToSnapshot(snapshotId: Long, communityId: Long): DBIO[_] = {
 		for {
+			_ <- copyConformanceCertificateMessagesToSnapshot(snapshotId, communityId)
+			// Copy the translations of the messages (the title is not part of snapshots). The snapshot messages were inserted in the order of the live messages (by ID), so their IDs follow the same order.
+			statementMessage <- PersistenceSchema.conformanceCertificates.filter(_.community === communityId).filter(_.includeMessage === true).map(_.message).result.headOption
+			liveMessageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === communityId).sortBy(_.id).map(_.id).result
+			snapshotMessageIds <- PersistenceSchema.conformanceSnapshotOverviewCertificateMessages.filter(_.snapshotId === snapshotId).sortBy(_.id).map(_.id).result
+			_ <- {
+				val overviewMessageMapping = liveMessageIds.zip(snapshotMessageIds).map { case (liveId, snapshotMessageId) =>
+					liveId.toString -> DataTranslationManager.snapshotEntityId(snapshotId, snapshotMessageId)
+				}.toMap
+				DBIO.seq(
+					if (statementMessage.flatten.isDefined) {
+						dataTranslationManager.copyAction(DataTranslationManager.EntityConformanceCertificate, DataTranslationManager.EntitySnapshotConformanceCertificate, Map(communityId.toString -> snapshotId.toString), Set(DataTranslationManager.FieldTitle))
+					} else {
+						DBIO.successful(())
+					},
+					dataTranslationManager.copyAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, DataTranslationManager.EntitySnapshotConformanceOverviewCertificateMessage, overviewMessageMapping)
+				)
+			}
+		} yield ()
+	}
+
+	private def copyConformanceCertificateMessagesToSnapshot(snapshotId: Long, communityId: Long): DBIO[_] = {
+		for {
 			messageForStatementCertificates <- PersistenceSchema.conformanceCertificates.filter(_.community === communityId).filter(_.includeMessage === true).map(_.message).result.headOption
-			messagesForOverviewCertificates <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === communityId).result
+			messagesForOverviewCertificates <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === communityId).sortBy(_.id).result
 			_ <- {
 				val dbActions = new ListBuffer[DBIO[_]]
 				val messageForStatementCertificatesToCheck = messageForStatementCertificates.flatten
@@ -1730,8 +2064,94 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		DB.run(getLatestConformanceStatusLabelInternal(communityId))
 	}
 
-	def setLatestConformanceStatusLabel(communityId: Long, label: Option[String]): Future[Unit] = {
-		DB.run(PersistenceSchema.communities.filter(_.id === communityId).map(_.latestStatusLabel).update(label).transactionally).map(_ => ())
+	def setLatestConformanceStatusLabel(communityId: Long, label: Option[String], translations: FieldTranslations = Map.empty): Future[Unit] = {
+		DB.run((for {
+			_ <- PersistenceSchema.communities.filter(_.id === communityId).map(_.latestStatusLabel).update(label)
+			_ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityId.toString, translations)
+		} yield ()).transactionally).flatMap { _ =>
+			if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityCommunity, Some(communityId.toString)) else Future.successful(())
+		}
+	}
+
+	/**
+	 * The translations of the label of the latest conformance status of a community (for editing).
+	 */
+	def getLatestConformanceStatusLabelTranslations(communityId: Long): Future[FieldTranslations] = {
+		dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString).map { translations =>
+			translations.view.filterKeys(_ == DataTranslationManager.FieldLatestStatusLabel).toMap
+		}
+	}
+
+	/**
+	 * The translations of the public labels of snapshots (for editing): snapshot ID to field to language to text.
+	 */
+	def getSnapshotTranslations(snapshotIds: Iterable[Long]): Future[Map[Long, FieldTranslations]] = {
+		dataTranslationManager.getAllOf(DataTranslationManager.EntityConformanceSnapshot, snapshotIds.map(_.toString)).map { translations =>
+			translations.map(entry => entry._1.toLong -> entry._2)
+		}
+	}
+
+	/**
+	 * Presents the labels of snapshots (and the label of the latest status) in a language. The label shown to users is the
+	 * public label if there is one, otherwise the (base) label. A missing translation of the public label leaves the stored
+	 * public label, never the translated base label (see `presentedSnapshot`).
+	 */
+	def translateSnapshotLabels(snapshots: Seq[ConformanceSnapshot], latestLabel: Option[String], communityId: Long, language: Option[String]): Future[(Seq[ConformanceSnapshot], Option[String])] = {
+		for {
+			snapshotTexts <- dataTranslationManager.snapshotTexts(snapshots.map(_.id), language)
+			latestTexts <- if (latestLabel.isDefined) dataTranslationManager.fieldTexts(DataTranslationManager.EntityCommunity, List(communityId), DataTranslationManager.FieldLatestStatusLabel, language) else Future.successful(Map.empty[Long, String])
+		} yield (
+			snapshots.map(snapshot => snapshotTexts.get(snapshot.id).map(texts => presentedSnapshot(snapshot, texts)).getOrElse(snapshot)),
+			latestTexts.get(communityId).orElse(latestLabel)
+		)
+	}
+
+	/**
+	 * The snapshot with the texts that users are shown in a language. If the snapshot has a public label, this is the one
+	 * presented (its translation or else the stored public label), and the (base) label is left as is as it is not shown.
+	 * Otherwise the (base) label is presented (its translation or else the stored label).
+	 */
+	private def presentedSnapshot(snapshot: ConformanceSnapshot, texts: DataTranslationManager.SnapshotTexts): ConformanceSnapshot = {
+		val (label, publicLabel) = presentedLabels(snapshot.label, snapshot.publicLabel, texts)
+		snapshot.copy(label = label, publicLabel = publicLabel)
+	}
+
+	/** The (base) label and public label of a snapshot as presented to users (see presentedSnapshot). */
+	private def presentedLabels(label: String, publicLabel: Option[String], texts: DataTranslationManager.SnapshotTexts): (String, Option[String]) = {
+		publicLabel match {
+			case Some(value) => (label, Some(texts.publicLabel.getOrElse(value)))
+			case None => (texts.label.getOrElse(label), None)
+		}
+	}
+
+	/**
+	 * The snapshots of a community as presented either to users (`forUsers`, only the public ones with the labels
+	 * translated to the language) or to administrators (all of them with their translations).
+	 */
+	def getConformanceSnapshotList(communityId: Long, forUsers: Boolean, language: String): Future[SnapshotList] = {
+		getConformanceSnapshotsWithLatest(communityId, forUsers).flatMap { case (snapshots, latestLabel) =>
+			if (forUsers) {
+				translateSnapshotLabels(snapshots, latestLabel, communityId, Some(language)).map { presented =>
+					SnapshotList(presented._1, presented._2, Map.empty, Map.empty)
+				}
+			} else {
+				for {
+					translations <- getSnapshotTranslations(snapshots.map(_.id))
+					latestTranslations <- getLatestConformanceStatusLabelTranslations(communityId)
+				} yield SnapshotList(snapshots, latestLabel, translations, latestTranslations)
+			}
+		}
+	}
+
+	/** A snapshot as presented to users (`forUsers`, with the labels translated to the language) or to administrators (with its translations). */
+	def getConformanceSnapshotForPresentation(snapshotId: Long, forUsers: Boolean, language: String): Future[SnapshotWithTranslations] = {
+		getConformanceSnapshot(snapshotId).flatMap { snapshot =>
+			if (forUsers) {
+				translateSnapshotLabels(List(snapshot), None, snapshot.community, Some(language)).map(presented => SnapshotWithTranslations(presented._1.head, Map.empty))
+			} else {
+				getSnapshotTranslations(List(snapshotId)).map(translations => SnapshotWithTranslations(snapshot, translations.getOrElse(snapshotId, Map.empty)))
+			}
+		}
 	}
 
 	def getConformanceSnapshotsWithLatest(community: Long, onlyPublic: Boolean): Future[(Seq[ConformanceSnapshot], Option[String])] = {
@@ -1741,9 +2161,15 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		} yield (snapshots, latestLabel))
 	}
 
-	def getPublicSnapshotLabel(communityId: Long, snapshotId: Option[Long]): Future[Option[String]] = {
+	def getPublicSnapshotLabel(communityId: Long, snapshotId: Option[Long], language: Option[String] = None): Future[Option[String]] = {
 		if (snapshotId.isEmpty) {
-			getLatestConformanceStatusLabel(communityId)
+			getLatestConformanceStatusLabel(communityId).flatMap { label =>
+				if (label.isDefined) {
+					dataTranslationManager.fieldTexts(DataTranslationManager.EntityCommunity, List(communityId), DataTranslationManager.FieldLatestStatusLabel, language).map(_.get(communityId).orElse(label))
+				} else {
+					Future.successful(label)
+				}
+			}
 		} else {
 			DB.run(
 				PersistenceSchema.conformanceSnapshots
@@ -1751,9 +2177,15 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				.filter(_.isPublic === true)
 				.map(x => (x.label, x.publicLabel))
 				.result.headOption
-			).map { labels =>
-				labels.map { x =>
-					x._2.getOrElse(x._1)
+			).flatMap { labels =>
+				labels match {
+					case Some((label, publicLabel)) =>
+						// The same texts as presented to users in lists (see presentedSnapshot).
+						dataTranslationManager.snapshotTexts(List(snapshotId.get), language).map { texts =>
+							val presented = presentedLabels(label, publicLabel, texts.getOrElse(snapshotId.get, DataTranslationManager.SnapshotTexts(None, None)))
+							Some(presented._2.getOrElse(presented._1))
+						}
+					case None => Future.successful(None)
 				}
 			}
 		}
@@ -1795,12 +2227,16 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		)
 	}
 
-	def editConformanceSnapshot(snapshot: Long, label: String, publicLabel: Option[String], isPublic: Boolean): Future[Unit] = {
-		DB.run(PersistenceSchema.conformanceSnapshots
-			.filter(_.id === snapshot)
-			.map(x => (x.label, x.publicLabel, x.isPublic))
-			.update((label, publicLabel, isPublic))
-			.transactionally).map(_ => ())
+	def editConformanceSnapshot(snapshot: Long, label: String, publicLabel: Option[String], isPublic: Boolean, translations: FieldTranslations = Map.empty): Future[Unit] = {
+		DB.run((for {
+			_ <- PersistenceSchema.conformanceSnapshots
+				.filter(_.id === snapshot)
+				.map(x => (x.label, x.publicLabel, x.isPublic))
+				.update((label, publicLabel, isPublic))
+			_ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceSnapshot, snapshot.toString, translations)
+		} yield ()).transactionally).flatMap { _ =>
+			if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityConformanceSnapshot, Some(snapshot.toString)) else Future.successful(())
+		}
 	}
 
 	def deleteConformanceSnapshotsOfCommunity(community: Long, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[_] = {
@@ -1836,6 +2272,16 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			_ <- PersistenceSchema.conformanceSnapshotSpecificationDocumentation.filter(_.snapshotId === snapshot).delete
 			_ <- PersistenceSchema.conformanceSnapshotSpecificationGroups.filter(_.snapshotId === snapshot).delete
 			_ <- PersistenceSchema.conformanceSnapshotDomains.filter(_.snapshotId === snapshot).delete
+			_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceSnapshot, List(snapshot.toString))
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotDomain, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotSpecification, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotSpecificationGroup, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotActor, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotTestSuite, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotTestCase, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotTestCaseGroup, s"${snapshot}_")
+			_ <- dataTranslationManager.deleteAction(DataTranslationManager.EntitySnapshotConformanceCertificate, List(snapshot.toString))
+			_ <- dataTranslationManager.deleteByPrefixAction(DataTranslationManager.EntitySnapshotConformanceOverviewCertificateMessage, s"${snapshot}_")
 			_ <- PersistenceSchema.conformanceSnapshotSystems.filter(_.snapshotId === snapshot).delete
 			_ <- PersistenceSchema.conformanceSnapshotOrganisations.filter(_.snapshotId === snapshot).delete
 			_ <- PersistenceSchema.conformanceSnapshotDomainParameters.filter(_.snapshotId === snapshot).delete
@@ -1847,7 +2293,16 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			_ <- PersistenceSchema.conformanceSnapshots.filter(_.id === snapshot).delete
 			// Delete badges.
 			_ <- {
-				onSuccessCalls += (() => repositoryUtil.deleteSnapshotBadges(snapshot))
+				onSuccessCalls += (() => {
+					repositoryUtil.deleteSnapshotBadges(snapshot)
+					dataTranslationManager.changed(DataTranslationManager.EntityConformanceSnapshot, Some(snapshot.toString))
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotActor, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotDomain, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotSpecification, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotSpecificationGroup, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotTestSuite, None)
+					dataTranslationManager.changed(DataTranslationManager.EntitySnapshotTestCase, None)
+				})
 				DBIO.successful(())
 			}
 		} yield ()
@@ -2056,7 +2511,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 	 * case (not shared/reused rows), so distinctness here is based on (name, foreground, background) via
 	 * [[TestCaseTagInfo.normalise]], not on any shared identity.
 	 */
-	def getConformanceStatementTagsForFiltering(systemId: Long, actorId: Long, snapshotId: Option[Long]): Future[(Seq[TestCaseTagInfo], Boolean)] = {
+	def getConformanceStatementTagsForFiltering(systemId: Long, actorId: Long, snapshotId: Option[Long], language: Option[String] = None): Future[(Seq[TestCaseTagInfo], Boolean)] = {
 		DB.run {
 			val query = if (snapshotId.isDefined) {
 				PersistenceSchema.conformanceSnapshotResults
@@ -2064,35 +2519,49 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.filter(_._1.snapshotId === snapshotId.get)
 					.filter(_._1.systemId === systemId)
 					.filter(_._1.actorId === actorId)
-					.map(_._2.tags)
+					.map(x => (x._2.id, x._2.tags))
 					.distinct
 			} else {
 				PersistenceSchema.conformanceResults
 					.join(PersistenceSchema.testCases).on(_.testcase === _.id)
 					.filter(_._1.sut === systemId)
 					.filter(_._1.actor === actorId)
-					.map(_._2.tags)
+					.map(x => (x._2.id, x._2.tags))
 					.distinct
 			}
-			query.result.map { results =>
+			query.result
+		}.flatMap { results =>
+			dataTranslationManager.testCaseTexts(results.map(x => x._1 -> x._2).toMap, snapshotId, language).map { texts =>
 				var hasUntagged = false
 				val tags = mutable.LinkedHashMap[String, TestCaseTagInfo]()
-				results.foreach { tagsJson =>
+				results.foreach { case (testCaseId, tagsJson) =>
 					if (tagsJson.isEmpty || tagsJson.get.isEmpty) {
 						hasUntagged = true
 					} else {
 						utils.JsonUtil.parseJsTags(tagsJson.get).foreach { tag =>
 							val info = TestCaseTagInfo.normalise(tag)
-							tags.put(info.key, info)
+							// The key is built from the stored name; only the label is translated.
+							val translatedName = texts.get(testCaseId).flatMap(_.tagTexts.get(TagTranslations.storedNameField(tag.name)))
+							val label = translatedName.getOrElse(info.name)
+							tags.get(info.key) match {
+								case None => tags.put(info.key, info.copy(name = label))
+								// Prefer a translated label to an untranslated one.
+								case Some(existing) => if (existing.name == info.name && label != info.name) tags.put(info.key, info.copy(name = label))
+							}
 						}
 					}
 				}
-				(tags.values.toSeq.sortBy(_.name), hasUntagged)
+				val collator = language.map(x => java.text.Collator.getInstance(java.util.Locale.forLanguageTag(x)))
+				val sorted = collator match {
+					case Some(c) => tags.values.toSeq.sortWith((a, b) => c.compare(a.name, b.name) < 0)
+					case None => tags.values.toSeq.sortBy(_.name)
+				}
+				(sorted, hasUntagged)
 			}
 		}
 	}
 
-	def getConformanceStatementTestSuitesForFiltering(systemId: Long, actorId: Long, snapshotId: Option[Long]): Future[Iterable[TestSuiteMinimalInformation]] = {
+	def getConformanceStatementTestSuitesForFiltering(systemId: Long, actorId: Long, snapshotId: Option[Long], language: Option[String] = None): Future[Iterable[TestSuiteMinimalInformation]] = {
 		DB.run {
 			val query = if (snapshotId.isDefined) {
 				PersistenceSchema.conformanceSnapshotResults
@@ -2112,8 +2581,17 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.distinct
           .sortBy(x => (x._3.asc, x._2.asc))
 			}
-			query.result.map { results =>
-				results.map(x => TestSuiteMinimalInformation(x._1, x._2))
+			query.result
+		}.flatMap { results =>
+			dataTranslationManager.testSuiteTexts(results.map(_._1), snapshotId, language).map { texts =>
+				val suites = results.map(x => (x._3, TestSuiteMinimalInformation(x._1, texts.get(x._1).flatMap(_.name).getOrElse(x._2))))
+				if (texts.isEmpty) {
+					suites.map(_._2)
+				} else {
+					// Sort by the order and then the name as presented.
+					val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(language.get))
+					suites.sortWith((a, b) => if (a._1 != b._1) a._1 < b._1 else collator.compare(a._2.shortName, b._2.shortName) < 0).map(_._2)
+				}
 			}
 		}
 	}

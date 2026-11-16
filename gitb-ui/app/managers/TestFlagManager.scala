@@ -15,6 +15,8 @@
 
 package managers
 
+import managers.TestFlagManager.{AllCommunitiesTestFlags, TestFlagsPage, TestFlagsWithTranslations}
+import managers.translations.Translations.{EntityTranslations, FieldTranslations}
 import models.{SearchResult, TestFlags}
 import org.slf4j.LoggerFactory
 import persistence.db.PersistenceSchema
@@ -24,8 +26,22 @@ import javax.inject.{Inject, Singleton}
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{ExecutionContext, Future}
 
+object TestFlagManager {
+
+  /** The flags of a community with their translations (flag ID to field to language to text). */
+  case class TestFlagsWithTranslations(flags: List[TestFlags], translations: EntityTranslations[Long])
+
+  /** A page of the flags of a community with their translations. */
+  case class TestFlagsPage(result: SearchResult[TestFlags], translations: EntityTranslations[Long])
+
+  /** The flags of all communities (by community ID) with their translations. */
+  case class AllCommunitiesTestFlags(flagsByCommunity: Map[Long, List[TestFlags]], translations: EntityTranslations[Long])
+
+}
+
 @Singleton
-class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
+class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
+                                dataTranslationManager: DataTranslationManager)
                                 (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -62,7 +78,8 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
     ).map(!_)
   }
 
-  def getTestFlagsByCommunity(communityId: Long, page: Long, limit: Long): Future[SearchResult[TestFlags]] = {
+  /** A page of the flags of a community with their translations (for editing). */
+  def getTestFlagsByCommunity(communityId: Long, page: Long, limit: Long): Future[TestFlagsPage] = {
     val queryBuilder = (forCount: Boolean) => {
       var baseQuery = PersistenceSchema.testFlags.filter(_.community === communityId)
       if (!forCount) {
@@ -70,12 +87,26 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
       }
       baseQuery
     }
-    DB.run(
-      for {
-        results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
-        resultCount <- queryBuilder(true).size.result
-      } yield SearchResult(results, resultCount)
-    )
+    for {
+      result <- DB.run(
+        for {
+          results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
+          resultCount <- queryBuilder(true).size.result
+        } yield SearchResult(results, resultCount)
+      )
+      translations <- getTranslations(result.data, forEditing = true)
+    } yield TestFlagsPage(result, translations)
+  }
+
+  /**
+   * All the flags of a community with their translations: for editing (always), otherwise for presenting them to users
+   * (only if translations are enabled, see `getTranslations`).
+   */
+  def getAllTestFlagsWithTranslationsByCommunity(communityId: Long, forEditing: Boolean): Future[TestFlagsWithTranslations] = {
+    for {
+      flags <- getAllTestFlagsByCommunity(communityId)
+      translations <- getTranslations(flags, forEditing)
+    } yield TestFlagsWithTranslations(flags, translations)
   }
 
   def getAllTestFlagsByCommunity(communityId: Long): Future[List[TestFlags]] = {
@@ -87,16 +118,18 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
     ).map(_.toList)
   }
 
-  /** All communities' test flags, keyed by community id, for the Test Bed administrator's login cache.
-   * Returns None if the total flag count exceeds the safety cap, signalling the caller to fall back to
+  /** All communities' test flags (with their translations), keyed by community id, for the Test Bed administrator's
+   * login cache. Returns None if the total flag count exceeds the safety cap, signalling the caller to fall back to
    * a per-community fetch instead. */
-  def getAllTestFlagsForAdminLogin: Future[Option[Map[Long, List[TestFlags]]]] = {
-    DB.run(PersistenceSchema.testFlags.sortBy(x => (x.displayOrder.asc, x.name.asc)).result).map { flags =>
+  def getAllTestFlagsForAdminLogin: Future[Option[AllCommunitiesTestFlags]] = {
+    DB.run(PersistenceSchema.testFlags.sortBy(x => (x.displayOrder.asc, x.name.asc)).result).flatMap { flags =>
       if (flags.size > MaxFlagsForAllCommunitiesLogin) {
         logger.warn(s"Skipping the all-communities test flag login cache - the total flag count [${flags.size}] exceeds the configured cap [$MaxFlagsForAllCommunitiesLogin].")
-        None
+        Future.successful(None)
       } else {
-        Some(flags.groupBy(_.community).view.mapValues(_.toList).toMap)
+        getTranslations(flags).map { translations =>
+          Some(AllCommunitiesTestFlags(flags.groupBy(_.community).view.mapValues(_.toList).toMap, translations))
+        }
       }
     }
   }
@@ -105,8 +138,28 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
     DB.run(PersistenceSchema.testFlags.filter(_.id === testFlagId).result.head)
   }
 
-  def createTestFlag(testFlag: TestFlags): Future[Long] = {
-    DB.run(createTestFlagInternal(testFlag).transactionally)
+  /**
+   * The recorded translations of test flags (test flag ID to field to language to text) for presenting them to users
+   * (including the Test Bed's server events). Nothing is returned if translations are not enabled, unless `forEditing`
+   * is set (administrators editing the flags always need them).
+   */
+  def getTranslations(testFlags: Iterable[TestFlags], forEditing: Boolean = false): Future[EntityTranslations[Long]] = {
+    if (testFlags.isEmpty || (!forEditing && !dataTranslationManager.enabled)) {
+      Future.successful(Map.empty)
+    } else {
+      dataTranslationManager.getAllOf(DataTranslationManager.EntityTestFlag, testFlags.map(_.id.toString)).map { translations =>
+        translations.map(entry => entry._1.toLong -> entry._2)
+      }
+    }
+  }
+
+  def createTestFlag(testFlag: TestFlags, translations: FieldTranslations = Map.empty): Future[Long] = {
+    DB.run((for {
+      testFlagId <- createTestFlagInternal(testFlag)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityTestFlag, testFlagId.toString, translations)
+    } yield testFlagId).transactionally).flatMap { testFlagId =>
+      (if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityTestFlag, Some(testFlagId.toString)) else Future.successful(())).map(_ => testFlagId)
+    }
   }
 
   private[managers] def createTestFlagInternal(testFlag: TestFlags): DBIO[Long] = {
@@ -116,8 +169,13 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
     } yield testFlagId
   }
 
-  def updateTestFlag(testFlag: TestFlags): Future[Unit] = {
-    DB.run(updateTestFlagInternal(testFlag).transactionally)
+  def updateTestFlag(testFlag: TestFlags, translations: FieldTranslations = Map.empty): Future[Unit] = {
+    DB.run((for {
+      _ <- updateTestFlagInternal(testFlag)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityTestFlag, testFlag.id.toString, translations)
+    } yield ()).transactionally).flatMap { _ =>
+      if (translations.nonEmpty) dataTranslationManager.changed(DataTranslationManager.EntityTestFlag, Some(testFlag.id.toString)) else Future.successful(())
+    }
   }
 
   private[managers] def updateTestFlagInternal(testFlag: TestFlags): DBIO[Unit] = {
@@ -134,7 +192,9 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
         communityId <- PersistenceSchema.testFlags.filter(_.id === testFlagId).map(_.community).result.head
         _ <- deleteTestFlagInternal(testFlagId)
       } yield communityId).transactionally
-    )
+    ).flatMap { communityId =>
+      dataTranslationManager.changed(DataTranslationManager.EntityTestFlag, Some(testFlagId.toString)).map(_ => communityId)
+    }
   }
 
   private[managers] def deleteTestFlagInternal(testFlagId: Long): DBIO[Unit] = {
@@ -145,6 +205,7 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
         q.update(None)
       }
       _ <- PersistenceSchema.testFlags.filter(_.id === testFlagId).delete
+      _ <- dataTranslationManager.deleteAction(DataTranslationManager.EntityTestFlag, List(testFlagId.toString))
     } yield ()
   }
 

@@ -1,5 +1,5 @@
 <div class="modal-header">
-	<div class="modal-title">{{isNameVisible?documentName:"Data"}}</div>
+	<div class="modal-title">{{isNameVisible?documentName:('editor.data' | t)}}</div>
 </div>
 <div class="modal-body">
     <app-alert-display [alerts]="alerts"></app-alert-display>
@@ -10,19 +10,19 @@
 <div class="modal-footer">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
 	<div class="btn-toolbar">
-		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">Close</button>
+		<button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="close()">{{ 'common.button.close' | t }}</button>
 		@if (isPrettyPrintVisible) {
 			@if (prettyPrinted) {
-				<button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">Show original</button>
+				<button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">{{ 'common.button.showOriginal' | t }}</button>
 			} @else {
-				<button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">Pretty-print</button>
+				<button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">{{ 'common.button.prettyPrint' | t }}</button>
 			}
 		}
 		@if (isCopyVisible) {
-			<button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">Copy to clipboard</button>
+			<button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()">{{ 'common.button.copyToClipboard' | t }}</button>
 		}
 		@if (isDownloadVisible) {
-			<button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">Download</button>
+			<button type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" class="btn btn-secondary" (click)="download()">{{ 'common.button.download' | t }}</button>
 		}
 	</div>
 </div>

@@ -24,8 +24,9 @@ import com.gitb.tr
 import com.gitb.tr._
 import com.gitb.utils.{XMLDateTimeUtils, XMLUtils}
 import config.Configurations
-import exceptions.{AutomationApiException, ErrorCodes, ServiceCallException}
+import exceptions.{AutomationApiException, ErrorCodes, NotFoundException, ServiceCallException}
 import managers.ReportManager.{ActorInfo, XmlReportInputs}
+import managers.translations.Translations.FieldTranslations
 import models.Enums.ConformanceStatementItemType.ConformanceStatementItemType
 import models.Enums.OverviewLevelType.OverviewLevelType
 import models.Enums.ReportType.ReportType
@@ -98,7 +99,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
                                dbConfigProvider: DatabaseConfigProvider,
                                communityLabelManager: CommunityLabelManager,
                                repositoryUtils: RepositoryUtils,
-                               testResultManager: TestResultManager)
+                               testResultManager: TestResultManager,
+                               testResultTextsManager: TestResultTextsManager,
+                               dataTranslationManager: DataTranslationManager,
+                               i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
@@ -129,7 +133,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def createTestReport(sessionId: String, systemId: Long, testId: String, actorId: Long, testCasePresentation: com.gitb.tpl.TestCase): Future[Unit] = {
+  def createTestReport(sessionId: String, systemId: Long, testId: String, actorId: Long, testCasePresentation: com.gitb.tpl.TestCase, locale: String): Future[Unit] = {
     val initialStatus = TestResultType.UNDEFINED.value()
     val startTime = TimeUtil.getCurrentTimestamp()
     val testCaseId = testId.toLong
@@ -154,6 +158,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
         }
         domainName <- PersistenceSchema.domains.filter(_.id === specification.domain).map(_.shortname).result.head
+        // Record the translations of the names that are recorded with the session (as these names are never updated).
+        recordedTexts <- testResultTextsManager.recordAction(specification.domain, specification.group, specificationGroupName, specification.id, specification.shortname, actorId, testSuite.id, testCaseId)
         // Insert test result.
         _ <- {
           var specificationName = specification.shortname
@@ -164,7 +170,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             sessionId, Some(systemId), Some(system._1), Some(system._2), Some(organisation._1),
             Some(organisation._2), Some(communityName), Some(testCaseId), Some(testCaseName), Some(testSuite.id), Some(testSuite.shortname),
             Some(actorId), Some(actorName), Some(specification.id), Some(specificationName), Some(specification.domain), Some(domainName),
-            initialStatus, startTime, None, None, None)
+            initialStatus, startTime, None, None, None, recordedTexts.map(_.id), Some(locale))
         }
         // Insert TPL definition.
         _ <- PersistenceSchema.testResultDefinitions += TestResultDefinition(sessionId, presentation)
@@ -181,8 +187,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           .filter(_.id inSet resultIdsToUpdate)
           .map(c => (c.testsession, c.result, c.outputMessage, c.updateTime))
           .update(Some(sessionId), initialStatus, None, Some(startTime))
-      } yield ()).transactionally
-    )
+      } yield recordedTexts).transactionally
+    ).map { recordedTexts =>
+      // Remember the set of texts only now that the transaction was committed.
+      recordedTexts.foreach(testResultTextsManager.cacheRecorded)
+    }
   }
 
   def createTestStepReport(sessionId: String, step: TestStepStatus): Future[Option[String]] = {
@@ -243,10 +252,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     xmlReport
   }
 
-  private def generateTestStepPdfReport(xmlFile: Path, pdfReport: Path): Path = {
+  private def generateTestStepPdfReport(xmlFile: Path, pdfReport: Path, language: String): Path = {
     Using.resource(Files.newInputStream(xmlFile)) { fis =>
       Using.resource(Files.newOutputStream(pdfReport)) { fos =>
-        ReportGenerator.getInstance().writeTestStepStatusReport(fis, "Test step report", fos, reportHelper.createReportSpecs())
+        ReportGenerator.getInstance().writeTestStepStatusReport(fis, reportText(language, "report.step.title"), fos, reportHelper.createReportSpecs(None, language))
         fos.flush()
       }
     }
@@ -314,14 +323,18 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     )
   }
 
-  private def getReportLabels(communityId: Long): Future[Map[Short, CommunityLabels]] = {
-    communityLabelManager.getLabels(communityId)
+  private def reportText(language: String, key: String, params: (String, Any)*): String = {
+    reportHelper.text(language, key, params: _*)
   }
 
-  private def createDemoTestCaseOverview(communityId: Long, source: TestCaseOverviewReportType, reportSpecs: ReportSpecs): Future[com.gitb.reports.dto.TestCaseOverview] = {
-    getReportLabels(communityId).map { labels =>
+  private def getReportLabels(communityId: Long, language: String): Future[Map[Short, CommunityLabels]] = {
+    communityLabelManager.getLabels(communityId, language)
+  }
+
+  private def createDemoTestCaseOverview(communityId: Long, source: TestCaseOverviewReportType, reportSpecs: ReportSpecs, language: String): Future[com.gitb.reports.dto.TestCaseOverview] = {
+    getReportLabels(communityId, language).map { labels =>
       val overview = new com.gitb.reports.dto.TestCaseOverview
-      overview.setTitle("Test Case Report")
+      overview.setTitle(reportText(language, "report.testCase.title"))
       // Labels
       overview.setLabelDomain(communityLabelManager.getLabel(labels, models.Enums.LabelType.Domain))
       overview.setLabelSpecification(communityLabelManager.getLabel(labels, models.Enums.LabelType.Specification))
@@ -337,67 +350,68 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       // End time
       overview.setEndTime(overview.getStartTime)
       overview.setId("1")
-      overview.setTestName("Sample test case")
-      overview.setSystem("Sample system")
-      overview.setOrganisation("Sample organisation")
-      overview.setTestActor("Sample actor")
-      overview.setTestSpecification("Sample specification")
-      overview.setTestDomain("Sample domain")
-      overview.setTestDescription("Sample test case description")
-      overview.setDocumentation("<p>Sample test case documentation</p>")
+      overview.setTestName(reportText(language, "report.sample.testCase"))
+      overview.setSystem(reportText(language, "report.sample.system"))
+      overview.setOrganisation(reportText(language, "report.sample.organisation"))
+      overview.setTestActor(reportText(language, "report.sample.actor"))
+      overview.setTestSpecification(reportText(language, "report.sample.specification"))
+      overview.setTestDomain(reportText(language, "report.sample.domain"))
+      overview.setTestDescription(reportText(language, "report.sample.testCaseDescription"))
+      overview.setDocumentation("<p>%s</p>".formatted(reportText(language, "report.sample.testCaseDocumentation")))
+      val logTime = TimeUtil.formatDate(source.getStartTime.toGregorianCalendar.getTime, "yyyy-MM-dd HH:mm:ss")
       overview.setLogMessages(util.List.of(
-        "[%s] INFO Sample log info message".formatted(TimeUtil.formatDate(source.getStartTime.toGregorianCalendar.getTime, "yyyy-MM-dd HH:mm:ss")),
-        "[%s] WARN Sample log warning message".formatted(TimeUtil.formatDate(source.getStartTime.toGregorianCalendar.getTime, "yyyy-MM-dd HH:mm:ss")),
-        "[%s] ERROR Sample log error message".formatted(TimeUtil.formatDate(source.getStartTime.toGregorianCalendar.getTime, "yyyy-MM-dd HH:mm:ss"))
+        "[%s] INFO %s".formatted(logTime, reportText(language, "report.sample.logInfo")),
+        "[%s] WARN %s".formatted(logTime, reportText(language, "report.sample.logWarning")),
+        "[%s] ERROR %s".formatted(logTime, reportText(language, "report.sample.logError"))
       ))
       overview.setSpecReference("SPEC1")
-      overview.setSpecDescription("Description for SPEC1")
+      overview.setSpecDescription(reportText(language, "report.sample.specificationReferenceDescription", "reference" -> "SPEC1"))
       overview.setSpecLink("https://link.to.spec1")
       source.getSteps.getStep.forEach { step =>
-        overview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(step.getReport, "Sample step " + step.getId, reportSpecs))
+        overview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(step.getReport, reportText(language, "report.sample.stepTitle", "id" -> step.getId), reportSpecs))
       }
       overview
     }
   }
 
-  private def createDemoTestCaseOverviewReport(): TestCaseOverviewReportType = {
+  private def createDemoTestCaseOverviewReport(language: String): TestCaseOverviewReportType = {
     val report = new TestCaseOverviewReportType
     report.setResult(TestResultType.FAILURE)
-    report.getMessage.add("Test session resulted in a failure.")
+    report.getMessage.add(reportText(language, "report.sample.sessionFailure"))
     report.setSessionId(UUID.randomUUID().toString)
     report.setStartTime(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
     report.setEndTime(report.getStartTime)
     // Test case metadata
     report.setMetadata(new Metadata)
-    report.getMetadata.setName("Sample test case")
-    report.getMetadata.setDescription("Sample description")
+    report.getMetadata.setName(reportText(language, "report.sample.testCase"))
+    report.getMetadata.setDescription(reportText(language, "report.sample.description"))
     report.getMetadata.setSpecification(new SpecificationInfo)
     report.getMetadata.getSpecification.setReference("REF1")
     report.getMetadata.getSpecification.setLink("https://link.to.spec")
-    report.getMetadata.getSpecification.setDescription("Sample specification description")
+    report.getMetadata.getSpecification.setDescription(reportText(language, "report.sample.specificationDescription"))
     report.getMetadata.setTags(new Tags)
     val sampleTag = new com.gitb.core.Tag
     sampleTag.setName("security")
-    sampleTag.setValue("Test case linked to security requirements.")
+    sampleTag.setValue(reportText(language, "report.sample.securityTagDescription"))
     sampleTag.setForeground("#FFFFFF")
     sampleTag.setBackground("#000000")
     report.getMetadata.getTags.getTag.add(sampleTag)
     // Test case steps
     report.setSteps(new TestCaseStepsType)
-    report.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("1"), Some(report.getStartTime)))
+    report.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("1"), Some(report.getStartTime), language))
     val step2 = new TestCaseStepReportType
     step2.setId("2")
-    step2.setDescription("Second sample step")
-    step2.setReport(createDemoTAR(Some(step2.getId), Some(report.getStartTime)))
+    step2.setDescription(reportText(language, "report.sample.secondStep"))
+    step2.setReport(createDemoTAR(Some(step2.getId), Some(report.getStartTime), language))
     report.getSteps.getStep.add(step2)
     report
   }
 
-  private def createDemoTAR(id: Option[String], time: Option[XMLGregorianCalendar]): TAR = {
+  private def createDemoTAR(id: Option[String], time: Option[XMLGregorianCalendar], language: String): TAR = {
     val report = new TAR
     report.setId(id.orNull)
     report.setDate(time.getOrElse(XMLDateTimeUtils.getXMLGregorianCalendarDateTime))
-    report.setName("Validation report")
+    report.setName(reportText(language, "report.sample.validationReport"))
     report.setResult(TestResultType.FAILURE)
     report.setCounters(new ValidationCounters)
     report.getCounters.setNrOfErrors(BigInteger.ONE)
@@ -405,25 +419,25 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     report.getCounters.setNrOfAssertions(BigInteger.ONE)
     report.setReports(new TestAssertionGroupReportsType)
     val errorContent = new BAR()
-    errorContent.setDescription("Error message")
+    errorContent.setDescription(reportText(language, "report.sample.errorMessage"))
     report.getReports.getInfoOrWarningOrError.add(gitbTrObjectFactory.createTestAssertionGroupReportsTypeError(errorContent))
     val warningContent = new BAR()
-    warningContent.setDescription("Warning message")
+    warningContent.setDescription(reportText(language, "report.sample.warningMessage"))
     report.getReports.getInfoOrWarningOrError.add(gitbTrObjectFactory.createTestAssertionGroupReportsTypeWarning(warningContent))
     val infoContent = new BAR()
-    infoContent.setDescription("Information message")
+    infoContent.setDescription(reportText(language, "report.sample.infoMessage"))
     report.getReports.getInfoOrWarningOrError.add(gitbTrObjectFactory.createTestAssertionGroupReportsTypeInfo(infoContent))
     report
   }
 
-  def generateDemoTestStepReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path]): Future[Path] = {
+  def generateDemoTestStepReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], language: String): Future[Path] = {
     for {
       _ <- {
         if (reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)) {
           // Delegate to external service. First create XML report.
           val tempXmlReport = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           // Generate the XML report and apply stylesheet if defined and needed.
-          generateDemoTestStepReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml)).flatMap { _ =>
+          generateDemoTestStepReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), language).flatMap { _ =>
             // Call service.
             callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
               reportPath
@@ -433,11 +447,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
         } else {
           // Create demo data.
-          val reportSpecs = ReportSpecs.build().withZone(Configurations.TIME_ZONE).withDateTimeFormat(Configurations.DATE_FORMAT_DATETIME)
-          val reportData = createDemoTAR(None, None)
+          val reportSpecs = ReportSpecs.build().withZone(Configurations.TIME_ZONE).withDateTimeFormat(Configurations.DATE_FORMAT_DATETIME).withTranslator(reportHelper.translator(language))
+          val reportData = createDemoTAR(None, None, language)
           // Write PDF report.
           Using.resource(Files.newOutputStream(reportPath)) { output =>
-            ReportGenerator.getInstance().writeTARReport(reportData, "Test step report", output, reportSpecs)
+            ReportGenerator.getInstance().writeTARReport(reportData, reportText(language, "report.step.title"), output, reportSpecs)
             output.flush()
           }
           Future.successful(reportPath)
@@ -448,11 +462,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  def generateDemoTestStepReportInXML(reportPath: Path, transformer: Option[Path]): Future[Path] = {
+  def generateDemoTestStepReportInXML(reportPath: Path, transformer: Option[Path], language: String): Future[Path] = {
     for {
       // Construct demo data
       report <- {
-        val report = createDemoTAR(None, None)
+        val report = createDemoTAR(None, None, language)
         // Generate report
         Using.resource(Files.newOutputStream(reportPath)) { output =>
           ReportGenerator.getInstance().writeTestStepStatusXmlReport(report, output, false)
@@ -464,7 +478,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  def generateTestStepReport(reportPath: Path, sessionId: String, stepXmlFilePath: String, contentType: String, userId: Option[Long]): Future[Option[ReportFileInfo]] = {
+  def generateTestStepReport(reportPath: Path, sessionId: String, stepXmlFilePath: String, contentType: String, userId: Option[Long], language: String): Future[Option[ReportFileInfo]] = {
     val extension = if (contentType == Constants.MimeTypePDF) "pdf" else "xml"
     for {
       sessionInfo <- resolveTestSessionReportInfo(sessionId, userId)
@@ -495,7 +509,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           // Create the report.
           val reportData = contentType match {
             // The PDF report will always be unique and generated on the fly.
-            case Constants.MimeTypePDF => (".report.pdf", (stepDataFile: File, report: File) => generateTestStepPdfReport(stepDataFile.toPath, report.toPath))
+            case Constants.MimeTypePDF => (".report.pdf", (stepDataFile: File, report: File) => generateTestStepPdfReport(stepDataFile.toPath, report.toPath, language))
             // The XML report once generated will be cached as it will never change.
             case _ => (".report.xml", (stepDataFile: File, report: File) => generateTestStepXmlReport(stepDataFile.toPath, report.toPath))
           }
@@ -525,10 +539,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  private def createSimpleDemoSuccessStep(id: Option[String], date: Option[XMLGregorianCalendar]): TestCaseStepReportType = {
+  private def createSimpleDemoSuccessStep(id: Option[String], date: Option[XMLGregorianCalendar], language: String): TestCaseStepReportType = {
     val step = new TestCaseStepReportType
     step.setId(id.getOrElse("1"))
-    step.setDescription("Sample step")
+    step.setDescription(reportText(language, "report.sample.step"))
     val simpleReport = new SR
     simpleReport.setId(step.getId)
     simpleReport.setResult(TestResultType.SUCCESS)
@@ -537,14 +551,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     step
   }
 
-  def generateDemoTestCaseReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path]): Future[Path] = {
+  def generateDemoTestCaseReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], language: String): Future[Path] = {
     for {
       _ <- {
         if (reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)) {
           // Delegate to external service. First create XML report.
           val tempXmlReport = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           // Generate the XML report and apply stylesheet if defined and needed.
-          generateDemoTestCaseReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml)).flatMap { _ =>
+          generateDemoTestCaseReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), language).flatMap { _ =>
             // Call service.
             callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
               reportPath
@@ -554,8 +568,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
         } else {
           // Create demo data.
-          val reportSpecs = ReportSpecs.build().withZone(Configurations.TIME_ZONE).withDateTimeFormat(Configurations.DATE_FORMAT_DATETIME)
-          createDemoTestCaseOverview(reportSettings.community, createDemoTestCaseOverviewReport(), reportSpecs).map { reportData =>
+          val reportSpecs = ReportSpecs.build().withZone(Configurations.TIME_ZONE).withDateTimeFormat(Configurations.DATE_FORMAT_DATETIME).withTranslator(reportHelper.translator(language))
+          createDemoTestCaseOverview(reportSettings.community, createDemoTestCaseOverviewReport(language), reportSpecs, language).map { reportData =>
             // Write PDF report.
             Using.resource(Files.newOutputStream(reportPath)) { output =>
               ReportGenerator.getInstance().writeTestCaseOverviewReport(reportData, output, reportSpecs)
@@ -570,10 +584,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  def generateDemoTestCaseReportInXML(reportPath: Path, transformer: Option[Path]): Future[Path] = {
+  def generateDemoTestCaseReportInXML(reportPath: Path, transformer: Option[Path], language: String): Future[Path] = {
     Future.successful {
       // Create demo data
-      val reportData = createDemoTestCaseOverviewReport()
+      val reportData = createDemoTestCaseOverviewReport(language)
       // Generate report
       Using.resource(Files.newOutputStream(reportPath)) { output =>
         ReportGenerator.getInstance().writeTestCaseOverviewXmlReport(reportData, output)
@@ -623,7 +637,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def generateTestSessionDataArchive(archivePath: Path, sessionId: String, requestedCommunityId: Option[Long], requestedUserId: Option[Long], adminView: Boolean = false): Future[Option[ReportFileInfo]] = {
+  def generateTestSessionDataArchive(archivePath: Path, sessionId: String, requestedCommunityId: Option[Long], requestedUserId: Option[Long], adminView: Boolean, language: String): Future[Option[ReportFileInfo]] = {
     for {
       sessionInfo <- resolveTestSessionReportInfo(sessionId, requestedUserId)
       communityId = requestedCommunityId.orElse(sessionInfo._1)
@@ -637,8 +651,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       // The PDF report included in the archive is a plain vanilla report (no custom PDF service, no
       // signing, no custom stylesheet) - only community terminology/labels are applied when known.
       export <- testCaseReportProducer.generateTestSessionDataExport(sessionId,
-        () => if (communityId.isDefined) getReportLabels(communityId.get) else Future.successful(Map.empty[Short, CommunityLabels]),
-        () => reportHelper.createReportSpecs(communityId), adminView)
+        () => if (communityId.isDefined) getReportLabels(communityId.get, language) else Future.successful(Map.empty[Short, CommunityLabels]),
+        () => reportHelper.createReportSpecs(communityId, language), adminView, language)
       report <- finaliseTestSessionDataArchive(archivePath, export)
     } yield {
       report.map { path =>
@@ -693,7 +707,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def generateTestCaseReport(reportPath: Path, sessionId: String, contentType: String, requestedCommunityId: Option[Long], requestedUserId: Option[Long], adminView: Boolean = false): Future[Option[ReportFileInfo]] = {
+  def generateTestCaseReport(reportPath: Path, sessionId: String, contentType: String, requestedCommunityId: Option[Long], requestedUserId: Option[Long], adminView: Boolean, language: String): Future[Option[ReportFileInfo]] = {
     val extension = if (contentType == Constants.MimeTypePDF) "pdf" else "xml"
     for {
       sessionInfo <- resolveTestSessionReportInfo(sessionId, requestedUserId)
@@ -708,23 +722,23 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       // Generate the input for the report
       reportInfo <- {
         if (contentType == Constants.MimeTypePDF && reportSettings.exists(x => x.customPdfs && x.customPdfService.isDefined)) {
-          testCaseReportProducer.generateDetailedTestCaseReport(sessionId, Some(Constants.MimeTypeXML), None, None, adminView)
+          testCaseReportProducer.generateDetailedTestCaseReport(sessionId, Some(Constants.MimeTypeXML), None, None, adminView, language)
         } else {
           // Create the report.
           val labelProvider = if (communityId.isDefined) {
-            Some(() => getReportLabels(communityId.get))
+            Some(() => getReportLabels(communityId.get, language))
           } else if (requestedUserId.isDefined) {
-            Some(() => communityLabelManager.getLabelsByUserId(requestedUserId.get))
+            Some(() => communityLabelManager.getLabelsByUserId(requestedUserId.get, language))
           } else {
             None
           }
           // ReportSpec provider
           val reportSpecProvider = if (communityId.isDefined) {
-            Some(() => reportHelper.createReportSpecs(communityId))
+            Some(() => reportHelper.createReportSpecs(communityId, language))
           } else {
             None
           }
-          testCaseReportProducer.generateDetailedTestCaseReport(sessionId, Some(contentType), labelProvider, reportSpecProvider, adminView)
+          testCaseReportProducer.generateDetailedTestCaseReport(sessionId, Some(contentType), labelProvider, reportSpecProvider, adminView, language)
         }
       }
       // Call custom PDF generation service (for PDFs), apply XSLT (for XML reports), sign (for PDF reports) and clean up.
@@ -787,55 +801,65 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  private def getSampleConformanceStatement(addPrefixes: Boolean, testSuiteIndex: Int, testCaseIndex: Int, labels: Map[Short, CommunityLabels], domainId: Long, groupId: Long, specificationId: Long, actorId: Long): ConformanceStatementFull = {
-    val domainName = "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Domain, single = true, lowercase = true) + (if (addPrefixes) " "+domainId else "")
-    val groupName = "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.SpecificationGroup, single = true, lowercase = true) + (if (addPrefixes) " "+groupId else "")
-    val specificationName = "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Specification, single = true, lowercase = true) + (if (addPrefixes) " "+specificationId else "")
-    val actorName = "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Actor, single = true, lowercase = true) + (if (addPrefixes) " "+actorId else "")
-    val systemName = "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.System, single = true, lowercase = true)
+  private def getSampleConformanceStatement(addPrefixes: Boolean, testSuiteIndex: Int, testCaseIndex: Int, labels: Map[Short, CommunityLabels], domainId: Long, groupId: Long, specificationId: Long, actorId: Long, language: String): ConformanceStatementFull = {
+    def sampleName(labelType: models.Enums.LabelType.LabelType, id: Option[Long] = None): String = {
+      reportText(language, "report.sample.label", "label" -> communityLabelManager.getLabel(labels, labelType, single = true, lowercase = true)) + id.map(" " + _).getOrElse("")
+    }
+    def sampleDescription(name: String): String = reportText(language, "report.sample.descriptionOf", "name" -> name)
+    def sampleMetadata(name: String): String = reportText(language, "report.sample.metadataOf", "name" -> name)
+    val domainName = sampleName(models.Enums.LabelType.Domain, Some(domainId).filter(_ => addPrefixes))
+    val groupName = sampleName(models.Enums.LabelType.SpecificationGroup, Some(groupId).filter(_ => addPrefixes))
+    val specificationName = sampleName(models.Enums.LabelType.Specification, Some(specificationId).filter(_ => addPrefixes))
+    val actorName = sampleName(models.Enums.LabelType.Actor, Some(actorId).filter(_ => addPrefixes))
+    val systemName = sampleName(models.Enums.LabelType.System)
     new ConformanceStatementFull(
-      0L, "Sample community",
-      0L, "Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Organisation, single = true, lowercase = true),
-      0L, systemName, "", Some(systemName+" description"), Some("v1.0.0"),
-      domainId, domainName, domainName, Some(domainName+" description"), Some(domainName+" metadata"),
-      actorId, actorName, actorName, Some(actorName+" description"), Some(actorName+" metadata") ,"",
-      specificationId, specificationName, specificationName, Some(specificationName+" description"), Some(specificationName+" metadata"), 0,
-      Some(groupId), Some(groupName), Some(groupName+" description"), Some(groupName+" metadata"),
+      0L, reportText(language, "report.sample.community"),
+      0L, sampleName(models.Enums.LabelType.Organisation),
+      0L, systemName, "", Some(sampleDescription(systemName)), Some("v1.0.0"),
+      domainId, domainName, domainName, Some(sampleDescription(domainName)), Some(sampleMetadata(domainName)),
+      actorId, actorName, actorName, Some(sampleDescription(actorName)), Some(sampleMetadata(actorName)) ,"",
+      specificationId, specificationName, specificationName, Some(sampleDescription(specificationName)), Some(sampleMetadata(specificationName)), 0,
+      Some(groupId), Some(groupName), Some(sampleDescription(groupName)), Some(sampleMetadata(groupName)),
       Some(groupName), Option(0), specificationName, specificationName,
-      Some(testSuiteIndex), Some("Sample test suite "+testSuiteIndex), Some("Description for Sample test suite "+testSuiteIndex), None, None, None, "1.0", Some(0),
-      Some(testCaseIndex), Some("Sample test case "+testCaseIndex), Some("Description for Sample test case "+testCaseIndex), Some(false), Some(false), None,  None, None, None, None, "1.0",
+      Some(testSuiteIndex), Some(reportText(language, "report.sample.testSuiteNumbered", "index" -> testSuiteIndex)), Some(reportText(language, "report.sample.testSuiteDescriptionNumbered", "index" -> testSuiteIndex)), None, None, None, "1.0", Some(0),
+      Some(testCaseIndex), Some(reportText(language, "report.sample.testCaseNumbered", "index" -> testCaseIndex)), Some(reportText(language, "report.sample.testCaseDescriptionNumbered", "index" -> testCaseIndex)), Some(false), Some(false), None,  None, None, None, None, "1.0",
       None, None, None, None,
-      "SUCCESS", Some("An output message for the test session"),
+      "SUCCESS", Some(reportText(language, "report.sample.sessionOutputMessage")),
       None, Some(new Timestamp(Calendar.getInstance().getTimeInMillis)), 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L)
   }
 
-  def generateDemoConformanceCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], communityId: Long): Future[Path] = {
+  def generateDemoConformanceCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], communityId: Long, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
+      labels <- getReportLabels(communityId, language)
       report <- {
-        val conformanceInfo = createDemoDataForConformanceStatementReport(labels)
-        generateConformanceCertificate(reportPath, reportSettings, transformer, certificateSettings, conformanceInfo, communityId, Some(labels), None, isDemo = true)
+        val conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
+        generateConformanceCertificate(reportPath, reportSettings, transformer, certificateSettings, conformanceInfo, communityId, Some(labels), None, isDemo = true, language)
       }
     } yield report.file
   }
 
-  def generateDemoConformanceOverviewCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], communityId: Long, level: OverviewLevelType): Future[Path] = {
+  def generateDemoConformanceOverviewCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], communityId: Long, level: OverviewLevelType, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
-      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels)
-      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewCertificate, reportSettings, transformer, certificateSettings, reportPath, Some(labels), communityId, isDemo = true, None)
+      labels <- getReportLabels(communityId, language)
+      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels, language)
+      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewCertificate, reportSettings, transformer, certificateSettings, reportPath, Some(labels), communityId, isDemo = true, None, language)
     } yield report.file
   }
 
-  def generateConformanceCertificate(reportPath: Path, certificateSettings: Option[ConformanceCertificateInfo], actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  def generateConformanceCertificate(reportPath: Path, certificateSettings: Option[ConformanceCertificateInfo], actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     getReportSettings(communityId, ReportType.ConformanceStatementCertificate).zip(
-      conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).map(_.getDetails(None))
+      conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap(x => conformanceManager.translateStatements(x.getDetails(None), snapshotId, language))
     ).flatMap { data =>
-      generateConformanceCertificate(reportPath, data._1, None, certificateSettings, data._2, communityId, None, snapshotId: Option[Long], isDemo = false)
+      if (data._2.isEmpty) {
+        // The statement does not exist (e.g. it is not part of the requested snapshot).
+        Future.failed(NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, I18nMessage.of("error.conformanceStatement.notFound")))
+      } else {
+        generateConformanceCertificate(reportPath, data._1, None, certificateSettings, data._2, communityId, None, snapshotId: Option[Long], isDemo = false, language)
+      }
     }
   }
 
-  private def generateConformanceCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], loadedCertificateSettings: Option[ConformanceCertificateInfo], conformanceInfo: List[ConformanceStatementFull], communityId: Long, labels: Option[Map[Short, CommunityLabels]], snapshotId: Option[Long], isDemo: Boolean): Future[ReportFileInfo] = {
+  private def generateConformanceCertificate(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], loadedCertificateSettings: Option[ConformanceCertificateInfo], conformanceInfo: List[ConformanceStatementFull], communityId: Long, labels: Option[Map[Short, CommunityLabels]], snapshotId: Option[Long], isDemo: Boolean, language: String): Future[ReportFileInfo] = {
     val isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
     val conformanceData = conformanceInfo.head
     for {
@@ -853,7 +877,12 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (loadedCertificateSettings.isDefined) {
             Future.successful(loadedCertificateSettings)
           } else {
-            communityManager.getConformanceCertificateSettingsForExport(communityId, snapshotId).map(Some(_))
+            // The stored settings are presented in the report language.
+            communityManager.getConformanceCertificateSettingsForExport(communityId, snapshotId).flatMap { settings =>
+              dataTranslationManager.statementCertificateTexts(communityId, snapshotId, language).map { texts =>
+                Some(settings.copy(title = texts.titleFor(settings.title), message = texts.messageFor(settings.message)))
+              }
+            }
           }
         } else {
           Future.successful(None)
@@ -876,7 +905,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             transformerToUse = transformer.orElse(repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceStatementCertificate))
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
-          generateDemoConformanceStatementReportInXML(xmlReportPath, transformerToUse, addTestCases = true, communityId).flatMap { _ =>
+          generateDemoConformanceStatementReportInXML(xmlReportPath, transformerToUse, addTestCases = true, communityId, language).flatMap { _ =>
             callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
               reportPath
             }
@@ -888,15 +917,15 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             if (certificateSettings.get.title.isDefined && !StringUtils.isBlank(certificateSettings.get.title.get)) {
               Some(certificateSettings.get.title.get.trim)
             } else {
-              Some("Conformance Certificate")
+              Some(reportText(language, "report.conformanceStatement.certificateTitle"))
             }
           } else {
             None
           }
-          labels.map(Future.successful).getOrElse(getReportLabels(communityId)).flatMap { labelsToUse =>
+          labels.map(Future.successful).getOrElse(getReportLabels(communityId, language)).flatMap { labelsToUse =>
             generateCoreConformanceReport(reportPath, addTestCases = false, title, addDetails = certificateSettings.get.includeDetails, addTestCaseResults = certificateSettings.get.includeItems, addTestStatus = certificateSettings.get.includeItemStatus,
               addMessage = certificateSettings.get.includeMessage, addPageNumbers = certificateSettings.get.includePageNumbers, addOptionalTests = certificateSettings.get.includeOptionalTests, certificateSettings.get.message,
-              conformanceInfo, labelsToUse, communityId, snapshotId, isDemo, displayActor
+              conformanceInfo, labelsToUse, communityId, snapshotId, isDemo, displayActor, language
             ).map { _ =>
               reportPath
             }
@@ -961,11 +990,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     finalPdfPath
   }
 
-  private def generateHtmlDocumentationReport(reportPath: Path, communityId: Long, documentation: String, title: String): Path = {
+  private def generateHtmlDocumentationReport(reportPath: Path, communityId: Long, documentation: String, title: String, language: String): Path = {
     Files.createDirectories(reportPath.getParent)
     val fos = Files.newOutputStream(reportPath)
     try {
-      ReportGenerator.getInstance().writeHtmlReport(documentation, title, fos, reportHelper.createReportSpecs(Some(communityId)))
+      ReportGenerator.getInstance().writeHtmlReport(documentation, title, fos, reportHelper.createReportSpecs(Some(communityId), language))
       fos.flush()
     } catch {
       case e: Exception =>
@@ -976,12 +1005,12 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     reportPath
   }
 
-  def generateTestCaseDocumentationReport(reportPath: Path, communityId: Long, documentation: String, testCaseId: Long): Future[ReportFileInfo] = {
+  def generateTestCaseDocumentationReport(reportPath: Path, communityId: Long, documentation: String, testCaseId: Long, language: String): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.TestCaseDocumentationReport)
       testCase <- testCaseManager.getTestCase(testCaseId.toString)
       signedPath <- {
-        generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Case Documentation")
+        generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Case Documentation", language)
         signReportIfNeeded(reportSettings, reportPath)
       }
     } yield {
@@ -990,12 +1019,12 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def generateTestSuiteDocumentationReport(reportPath: Path, communityId: Long, documentation: String, testSuiteId: Long): Future[ReportFileInfo] = {
+  def generateTestSuiteDocumentationReport(reportPath: Path, communityId: Long, documentation: String, testSuiteId: Long, language: String): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.TestSuiteDocumentationReport)
       testSuite <- testSuiteManager.getById(testSuiteId)
       signedPath <- {
-        generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Suite Documentation")
+        generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Suite Documentation", language)
         signReportIfNeeded(reportSettings, reportPath)
       }
     } yield {
@@ -1004,33 +1033,43 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def generateTestCaseDocumentationPreviewReport(reportPath: Path, communityId: Long, documentation: String): Path = {
-    generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Case Documentation")
+  def generateTestCaseDocumentationPreviewReport(reportPath: Path, communityId: Long, documentation: String, language: String): Path = {
+    generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Case Documentation", language)
   }
 
-  def generateTestSuiteDocumentationPreviewReport(reportPath: Path, communityId: Long, documentation: String): Path = {
-    generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Suite Documentation")
+  def generateTestSuiteDocumentationPreviewReport(reportPath: Path, communityId: Long, documentation: String, language: String): Path = {
+    generateHtmlDocumentationReport(reportPath, communityId, documentation, "Test Suite Documentation", language)
   }
 
-  def generateDemoTestCaseDocumentationReport(reportPath: Path, communityId: Long, reportSettings: CommunityReportSettings): Future[Unit] = {
+  def generateDemoTestCaseDocumentationReport(reportPath: Path, communityId: Long, reportSettings: CommunityReportSettings, language: String): Future[Unit] = {
     for {
-      _ <- Future { generateHtmlDocumentationReport(reportPath, communityId, "<p>Sample documentation for a test case, illustrating how the produced PDF report will be structured.</p>", "Test Case Documentation") }
+      _ <- Future { generateHtmlDocumentationReport(reportPath, communityId, "<p>Sample documentation for a test case, illustrating how the produced PDF report will be structured.</p>", "Test Case Documentation", language) }
       _ <- signReportIfNeeded(reportSettings, reportPath)
     } yield ()
   }
 
-  def generateDemoTestSuiteDocumentationReport(reportPath: Path, communityId: Long, reportSettings: CommunityReportSettings): Future[Unit] = {
+  def generateDemoTestSuiteDocumentationReport(reportPath: Path, communityId: Long, reportSettings: CommunityReportSettings, language: String): Future[Unit] = {
     for {
-      _ <- Future { generateHtmlDocumentationReport(reportPath, communityId, "<p>Sample documentation for a test suite, illustrating how the produced PDF report will be structured.</p>", "Test Suite Documentation") }
+      _ <- Future { generateHtmlDocumentationReport(reportPath, communityId, "<p>Sample documentation for a test suite, illustrating how the produced PDF report will be structured.</p>", "Test Suite Documentation", language) }
       _ <- signReportIfNeeded(reportSettings, reportPath)
     } yield ()
   }
 
-  private def getConformanceDataForOverviewReport(conformanceInfoBuilder: ConformanceStatusBuilder[ConformanceStatementFull], reportLevel: OverviewLevelType, communityId: Long, actorIdsToDisplay: Option[Set[Long]], snapshotId: Option[Long]): Future[ConformanceData] = {
-    // The overview is a list of aggregated conformance statements.
-    val conformanceOverview = conformanceInfoBuilder.getOverview(None)
-    // The details is a list of the detailed conformance results (at test case level).
-    val conformanceDetails = conformanceInfoBuilder.getDetails(None)
+  private def getConformanceDataForOverviewReport(conformanceInfoBuilder: ConformanceStatusBuilder[ConformanceStatementFull], reportLevel: OverviewLevelType, communityId: Long, actorIdsToDisplay: Option[Set[Long]], snapshotId: Option[Long], language: Option[String]): Future[ConformanceData] = {
+    for {
+      // The overview is a list of aggregated conformance statements (presented with the domain translated to the report language).
+      conformanceOverview <- translateDomains(conformanceInfoBuilder.getOverview(None), snapshotId, language)
+      // The details is a list of the detailed conformance results (at test case level).
+      conformanceDetails <- translateDomains(conformanceInfoBuilder.getDetails(None), snapshotId, language)
+      data <- buildConformanceDataForOverviewReport(conformanceOverview, conformanceDetails, reportLevel, communityId, actorIdsToDisplay, snapshotId)
+    } yield data
+  }
+
+  private def translateDomains(statements: List[ConformanceStatementFull], snapshotId: Option[Long], language: Option[String]): Future[List[ConformanceStatementFull]] = {
+    language.map(conformanceManager.translateStatements(statements, snapshotId, _)).getOrElse(Future.successful(statements))
+  }
+
+  private def buildConformanceDataForOverviewReport(conformanceOverview: List[ConformanceStatementFull], conformanceDetails: List[ConformanceStatementFull], reportLevel: OverviewLevelType, communityId: Long, actorIdsToDisplay: Option[Set[Long]], snapshotId: Option[Long]): Future[ConformanceData] = {
     for {
       actorIdMap <- {
         val actorIdMap = new mutable.HashMap[Long, ConformanceStatementFull]
@@ -1215,7 +1254,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield result
   }
 
-  private def getConformanceDataForOverviewReport(systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], communityId: Long): Future[ConformanceData] = {
+  private def getConformanceDataForOverviewReport(systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], communityId: Long, language: Option[String]): Future[ConformanceData] = {
     val reportLevel = if (domainId.isDefined) {
       OverviewLevelType.DomainLevel
     } else if (groupId.isDefined) {
@@ -1228,7 +1267,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     for {
       // Load conformance data.
       conformanceInfoBuilder <- conformanceManager.getConformanceStatementsResultBuilder(domainId.map(List(_)), specificationId.map(List(_)), groupId.map(List(_)), None, None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false)
-      data <- getConformanceDataForOverviewReport(conformanceInfoBuilder, reportLevel, communityId, None, snapshotId)
+      data <- getConformanceDataForOverviewReport(conformanceInfoBuilder, reportLevel, communityId, None, snapshotId, language)
     } yield data
   }
 
@@ -1247,10 +1286,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     counters.resultStatus()
   }
 
-  def generateConformanceOverviewCertificate(reportPath: Path, certificateSettingsWithMessages: Option[ConformanceOverviewCertificateWithMessages], systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  def generateConformanceOverviewCertificate(reportPath: Path, certificateSettingsWithMessages: Option[ConformanceOverviewCertificateWithMessages], systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.ConformanceOverviewCertificate)
-      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId)
+      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId, Some(language))
       certificateSettings <- {
         if (reportSettings.customPdfs) {
           Future.successful(None)
@@ -1284,22 +1323,30 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           } else {
             Future.successful(None)
           }
-          keystoreTask.map { keystore =>
-            Some(certificateSettings.get.settings.toConformanceCertificateInfo(customMessage, keystore))
+          keystoreTask.flatMap { keystore =>
+            val info = certificateSettings.get.settings.toConformanceCertificateInfo(customMessage, keystore)
+            if (certificateSettingsWithMessages.isEmpty) {
+              // The stored settings are presented in the report language (settings provided by the caller are used as they are).
+              dataTranslationManager.overviewCertificateTexts(communityId, customMessage.map(_.id), snapshotId, language).map { texts =>
+                Some(info.copy(title = texts.titleFor(info.title), message = texts.messageFor(info.message)))
+              }
+            } else {
+              Future.successful(Some(info))
+            }
           }
         } else {
           Future.successful(None)
         }
       }
-      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewCertificate, reportSettings, None, certificateInfo, reportPath, None, communityId, isDemo = false, snapshotId)
+      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewCertificate, reportSettings, None, certificateInfo, reportPath, None, communityId, isDemo = false, snapshotId, language)
     } yield report
   }
 
-  def generateConformanceOverviewReport(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  def generateConformanceOverviewReport(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.ConformanceOverviewReport)
-      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId)
-      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewReport, reportSettings, None, None, reportPath, None, communityId, isDemo = false, snapshotId)
+      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId, Some(language))
+      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewReport, reportSettings, None, None, reportPath, None, communityId, isDemo = false, snapshotId, language)
     } yield report
   }
 
@@ -1393,65 +1440,65 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     overview
   }
 
-  private def createDemoDataForConformanceOverviewReport(communityId: Long, level: OverviewLevelType, labels: Map[Short, CommunityLabels]): Future[ConformanceData] = {
+  private def createDemoDataForConformanceOverviewReport(communityId: Long, level: OverviewLevelType, labels: Map[Short, CommunityLabels], language: String): Future[ConformanceData] = {
     // Generate demo data
     val builder = new ConformanceStatusBuilder[ConformanceStatementFull](true)
     var actorIdsToDisplay: Option[Set[Long]] = None
     if (level == OverviewLevelType.SpecificationLevel) {
       // Actor 1
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
       // Actor 2
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 2L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 2L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 2L), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 2L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 2L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 2L, language), isOptional = false, isDisabled = false, None)
       actorIdsToDisplay = Some(Set(1L, 2L))
     } else {
       // Specification 1
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 1L), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 1, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 2, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 1, 3, labels, 1L, 1L, 1L, 1L, language), isOptional = false, isDisabled = false, None)
       // Specification 2
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 4, labels, 1L, 1L, 2L, 2L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 5, labels, 1L, 1L, 2L, 2L), isOptional = false, isDisabled = false, None)
-      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 6, labels, 1L, 1L, 2L, 2L), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 4, labels, 1L, 1L, 2L, 2L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 5, labels, 1L, 1L, 2L, 2L, language), isOptional = false, isDisabled = false, None)
+      builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 2, 6, labels, 1L, 1L, 2L, 2L, language), isOptional = false, isDisabled = false, None)
       if (level == OverviewLevelType.OrganisationLevel || level == OverviewLevelType.DomainLevel) {
         // Group 2
         // Specification 3
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 7, labels, 1L, 2L, 3L, 3L), isOptional = false, isDisabled = false, None)
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 8, labels, 1L, 2L, 3L, 3L), isOptional = false, isDisabled = false, None)
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 9, labels, 1L, 2L, 3L, 3L), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 7, labels, 1L, 2L, 3L, 3L, language), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 8, labels, 1L, 2L, 3L, 3L, language), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 9, labels, 1L, 2L, 3L, 3L, language), isOptional = false, isDisabled = false, None)
         // Specification 4
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 7, labels, 1L, 2L, 4L, 4L), isOptional = false, isDisabled = false, None)
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 8, labels, 1L, 2L, 4L, 4L), isOptional = false, isDisabled = false, None)
-        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 9, labels, 1L, 2L, 4L, 4L), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 7, labels, 1L, 2L, 4L, 4L, language), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 8, labels, 1L, 2L, 4L, 4L, language), isOptional = false, isDisabled = false, None)
+        builder.addConformanceResult(getSampleConformanceStatement(addPrefixes = true, 3, 9, labels, 1L, 2L, 4L, 4L, language), isOptional = false, isDisabled = false, None)
       }
       actorIdsToDisplay = Some(Set.empty)
     }
     // Construct the report data
-    getConformanceDataForOverviewReport(builder, level, communityId, actorIdsToDisplay, None)
+    getConformanceDataForOverviewReport(builder, level, communityId, actorIdsToDisplay, None, None)
   }
 
-  def generateDemoConformanceOverviewReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], communityId: Long, level: OverviewLevelType): Future[Path] = {
+  def generateDemoConformanceOverviewReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], communityId: Long, level: OverviewLevelType, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
-      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels)
-      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewReport, reportSettings, transformer, None, reportPath, Some(labels), communityId, isDemo = true, None)
+      labels <- getReportLabels(communityId, language)
+      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels, language)
+      report <- generateConformanceOverviewReport(conformanceData, ReportType.ConformanceOverviewReport, reportSettings, transformer, None, reportPath, Some(labels), communityId, isDemo = true, None, language)
     } yield report.file
   }
 
-  def generateDemoConformanceOverviewReportInXML(reportPath: Path, transformer: Option[Path], communityId: Long, level: OverviewLevelType): Future[Path] = {
+  def generateDemoConformanceOverviewReportInXML(reportPath: Path, transformer: Option[Path], communityId: Long, level: OverviewLevelType, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
-      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels)
+      labels <- getReportLabels(communityId, language)
+      conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels, language)
       report <- generateConformanceOverviewReportInXML(reportPath, transformer, communityId, conformanceData, isDemo = true)
     } yield report
   }
 
-  def generateConformanceOverviewReportInXML(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  def generateConformanceOverviewReportInXML(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     for {
-      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId)
+      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId, Some(language))
       fileNameOverride <- getReportSettings(communityId, ReportType.ConformanceOverviewReport).map(_.fileNameExpression)
       report <- {
         val transformer = repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceOverviewReport)
@@ -1641,7 +1688,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  private def generateConformanceOverviewReport(conformanceData: ConformanceData, reportType: ReportType, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], reportPath: Path, loadedLabels: Option[Map[Short, CommunityLabels]], communityId: Long, isDemo: Boolean, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  private def generateConformanceOverviewReport(conformanceData: ConformanceData, reportType: ReportType, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], reportPath: Path, loadedLabels: Option[Map[Short, CommunityLabels]], communityId: Long, isDemo: Boolean, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     val isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
     val includeCustomMessage = !isDelegated && certificateSettings.exists(x => x.includeMessage && x.message.isDefined)
     for {
@@ -1657,7 +1704,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       customMessage <- {
         if (includeCustomMessage) {
           // Replace message placeholders
-          resolveConformanceOverviewCertificateMessage(certificateSettings.get.message.get, conformanceData, communityId, snapshotId, isDemo, useUrlPlaceholders = false).map(Some(_))
+          resolveConformanceOverviewCertificateMessage(certificateSettings.get.message.get, conformanceData, communityId, snapshotId, isDemo, useUrlPlaceholders = false, Some(language)).map(Some(_))
         } else {
           Future.successful(None)
         }
@@ -1665,7 +1712,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       labels <- {
         if (!isDelegated) {
           if (loadedLabels.isEmpty) {
-            getReportLabels(communityId).map(Some(_))
+            getReportLabels(communityId, language).map(Some(_))
           } else {
             Future.successful(loadedLabels)
           }
@@ -1681,7 +1728,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             transformerToUse = transformer.orElse(repositoryUtils.getCommunityReportStylesheet(communityId, reportType))
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
-          generateDemoConformanceOverviewReportInXML(xmlReportPath, transformerToUse, communityId, conformanceData.reportLevel).flatMap { _ =>
+          generateDemoConformanceOverviewReportInXML(xmlReportPath, transformerToUse, communityId, conformanceData.reportLevel, language).flatMap { _ =>
             callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
               reportPath
             }
@@ -1690,7 +1737,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
         } else {
           val overview = new com.gitb.reports.dto.ConformanceOverview()
-          val specs = reportHelper.createReportSpecs(Some(communityId))
+          val specs = reportHelper.createReportSpecs(Some(communityId), language)
           // Labels
           overview.setLabelDomain(communityLabelManager.getLabel(labels.get, models.Enums.LabelType.Domain))
           overview.setLabelSpecificationGroup(communityLabelManager.getLabel(labels.get, models.Enums.LabelType.SpecificationGroup))
@@ -1710,10 +1757,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
           if (certificateSettings.isDefined) {
             if (certificateSettings.get.includeTitle) {
-              overview.setTitle(certificateSettings.get.title.getOrElse("Conformance Overview Certificate"))
+              overview.setTitle(certificateSettings.get.title.getOrElse(reportText(language, "report.overview.certificateTitle")))
             }
           } else {
-            overview.setTitle("Conformance Overview Report")
+            overview.setTitle(reportText(language, "report.overview.title"))
           }
           overview.setReportDate(TimeUtil.formatDateTime(conformanceData.reportDate))
           overview.setOrganisation(conformanceData.organisationName.getOrElse("-"))
@@ -1755,14 +1802,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ReportFileInfo(report, resolveReportFileName(reportType, reportSettings.fileNameExpression, overviewReportNameContext(conformanceData), "pdf"))
   }
 
-  def resolveConformanceOverviewCertificateMessage(rawMessage: String, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], communityId: Long): Future[String] = {
+  def resolveConformanceOverviewCertificateMessage(rawMessage: String, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], communityId: Long, language: Option[String] = None): Future[String] = {
     for {
-      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId)
-      message <- resolveConformanceOverviewCertificateMessage(rawMessage, conformanceData, communityId, snapshotId, isDemo = false, useUrlPlaceholders = true)
+      conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId, language)
+      message <- resolveConformanceOverviewCertificateMessage(rawMessage, conformanceData, communityId, snapshotId, isDemo = false, useUrlPlaceholders = true, language)
     } yield message
   }
 
-  private def resolveConformanceOverviewCertificateMessage(rawMessage: String, conformanceData: ConformanceData, communityId: Long, snapshotId: Option[Long], isDemo: Boolean, useUrlPlaceholders: Boolean): Future[String] = {
+  private def resolveConformanceOverviewCertificateMessage(rawMessage: String, conformanceData: ConformanceData, communityId: Long, snapshotId: Option[Long], isDemo: Boolean, useUrlPlaceholders: Boolean, language: Option[String]): Future[String] = {
     val dataLocator = conformanceData.createLocator()
     for {
       message <- {
@@ -1777,7 +1824,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       message <- replaceDomainParameters(message, communityId, snapshotId)
       message <- replaceOrganisationPropertyPlaceholders(message, isDemo, communityId, conformanceData.organisationId, snapshotId)
       message <- replaceSystemPropertyPlaceholders(message, isDemo, communityId, conformanceData.systemId, snapshotId)
-      message <- replaceSimplePlaceholders(message, communityId, None, conformanceData.specificationName, conformanceData.specificationName, conformanceData.groupName, conformanceData.domainName, conformanceData.organisationName, conformanceData.systemName, snapshotId)
+      message <- replaceSimplePlaceholders(message, communityId, None, conformanceData.specificationName, conformanceData.specificationName, conformanceData.groupName, conformanceData.domainName, conformanceData.organisationName, conformanceData.systemName, snapshotId, language)
       message <- {
         var messageToUse = message
         messageToUse = replaceBadgeListPlaceholders(messageToUse, isDemo, conformanceData, snapshotId, useUrlPlaceholders)
@@ -1913,7 +1960,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
 
   private def replaceSimplePlaceholders(message: String, communityId: Long, actor: Option[String], specification: Option[String],
                                         option: Option[String], group: Option[String], domain: Option[String],
-                                        organisation: Option[String], system: Option[String], snapshotId: Option[Long]): Future[String] = {
+                                        organisation: Option[String], system: Option[String], snapshotId: Option[Long], language: Option[String]): Future[String] = {
     for {
       messageToUse <- {
         var messageToUse = message
@@ -1928,7 +1975,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       }
       messageToUse <- {
         if (messageToUse.contains(Constants.PlaceholderSnapshot)) {
-          conformanceManager.getPublicSnapshotLabel(communityId, snapshotId).map { snapshotLabel =>
+          conformanceManager.getPublicSnapshotLabel(communityId, snapshotId, language).map { snapshotLabel =>
             messageToUse.replace(Constants.PlaceholderSnapshot, snapshotLabel.getOrElse(""))
           }
         } else {
@@ -2284,22 +2331,22 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     new util.ArrayList(parsedTags.asJavaCollection)
   }
 
-  private def createDemoDataForConformanceStatementReport(labels: Map[Short, CommunityLabels]): List[ConformanceStatementFull] = {
+  private def createDemoDataForConformanceStatementReport(labels: Map[Short, CommunityLabels], language: String): List[ConformanceStatementFull] = {
     val conformanceInfo = new ListBuffer[ConformanceStatementFull]
-    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 1, labels, 0L, 0L, 0L, 0L)
-    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 2, labels, 0L, 0L, 0L, 0L)
-    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 3, labels, 0L, 0L, 0L, 0L)
-    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 4, labels, 0L, 0L, 0L, 0L)
-    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 5, labels, 0L, 0L, 0L, 0L)
+    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 1, labels, 0L, 0L, 0L, 0L, language)
+    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 2, labels, 0L, 0L, 0L, 0L, language)
+    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 3, labels, 0L, 0L, 0L, 0L, language)
+    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 4, labels, 0L, 0L, 0L, 0L, language)
+    conformanceInfo += getSampleConformanceStatement(addPrefixes = false, 1, 5, labels, 0L, 0L, 0L, 0L, language)
     conformanceInfo.toList
   }
 
-  def generateDemoConformanceStatementReportInXML(reportPath: Path, transformer: Option[Path], addTestCases: Boolean, communityId: Long): Future[Path] = {
+  def generateDemoConformanceStatementReportInXML(reportPath: Path, transformer: Option[Path], addTestCases: Boolean, communityId: Long, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
+      labels <- getReportLabels(communityId, language)
       report <- {
-        val conformanceInfo = createDemoDataForConformanceStatementReport(labels)
-        generateConformanceStatementReportInXML(reportPath, transformer, addTestCases, conformanceInfo, isDemo = true)
+        val conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
+        generateConformanceStatementReportInXML(reportPath, transformer, addTestCases, conformanceInfo, isDemo = true, language)
       }
     } yield report
   }
@@ -2308,7 +2355,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
    * Generates the report and returns, alongside the report path, the resolved system/actor/community identifiers
    * (so that callers can determine the file name to use without a further lookup of the API keys).
    */
-  def generateConformanceStatementReportViaApi(reportPath: Path, organisationKey: String, systemKey: String, actorKey: String, snapshotKey: Option[String], contentType: String): Future[ReportFileInfo] = {
+  def generateConformanceStatementReportViaApi(reportPath: Path, organisationKey: String, systemKey: String, actorKey: String, snapshotKey: Option[String], contentType: String, language: String): Future[ReportFileInfo] = {
     DB.run(
       for {
         // Load statement IDs.
@@ -2347,18 +2394,18 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       } yield statementIds
     ).flatMap { idsForReport =>
       if (contentType == Constants.MimeTypePDF) {
-        getReportLabels(idsForReport.communityId).flatMap { labels =>
-          generateConformanceStatementReport(reportPath, addTestCases = true, idsForReport.actorId, idsForReport.systemId, labels, idsForReport.communityId, idsForReport.snapshotId)
+        getReportLabels(idsForReport.communityId, language).flatMap { labels =>
+          generateConformanceStatementReport(reportPath, addTestCases = true, idsForReport.actorId, idsForReport.systemId, labels, idsForReport.communityId, idsForReport.snapshotId, language)
         }
       } else {
-        generateConformanceStatementReportInXML(reportPath, addTestCases = true, idsForReport.actorId, idsForReport.systemId, idsForReport.communityId, idsForReport.snapshotId)
+        generateConformanceStatementReportInXML(reportPath, addTestCases = true, idsForReport.actorId, idsForReport.systemId, idsForReport.communityId, idsForReport.snapshotId, language)
       }
     }
   }
 
-  def generateConformanceStatementReportInXML(reportPath: Path, addTestCases: Boolean, actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  def generateConformanceStatementReportInXML(reportPath: Path, addTestCases: Boolean, actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     for {
-      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).map(_.getDetails(None))
+      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap(x => conformanceManager.translateStatements(x.getDetails(None), snapshotId, language))
       conformanceData = conformanceInfo.head
       fileNameOverride <- getReportSettings(communityId, ReportType.ConformanceStatementReport).map(_.fileNameExpression)
       displayActor <- {
@@ -2370,7 +2417,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       }
       report <- {
         val transformer = repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceStatementReport)
-        generateConformanceStatementReportInXML(reportPath, transformer, addTestCases, conformanceInfo, isDemo = false)
+        generateConformanceStatementReportInXML(reportPath, transformer, addTestCases, conformanceInfo, isDemo = false, language)
       }
     } yield ReportFileInfo(report, resolveReportFileName(ReportType.ConformanceStatementReport, fileNameOverride, statementReportNameContext(conformanceData, displayActor), "xml"))
   }
@@ -2444,7 +2491,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield party
   }
 
-  private def generateConformanceStatementReportInXML(reportPath: Path, transformer: Option[Path], addTestCases: Boolean, conformanceInfo: List[ConformanceStatementFull], isDemo: Boolean): Future[Path] = {
+  private def generateConformanceStatementReportInXML(reportPath: Path, transformer: Option[Path], addTestCases: Boolean, conformanceInfo: List[ConformanceStatementFull], isDemo: Boolean, language: String): Future[Path] = {
     // Load the conformance data
     val conformanceData = conformanceInfo.head
     for {
@@ -2548,9 +2595,9 @@ class ReportManager @Inject() (communityManager: CommunityManager,
               testCaseReport.setStartTime(XMLDateTimeUtils.getXMLGregorianCalendarDateTime())
               testCaseReport.setEndTime(testCaseReport.getStartTime)
               testCaseReport.setSteps(new TestCaseStepsType)
-              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("1"), Some(testCaseReport.getStartTime)))
-              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("2"), Some(testCaseReport.getStartTime)))
-              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("3"), Some(testCaseReport.getStartTime)))
+              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("1"), Some(testCaseReport.getStartTime), language))
+              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("2"), Some(testCaseReport.getStartTime), language))
+              testCaseReport.getSteps.getStep.add(createSimpleDemoSuccessStep(Some("3"), Some(testCaseReport.getStartTime), language))
             } else {
               if (info.sessionId.exists(session => testResultMap.exists(_.contains(session)))) {
                 val testResult = testResultMap.get(info.sessionId.get)
@@ -2561,7 +2608,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
                 val testcasePresentation = XMLUtils.unmarshal(classOf[TestCase], new StreamSource(new StringReader(testResult._2)))
                 val sessionFolderInfo = repositoryUtils.getPathForTestSessionObj(info.sessionId.get, Some(testResult._1.startTime), isExpected = true)
                 try {
-                  val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile)
+                  val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile, language)
                   if (list.nonEmpty) {
                     testCaseReport.setSteps(new TestCaseStepsType)
                     list.foreach { stepReport =>
@@ -2793,9 +2840,9 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     reportPath
   }
 
-  def generateDemoConformanceStatementReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], addTestCases: Boolean, communityId: Long): Future[Path] = {
-    getReportLabels(communityId).flatMap { labels =>
-      val conformanceInfo = createDemoDataForConformanceStatementReport(labels)
+  def generateDemoConformanceStatementReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], addTestCases: Boolean, communityId: Long, language: String): Future[Path] = {
+    getReportLabels(communityId, language).flatMap { labels =>
+      val conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
       val conformanceData = conformanceInfo.head
       resolveDisplayActor(conformanceData, None, isDemo = true).flatMap { displayActor =>
         for {
@@ -2804,7 +2851,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
               // Delegate to external service. First create XML report.
               val tempXmlReport = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
               // Generate the XML report and apply stylesheet if defined and needed.
-              generateConformanceStatementReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), addTestCases, conformanceInfo, isDemo = true).flatMap { _ =>
+              generateConformanceStatementReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), addTestCases, conformanceInfo, isDemo = true, language).flatMap { _ =>
                 // Call service.
                 callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
                   reportPath
@@ -2813,7 +2860,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
                 FileUtils.deleteQuietly(tempXmlReport.toFile)
               }
             } else {
-              generateCoreConformanceReport(reportPath, addTestCases, Some("Conformance Statement Report"), addDetails = true, addTestCaseResults = true, addTestStatus = true, addMessage = false, addPageNumbers = true, addOptionalTests = reportSettings.includeOptionalTests, None, conformanceInfo, labels, communityId, None, isDemo = true, displayActor)
+              generateCoreConformanceReport(reportPath, addTestCases, Some(reportText(language, "report.conformanceStatement.title")), addDetails = true, addTestCaseResults = true, addTestStatus = true, addMessage = false, addPageNumbers = true, addOptionalTests = reportSettings.includeOptionalTests, None, conformanceInfo, labels, communityId, None, isDemo = true, displayActor, language)
             }
           }
           // Sign report if needed.
@@ -2823,14 +2870,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  def generateConformanceStatementReport(reportPath: Path, addTestCases: Boolean, actorId: Long, systemId: Long, labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
-    generateCoreConformanceReport(reportPath, addTestCases, None, actorId, systemId, labels, communityId, snapshotId)
+  def generateConformanceStatementReport(reportPath: Path, addTestCases: Boolean, actorId: Long, systemId: Long, labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
+    generateCoreConformanceReport(reportPath, addTestCases, None, actorId, systemId, labels, communityId, snapshotId, language)
   }
 
-  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, message: Option[String], actorId: Long, systemId: Long, labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long]): Future[ReportFileInfo] = {
+  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, message: Option[String], actorId: Long, systemId: Long, labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     for {
       // Load report data.
-      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).map(_.getDetails(None))
+      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap(x => conformanceManager.translateStatements(x.getDetails(None), snapshotId, language))
       reportSettings <- getReportSettings(communityId, ReportType.ConformanceStatementReport)
       conformanceData = conformanceInfo.head
       isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
@@ -2851,7 +2898,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             transformer = repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceStatementReport)
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
-          generateConformanceStatementReportInXML(xmlReportPath, transformer, addTestCases, conformanceInfo, isDemo = false).flatMap { _ =>
+          generateConformanceStatementReportInXML(xmlReportPath, transformer, addTestCases, conformanceInfo, isDemo = false, language).flatMap { _ =>
             callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
               reportPath
             }
@@ -2859,7 +2906,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             FileUtils.deleteQuietly(xmlReportPath.toFile)
           }
         } else {
-          generateCoreConformanceReport(reportPath, addTestCases, Some("Conformance Statement Report"), addDetails = true, addTestCaseResults = true, addTestStatus = true, addMessage = false, addPageNumbers = true, addOptionalTests = reportSettings.includeOptionalTests, message, conformanceInfo, labels, communityId, snapshotId, isDemo = false, displayActor)
+          generateCoreConformanceReport(reportPath, addTestCases, Some(reportText(language, "report.conformanceStatement.title")), addDetails = true, addTestCaseResults = true, addTestStatus = true, addMessage = false, addPageNumbers = true, addOptionalTests = reportSettings.includeOptionalTests, message, conformanceInfo, labels, communityId, snapshotId, isDemo = false, displayActor, language)
         }
       }
       // Sign report if needed.
@@ -2867,10 +2914,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ReportFileInfo(report, resolveReportFileName(ReportType.ConformanceStatementReport, reportSettings.fileNameExpression, statementReportNameContext(conformanceData, displayActor), "pdf"))
   }
 
-  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, title: Option[String], addDetails: Boolean, addTestCaseResults: Boolean, addTestStatus: Boolean, addMessage: Boolean, addPageNumbers: Boolean, addOptionalTests: Boolean, message: Option[String], conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], isDemo: Boolean, displayActor: Boolean): Future[Path] = {
+  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, title: Option[String], addDetails: Boolean, addTestCaseResults: Boolean, addTestStatus: Boolean, addMessage: Boolean, addPageNumbers: Boolean, addOptionalTests: Boolean, message: Option[String], conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], isDemo: Boolean, displayActor: Boolean, language: String): Future[Path] = {
     val conformanceData = conformanceInfo.head
     val reportDate = Calendar.getInstance().getTime
-    val specs = reportHelper.createReportSpecs(Some(communityId))
+    val specs = reportHelper.createReportSpecs(Some(communityId), language)
     for {
       testResultMap <- {
         if (addTestCases) {
@@ -2945,7 +2992,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
               testCaseOverview.setTags(parseTestCaseTags(info.testCaseTags.get))
             }
             if (addTestCases) {
-              testCaseOverview.setTitle("Test Case Report #" + index)
+              testCaseOverview.setTitle(reportText(language, "report.conformanceStatement.testCaseReportTitle", "index" -> index))
               testCaseOverview.setOrganisation(info.organizationName)
               testCaseOverview.setSystem(info.systemName)
               testCaseOverview.setTestDomain(info.domainNameFull)
@@ -2961,7 +3008,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
                 val testcasePresentation = XMLUtils.unmarshal(classOf[TestCase], new StreamSource(new StringReader(testResult._2)))
                 val sessionFolderInfo = repositoryUtils.getPathForTestSessionObj(info.sessionId.get, Some(testResult._1.startTime), isExpected = true)
                 try {
-                  val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile)
+                  val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile, language)
                   for (stepReport <- list) {
                     testCaseOverview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(stepReport.getWrapped, stepReport.getTitle, specs))
                   }
@@ -3102,7 +3149,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       overview <- {
         // Replace message placeholders
         if (addMessage && message.isDefined) {
-          resolveConformanceStatementCertificateMessage(message.get, communityId, snapshotId, conformanceData, overview.getOverallStatus, isDemo, useUrlPlaceholders = false, reportDate).map { messageToUse =>
+          resolveConformanceStatementCertificateMessage(message.get, communityId, snapshotId, conformanceData, overview.getOverallStatus, isDemo, useUrlPlaceholders = false, reportDate, Some(language)).map { messageToUse =>
             overview.setMessage(messageToUse)
             overview
           }
@@ -3121,9 +3168,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  def resolveConformanceStatementCertificateMessage(rawMessage: String, actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long]): Future[String] = {
+  def resolveConformanceStatementCertificateMessage(rawMessage: String, actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long], language: Option[String] = None): Future[String] = {
     for {
-      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).map(_.getDetails(None))
+      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap { builder =>
+        language.map(conformanceManager.translateStatements(builder.getDetails(None), snapshotId, _)).getOrElse(Future.successful(builder.getDetails(None)))
+      }
       message <- {
         // Calculate overall status
         var failedTests = 0
@@ -3148,18 +3197,18 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         }
         // Process placeholders
         val reportDate = Calendar.getInstance().getTime
-        resolveConformanceStatementCertificateMessage(rawMessage, communityId, snapshotId, conformanceInfo.head, overallStatus, isDemo = false, useUrlPlaceholders = true, reportDate)
+        resolveConformanceStatementCertificateMessage(rawMessage, communityId, snapshotId, conformanceInfo.head, overallStatus, isDemo = false, useUrlPlaceholders = true, reportDate, language)
       }
     } yield message
   }
 
-  private def resolveConformanceStatementCertificateMessage(rawMessage: String, communityId: Long, snapshotId: Option[Long], conformanceData: ConformanceStatementFull, overallStatus: String, isDemo: Boolean, useUrlPlaceholders: Boolean, reportDate: Date): Future[String] = {
+  private def resolveConformanceStatementCertificateMessage(rawMessage: String, communityId: Long, snapshotId: Option[Long], conformanceData: ConformanceStatementFull, overallStatus: String, isDemo: Boolean, useUrlPlaceholders: Boolean, reportDate: Date, language: Option[String]): Future[String] = {
     for {
       message <- Future.successful(rawMessage)
       message <- replaceDomainParameters(message, communityId, snapshotId)
       message <- replaceOrganisationPropertyPlaceholders(message, isDemo, communityId, Some(conformanceData.organizationId), snapshotId)
       message <- replaceSystemPropertyPlaceholders(message, isDemo, communityId, Some(conformanceData.systemId), snapshotId)
-      message <- replaceSimplePlaceholders(message, communityId, Some(conformanceData.actorFull), Some(conformanceData.specificationNameFull), Some(conformanceData.specificationGroupOptionNameFull), conformanceData.specificationGroupNameFull, Some(conformanceData.domainNameFull), Some(conformanceData.organizationName), Some(conformanceData.systemName), snapshotId)
+      message <- replaceSimplePlaceholders(message, communityId, Some(conformanceData.actorFull), Some(conformanceData.specificationNameFull), Some(conformanceData.specificationGroupOptionNameFull), conformanceData.specificationGroupNameFull, Some(conformanceData.domainNameFull), Some(conformanceData.organizationName), Some(conformanceData.systemName), snapshotId, language)
       message <- {
         var messageToUse = message
         messageToUse = replaceBadgePlaceholders(messageToUse, isDemo, Some(conformanceData.specificationId), Some(conformanceData.actorId), snapshotId, overallStatus, useUrlPlaceholders, Some(conformanceData.systemId))
@@ -3213,7 +3262,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     list
   }
 
-  private def generateCoreConformanceStatementDocumentationReport(reportPath: Path, actorId: Long, conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], settings: ConformanceStatementDocumentationReportSettings, communityId: Long, isDemo: Boolean, displayActor: Boolean): Future[Path] = {
+  private def generateCoreConformanceStatementDocumentationReport(reportPath: Path, actorId: Long, conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], settings: ConformanceStatementDocumentationReportSettings, communityId: Long, isDemo: Boolean, displayActor: Boolean, language: String): Future[Path] = {
     val conformanceData = conformanceInfo.head
     for {
       statementDocumentation <- {
@@ -3221,7 +3270,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Some("<p>This is sample documentation for the conformance statement.</p>"))
           } else {
-            conformanceManager.getConformanceStatementDocumentation(actorId, None)
+            conformanceManager.getConformanceStatementDocumentation(actorId, None, Some(language))
           }
         } else {
           Future.successful(None)
@@ -3232,7 +3281,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Map(1L -> "<p>This is sample documentation for a test suite.</p>"))
           } else {
-            testSuiteManager.getTestSuiteDocumentationByIds(conformanceInfo.flatMap(_.testSuiteId).distinct)
+            testSuiteManager.getTestSuiteDocumentationByIds(conformanceInfo.flatMap(_.testSuiteId).distinct, Some(language))
           }
         } else {
           Future.successful(Map.empty[Long, String])
@@ -3243,7 +3292,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Map(1L -> "<p>This is sample documentation for test case 1.</p>", 3L -> "<p>This is sample documentation for test case 3.</p>"))
           } else {
-            testCaseManager.getTestCaseDocumentationByIds(conformanceInfo.flatMap(_.testCaseId).distinct)
+            testCaseManager.getTestCaseDocumentationByIds(conformanceInfo.flatMap(_.testCaseId).distinct, Some(language))
           }
         } else {
           Future.successful(Map.empty[Long, String])
@@ -3251,7 +3300,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       }
       report <- {
         val data = new com.gitb.reports.dto.ConformanceStatementDocumentation()
-        data.setTitle("Conformance Statement Documentation")
+        data.setTitle(reportText(language, "report.documentation.title"))
         data.setLabelDomain(communityLabelManager.getLabel(labels, models.Enums.LabelType.Domain))
         data.setLabelSpecificationGroup(communityLabelManager.getLabel(labels, models.Enums.LabelType.SpecificationGroup))
         data.setLabelSpecificationInGroup(communityLabelManager.getLabel(labels, models.Enums.LabelType.SpecificationInGroup))
@@ -3272,7 +3321,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         data.setTestSuites(buildConformanceStatementDocumentationSuites(conformanceInfo, suiteDocs, caseDocs))
         Files.createDirectories(reportPath.getParent)
         Using.resource(Files.newOutputStream(reportPath)) { fos =>
-          ReportGenerator.getInstance().writeConformanceStatementDocumentationReport(data, fos, reportHelper.createReportSpecs(Some(communityId)))
+          ReportGenerator.getInstance().writeConformanceStatementDocumentationReport(data, fos, reportHelper.createReportSpecs(Some(communityId), language))
           fos.flush()
         }
         Future.successful(reportPath)
@@ -3280,7 +3329,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  private def generateConformanceStatementDocumentationReportInXML(reportPath: Path, transformer: Option[Path], actorId: Long, conformanceInfo: List[ConformanceStatementFull], settings: ConformanceStatementDocumentationReportSettings, isDemo: Boolean): Future[Path] = {
+  private def generateConformanceStatementDocumentationReportInXML(reportPath: Path, transformer: Option[Path], actorId: Long, conformanceInfo: List[ConformanceStatementFull], settings: ConformanceStatementDocumentationReportSettings, isDemo: Boolean, language: Option[String] = None): Future[Path] = {
     val conformanceData = conformanceInfo.head
     for {
       statementDocumentation <- {
@@ -3288,7 +3337,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Some("<p>This is sample documentation for the conformance statement.</p>"))
           } else {
-            conformanceManager.getConformanceStatementDocumentation(actorId, None)
+            conformanceManager.getConformanceStatementDocumentation(actorId, None, language)
           }
         } else {
           Future.successful(None)
@@ -3299,7 +3348,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Map(1L -> "<p>This is sample documentation for a test suite.</p>"))
           } else {
-            testSuiteManager.getTestSuiteDocumentationByIds(conformanceInfo.flatMap(_.testSuiteId).distinct)
+            testSuiteManager.getTestSuiteDocumentationByIds(conformanceInfo.flatMap(_.testSuiteId).distinct, language)
           }
         } else {
           Future.successful(Map.empty[Long, String])
@@ -3310,7 +3359,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (isDemo) {
             Future.successful(Map(1L -> "<p>This is sample documentation for test case 1.</p>", 3L -> "<p>This is sample documentation for test case 3.</p>"))
           } else {
-            testCaseManager.getTestCaseDocumentationByIds(conformanceInfo.flatMap(_.testCaseId).distinct)
+            testCaseManager.getTestCaseDocumentationByIds(conformanceInfo.flatMap(_.testCaseId).distinct, language)
           }
         } else {
           Future.successful(Map.empty[Long, String])
@@ -3354,11 +3403,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report
   }
 
-  def generateDemoConformanceStatementDocumentationReportInXML(reportPath: Path, transformer: Option[Path], settings: ConformanceStatementDocumentationReportSettings, communityId: Long): Future[Path] = {
+  def generateDemoConformanceStatementDocumentationReportInXML(reportPath: Path, transformer: Option[Path], settings: ConformanceStatementDocumentationReportSettings, communityId: Long, language: String): Future[Path] = {
     for {
-      labels <- getReportLabels(communityId)
+      labels <- getReportLabels(communityId, language)
       report <- {
-        val conformanceInfo = createDemoDataForConformanceStatementReport(labels)
+        val conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
         generateConformanceStatementDocumentationReportInXML(reportPath, transformer, 0L, conformanceInfo, settings, isDemo = true)
       }
     } yield report
@@ -3392,13 +3441,13 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ()
   }
 
-  def generateConformanceStatementDocumentationReport(reportPath: Path, actorId: Long, systemId: Long, communityId: Long): Future[ReportFileInfo] = {
+  def generateConformanceStatementDocumentationReport(reportPath: Path, actorId: Long, systemId: Long, communityId: Long, language: String): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.ConformanceStatementDocumentationReport)
       settings <- getConformanceStatementDocumentationReportSettings(communityId)
-      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, None, prefixSpecificationNameWithGroup = false).map(_.getDetails(None))
+      conformanceInfo <- conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, None, prefixSpecificationNameWithGroup = false).flatMap(x => conformanceManager.translateStatements(x.getDetails(None), None, language))
       conformanceData = conformanceInfo.head
-      labels <- getReportLabels(communityId)
+      labels <- getReportLabels(communityId, language)
       isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
       // Not needed for content when delegated (the delegate branch never renders the report body locally) -
       // in that case only resolve it if the naming expression actually needs the conformance target.
@@ -3416,7 +3465,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             transformer = repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceStatementDocumentationReport)
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
-          generateConformanceStatementDocumentationReportInXML(xmlReportPath, transformer, actorId, conformanceInfo, settings, isDemo = false).flatMap { _ =>
+          generateConformanceStatementDocumentationReportInXML(xmlReportPath, transformer, actorId, conformanceInfo, settings, isDemo = false, Some(language)).flatMap { _ =>
             callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
               reportPath
             }
@@ -3424,7 +3473,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             FileUtils.deleteQuietly(xmlReportPath.toFile)
           }
         } else {
-          generateCoreConformanceStatementDocumentationReport(reportPath, actorId, conformanceInfo, labels, settings, communityId, isDemo = false, displayActor)
+          generateCoreConformanceStatementDocumentationReport(reportPath, actorId, conformanceInfo, labels, settings, communityId, isDemo = false, displayActor, language)
         }
       }
       keystoreToSignWith <- {
@@ -3443,11 +3492,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ReportFileInfo(report, resolveReportFileName(ReportType.ConformanceStatementDocumentationReport, reportSettings.fileNameExpression, statementReportNameContext(conformanceData, displayActor), "pdf"))
   }
 
-  def generateDemoConformanceStatementDocumentationReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], settings: ConformanceStatementDocumentationReportSettings, communityId: Long): Future[Path] = {
+  def generateDemoConformanceStatementDocumentationReport(reportPath: Path, reportSettings: CommunityReportSettings, transformer: Option[Path], settings: ConformanceStatementDocumentationReportSettings, communityId: Long, language: String): Future[Path] = {
     val isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
     for {
-      labels <- getReportLabels(communityId)
-      conformanceInfo = createDemoDataForConformanceStatementReport(labels)
+      labels <- getReportLabels(communityId, language)
+      conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
       _ <- {
         if (isDelegated) {
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
@@ -3459,7 +3508,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             FileUtils.deleteQuietly(xmlReportPath.toFile)
           }
         } else {
-          generateCoreConformanceStatementDocumentationReport(reportPath, 0L, conformanceInfo, labels, settings, communityId, isDemo = true, displayActor = true)
+          generateCoreConformanceStatementDocumentationReport(reportPath, 0L, conformanceInfo, labels, settings, communityId, isDemo = true, displayActor = true, language)
         }
       }
       keystoreToSignWith <- {
@@ -3570,13 +3619,13 @@ class ReportManager @Inject() (communityManager: CommunityManager,
    * Builds a naming context using sample values, for use when generating report previews (where there is no
    * real organisation, system or test case to draw values from).
    */
-  def getDemoReportNameContext(labels: Map[Short, CommunityLabels]): ReportNameResolver.ReportNameContext = {
+  def getDemoReportNameContext(labels: Map[Short, CommunityLabels], language: String): ReportNameResolver.ReportNameContext = {
     ReportNameResolver.ReportNameContext(
-      organisation = Some("Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Organisation, single = true, lowercase = true)),
-      system = Some("Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.System, single = true, lowercase = true)),
-      conformanceTarget = Some("Sample " + communityLabelManager.getLabel(labels, models.Enums.LabelType.Specification, single = true, lowercase = true)),
-      testCaseName = Some("Sample test case"),
-      testSuiteName = Some("Sample test suite")
+      organisation = Some(reportText(language, "report.sample.label", "label" -> communityLabelManager.getLabel(labels, models.Enums.LabelType.Organisation, single = true, lowercase = true))),
+      system = Some(reportText(language, "report.sample.label", "label" -> communityLabelManager.getLabel(labels, models.Enums.LabelType.System, single = true, lowercase = true))),
+      conformanceTarget = Some(reportText(language, "report.sample.label", "label" -> communityLabelManager.getLabel(labels, models.Enums.LabelType.Specification, single = true, lowercase = true))),
+      testCaseName = Some(reportText(language, "report.sample.testCase")),
+      testSuiteName = Some(reportText(language, "report.sample.testSuite"))
     )
   }
 
@@ -3624,22 +3673,31 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally).map(_ => ())
   }
 
-  def updateConformanceCertificateSettings(certificateSettings: ConformanceCertificate, reportSettings: CommunityReportSettings, stylesheetPath: Option[Option[Path]]): Future[Unit] = {
+  def updateConformanceCertificateSettings(certificateSettings: ConformanceCertificate, reportSettings: CommunityReportSettings, stylesheetPath: Option[Option[Path]], translations: FieldTranslations): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       _ <- updateReportSettingsInternal(reportSettings, stylesheetPath, onSuccessCalls)
       _ <- updateConformanceCertificateSettingsInternal(certificateSettings)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceCertificate, certificateSettings.community.toString, translations)
     } yield ()
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { _ =>
+      dataTranslationManager.changed(DataTranslationManager.EntityConformanceCertificate, Some(certificateSettings.community.toString))
+    }
   }
 
-  def updateConformanceOverviewCertificateSettings(certificateSettings: ConformanceOverviewCertificateWithMessages, reportSettings: CommunityReportSettings, stylesheetPath: Option[Option[Path]]): Future[Unit] = {
+  def updateConformanceOverviewCertificateSettings(certificateSettings: ConformanceOverviewCertificateWithMessages, reportSettings: CommunityReportSettings, stylesheetPath: Option[Option[Path]], translations: ConformanceOverviewCertificateTranslations): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       _ <- updateReportSettingsInternal(reportSettings, stylesheetPath, onSuccessCalls)
-      _ <- updateConformanceOverviewCertificateSettingsInternal(certificateSettings)
+      _ <- updateConformanceOverviewCertificateSettingsInternal(certificateSettings, translations)
+      _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceOverviewCertificate, certificateSettings.settings.community.toString, translations.settings)
     } yield ()
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { _ =>
+      for {
+        _ <- dataTranslationManager.changed(DataTranslationManager.EntityConformanceOverviewCertificate, Some(certificateSettings.settings.community.toString))
+        _ <- dataTranslationManager.changed(DataTranslationManager.EntityConformanceOverviewCertificateMessage, None)
+      } yield ()
+    }
   }
 
   def updateConformanceCertificateSettingsInternal(data: ConformanceCertificate): DBIO[_] = {
@@ -3659,8 +3717,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ()
   }
 
-  def updateConformanceOverviewCertificateSettingsInternal(data: ConformanceOverviewCertificateWithMessages): DBIO[_] = {
+  /**
+   * Update the overview certificate settings and messages. The translations of the messages (if any) follow the order of
+   * the messages; those of removed messages are deleted. Callers other than the settings update (e.g. the import) provide
+   * no translations, in which case the translations of the messages that are kept are untouched.
+   */
+  def updateConformanceOverviewCertificateSettingsInternal(data: ConformanceOverviewCertificateWithMessages, translations: ConformanceOverviewCertificateTranslations = ConformanceOverviewCertificateTranslations.empty): DBIO[_] = {
     for {
+      existingMessageIds <- PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.community === data.settings.community).map(_.id).result
       existingId <- PersistenceSchema.conformanceOverviewCertificates.filter(_.community === data.settings.community).map(_.id).result.headOption
       _ <- {
         if (existingId.isEmpty) {
@@ -3676,25 +3740,33 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       _ <- {
         val actions = new ListBuffer[DBIO[_]]()
         val updatedIds = new mutable.HashSet[Long]()
+        val messagesWithTranslations = data.messages.toList.zipWithIndex.map { case (message, index) =>
+          (message, translations.messages.lift(index).getOrElse(Map.empty[String, Map[String, String]]))
+        }
         // Update matching messages
         if (data.settings.includeMessage) {
-          data.messages.foreach { message =>
+          messagesWithTranslations.foreach { case (message, messageTranslations) =>
             if (message.id != 0L) {
               updatedIds += message.id
               actions += PersistenceSchema.conformanceOverviewCertificateMessages.filter(_.id === message.id).map(_.message).update(message.message)
+              actions += dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, message.id.toString, messageTranslations)
             }
           }
         }
-        // Delete other existing messages
+        // Delete other existing messages (and their translations)
         actions += PersistenceSchema.conformanceOverviewCertificateMessages
           .filter(_.community === data.settings.community)
           .filterNot(_.id inSet updatedIds)
           .delete
+        actions += dataTranslationManager.deleteAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, existingMessageIds.filterNot(updatedIds.contains).map(_.toString))
         // Insert new messages
         if (data.settings.includeMessage) {
-          data.messages.foreach { message =>
+          messagesWithTranslations.foreach { case (message, messageTranslations) =>
             if (message.id == 0L) {
-              actions += (PersistenceSchema.conformanceOverviewCertificateMessages += message)
+              actions += (for {
+                newId <- PersistenceSchema.insertConformanceOverviewCertificateMessage += message
+                _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityConformanceOverviewCertificateMessage, newId.toString, messageTranslations)
+              } yield ())
             }
           }
         }
@@ -3703,7 +3775,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ()
   }
 
-  def processAutomationReportRequest(reportPath: Path, organisationKey: String, sessionId: String, contentType: String): Future[Option[ReportFileInfo]] = {
+  def processAutomationReportRequest(reportPath: Path, organisationKey: String, sessionId: String, contentType: String, language: String): Future[Option[ReportFileInfo]] = {
     DB.run(
       for {
         organisationData <- apiHelper.loadOrganisationDataForAutomationProcessing(organisationKey)
@@ -3717,14 +3789,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       } yield (organisationData.get.communityId, sessionData)
     ).flatMap { result =>
       if (result._2.isDefined) {
-        generateTestCaseReport(reportPath, result._2.get, contentType, Some(result._1), None)
+        generateTestCaseReport(reportPath, result._2.get, contentType, Some(result._1), None, adminView = false, language)
       } else {
         Future.successful(None)
       }
     }
   }
 
-  def processAutomationTestSessionDataRequest(archivePath: Path, apiKey: String, sessionId: String): Future[Option[ReportFileInfo]] = {
+  def processAutomationTestSessionDataRequest(archivePath: Path, apiKey: String, sessionId: String, language: String): Future[Option[ReportFileInfo]] = {
     DB.run(
       for {
         communityIdForKey <- PersistenceSchema.communities.filter(_.apiKey === apiKey).map(_.id).result.headOption
@@ -3740,7 +3812,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
          .headOption
       } yield (foundSessionId, communityIdForKey)
     ).flatMap {
-      case (Some(foundSessionId), communityIdForKey) => generateTestSessionDataArchive(archivePath, foundSessionId, communityIdForKey, None, adminView = true)
+      case (Some(foundSessionId), communityIdForKey) => generateTestSessionDataArchive(archivePath, foundSessionId, communityIdForKey, None, adminView = true, language)
       case (None, _) => Future.successful(None)
     }
   }
@@ -3774,7 +3846,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             }
             reportContent <- {
               if (withReports) {
-                generateTestCaseReport(repositoryUtils.getReportTempFile(".xml"), session._1, Constants.MimeTypeXML, Some(communityId), None).map(_.map(_.file)).map { report =>
+                generateTestCaseReport(repositoryUtils.getReportTempFile(".xml"), session._1, Constants.MimeTypeXML, Some(communityId), None, adminView = false, i18nManager.defaultLanguage()).map(_.map(_.file)).map { report =>
                   try {
                     report.filter(Files.exists(_)).map(Files.readString)
                   } finally {

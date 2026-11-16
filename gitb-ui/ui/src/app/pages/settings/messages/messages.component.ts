@@ -15,6 +15,8 @@
 
 import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { formatDate, Location } from '@angular/common';
+import { compareText, currentLanguage } from 'src/app/services/i18n.service';
+import { formatLocale } from 'src/app/common/locale-data';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -145,16 +147,16 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     this.splitView = this.dataService.messagesSplitView
     this.statusOptions = [
       [
-        { key: 'read', label: 'Read messages', default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_READ+' fa-fw' },
-        { key: 'unread', label: 'Unread messages', default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD+' fa-fw' }
+        { key: 'read', label: this.i18n.t('settings.messages.readMessages'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_READ+' fa-fw' },
+        { key: 'unread', label: this.i18n.t('settings.messages.unreadMessages'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD+' fa-fw' }
       ],
       [
-        { key: 'important', label: 'Only important messages', default: false, iconClass: Constants.BUTTON_ICON.MESSAGE_IMPORTANT+' fa-fw' }
+        { key: 'important', label: this.i18n.t('settings.messages.onlyImportant'), default: false, iconClass: Constants.BUTTON_ICON.MESSAGE_IMPORTANT+' fa-fw' }
       ]
     ]
     this.sentStatusOptions = [
       [
-        { key: 'important', label: 'Only important messages', default: false, iconClass: Constants.BUTTON_ICON.MESSAGE_IMPORTANT+' fa-fw' }
+        { key: 'important', label: this.i18n.t('settings.messages.onlyImportant'), default: false, iconClass: Constants.BUTTON_ICON.MESSAGE_IMPORTANT+' fa-fw' }
       ]
     ]
     this.isTestBedAdminRole = this.dataService.isSystemAdmin
@@ -311,7 +313,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   }
 
   private get peerFilterLabel(): string {
-    return this.sentView ? 'To...' : 'From...'
+    return this.i18n.t(this.sentView ? 'settings.messages.filterTo' : 'settings.messages.filterFrom')
   }
 
   private setupPeerFilter() {
@@ -328,18 +330,18 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
 
   private setupOrganisationUserPeerFilter() {
     const options: RecipientOption[] = [
-      { id: -1, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
-      { id: -2, fname: 'My '+this.dataService.labelOrganisationLower(), targetType: Constants.MESSAGE_TARGET_TYPE.OWN_ORGANISATION }
+      { id: -1, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
+      { id: -2, fname: this.i18n.t('settings.messages.myOrganisation'), targetType: Constants.MESSAGE_TARGET_TYPE.OWN_ORGANISATION }
     ]
     this.peerFilterConfig = {
       name: 'peerFilter',
       textField: 'fname',
-      countLabel: this.sentView ? 'recipients' : 'senders',
+      countLabel: this.i18n.t(this.sentView ? 'settings.messages.recipients' : 'settings.messages.senders'),
       maxWidth: 300,
       filterLabel: this.peerFilterLabel,
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'None available.',
-      searchPlaceholder: 'Search '+(this.sentView ? 'recipients' : 'senders')+'...',
+      noItemsMessage: this.i18n.t('common.noneAvailable'),
+      searchPlaceholder: this.i18n.t(this.sentView ? 'settings.messages.searchRecipients' : 'settings.messages.searchSenders'),
       loader: () => of(options)
     }
   }
@@ -349,21 +351,21 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     this.peerFilterConfig = {
       name: 'peerFilter',
       textField: 'fname',
-      countLabel: this.sentView ? 'recipients' : 'senders',
+      countLabel: this.i18n.t(this.sentView ? 'settings.messages.recipients' : 'settings.messages.senders'),
       maxWidth: 300,
       filterLabel: this.peerFilterLabel,
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'None available.',
-      searchPlaceholder: 'Search '+(this.sentView ? 'recipients' : 'senders')+'...',
+      noItemsMessage: this.i18n.t('common.noneAvailable'),
+      searchPlaceholder: this.i18n.t(this.sentView ? 'settings.messages.searchRecipients' : 'settings.messages.searchSenders'),
       loader: () => this.organisationService.getOrganisationsByCommunity(communityId).pipe(
         map(orgs => {
           const groupOptions: RecipientOption[] = [
-            { id: -1, fname: 'Test Bed administrator', targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
-            { id: -2, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN }
+            { id: -1, fname: this.i18n.t('settings.messages.testBedAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
+            { id: -2, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN }
           ]
           const orgOptions: RecipientOption[] = orgs
             .filter(o => !o.adminOrganization)
-            .sort((a, b) => a.fname.localeCompare(b.fname))
+            .sort((a, b) => compareText(a.fname, b.fname))
             .map(o => ({ id: o.id, fname: o.fname, targetType: Constants.MESSAGE_TARGET_TYPE.ORGANISATION, organisationId: o.id }))
           return groupOptions.concat(orgOptions)
         })
@@ -382,15 +384,15 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
       maxWidth: 300,
       filterLabel: this.peerFilterLabel,
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'None available.',
-      searchPlaceholder: 'Search '+(this.sentView ? 'recipients' : 'senders')+'...',
+      noItemsMessage: this.i18n.t('common.noneAvailable'),
+      searchPlaceholder: this.i18n.t(this.sentView ? 'settings.messages.searchRecipients' : 'settings.messages.searchSenders'),
       loader: () => this.communityService.getCommunities(undefined, true).pipe(
         map(communities => {
           const communityOptions: RecipientOption[] = communities
             .slice()
-            .sort((a, b) => a.fname.localeCompare(b.fname))
+            .sort((a, b) => compareText(a.fname, b.fname))
             .map(c => ({ id: c.id, fname: c.fname, targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_USERS }))
-          return ([{ id: -1, fname: 'Test Bed administrator', targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN }] as RecipientOption[]).concat(communityOptions)
+          return ([{ id: -1, fname: this.i18n.t('settings.messages.testBedAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN }] as RecipientOption[]).concat(communityOptions)
         })
       ),
       placeholderItemIds: new Set([-1])
@@ -401,20 +403,20 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     this.peerFilterConfig2 = {
       name: 'peerFilter2',
       textField: 'fname',
-      countLabel: this.sentView ? 'recipients' : 'senders',
+      countLabel: this.i18n.t(this.sentView ? 'settings.messages.recipients' : 'settings.messages.senders'),
       maxWidth: 300,
       filterLabel: this.peerFilterLabel,
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
-      noItemsMessage: 'None available.',
-      searchPlaceholder: 'Search '+(this.sentView ? 'recipients' : 'senders')+'...',
+      noItemsMessage: this.i18n.t('common.noneAvailable'),
+      searchPlaceholder: this.i18n.t(this.sentView ? 'settings.messages.searchRecipients' : 'settings.messages.searchSenders'),
       loader: () => this.organisationService.getOrganisationsByCommunity(communityId).pipe(
         map(orgs => {
           const groupOptions: RecipientOption[] = [
-            { id: -1, fname: 'Community administrator', targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId }
+            { id: -1, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId }
           ]
           const orgOptions: RecipientOption[] = orgs
             .filter(o => !o.adminOrganization)
-            .sort((a, b) => a.fname.localeCompare(b.fname))
+            .sort((a, b) => compareText(a.fname, b.fname))
             .map(o => ({ id: o.id, fname: o.fname, targetType: Constants.MESSAGE_TARGET_TYPE.ORGANISATION, communityId: communityId, organisationId: o.id }))
           return groupOptions.concat(orgOptions)
         })
@@ -550,7 +552,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   }
 
   private serializeDate(d: Date): string {
-    return formatDate(d, this.dataService.configuration.dateTimeFormat, 'en')
+    return formatDate(d, this.dataService.configuration.dateTimeFormat, formatLocale(currentLanguage()))
   }
 
   private toReceivedRow(m: ReceivedMessage): MessageRowView {
@@ -631,12 +633,12 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     }
     if (this.isTestBedAdminRole) {
       if (info.targetType == TT.TESTBED_ADMIN) {
-        const option: RecipientOption = { id: -1, fname: 'Test Bed administrator', targetType: TT.TESTBED_ADMIN }
+        const option: RecipientOption = { id: -1, fname: this.i18n.t('settings.messages.testBedAdministrator'), targetType: TT.TESTBED_ADMIN }
         return { recipients: [{ targetType: TT.TESTBED_ADMIN }], recipientDisplay: [], adminCommunitySelection: option }
       }
       const communityEntry: RecipientOption = { id: info.communityId!, fname: info.communityName ?? '' }
       const recipientEntry: RecipientOption = info.targetType == TT.COMMUNITY_ADMIN
-        ? { id: -1, fname: 'Community administrator', targetType: TT.COMMUNITY_ADMIN, communityId: info.communityId }
+        ? { id: -1, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: TT.COMMUNITY_ADMIN, communityId: info.communityId }
         : { id: info.organisationId!, fname: info.organisationName ?? '', targetType: TT.ORGANISATION, communityId: info.communityId, organisationId: info.organisationId }
       return {
         recipients: [{ targetType: recipientEntry.targetType!, communityId: recipientEntry.communityId, organisationId: recipientEntry.organisationId }],
@@ -646,17 +648,17 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     } else if (this.isCommunityAdminRole) {
       let option: RecipientOption
       if (info.targetType == TT.TESTBED_ADMIN) {
-        option = { id: -1, fname: 'Test Bed administrator', targetType: TT.TESTBED_ADMIN }
+        option = { id: -1, fname: this.i18n.t('settings.messages.testBedAdministrator'), targetType: TT.TESTBED_ADMIN }
       } else if (info.targetType == TT.COMMUNITY_ADMIN) {
-        option = { id: -2, fname: 'Community administrator', targetType: TT.COMMUNITY_ADMIN }
+        option = { id: -2, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: TT.COMMUNITY_ADMIN }
       } else {
         option = { id: info.organisationId!, fname: info.organisationName ?? '', targetType: TT.ORGANISATION, organisationId: info.organisationId }
       }
       return { recipients: [{ targetType: option.targetType!, organisationId: option.organisationId }], recipientDisplay: [option] }
     } else {
       const option: RecipientOption = info.targetType == TT.OWN_ORGANISATION
-        ? { id: -2, fname: 'My '+this.dataService.labelOrganisationLower(), targetType: TT.OWN_ORGANISATION }
-        : { id: -1, fname: 'Community administrator', targetType: TT.COMMUNITY_ADMIN }
+        ? { id: -2, fname: this.i18n.t('settings.messages.myOrganisation'), targetType: TT.OWN_ORGANISATION }
+        : { id: -1, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: TT.COMMUNITY_ADMIN }
       return { recipients: [{ targetType: option.targetType!, organisationId: option.organisationId }], recipientDisplay: [option] }
     }
   }
@@ -739,8 +741,8 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   }
 
   private confirmDeleteAndProceed(ids: number[], sent: boolean) {
-    const message = ids.length == 1 ? 'Are you sure you want to delete this message?' : `Are you sure you want to delete these ${ids.length} messages?`
-    this.confirmationDialogService.confirmedDangerous('Confirm delete', message, 'Delete', 'Cancel', Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
+    const message = this.i18n.t('settings.messages.deleteConfirm', {count: ids.length})
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), message, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
       this.deletePending = true
       const affectedRows = this.messages.filter((m) => ids.includes(m.id))
       affectedRows.forEach((m) => { m.actionPending = true })
@@ -748,7 +750,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
       const affectedChainItems = ids.map((id) => this.findChainItem(id)).filter((item): item is MessageChainItem => item != undefined)
       affectedChainItems.forEach((item) => { item.deletePending = true })
       this.messageService.deleteMessages(ids, sent).subscribe(() => {
-        this.popupService.success(ids.length == 1 ? 'Message deleted.' : 'Messages deleted.')
+        this.popupService.success(this.i18n.t('settings.messages.deleted', {count: ids.length}))
         this.load(this.currentPage)
       }).add(() => {
         this.deletePending = false

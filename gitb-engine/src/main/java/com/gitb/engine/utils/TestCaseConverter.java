@@ -19,6 +19,7 @@ import com.gitb.core.*;
 import com.gitb.engine.ModuleManager;
 import com.gitb.engine.SessionConfigurationData;
 import com.gitb.engine.expr.StaticExpressionHandler;
+import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.testcase.StaticTestCaseContext;
 import com.gitb.engine.testcase.TestCaseContext;
 import com.gitb.exceptions.GITBEngineInternalError;
@@ -62,14 +63,16 @@ public class TestCaseConverter {
     private final TestCaseContext testCaseContext;
     private Set<String> actorIds = null;
 
-    public TestCaseConverter(com.gitb.tdl.TestCase testCase, List<ActorConfiguration> configs) {
-        this(testCase, null, configs);
-    }
-
-    public TestCaseConverter(com.gitb.tdl.TestCase testCase, ScriptletCache scriptletCache, List<ActorConfiguration> configs) {
+    /**
+     * @param testCase The test case.
+     * @param suiteTranslations Whether the test case's test suite declares suite-level translation bundles (null if not known).
+     * @param scriptletCache The scriptlet cache to use (null to use a new one).
+     * @param configs The configuration provided for the presentation.
+     */
+    public TestCaseConverter(com.gitb.tdl.TestCase testCase, Boolean suiteTranslations, ScriptletCache scriptletCache, List<ActorConfiguration> configs) {
         this.testCase = testCase;
         this.scriptletCache = Objects.requireNonNullElseGet(scriptletCache, ScriptletCache::new);
-        testCaseContext = createTestCaseContext(testCase, configs);
+        testCaseContext = createTestCaseContext(testCase, suiteTranslations, configs);
         expressionHandlerStack.addLast(new StaticExpressionHandler(testCaseContext.getScope()));
     }
 
@@ -77,9 +80,11 @@ public class TestCaseConverter {
         return expressionHandlerStack.peekLast();
     }
 
-    private TestCaseContext createTestCaseContext(com.gitb.tdl.TestCase testCase, List<ActorConfiguration> configs) {
+    private TestCaseContext createTestCaseContext(com.gitb.tdl.TestCase testCase, Boolean suiteTranslations, List<ActorConfiguration> configs) {
         var context = new StaticTestCaseContext(testCase);
         var configData = new SessionConfigurationData(configs);
+        context.setLocale(configData.getLocale());
+        context.setSuiteTranslations(suiteTranslations);
         context.configure(configData.getActorConfigurations(), configData.getDomainConfiguration(), configData.getOrganisationConfiguration(), configData.getSystemConfiguration(), configData.getTestServiceConfigurations());
         if (configData.getPredefinedVariables() != null) {
             context.addInputs(readInputs(configData.getPredefinedVariables()));
@@ -304,10 +309,22 @@ public class TestCaseConverter {
         return messaging;
     }
 
+    /**
+     * The title of a step that has a default title in the TDL schema (the name of the type of step, e.g. "flow"). A title that
+     * is not provided (or equals the schema's default) is presented in the language of the session.
+     */
+    private String titleOrLocalisedDefault(String title, String schemaDefault, String key) {
+        var value = fixedOrVariableValueAsString(title);
+        if (value == null || schemaDefault.equals(value)) {
+            return EngineTexts.text(EngineTexts.locale(testCaseContext), key);
+        }
+        return value;
+    }
+
     private DecisionStep convertDecisionStep(String testCaseId, String id, IfStep description) {
         DecisionStep decision = new DecisionStep();
         decision.setId(id);
-        decision.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        decision.setTitle(titleOrLocalisedDefault(description.getTitle(), "decision", "step.title.decision"));
         decision.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         decision.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         decision.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -346,7 +363,7 @@ public class TestCaseConverter {
     private LoopStep convertRepUntilStep(String testCaseId, String id, RepeatUntilStep description) {
         LoopStep loop = new LoopStep();
         loop.setId(id);
-        loop.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        loop.setTitle(titleOrLocalisedDefault(description.getTitle(), "loop", "step.title.loop"));
         loop.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         loop.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         loop.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -359,7 +376,7 @@ public class TestCaseConverter {
     private LoopStep convertForEachStep(String testCaseId, String id, ForEachStep description) {
         LoopStep loop = new LoopStep();
         loop.setId(id);
-        loop.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        loop.setTitle(titleOrLocalisedDefault(description.getTitle(), "loop", "step.title.loop"));
         loop.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         loop.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         loop.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -372,7 +389,7 @@ public class TestCaseConverter {
     private LoopStep convertWhileStep(String testCaseId, String id, WhileStep description) {
         LoopStep loop = new LoopStep();
         loop.setId(id);
-        loop.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        loop.setTitle(titleOrLocalisedDefault(description.getTitle(), "loop", "step.title.loop"));
         loop.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         loop.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         loop.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -385,7 +402,7 @@ public class TestCaseConverter {
     private com.gitb.tpl.FlowStep convertFlowStep(String testCaseId, String id, com.gitb.tdl.FlowStep description) {
         com.gitb.tpl.FlowStep flow = new com.gitb.tpl.FlowStep();
         flow.setId(id);
-        flow.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        flow.setTitle(titleOrLocalisedDefault(description.getTitle(), "flow", "step.title.flow"));
         flow.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         flow.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         flow.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -404,7 +421,7 @@ public class TestCaseConverter {
     private com.gitb.tpl.GroupStep convertGroupStep(String testCaseId, String id, com.gitb.tdl.Group description) {
         GroupStep group = new GroupStep();
         group.setId(id);
-        group.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        group.setTitle(titleOrLocalisedDefault(description.getTitle(), "group", "step.title.group"));
         group.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         group.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         group.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -439,7 +456,7 @@ public class TestCaseConverter {
             scriptletCallStack.push(callKey);
         }
         Scriptlet scriptlet = scriptletCache.getScriptlet(testSuiteContext, callStep.getPath(), testCase, true).scriptlet();
-        addScripletScope(scriptlet, callStep);
+        addScripletScope(scriptlet, callStep, testSuiteContext);
         Sequence sequence = convertSequence(testCaseId, id, scriptlet.getSteps());
         removeScriptletScope();
         if (callStep.getFrom() != null) {
@@ -456,11 +473,11 @@ public class TestCaseConverter {
         scriptletStepStack.removeLast();
     }
 
-    private void addScripletScope(Scriptlet scriptlet, CallStep callStep) {
+    private void addScripletScope(Scriptlet scriptlet, CallStep callStep, String testSuiteContext) {
         scriptletStepStack.addLast(Pair.of(callStep, scriptlet));
         scriptletStepHiddenAttributeStack.addLast(hiddenValueToUse(callStep.getHidden(), false));
         // Create an expression handler for the created scope.
-        expressionHandlerStack.addLast(getExpressionHandler().newForScriptlet(scriptlet, callStep));
+        expressionHandlerStack.addLast(getExpressionHandler().newForScriptlet(scriptlet, callStep, testSuiteContext));
     }
 
     private boolean hiddenValueToUse(String hiddenExpression, boolean defaultIfMissing) {
@@ -476,7 +493,7 @@ public class TestCaseConverter {
     private UserInteractionStep convertUserInteraction(String testCaseId, String id, UserInteraction description) {
         UserInteractionStep interactionStep = new UserInteractionStep();
         interactionStep.setId(id);
-        interactionStep.setTitle(fixedOrVariableValueAsString(description.getTitle()));
+        interactionStep.setTitle(titleOrLocalisedDefault(description.getTitle(), "interact", "step.title.interact"));
         interactionStep.setDesc(fixedOrVariableValueAsString(description.getDesc()));
         interactionStep.setDocumentation(getDocumentation(testCaseId, description.getDocumentation()));
         interactionStep.setHidden(hiddenValueToUse(description.getHidden(), false));
@@ -517,11 +534,24 @@ public class TestCaseConverter {
         return exit;
     }
 
+    private InputStream readDocumentationImport(ITestCaseRepository repository, Documentation documentation, String testSuiteContext, String testCaseId) {
+        if (documentation.isLocalised()) {
+            // The variant of the file for the session's language (or the base file).
+            return repository.getLocalisedArtifact(testSuiteContext, testCaseId, documentation.getImport(), testCaseContext.getLocale());
+        }
+        return repository.getTestArtifact(testSuiteContext, testCaseId, documentation.getImport());
+    }
+
     private String getDocumentation(String testCaseId, Documentation documentation) {
         String result = null;
         if (documentation != null) {
             if (documentation.getValue() != null && !documentation.getValue().isBlank()) {
                 result = documentation.getValue().trim();
+                var referencedVariable = VariableResolver.containerName(result);
+                if (referencedVariable != null && getExpressionHandler().isTranslationMap(referencedVariable)) {
+                    // The text is looked up in a translation bundle for the session's language.
+                    result = getExpressionHandler().getVariableResolver().resolveVariableAsString(result).getValue();
+                }
             } else if (documentation.getImport() != null && !documentation.getImport().isBlank()) {
                 ITestCaseRepository repository = ModuleManager.getInstance().getTestCaseRepository();
                 String testSuiteContext = documentation.getFrom();
@@ -533,7 +563,7 @@ public class TestCaseConverter {
                      */
                     testSuiteContext = testSuiteContexts.peek();
                 }
-                try (InputStream in = repository.getTestArtifact(testSuiteContext, testCaseId, documentation.getImport())) {
+                try (InputStream in = readDocumentationImport(repository, documentation, testSuiteContext, testCaseId)) {
                     if (in == null) {
                         logger.warn("Unable to find documentation artifact from [{}] path [{}]", StringUtils.defaultString(testSuiteContext), documentation.getImport());
                     } else {

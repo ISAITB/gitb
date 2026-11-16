@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {inject, Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {ActorInfo} from '../actor-info';
 import {StepData} from '../step-data';
@@ -24,6 +24,7 @@ import {DiagramEvents} from '../diagram-events';
 import {Subscription} from 'rxjs';
 import {StepReport} from '../report/step-report';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
+import {I18nService} from 'src/app/services/i18n.service';
 
 @Component({
     selector: 'app-sequence-diagram-message',
@@ -32,6 +33,7 @@ import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
     standalone: false
 })
 export class SequenceDiagramMessageComponent implements OnInit, OnDestroy {
+  private readonly i18n = inject(I18nService)
 
   @Input() message!: StepData
   @Input() actorInfo!: ActorInfo[]
@@ -181,7 +183,7 @@ export class SequenceDiagramMessageComponent implements OnInit, OnDestroy {
   }
 
   showStepDocumentation(documentation: string) {
-    this.htmlService.showHtml('Step information', documentation)
+    this.htmlService.showHtml(this.i18n.t('diagram.stepInformation'), documentation)
   }
 
   showLoopIteration(iteration: number) {

@@ -1,13 +1,13 @@
 @if (reportSettings) {
     <form>
         <div class="row">
-            <label class="col-3 col-form-label text-end">* Report file name:</label>
+            <label class="col-3 col-form-label text-end">* {{ 'admin.reports.fileName' | t }}</label>
             <div class="col-8 col-md-6">
                 <div class="row row-cols-auto align-items-center gx-3">
                     <div class="col-auto">
                         <div class="form-check mb-0">
                             <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
-                            <label class="form-check-label" [attr.for]="idValueCustomiseFileName">Customise?</label>
+                            <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
                         </div>
                     </div>
                     <div class="col-auto flex-grow-1">
@@ -15,58 +15,58 @@
                     </div>
                 </div>
             </div>
-            <div app-tooltip class="col-auto" tbTooltip="The naming expression used to define the report's file name."></div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
         </div>
         <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">Custom XML reports:</legend>
+            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.customXmlReports' | t }}</legend>
             <div class="col-8 col-md-6">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" [attr.id]="idValueStylesheet" [name]="idValueStylesheet" [(ngModel)]="useStylesheet">
-                    <label class="form-check-label" [attr.for]="idValueStylesheet">Apply stylesheet to XML reports
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Enable a custom XML report format by applying an XSLT stylesheet to the default report."></div>
+                    <label class="form-check-label" [attr.for]="idValueStylesheet">{{ 'admin.reports.applyStylesheet' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetTooltip' | t"></div>
                     </label>
                 </div>
             </div>
         </div>
         <div [ngbCollapse]="!useStylesheet" [animation]="animated">
             <div class="row pt-3">
-                <legend class="col-3 col-form-label text-end">* Stylesheet:</legend>
+                <legend class="col-3 col-form-label text-end">* {{ 'admin.reports.stylesheetLabel' | t }}</legend>
                 <div class="col-8 col-md-6">
-                    <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" placeholder="Drop or browse for stylesheet file ..." [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
+                    <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
                         @if (reportSettings!.stylesheetExists) {
-                            <button type="button" class="btn btn-secondary" (click)="viewStylesheet(config.reportType)" tooltipClass="shortTooltip" ngbTooltip="View" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" container="body"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                            <button type="button" class="btn btn-secondary" (click)="viewStylesheet(config.reportType)" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.view' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" container="body"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                         }
                     </app-file-select>
                 </div>
-                <div app-tooltip class="col-auto" tbTooltip="The XSLT stylesheet to apply to the default XML report."></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
             </div>
         </div>
         <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">Custom PDF reports:</legend>
+            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.customPdfReports' | t }}</legend>
             <div class="col-8">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdf" [name]="idValueCustomPdf" [(ngModel)]="reportSettings!.customPdfs">
-                    <label class="form-check-label" [attr.for]="idValueCustomPdf">Delegate PDF generation to external service
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Configure a service to handle PDF report generation. When generating a report, this service will receive a POST call with the XML report as its payload, and is expected to respond with the produced PDF report."></div>
+                    <label class="form-check-label" [attr.for]="idValueCustomPdf">{{ 'admin.reports.delegatePdf' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.delegatePdfTooltip' | t"></div>
                     </label>
                 </div>
             </div>
         </div>
         <div [ngbCollapse]="!reportSettings!.customPdfs" [animation]="animated" (shown)="serviceBlockExpanded()">
             <div class="row pt-3">
-                <label class="col-3 col-form-label text-end" for="customPdfService">* Service address:</label>
+                <label class="col-3 col-form-label text-end" for="customPdfService">* {{ 'admin.reports.serviceAddress' | t }}</label>
                 <div class="col-8 col-md-6">
                     <input #serviceField type="text" id="customPdfService" name="customPdfService" [(ngModel)]="reportSettings!.customPdfService" class="form-control"/>
                 </div>
-                <div app-tooltip class="col-auto" tbTooltip="The full address of the service that will be called to generate PDF reports."></div>
+                <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.serviceAddressTooltip' | t"></div>
             </div>
             <div [ngbCollapse]="!useStylesheet" [animation]="true">
                 <div class="row pt-3">
                     <div class="col-8 col-md-6 offset-3">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdfWithCustomXml" [name]="idValueCustomPdfWithCustomXml" [(ngModel)]="reportSettings!.customPdfsWithCustomXml">
-                            <label class="form-check-label" [attr.for]="idValueCustomPdfWithCustomXml">Apply stylesheet before calling service
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Use the configured XSLT stylesheet to produce the XML report, before this is sent to the PDF report generation service."></div>
+                            <label class="form-check-label" [attr.for]="idValueCustomPdfWithCustomXml">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
                             </label>
                         </div>
                     </div>
@@ -74,34 +74,34 @@
             </div>
         </div>
         <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">PDF signatures:</legend>
+            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.pdfSignatures' | t }}</legend>
             <div class="col-8 col-md-6">
                 <div class="form-check form-check-inline">
                     <input class="form-check-input" type="checkbox" [attr.id]="idValueSign" [name]="idValueSign" [(ngModel)]="reportSettings!.signPdfs">
-                    <label class="form-check-label" [attr.for]="idValueSign">Add signature to PDF reports
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Add a digital signature and timestamp to PDF reports as proof of authenticity."></div>
+                    <label class="form-check-label" [attr.for]="idValueSign">{{ 'admin.reports.addSignaturePdfs' | t }}
+                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignaturePdfsTooltip' | t"></div>
                     </label>
                 </div>
             </div>
         </div>
         @if (config.supportsOptionalTests) {
             <div class="row mt-3 pt-1">
-                <legend class="col-3 col-form-label text-end pt-0">Included tests:</legend>
+                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedTests' | t }}</legend>
                 <div class="col-8 col-md-6">
                     <div class="form-check form-check-inline">
                         <input class="form-check-input" type="checkbox" [attr.id]="idValueOptionalTests" [name]="idValueOptionalTests" [(ngModel)]="reportSettings!.includeOptionalTests">
-                        <label class="form-check-label" [attr.for]="idValueOptionalTests">Include optional tests in PDF reports
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Include in PDF reports the totals and ratios for optional tests that do not affect the conformance status (if such tests are defined). Note that optional test totals are always included in XML reports."></div>
+                        <label class="form-check-label" [attr.for]="idValueOptionalTests">{{ 'admin.reports.includeOptionalTestsPdf' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeOptionalTestsPdfTooltip' | t"></div>
                         </label>
                     </div>
                 </div>
             </div>
         }
         <div class="btn-toolbar mt-3">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !updateEnabled()" [pending]="updatePending">Update</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !updateEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
             @if (config.previewOptions.length > 0) {
                 <div class="btn-group" ngbDropdown>
-                    <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !updateEnabled()" [pending]="previewPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">Generate preview</span></button>
+                    <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !updateEnabled()" [pending]="previewPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">{{ 'common.button.generatePreview' | t }}</span></button>
                     <div id="dropdown-preview" ngbDropdownMenu aria-labelledby="button-preview">
                         @for (optionGroup of config.previewOptions; track $index) {
                             @for (option of optionGroup; track $index) {
@@ -114,7 +114,7 @@
                     </div>
                 </div>
             }
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">Manage signature settings</button>
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
         </div>
     </form>
 }

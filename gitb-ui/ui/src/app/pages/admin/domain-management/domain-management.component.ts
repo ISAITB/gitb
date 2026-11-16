@@ -48,9 +48,9 @@ export class DomainManagementComponent extends BaseComponent implements OnInit, 
 
   domainStatus = {status: Constants.STATUS.PENDING}
   tableColumns: TableColumnDefinition[] = [
-    { field: 'sname', title: 'Short name' },
-    { field: 'fname', title: 'Full name' },
-    { field: 'description', title: 'Description'},
+    { field: 'sname', title: this.i18n.t('common.term.shortName') },
+    { field: 'fname', title: this.i18n.t('common.term.fullName') },
+    { field: 'description', title: this.i18n.t('common.term.description')},
     { field: 'tags', title: '', tagData: true, headerClass: 'th-min', cellClass: 'td-min centered' }
   ]
   domains: Domain[] = []

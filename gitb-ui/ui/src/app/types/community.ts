@@ -20,6 +20,7 @@ import {Organisation} from './organisation.type';
 import {UserPreferences} from './user-preferences';
 import {TagData} from './tag-data';
 import {TestFlagForUser} from './test-flag-for-user';
+import {DataTranslations} from './data-translations';
 
 export interface Community extends CommunityLimited {
 
@@ -58,6 +59,8 @@ export interface Community extends CommunityLimited {
   tags?: TagData[]
   statementDocumentationReportEnabled?: boolean
   testFlags?: TestFlagForUser[]
+  /** The translations of the texts of the community (field to language to text). */
+  translations?: DataTranslations
 
   sameDescriptionAsDomain: boolean;
   activeDescription?: string;

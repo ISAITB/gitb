@@ -19,7 +19,7 @@ import config.Configurations
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
 import managers.{AuthorizationManager, DomainParameterManager}
-import models.{PropertyKind, TestServiceWithParameter}
+import models.{I18nMessage, PropertyKind, TestServiceWithParameter}
 import org.apache.commons.io.FileUtils
 import play.api.mvc._
 import utils.{JsonUtil, RepositoryUtils}
@@ -92,15 +92,15 @@ class DomainParameterService @Inject() (authorizedAction: AuthorizedAction,
       domainParameterManager.getDomainParameterByDomainAndName(domainId, domainParameter.name).flatMap { parameter =>
         var response: Result = null
         if (parameter.isDefined) {
-          response = ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A parameter with this name already exists.", Some("name"))
+          response = ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.parameter.nameAlreadyExists"), Some("name"))
         } else {
           if (domainParameter.kind == PropertyKind.BINARY) {
             if (fileToStore.isDefined) {
               if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(List(fileToStore.get))) {
-                response = ResponseConstructor.constructErrorResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.", Some("file"))
+                response = ResponseConstructor.constructErrorResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"), Some("file"))
               }
             } else {
-              response = ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, "No file provided for binary parameter.", Some("file"))
+              response = ResponseConstructor.constructErrorResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.parameter.binaryFileMissing"), Some("file"))
             }
           }
         }
@@ -138,11 +138,11 @@ class DomainParameterService @Inject() (authorizedAction: AuthorizedAction,
       domainParameterManager.getDomainParameterByDomainAndName(domainId, domainParameter.name).flatMap { existingDomainParameter =>
         var result: Result = null
         if (existingDomainParameter.isDefined && (existingDomainParameter.get.id != domainParameterId)) {
-          result = ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A parameter with this name already exists.", Some("name"))
+          result = ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.parameter.nameAlreadyExists"), Some("name"))
         } else if (domainParameter.kind == PropertyKind.BINARY) {
           if (fileToStore.isDefined) {
             if (Configurations.ANTIVIRUS_SERVER_ENABLED && ParameterExtractor.virusPresentInFiles(List(fileToStore.get))) {
-              result = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, "File failed virus scan.")
+              result = ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
             }
           }
         }
@@ -168,7 +168,7 @@ class DomainParameterService @Inject() (authorizedAction: AuthorizedAction,
           inline = false
         )
       } else {
-        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, "Domain parameter was not found")
+        ResponseConstructor.constructNotFoundResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.domainParameter.notFound"))
       }
     }
   }
@@ -209,7 +209,7 @@ class DomainParameterService @Inject() (authorizedAction: AuthorizedAction,
           if (existingParameter.get.isTestService) {
             // The name of the service already exists and is another test service.
             Future.successful {
-              Some(ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A test service with this identifier already exists.", Some("name")))
+              Some(ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, I18nMessage("error.testService.identifierAlreadyExists"), Some("name")))
             }
           } else {
             val updateParameter = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE).exists(_.toBoolean)

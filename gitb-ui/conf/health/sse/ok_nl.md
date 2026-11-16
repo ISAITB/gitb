@@ -1,0 +1,1 @@
+De communicatie met de gebruikersinterface **werkt correct**. Dit betekent dat het onderdeel `gitb-ui` gebeurtenissen naar de frontend-toepassing (die in de browser van de gebruiker draait) kan pushen met server-sent events, waardoor gebruikers testsessies interactief via de gebruikersinterface kunnen uitvoeren.

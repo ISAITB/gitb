@@ -1,7 +1,7 @@
 <div class="page domains detail">
     <div class="card">
         <div class="card-header">
-            <div class="card-title">{{dataService.labelDomain()}} details</div>
+            <div class="card-title">{{ 'admin.domain.details' | t }}</div>
             @if (currentTags && currentTags.length == 1 && (currentTags[0].flag1 && dataService.isCommunityAdmin || currentTags[0].flag2 && dataService.isSystemAdmin)) {
                 <div class="ms-auto">
                     <app-tags-display [tags]="currentTags"></app-tags-display>
@@ -16,14 +16,14 @@
             </div>
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
-                    <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE"  class="btn btn-secondary" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">Save changes</button>
+                    <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE"  class="btn btn-secondary" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">{{ 'common.button.saveChanges' | t }}</button>
                     @if (showBackButton) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" (click)="back()" class="btn btn-secondary">Back</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" (click)="back()" class="btn btn-secondary">{{ 'common.button.back' | t }}</button>
                     }
                 </div>
                 @if (dataService.isSystemAdmin) {
                     <div class="btn-toolbar btn-toolbar-delete">
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE"  (click)="deleteDomain()" class="btn btn-outline-danger" [disable]="!loaded || savePending" [pending]="deletePending">Delete</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE"  (click)="deleteDomain()" class="btn btn-outline-danger" [disable]="!loaded || savePending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
                     </div>
                 }
             </div>
@@ -38,47 +38,47 @@
                         <div class="tabControls">
                             <div class="btn-toolbar">
                                 @if (!managingSpecificationOrder) {
-                                    <app-text-filter name="specificationFilter" [width]="300" [placeholder]="'Search '+dataService.labelSpecificationsLower()+'...'" [(ngModel)]="specificationFilter" (apply)="loadSpecifications(true)"></app-text-filter>
+                                    <app-text-filter name="specificationFilter" [width]="300" [placeholder]="'admin.domain.specificationSearchPlaceholder' | t" [(ngModel)]="specificationFilter" (apply)="loadSpecifications(true)"></app-text-filter>
                                     @if (specifications.length > 0) {
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="uploadTestSuite()">Upload test suite</button>
+                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="uploadTestSuite()">{{ 'testSuite.upload' | t }}</button>
                                     }
                                     <div class="btn-group" ngbDropdown>
-                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateSpecification(domainId)">Create {{dataService.labelSpecificationLower()}}</a>
+                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateSpecification(domainId)">{{ 'admin.domain.specificationCreate' | t }}</a>
                                         <button id="button-create-spec" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">Create {{dataService.labelSpecificationLower()}}</span>
+                                            <span class="sr-only visually-hidden">{{ 'admin.domain.specificationCreate' | t }}</span>
                                         </button>
                                         <div id="dropdown-create-spec" ngbDropdownMenu aria-labelledby="button-create-spec">
-                                            <a ngbDropdownItem [navTarget]="routingService.linkToCreateSpecificationGroup(domainId)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>Create {{dataService.labelSpecificationGroupLower()}}</a>
+                                            <a ngbDropdownItem [navTarget]="routingService.linkToCreateSpecificationGroup(domainId)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>{{ 'admin.domain.specificationGroupCreate' | t }}</a>
                                         </div>
                                     </div>
                                 }
                                 @if (specificationGroups.length > 0 && managingSpecificationOrder) {
                                     <div class="btn-group" ngbDropdown>
-                                        <button id="button-option-visibility" [labelIcon]="Constants.BUTTON_ICON.FILTER" (click)="$event.stopPropagation()" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-option-visibility"><span class="me-2">View {{dataService.labelSpecificationInGroupsLower()}}</span></button>
+                                        <button id="button-option-visibility" [labelIcon]="Constants.BUTTON_ICON.FILTER" (click)="$event.stopPropagation()" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-option-visibility"><span class="me-2">{{ 'admin.domain.specificationInGroupsView' | t }}</span></button>
                                         <div id="dropdown-option-visibility" ngbDropdownMenu aria-labelledby="button-option-visibility">
-                                            <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SHOW"></i>Show {{dataService.labelSpecificationInGroupsLower()}}</button>
-                                            <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.HIDE"></i>Hide {{dataService.labelSpecificationInGroupsLower()}}</button>
+                                            <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SHOW"></i>{{ 'admin.domain.specificationInGroupsShow' | t }}</button>
+                                            <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.HIDE"></i>{{ 'admin.domain.specificationInGroupsHide' | t }}</button>
                                         </div>
                                     </div>
                                 }
                                 @if (hasMultipleSpecifications) {
                                     <div class="btn-group" ngbDropdown>
                                         @if (managingSpecificationOrder) {
-                                            <button [pending]="saveOrderPending" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveOrdering()">Save {{dataService.labelSpecificationLower()}} order</button>
+                                            <button [pending]="saveOrderPending" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveOrdering()">{{ 'admin.domain.specificationOrderSave' | t }}</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageOrdering()">Manage {{dataService.labelSpecificationLower()}} order</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageOrdering()">{{ 'admin.domain.specificationOrderManage' | t }}</button>
                                         }
                                         <button id="button-order" type="button" ngbDropdownToggle [disabled]="saveOrderPending" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">Reset {{dataService.labelSpecificationLower()}} order</span>
+                                            <span class="sr-only visually-hidden">{{ 'admin.domain.specificationOrderReset' | t }}</span>
                                         </button>
                                         <div id="dropdown-order" ngbDropdownMenu aria-labelledby="button-order">
-                                            <button ngbDropdownItem type="button" (click)="resetOrdering()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>Reset {{dataService.labelSpecificationLower()}} order</button>
+                                            <button ngbDropdownItem type="button" (click)="resetOrdering()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'admin.domain.specificationOrderReset' | t }}</button>
                                         </div>
                                     </div>
                                     @if (managingSpecificationOrder) {
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelManageOrdering()">Cancel</button>
+                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelManageOrdering()">{{ 'common.button.cancel' | t }}</button>
                                     }
                                 }
                             </div>
@@ -87,12 +87,12 @@
                             @if (specificationStatus && specificationStatus.status != Constants.STATUS.FINISHED) {
                                 <div class="spec-message-div">
                                     <div class="pending-icon"><app-pending-block [pending]="true"></app-pending-block></div>
-                                    <div class="pending-message">Loading {{dataService.labelSpecificationsLower()}}...</div>
+                                    <div class="pending-message">{{ 'admin.domain.specificationsLoading' | t }}</div>
                                 </div>
                             } @else {
                                 @if (domainSpecifications.length == 0) {
                                     <div class="spec-message-div">
-                                        <span>No {{dataService.labelSpecificationsLower()}} found.</span>
+                                        <span>{{ 'admin.domain.specificationsNoneFound' | t }}</span>
                                     </div>
                                 } @else {
                                     @for (spec of domainSpecifications; track spec.id; let firstGroup = $first, lastGroup = $last) {
@@ -121,20 +121,20 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.DOMAIN.TEST_SUITES">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TEST_SUITE" text="Shared test suites"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.TEST_SUITE" [text]="'testSuite.sharedTab' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <app-text-filter name="sharedTestSuiteFilter" [width]="300" [placeholder]="'Search test suites...'" [(ngModel)]="sharedTestSuiteFilter" (apply)="refreshSharedTestSuites()"></app-text-filter>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="uploadSharedTestSuite()">Upload shared test suite</button>
+                                <app-text-filter name="sharedTestSuiteFilter" [width]="300" [placeholder]="'testSuite.searchPlaceholder' | t" [(ngModel)]="sharedTestSuiteFilter" (apply)="refreshSharedTestSuites()"></app-text-filter>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="uploadSharedTestSuite()">{{ 'testSuite.uploadShared' | t }}</button>
                             </div>
                         </div>
                         <div class="card">
                             <div #sharedTestSuiteTable table-directive
                                  [columns]="sharedTestSuiteTableColumns"
                                  [data]="sharedTestSuites"
-                                 [noDataMessage]="'No shared test suites found'"
+                                 [noDataMessage]="'testSuite.sharedNoneFound' | t"
                                  [loadingStatus]="sharedTestSuiteStatus"
                                  [allowSelect]="true"
                                  [contentRefreshing]="sharedTestSuitesRefreshing"
@@ -147,22 +147,22 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.DOMAIN.PARAMETERS">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES" text="Parameters"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CONFIGURATION_PROPERTIES" [text]="'common.term.parameters' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <app-text-filter name="parameterFilter" [width]="300" [placeholder]="'Search parameters...'" [(ngModel)]="parameterFilter" (apply)="loadDomainParameters(true)"></app-text-filter>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createDomainParameter()">Create parameter</button>
+                                <app-text-filter name="parameterFilter" [width]="300" [placeholder]="'parameters.searchPlaceholder' | t" [(ngModel)]="parameterFilter" (apply)="loadDomainParameters(true)"></app-text-filter>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createDomainParameter()">{{ 'parameters.create' | t }}</button>
                             </div>
                         </div>
                         <div class="card table-container rounded">
                             <table class="table table-directive">
                                 <thead>
                                     <tr>
-                                        <th><div class="cell-content">Name</div></th>
-                                        <th><div class="cell-content">Value</div></th>
-                                        <th><div class="cell-content">Description</div></th>
+                                        <th><div class="cell-content">{{ 'common.term.name' | t }}</div></th>
+                                        <th><div class="cell-content">{{ 'common.term.value' | t }}</div></th>
+                                        <th><div class="cell-content">{{ 'common.term.description' | t }}</div></th>
                                         <th class="th-min"></th>
                                     </tr>
                                 </thead>
@@ -172,7 +172,7 @@
                                             <tr>
                                                 <td [attr.colspan]="domainParameterColumnCount" class="td-no-data">
                                                     <div class="cell-content">
-                                                        <span>No parameters found</span>
+                                                        <span>{{ 'parameters.noneFound' | t }}</span>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -189,10 +189,10 @@
                                                     <td class="td-min td-padded-icon">
                                                         <div class="cell-content marker-cell">
                                                             @if (!parameter.inTests) {
-                                                                <app-marker-icon [icon]="Constants.BUTTON_ICON.NOT_IN_TESTS" tooltip="Not used in tests"></app-marker-icon>
+                                                                <app-marker-icon [icon]="Constants.BUTTON_ICON.NOT_IN_TESTS" [tooltip]="'parameters.notForTestsTooltip' | t"></app-marker-icon>
                                                             }
                                                             @if (parameter.isTestService) {
-                                                                <app-marker-icon [icon]="Constants.BUTTON_ICON.CUSTOM_TEST_SERVICES" tooltip="Corresponds to a registered test service"></app-marker-icon>
+                                                                <app-marker-icon [icon]="Constants.BUTTON_ICON.CUSTOM_TEST_SERVICES" [tooltip]="'admin.domain.parameterTestServiceTooltip' | t"></app-marker-icon>
                                                             }
                                                         </div>
                                                     </td>
@@ -216,13 +216,13 @@
                 </ng-template>
             </li>
             <li [ngbNavItem]="Constants.TAB.DOMAIN.TEST_SERVICES">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CUSTOM_TEST_SERVICES" text="Test services"></app-tab-title></button>
+                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CUSTOM_TEST_SERVICES" [text]="'admin.domain.testServices' | t"></app-tab-title></button>
                 <ng-template ngbNavContent>
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <app-text-filter name="testServiceFilter" [width]="300" [placeholder]="'Search services...'" [(ngModel)]="testServiceFilter" (apply)="loadTestServices(true)"></app-text-filter>
-                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createTestService()">Register service</button>
+                                <app-text-filter name="testServiceFilter" [width]="300" [placeholder]="'admin.domain.testServiceSearchPlaceholder' | t" [(ngModel)]="testServiceFilter" (apply)="loadTestServices(true)"></app-text-filter>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="createTestService()">{{ 'admin.domain.testServiceRegister' | t }}</button>
                                 <app-multi-select-filter [config]="convertParameterSelectionConfig" (apply)="convertParameterToTestService($event)" [pending]="convertPending"></app-multi-select-filter>
                             </div>
                         </div>
@@ -230,7 +230,7 @@
                             <div #servicesTable table-directive
                                  [columns]="testServiceTableColumns"
                                  [data]="testServices"
-                                 [noDataMessage]="'No services found'"
+                                 [noDataMessage]="'admin.domain.testServicesNoneFound' | t"
                                  [loadingStatus]="testServiceStatus"
                                  [contentRefreshing]="servicesRefreshing"
                                  (pageNavigation)="doServicePaging($event)"

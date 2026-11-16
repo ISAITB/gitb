@@ -15,6 +15,8 @@
 
 package com.gitb.engine.validation.handlers.common;
 
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.tr.*;
 import com.gitb.types.DataType;
 import com.gitb.types.StringType;
@@ -28,6 +30,19 @@ public abstract class SimpleValidator extends AbstractValidator {
 
     protected static final String SUCCESS_MESSAGE_ARGUMENT_NAME   = "successMessage";
     protected static final String FAILURE_MESSAGE_ARGUMENT_NAME = "failureMessage";
+
+    /**
+     * Create the report, naming it with the text of the provided key in the language of the session.
+     */
+    protected TAR createReport(Map<String, DataType> inputs, String reportNameKey, Supplier<TAR> reportSupplier) {
+        var sessionInput = getAndConvert(inputs, HandlerUtils.SESSION_INPUT, DataType.STRING_DATA_TYPE, StringType.class);
+        var locale = EngineTexts.locale(sessionInput == null ? null : sessionInput.getValue());
+        return createReport(inputs, () -> {
+            TAR report = reportSupplier.get();
+            report.setName(EngineTexts.text(locale, reportNameKey));
+            return report;
+        });
+    }
 
     protected TAR createReport(Map<String, DataType> inputs, Supplier<TAR> reportSupplier) {
         TAR report = reportSupplier.get();

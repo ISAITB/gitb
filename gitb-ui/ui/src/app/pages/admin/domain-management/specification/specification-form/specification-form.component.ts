@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {DataService} from 'src/app/services/data.service';
 import {Specification} from 'src/app/types/specification';
 
@@ -30,6 +31,8 @@ import {FilterUpdate} from '../../../../../components/test-filter/filter-update'
     standalone: false
 })
 export class SpecificationFormComponent implements OnInit {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() specification!: Partial<Specification>
   @Input() communityId?: number
@@ -48,9 +51,41 @@ export class SpecificationFormComponent implements OnInit {
       singleSelectionPersistent: true,
       showAsFormControl: true,
       textField: "fname",
-      filterLabel: "-- Optional --",
+      filterLabel: this.i18n.t('common.term.optionalChoice'),
       loader: () => of(this.specification.groups!)
     }
+  }
+
+  get shortNameTranslations(): Record<string, string> {
+    return this.specification.translations?.['shortName'] ?? {}
+  }
+
+  set shortNameTranslations(translations: Record<string, string>) {
+    this.specification.translations = { ...(this.specification.translations ?? {}), shortName: translations }
+  }
+
+  get fullNameTranslations(): Record<string, string> {
+    return this.specification.translations?.['fullName'] ?? {}
+  }
+
+  set fullNameTranslations(translations: Record<string, string>) {
+    this.specification.translations = { ...(this.specification.translations ?? {}), fullName: translations }
+  }
+
+  get descriptionTranslations(): Record<string, string> {
+    return this.specification.translations?.['description'] ?? {}
+  }
+
+  set descriptionTranslations(translations: Record<string, string>) {
+    this.specification.translations = { ...(this.specification.translations ?? {}), description: translations }
+  }
+
+  get documentationTranslations(): Record<string, string> {
+    return this.specification.translations?.['documentation'] ?? {}
+  }
+
+  set documentationTranslations(translations: Record<string, string>) {
+    this.specification.translations = { ...(this.specification.translations ?? {}), documentation: translations }
   }
 
   groupChanged(event: FilterUpdate<SpecificationGroup>) {

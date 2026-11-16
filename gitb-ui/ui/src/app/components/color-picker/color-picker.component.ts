@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, Input, forwardRef, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, forwardRef, ChangeDetectionStrategy, inject } from '@angular/core';
+import { I18nService } from 'src/app/services/i18n.service';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Constants } from 'src/app/common/constants';
 import { DataService } from 'src/app/services/data.service';
@@ -34,6 +35,8 @@ import { PopupService } from 'src/app/services/popup.service';
     standalone: false
 })
 export class ColorPickerComponent {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() label!: string
   @Input() tooltipText?: string
@@ -76,7 +79,7 @@ export class ColorPickerComponent {
 
   copyColor() {
     this.dataService.copyToClipboard(this._value).subscribe(() => {
-      this.popupService.success("Colour copied to clipboard.")
+      this.popupService.success(this.i18n.t('common.colourCopied'))
     })
   }
 }

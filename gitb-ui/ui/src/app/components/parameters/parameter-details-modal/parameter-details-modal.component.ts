@@ -30,8 +30,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export class ParameterDetailsModalComponent extends BaseParameterModalComponent implements OnInit {
 
-  confirmMessage = 'Are you sure you want to delete this parameter?'
-  modalTitle: string = 'Parameter details'
+  confirmMessage = this.i18n.t('parameters.deleteConfirm')
+  modalTitle: string = this.i18n.t('parameters.details')
 
   constructor(
     dataService: DataService,
@@ -50,6 +50,12 @@ export class ParameterDetailsModalComponent extends BaseParameterModalComponent 
 			this.parameter.presetValues = []
     }
     super.onInit(this.options)
+    if (this.translatable) {
+      // The translations of the labels of allowed values are provided by value.
+      for (const presetValue of this.parameter.presetValues!) {
+        presetValue.translations = { ...(this.parameter.translations?.[Constants.ALLOWED_VALUE_TRANSLATION_PREFIX + presetValue.value] ?? {}) }
+      }
+    }
   }
 
   updateParameter() {
@@ -59,7 +65,7 @@ export class ParameterDetailsModalComponent extends BaseParameterModalComponent 
   }
 
   deleteParameter() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", this.confirmMessage, "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.confirmMessage, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.validation.clearErrors()
       this.modalInstance.close()

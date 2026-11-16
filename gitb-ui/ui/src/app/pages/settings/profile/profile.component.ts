@@ -63,29 +63,25 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
   ownSessionsValid = true
   allSessionsValid = true
 
-  private static readonly OWN_SESSIONS_TOOLTIP = 'The columns to display in tables listing your own test sessions. These columns are in addition to the session time and result. Note that these can also be adapted directly from test session tables.'
-  private static readonly ALL_SESSIONS_DASHBOARD_TOOLTIP = 'The columns to display in tables listing test sessions in the session dashboard. These columns are in addition to the session time and result. Note that these can also be adapted directly from test session tables.'
-  private static readonly ALL_SESSIONS_COMMUNITY_TOOLTIP = 'The columns to display in the table listing test sessions in the community test session screen. These columns are in addition to the session time and result. Note that these can also be adapted directly from test session tables.'
-
   /** Whether the user has access to an "all sessions" table (session dashboard or community test sessions) at all. */
   get showAllSessionsPref(): boolean {
     return this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowCommunityView === true
   }
 
   get ownSessionsLabel(): string {
-    return this.showAllSessionsPref ? 'Session table columns (own)' : 'Session table columns'
+    return this.i18n.t(this.showAllSessionsPref ? 'settings.profile.sessionColumnsOwn' : 'settings.profile.sessionColumns')
   }
 
   get allSessionsLabel(): string {
-    return (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) ? 'Session table columns (dashboard)' : 'Session table columns (community)'
+    return this.i18n.t((this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) ? 'settings.profile.sessionColumnsDashboard' : 'settings.profile.sessionColumnsCommunity')
   }
 
   get ownSessionsTooltip(): string {
-    return ProfileComponent.OWN_SESSIONS_TOOLTIP
+    return this.i18n.t('settings.profile.sessionColumnsOwnTooltip')
   }
 
   get allSessionsTooltip(): string {
-    return (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) ? ProfileComponent.ALL_SESSIONS_DASHBOARD_TOOLTIP : ProfileComponent.ALL_SESSIONS_COMMUNITY_TOOLTIP
+    return this.i18n.t((this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) ? 'settings.profile.sessionColumnsDashboardTooltip' : 'settings.profile.sessionColumnsCommunityTooltip')
   }
 
   constructor(
@@ -103,7 +99,7 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
   ngOnInit(): void {
     this.data.name = this.dataService.user!.name
     this.data!.email = this.dataService.user!.email
-		this.data!.role = Constants.USER_ROLE_LABEL[this.dataService.user!.role!]
+		this.data!.role = this.dataService.userRoleLabel(this.dataService.user!.role!)
     this.menuVisibilitySubscription = this.dataService.onMenuVisibilityChange$.subscribe((visible) => {
       setTimeout(() => {
         this.data.preferences.menuCollapsed = !visible
@@ -130,18 +126,18 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
         this.dataService.removeLocationData()
         this.authProviderService.signalLogout({ full: false, keepLoginOption: true })
         if (choice == Constants.DISCONNECT_ROLE_OPTION.CURRENT_PARTIAL) {
-				  this.popupService.success("Role disconnected from your account.")
+				  this.popupService.success(this.i18n.t('settings.profile.roleDisconnected'))
         } else if (choice == Constants.DISCONNECT_ROLE_OPTION.CURRENT_FULL) {
-				  this.popupService.success("Role fully removed from your account.")
+				  this.popupService.success(this.i18n.t('settings.profile.roleRemoved'))
         } else {
-          this.popupService.success("All your role assignments were removed and information deleted.")
+          this.popupService.success(this.i18n.t('settings.profile.allRolesRemoved'))
         }
       }
     })
   }
 
 	linkOtherRole() {
-    this.confirmationDialogService.confirmed("Confirmation", "Before linking another role to your account your current session will be closed. Are you sure you want to proceed?", "Disconnect", "Cancel", Constants.BUTTON_ICON.DISCONNECT)
+    this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmation'), this.i18n.t('settings.profile.linkRoleMessage'), this.i18n.t('common.button.disconnect'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DISCONNECT)
       .subscribe(() => {
         this.dataService.recordLoginOption(Constants.LOGIN_OPTION.LINK_ACCOUNT_INTERNAL)
         this.dataService.removeLocationData()
@@ -150,7 +146,7 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
   }
 
 	register() {
-		this.confirmationDialogService.confirmed("Confirmation", "Before registering another "+this.dataService.labelOrganisationLower()+" your current session will be closed. Are you sure you want to proceed?", "Disconnect", "Cancel", Constants.BUTTON_ICON.DISCONNECT)
+		this.confirmationDialogService.confirmed(this.i18n.t('common.dialog.confirmation'), this.i18n.t('settings.profile.registerMessage'), this.i18n.t('common.button.disconnect'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DISCONNECT)
 		.subscribe(() => {
       this.dataService.recordLoginOption(Constants.LOGIN_OPTION.REGISTER_INTERNAL)
       this.dataService.removeLocationData()
@@ -194,7 +190,7 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
         }
         this.dataService.setSessionColumnPreference('own_sessions', this.data.preferences.ownSessions ?? '')
         this.dataService.setSessionColumnPreference('all_sessions', this.data.preferences.allSessions ?? '')
-        this.popupService.success("Your profile has been updated.")
+        this.popupService.success(this.i18n.t('settings.profile.updated'))
       }).add(() => {
         this.spinner = false
         this.cancelEdit()
@@ -206,7 +202,7 @@ export class ProfileComponent extends BaseComponent implements OnInit, AfterView
 		this.validation.clearErrors()
     let valid = true
 		if (this.dataService.configuration.ssoEnabled && !this.textProvided(this.data!.name)) {
-      this.validation.invalid('name', 'Your name cannot be empty.')
+      this.validation.invalid('name', this.i18n.t('settings.profile.nameEmpty'))
 			this.data!.name = this.dataService.user!.name
       valid = false
     }

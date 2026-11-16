@@ -18,6 +18,8 @@ package com.gitb.engine.validation.handlers.rdf;
 import com.gitb.core.AnyContent;
 import com.gitb.core.Configuration;
 import com.gitb.core.ValueEmbeddingEnumeration;
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.HandlerUtils;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.engine.utils.rdf.GuardedRdfParser;
 import com.gitb.engine.utils.rdf.RdfContentRestrictions;
@@ -161,7 +163,8 @@ public class ShaclValidator extends AbstractValidator {
                     new ModelInfo(reportModel, reportContentType),
                     showShapes,
                     showReport,
-                    sortBySeverity
+                    sortBySeverity,
+                    EngineTexts.locale(Optional.ofNullable(getAndConvert(inputs, HandlerUtils.SESSION_INPUT, DataType.STRING_DATA_TYPE, StringType.class)).map(StringType::getValue).orElse(null))
             ));
         } finally {
             closeModel(inputModel);
@@ -266,7 +269,7 @@ public class ShaclValidator extends AbstractValidator {
 
     private TAR createReport(ReportSpecs reportSpecs) {
         var report = TestCaseUtils.createEmptyReport();
-        report.setName("SHACL validation");
+        report.setName(EngineTexts.text(reportSpecs.locale(), "report.shacl.name"));
         var context = new AnyContent();
         report.setContext(context);
         // Input model.
@@ -280,7 +283,7 @@ public class ShaclValidator extends AbstractValidator {
             context.getItem().add(toAnyContent(reportSpecs.reportInfo(), "report"));
         }
         // Add report items.
-        addReportItems(report, reportSpecs.reportInfo().model(), reportSpecs.sortReport());
+        addReportItems(report, reportSpecs.reportInfo().model(), reportSpecs.sortReport(), reportSpecs.locale());
         return report;
     }
 
@@ -296,7 +299,7 @@ public class ShaclValidator extends AbstractValidator {
         return contextItem;
     }
 
-    private void addReportItems(TAR report, Model reportModel, boolean sortBySeverity) {
+    private void addReportItems(TAR report, Model reportModel, boolean sortBySeverity, Locale locale) {
         NodeIterator niValidationResult = reportModel.listObjectsOfProperty(reportModel.getProperty(RESULT_URI));
         var reports = new ArrayList<JAXBElement<TestAssertionReportType>>();
         int infos = 0;
@@ -306,7 +309,7 @@ public class ShaclValidator extends AbstractValidator {
             RDFNode node = niValidationResult.next();
             StmtIterator it = reportModel.listStatements(node.asResource(), null, (RDFNode)null);
             BAR error = new BAR();
-            String message = "";
+            var messages = new ArrayList<Statement>();
             String focusNode = "";
             String resultPath = "";
             String severity = "";
@@ -315,7 +318,7 @@ public class ShaclValidator extends AbstractValidator {
             while (it.hasNext()) {
                 Statement statement = it.next();
                 if (statement.getPredicate().hasURI(RESULT_MESSAGE_URI)) {
-                    message = getStatementSafe(statement);
+                    messages.add(statement);
                 }
                 if (statement.getPredicate().hasURI(FOCUS_NODE_URI)) {
                     focusNode = getStatementSafe(statement);
@@ -333,9 +336,9 @@ public class ShaclValidator extends AbstractValidator {
                     value = getStatementSafe(statement);
                 }
             }
-            error.setDescription(message);
-            error.setLocation(createStringMessageFromParts(new String[] { "Focus node", "Result path" }, new String[] { focusNode, resultPath }));
-            error.setTest(createStringMessageFromParts(new String[] { "Shape", "Value" }, new String[] { shape, value }));
+            error.setDescription(selectMessage(messages, locale));
+            error.setLocation(createStringMessageFromParts(new String[] { EngineTexts.text(locale, "report.shacl.focusNode"), EngineTexts.text(locale, "report.shacl.resultPath") }, new String[] { focusNode, resultPath }));
+            error.setTest(createStringMessageFromParts(new String[] { EngineTexts.text(locale, "report.shacl.shape"), EngineTexts.text(locale, "report.shacl.value") }, new String[] { shape, value }));
             JAXBElement<TestAssertionReportType> element;
             if (isInfoSeverity(severity)) {
                 element = OBJECT_FACTORY.createTestAssertionGroupReportsTypeInfo(error);
@@ -363,6 +366,52 @@ public class ShaclValidator extends AbstractValidator {
         }
         report.setReports(new TestAssertionGroupReportsType());
         report.getReports().getInfoOrWarningOrError().addAll(reports);
+    }
+
+    /**
+     * Select the sh:resultMessage to report when a result has several (usually one per language). The preference is
+     * the message tagged with the exact locale, then one tagged with the same language, then an untagged one (the
+     * author's default), then an English one (the usual technical default, as the instance's default language is not
+     * known here) and finally the first one found.
+     *
+     * @param messages The sh:resultMessage statements of a validation result.
+     * @param locale The session's locale.
+     * @return The text to report (empty if there is no message).
+     */
+    private String selectMessage(List<Statement> messages, Locale locale) {
+        if (messages.isEmpty()) {
+            return "";
+        }
+        Statement sameLanguage = null;
+        Statement untagged = null;
+        Statement english = null;
+        for (var statement : messages) {
+            var node = statement.getObject();
+            var tag = node.isLiteral() ? StringUtils.trimToEmpty(node.asLiteral().getLanguage()) : "";
+            if (tag.isEmpty()) {
+                if (untagged == null) {
+                    untagged = statement;
+                }
+            } else {
+                var tagLocale = Locale.forLanguageTag(tag);
+                if (tagLocale.equals(locale)) {
+                    return getStatementSafe(statement);
+                } else if (sameLanguage == null && tagLocale.getLanguage().equals(locale.getLanguage())) {
+                    sameLanguage = statement;
+                }
+                if (english == null && Locale.ENGLISH.getLanguage().equals(tagLocale.getLanguage())) {
+                    english = statement;
+                }
+            }
+        }
+        if (sameLanguage != null) {
+            return getStatementSafe(sameLanguage);
+        } else if (untagged != null) {
+            return getStatementSafe(untagged);
+        } else if (english != null) {
+            return getStatementSafe(english);
+        }
+        return getStatementSafe(messages.getFirst());
     }
 
     private boolean isInfoSeverity(String severity) {
@@ -447,7 +496,7 @@ public class ShaclValidator extends AbstractValidator {
         }
     }
 
-    private record ReportSpecs(ModelInfo inputInfo, Optional<ModelInfo> shapesInfo, ModelInfo reportInfo, boolean showShapes, boolean showReport, boolean sortReport) {}
+    private record ReportSpecs(ModelInfo inputInfo, Optional<ModelInfo> shapesInfo, ModelInfo reportInfo, boolean showShapes, boolean showReport, boolean sortReport, Locale locale) {}
     private record ContentInfo(String content, Lang language) {}
     private record ModelInfo(Model model, Lang language) {}
 

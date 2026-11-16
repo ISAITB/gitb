@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-nested" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Bundles are inherited through nested scriptlets</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <scriptlets>
+        <!-- Declares a bundle with another name, and calls a scriptlet that declares nothing. -->
+        <scriptlet id="outer">
+            <translations>
+                <bundle name="I18N">i18n/sc.properties</bundle>
+            </translations>
+            <steps>
+                <log>$I18N{greeting}</log>
+                <log>$TXT{greeting}</log>
+                <call path="inner"/>
+                <call path="override"/>
+                <log>$TXT{greeting}</log>
+            </steps>
+        </scriptlet>
+        <!-- Declares nothing: inherits the bundles of its caller (of any depth). -->
+        <scriptlet id="inner">
+            <steps>
+                <log>$I18N{greeting}</log>
+                <log>$TXT{suite.only}</log>
+            </steps>
+        </scriptlet>
+        <!-- Extends the inherited bundle of the same name, falling back to it for missing keys. -->
+        <scriptlet id="override">
+            <translations>
+                <bundle name="TXT">i18n/sc.properties</bundle>
+            </translations>
+            <steps>
+                <log>$TXT{greeting}</log>
+                <log>$TXT{suite.only}</log>
+                <log>$TXT{nope}</log>
+            </steps>
+        </scriptlet>
+    </scriptlets>
+    <steps stopOnError="true">
+        <call path="outer"/>
+        <log>$TXT{greeting}</log>
+    </steps>
+</testcase>

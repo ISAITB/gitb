@@ -1,0 +1,1 @@
+Ota tarkistus käyttöön siirtymällä [järjestelmän ylläpitonäkymään](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) ja tarkista ohjelmistopäivitysten tarkistuksen asetukset.

@@ -1,0 +1,1 @@
+Biex tattiva ċ-ċekk mur fl-[iskrin tal-amministrazzjoni tas-sistema](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) u ikkontrolla l-impostazzjonijiet taċ-ċekk tal-aġġornamenti tas-softwer.

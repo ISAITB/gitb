@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ElementRef, EventEmitter, forwardRef, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, EventEmitter, forwardRef, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {compareText, I18nService} from 'src/app/services/i18n.service';
 import {DataService} from 'src/app/services/data.service';
 import {ItemMap} from './item-map';
 import {MultiSelectConfig} from './multi-select-config';
@@ -62,8 +63,9 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   formPositioned = false
   hasCheckedSelectedItem = false
   showClearIcon = false
-  defaultFilterLabel = 'All'
-  filterLabel = 'All'
+  private readonly i18n = inject(I18nService)
+  defaultFilterLabel = this.i18n.t('common.term.all')
+  filterLabel = this.i18n.t('common.term.all')
   openToLeft = false
   loadPending = false
   textValue = ''
@@ -110,12 +112,12 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
     if (this.config.noItemsMessage != undefined) {
       this.noItemsMessage = this.config.noItemsMessage
     } else {
-      this.noItemsMessage = "No items found"
+      this.noItemsMessage = this.i18n.t('filter.noItemsFound')
     }
     if (this.config.searchPlaceholder != undefined) {
       this.searchPlaceholder = this.config.searchPlaceholder
     } else {
-      this.searchPlaceholder = "Search items..."
+      this.searchPlaceholder = this.i18n.t('filter.searchItems')
     }
     if (this.config.id != undefined) {
       this.id = this.config.id
@@ -434,7 +436,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
       } else if (this.config.countLabel != undefined && this.selectedItems.length == 1) {
         this.filterLabel = this.selectedItems[0][this.config.textField]
       } else if (this.config.countLabel != undefined) {
-        this.filterLabel = "("+this.selectedItemIds.length+" "+this.config.countLabel+")"
+        this.filterLabel = this.i18n.t('filter.countWithLabel', {count: this.selectedItemIds.length, label: this.config.countLabel})
       } else {
         this.filterLabel = "("+this.selectedItemIds.length+")"
       }
@@ -728,7 +730,11 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
       this.visibleAvailableItems = this.availableItems
     } else {
       const textForSearch = this.textValue.trim().toLowerCase()
-      this.visibleAvailableItems = this.availableItems.filter((item) => { return (<string>item[this.config.textField]).toLowerCase().indexOf(textForSearch) >= 0 })
+      // The search matches anywhere in the option's text, including its decoration (hint) if any.
+      this.visibleAvailableItems = this.availableItems.filter((item) => {
+        const text = (<string>item[this.config.textField]) + ' ' + (this.config.textDecorator ? this.config.textDecorator(item) : '')
+        return text.toLowerCase().indexOf(textForSearch) >= 0
+      })
     }
   }
 
@@ -778,7 +784,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   private sortItems(items: T[]) {
     // Placeholder items (e.g. restored via initialValues, before their loader resolves) may have an
     // undefined text field - fall back to '' rather than letting localeCompare throw on undefined.
-    return items.sort((a, b) => { return (<string>(a[this.config.textField] ?? '')).localeCompare(<string>(b[this.config.textField] ?? ''))})
+    return items.sort((a, b) => { return compareText(<string>(a[this.config.textField] ?? ''), <string>(b[this.config.textField] ?? ''))})
   }
 
   private getItemsToSignalForItem(item: T): T[] {

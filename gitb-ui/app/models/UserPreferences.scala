@@ -29,4 +29,4 @@ object UserPreferences {
 
 }
 
-case class UserPreferences(id: Long, menuCollapsed: Boolean, statementsCollapsed: Boolean, pageSize: Short, homePageType: Short, ownSessions: String, allSessions: String, statementsListView: Boolean, messagesSplitView: Boolean, user: Long) extends UserPreferenceBase
+case class UserPreferences(id: Long, menuCollapsed: Boolean, statementsCollapsed: Boolean, pageSize: Short, homePageType: Short, ownSessions: String, allSessions: String, statementsListView: Boolean, messagesSplitView: Boolean, user: Long, language: Option[String] = None) extends UserPreferenceBase

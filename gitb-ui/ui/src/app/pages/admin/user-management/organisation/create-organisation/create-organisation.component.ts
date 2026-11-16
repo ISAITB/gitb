@@ -103,13 +103,13 @@ export class CreateOrganisationComponent extends BaseComponent implements OnInit
   createOrganisation() {
     this.validation.clearErrors()
     this.savePending = true
-    this.organisationService.createOrganisation(this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.communityId, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!)
+    this.organisationService.createOrganisation(this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.communityId, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         this.validation.applyError(result)
       } else {
         this.cancelCreateOrganisation()
-        this.popupService.success(this.dataService.labelOrganisation()+" created.")
+        this.popupService.success(this.i18n.t('admin.organisation.created'))
       }
     }).add(() => {
       this.savePending = false

@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy, inject } from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import { Constants } from 'src/app/common/constants';
 import { ConformanceService } from 'src/app/services/conformance.service';
 import { DataService } from 'src/app/services/data.service';
@@ -35,13 +36,21 @@ import { PopupService } from 'src/app/services/popup.service';
 })
 export class DocumentationFormComponent {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() documentation: string | undefined
   @Output() documentationChange = new EventEmitter<string | undefined>()
+
+  /** Whether the documentation can also be provided in other languages (the entity's documentation is translatable). */
+  @Input() translatable = false
+  /** The documentation in other languages (language to text), if translatable. */
+  @Input() translations: Record<string, string> = {}
+  @Output() translationsChange = new EventEmitter<Record<string, string>>()
 
   @Input() communityId: number | undefined
   @Input() showPreviewAndCopy = false
   @Input() showPdfPreview = false
-  @Input() previewTitle = 'Documentation'
+  @Input() previewTitle = this.i18n.t('common.term.documentation')
   @Input() tooltipText: string = ''
   @Output() previewPdf = new EventEmitter<void>()
 
@@ -59,6 +68,11 @@ export class DocumentationFormComponent {
     this.documentationChange.emit(value)
   }
 
+  onTranslationsChange(value: Record<string, string>) {
+    this.translations = value
+    this.translationsChange.emit(value)
+  }
+
   previewDocumentation() {
     if (this.documentation) {
       this.pending = true
@@ -74,7 +88,7 @@ export class DocumentationFormComponent {
   copyDocumentation() {
     if (this.documentation) {
       this.dataService.copyToClipboard(this.documentation).subscribe(() => {
-        this.popupService.success('HTML source copied to clipboard.')
+        this.popupService.success(this.i18n.t('documentation.htmlCopied'))
       })
     }
   }

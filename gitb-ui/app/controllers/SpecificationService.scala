@@ -17,8 +17,8 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.{ErrorCodes, NotFoundException}
-import managers.{AuthorizationManager, CommunityLabelManager, SpecificationManager}
-import models.BadgeInfo
+import managers.{AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager, SpecificationManager}
+import models.{BadgeInfo, I18nMessage}
 import models.Enums.{LabelType, TestResultStatus}
 import org.apache.commons.io.FileUtils
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
@@ -31,8 +31,10 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
                                       cc: ControllerComponents,
                                       repositoryUtils: RepositoryUtils,
                                       specificationManager: SpecificationManager,
+                                      dataTranslationManager: DataTranslationManager,
                                       authorizationManager: AuthorizationManager,
-                                      communityLabelManager: CommunityLabelManager)
+                                      communityLabelManager: CommunityLabelManager,
+                                      i18nManager: I18nManager)
                                      (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteSpecification(specId: Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -65,14 +67,18 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
                 val hidden = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.HIDDEN).toBoolean
                 val groupId = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.GROUP_ID)
                 val documentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeEditorContent)
-                specificationManager.updateSpecification(specId, sname, fname, descr, reportMetadata, hidden, groupId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get)).map { _ =>
-                  ResponseConstructor.constructEmptyResponse
+                ParameterExtractor.extractTranslations(DataTranslationManager.EntitySpecification, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
+                  case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+                  case Right(translations) =>
+                    specificationManager.updateSpecification(specId, sname, fname, descr, reportMetadata, hidden, groupId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                      ResponseConstructor.constructEmptyResponse
+                    }
                 }
               }
             }
           } else {
             communityLabelManager.getLabel(request, LabelType.Specification).map { specificationLabel =>
-              throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, specificationLabel + " with ID '" + specId + "' not found.")
+              throw NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, I18nMessage.of("error.specification.notFound", "specification" -> specificationLabel, "id" -> specId))
             }
           }
         }
@@ -86,8 +92,12 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
   def createSpecificationGroup(): Action[AnyContent] = authorizedAction.async { request =>
     val group = ParameterExtractor.extractSpecificationGroup(request)
     authorizationManager.canCreateSpecification(request, group.domain).flatMap { _ =>
-      specificationManager.createSpecificationGroup(group).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntitySpecificationGroup, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          specificationManager.createSpecificationGroup(group, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -98,8 +108,12 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
       val fullname: String = ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL_NAME)
       val description: Option[String] = ParameterExtractor.optionalBodyParameter(request, ParameterNames.DESC)
       val reportMetadata: Option[String] = ParameterExtractor.optionalBodyParameter(request, ParameterNames.METADATA)
-      specificationManager.updateSpecificationGroup(groupId, shortname, fullname, description, reportMetadata).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      ParameterExtractor.extractTranslations(DataTranslationManager.EntitySpecificationGroup, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+        case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+        case Right(translations) =>
+          specificationManager.updateSpecificationGroup(groupId, shortname, fullname, description, reportMetadata, translations).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
       }
     }
   }
@@ -162,8 +176,9 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
   def getSpecificationGroups(): Action[AnyContent] = authorizedAction.async { request =>
     val domainId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.DOMAIN_ID).toLong
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
+    val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.TRANSLATE))
     authorizationManager.canViewDomains(request, Some(List(domainId)), snapshotId).flatMap { _ =>
-      specificationManager.getSpecificationGroups(domainId, snapshotId).map { groups =>
+      specificationManager.getSpecificationGroups(domainId, snapshotId, language).map { groups =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroups(groups).toString())
       }
     }
@@ -180,8 +195,9 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
   def getSpecificationGroupsOfDomains(): Action[AnyContent] = authorizedAction.async { request =>
     val domainIds = ParameterExtractor.extractLongIdsBodyParameter(request, ParameterNames.DOMAIN_IDS)
     val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
+    val language = i18nManager.resolveLanguageIfRequested(request, ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.TRANSLATE))
     authorizationManager.canViewDomains(request, domainIds, snapshotId).flatMap { _ =>
-      specificationManager.getSpecificationGroupsByDomainIds(domainIds, snapshotId).map { groups =>
+      specificationManager.getSpecificationGroupsByDomainIds(domainIds, snapshotId, language).map { groups =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroups(groups).toString())
       }
     }
@@ -189,8 +205,11 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
 
   def getSpecificationGroup(groupId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageSpecificationGroup(request, groupId).flatMap { _ =>
-      specificationManager.getSpecificationGroupById(groupId).map { group =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsSpecificationGroup(group, withApiKeys = true).toString())
+      for {
+        group <- specificationManager.getSpecificationGroupById(groupId)
+        translations <- dataTranslationManager.getAll(DataTranslationManager.EntitySpecificationGroup, groupId.toString)
+      } yield {
+        ResponseConstructor.constructJsonResponse((JsonUtil.jsSpecificationGroup(group, withApiKeys = true) + ("translations" -> JsonUtil.jsDataTranslations(translations))).toString())
       }
     }
   }

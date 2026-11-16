@@ -17,7 +17,8 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, CustomContentManager, ServerEventManager}
+import managers.{AuthorizationManager, CustomContentManager, DataTranslationManager, I18nManager, ServerEventManager}
+import models.I18nMessage
 import models.Enums.CustomContentType
 import models.Constants
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents, Request}
@@ -30,7 +31,8 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
                                       cc: ControllerComponents,
                                       customContentManager: CustomContentManager,
                                       authorizationManager: AuthorizationManager,
-                                      serverEventManager: ServerEventManager)
+                                      serverEventManager: ServerEventManager,
+                                      i18nManager: I18nManager)
                                      (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   private def extractContentType(request: Request[AnyContent]): Short = {
@@ -39,6 +41,15 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
       throw new IllegalArgumentException("Unsupported custom content type [" + contentType + "]")
     }
     contentType
+  }
+
+  private def nameExistsMessage(contentType: Short): I18nMessage = {
+    contentType match {
+      case CustomContentType.LandingPage => I18nMessage("error.customContent.landingPageNameAlreadyExists")
+      case CustomContentType.LegalNotice => I18nMessage("error.customContent.legalNoticeNameAlreadyExists")
+      case CustomContentType.ErrorTemplate => I18nMessage("error.customContent.errorTemplateNameAlreadyExists")
+      case _ => I18nMessage("error.customContent.nameAlreadyExists")
+    }
   }
 
   /**
@@ -90,12 +101,16 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canManageCustomContents(request, customContent.community).flatMap { _ =>
       customContentManager.checkUniqueName(customContent.name, customContent.community, customContent.contentType).flatMap { uniqueName =>
         if (uniqueName) {
-          withConfigurationUpdate(customContent.contentType, customContentManager.createCustomContent(customContent)).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntityCustomContent, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              withConfigurationUpdate(customContent.contentType, customContentManager.createCustomContent(customContent, translations)).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         } else {
           Future.successful {
-            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A " + CustomContentType.label(customContent.contentType) + " with this name already exists.", Some("name"))
+            ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, nameExistsMessage(customContent.contentType), Some("name"))
           }
         }
       }
@@ -104,9 +119,12 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
 
   def getCustomContentById(contentId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageCustomContent(request, contentId).flatMap { _ =>
-      customContentManager.getCustomContentById(contentId).map { customContent =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.serializeCustomContent(customContent))
-      }
+      (for {
+        customContent <- customContentManager.getCustomContentById(contentId)
+        translations <- customContentManager.getTranslations(contentId)
+      } yield {
+        ResponseConstructor.constructJsonResponse(JsonUtil.serializeCustomContent(customContent, translations))
+      })
     }
   }
 
@@ -121,12 +139,16 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
         val contentType = existing.map(_.contentType).getOrElse(CustomContentType.LandingPage)
         customContentManager.checkUniqueName(contentId, name, communityId, contentType).flatMap { uniqueName =>
           if (uniqueName) {
-            withConfigurationUpdate(contentType, customContentManager.updateCustomContent(contentId, name, description, content, default, communityId)).map { _ =>
-              ResponseConstructor.constructEmptyResponse
+            ParameterExtractor.extractTranslations(DataTranslationManager.EntityCustomContent, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+              case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+              case Right(translations) =>
+                withConfigurationUpdate(contentType, customContentManager.updateCustomContent(contentId, name, description, content, default, communityId, translations)).map { _ =>
+                  ResponseConstructor.constructEmptyResponse
+                }
             }
           } else {
             Future.successful {
-              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, "A " + CustomContentType.label(contentType) + " with this name already exists.", Some("name"))
+              ResponseConstructor.constructErrorResponse(ErrorCodes.NAME_EXISTS, nameExistsMessage(contentType), Some("name"))
             }
           }
         }
@@ -158,6 +180,8 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
         } else {
           Future.successful(communityContent)
         }
+      }.flatMap { customContent =>
+        customContentManager.translateContent(customContent, Some(i18nManager.resolveLanguage(request)))
       }.map { customContent =>
         ResponseConstructor.constructJsonResponse(JsonUtil.serializeCustomContent(customContent))
       }
@@ -169,7 +193,9 @@ class CustomContentService @Inject() (authorizedAction: AuthorizedAction,
    */
   def getTestBedDefaultLegalNotice(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestBedDefaultLegalNotice(request).flatMap { _ =>
-      customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, CustomContentType.LegalNotice).map { customContent =>
+      customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, CustomContentType.LegalNotice).flatMap { customContent =>
+        customContentManager.translateContent(customContent, Some(i18nManager.resolveLanguage(request)))
+      }.map { customContent =>
         ResponseConstructor.constructJsonResponse(JsonUtil.serializeCustomContent(customContent))
       }
     }

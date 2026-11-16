@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {FileData} from 'src/app/types/file-data.type';
 import {ResourceActions} from '../../components/resource-management-tab/resource-actions';
@@ -29,6 +30,8 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export class CommunityResourceBulkUploadModalComponent implements OnInit {
 
+  private readonly i18n = inject(I18nService)
+
   @Input() actions!: ResourceActions
 
   title!: string
@@ -42,7 +45,7 @@ export class CommunityResourceBulkUploadModalComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.title = `${this.actions.systemScope?'System':'Community'} resource bulk upload`
+    this.title = this.i18n.t(this.actions.systemScope ? 'resources.bulkUploadTitleSystem' : 'resources.bulkUploadTitleCommunity')
   }
 
   uploadEnabled() {
@@ -59,10 +62,10 @@ export class CommunityResourceBulkUploadModalComponent implements OnInit {
       this.actions.uploadBulk(this.file!, this.updateMatching)
       .subscribe((result) => {
         if (result.created == 0 && result.updated == 0) {
-          this.popupService.warning("No resources were added or updated as part of this upload.")
+          this.popupService.warning(this.i18n.t('resources.bulkUploadNothingChanged'))
           this.modalInstance.close(false)
         } else {
-          this.popupService.success("Resources uploaded ("+result.created+" new, "+result.updated+" updated).")
+          this.popupService.success(this.i18n.t('resources.bulkUploaded', {created: result.created, updated: result.updated}))
           this.modalInstance.close(true)
         }
       }).add(() => {

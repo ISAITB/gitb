@@ -93,7 +93,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelDomainLower()}...`,
+      filterLabel: this.i18n.t('admin.import.selectDomain'),
       loader: () => of(this.domains)
     }
     this.communitySelectionConfig = {
@@ -102,7 +102,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      filterLabel: `Select community...`,
+      filterLabel: this.i18n.t('admin.import.selectCommunity'),
       loader: () => of(this.communities)
     }
     // Get communities and domains
@@ -199,45 +199,46 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
 
   setupImportItemLabels() {
     this.importItemActionLabels = {}
-    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.ARCHIVE_ONLY] = 'New'
-    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.BOTH] = 'Update'
-    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.DB_ONLY] = 'Delete'
+    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.ARCHIVE_ONLY] = this.i18n.t('admin.import.actionNew')
+    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.BOTH] = this.i18n.t('common.button.update')
+    this.importItemActionLabels[Constants.IMPORT_ITEM_MATCH.DB_ONLY] = this.i18n.t('common.button.delete')
     this.importItemTypeLabels = {}
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DOMAIN] = this.dataService.labelDomains()
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DOMAIN_PARAMETER] = this.dataService.labelDomain() + ' parameters'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_SERVICE] = 'Test services'
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DOMAIN_PARAMETER] = this.i18n.t('admin.import.itemType.domainParameters')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_SERVICE] = this.i18n.t('admin.import.itemType.testServices')
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SPECIFICATION] = this.dataService.labelSpecifications()
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SPECIFICATION_GROUP] = this.dataService.labelSpecificationGroups()
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ACTOR] = this.dataService.labelActors()
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ENDPOINT] = this.dataService.labelEndpoints()
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ENDPOINT_PARAMETER] = this.dataService.labelEndpoint() + ' parameters'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_SUITE] = 'Test suites'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.COMMUNITY] = 'Communities'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ADMINISTRATOR] = 'Administrators'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.CUSTOM_LABEL] = 'Custom labels'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_PROPERTY] = 'Custom ' + this.dataService.labelOrganisationLower() + ' properties'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_PROPERTY] = 'Custom ' + this.dataService.labelSystemLower() + ' properties'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.LANDING_PAGE] = 'Landing pages'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.LEGAL_NOTICE] = 'Legal notices'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ERROR_TEMPLATE] = 'Error templates'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TRIGGER] = 'Webhooks'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.RESOURCE] = 'Resources'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_FLAG] = 'Test flags'
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ENDPOINT_PARAMETER] = this.i18n.t('admin.import.itemType.endpointParameters')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_SUITE] = this.i18n.t('admin.import.itemType.testSuites')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.COMMUNITY] = this.i18n.t('admin.import.itemType.communities')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ADMINISTRATOR] = this.i18n.t('admin.import.itemType.administrators')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.CUSTOM_LABEL] = this.i18n.t('admin.import.itemType.customLabels')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_PROPERTY] = this.i18n.t('admin.import.itemType.organisationProperties')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_PROPERTY] = this.i18n.t('admin.import.itemType.systemProperties')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.LANDING_PAGE] = this.i18n.t('admin.import.itemType.landingPages')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.LEGAL_NOTICE] = this.i18n.t('admin.import.itemType.legalNotices')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ERROR_TEMPLATE] = this.i18n.t('admin.import.itemType.errorTemplates')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TRIGGER] = this.i18n.t('admin.import.itemType.webhooks')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.RESOURCE] = this.i18n.t('admin.import.itemType.resources')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TEST_FLAG] = this.i18n.t('admin.import.itemType.testFlags')
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION] = this.dataService.labelOrganisations()
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_USER] = 'Users'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_PROPERTY_VALUE] = 'Custom ' + this.dataService.labelOrganisationLower() + ' property values'
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_USER] = this.i18n.t('admin.import.itemType.users')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.ORGANISATION_PROPERTY_VALUE] = this.i18n.t('admin.import.itemType.organisationPropertyValues')
     this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM] = this.dataService.labelSystems()
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_PROPERTY_VALUE] = 'Custom ' + this.dataService.labelSystemLower() + ' property values'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.STATEMENT] = 'Conformance statements'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.STATEMENT_CONFIGURATION] = 'Conformance statement configurations'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_SETTINGS] = 'System settings'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_RESOURCE] = 'Resources'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.THEME] = 'Themes'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_LANDING_PAGE] = 'Default landing pages'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_LEGAL_NOTICE] = 'Default legal notices'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_ERROR_TEMPLATE] = 'Error templates'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_ADMINISTRATOR] = 'Administrators'
-    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_CONFIGURATION] = 'Configuration settings'
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_PROPERTY_VALUE] = this.i18n.t('admin.import.itemType.systemPropertyValues')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.STATEMENT] = this.i18n.t('admin.import.itemType.statements')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.STATEMENT_CONFIGURATION] = this.i18n.t('admin.import.itemType.statementConfigurations')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_SETTINGS] = this.i18n.t('admin.import.itemType.systemSettings')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_RESOURCE] = this.i18n.t('admin.import.itemType.resources')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.THEME] = this.i18n.t('admin.import.itemType.themes')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_LANDING_PAGE] = this.i18n.t('admin.import.itemType.defaultLandingPages')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_LEGAL_NOTICE] = this.i18n.t('admin.import.itemType.defaultLegalNotices')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.DEFAULT_ERROR_TEMPLATE] = this.i18n.t('admin.import.itemType.errorTemplates')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_ADMINISTRATOR] = this.i18n.t('admin.import.itemType.administrators')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.SYSTEM_CONFIGURATION] = this.i18n.t('admin.import.itemType.configurationSettings')
+    this.importItemTypeLabels[Constants.IMPORT_ITEM_TYPE.TRANSLATION_OVERRIDE] = this.i18n.t('admin.import.itemType.translations')
   }
 
   typeDescription(type: number) {
@@ -445,7 +446,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
     this.cancelPending = true
     result.subscribe(() => {
       this.resetSettings(true)
-      this.popupService.success('Import cancelled.')
+      this.popupService.success(this.i18n.t('admin.import.importCancelled'))
     }).add(() => {
       this.cancelPending = false
     })
@@ -477,7 +478,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
     }
     result.subscribe(() => {
       this.resetSettings(true)
-      this.popupService.success("Import successful.")
+      this.popupService.success(this.i18n.t('admin.import.importSuccessful'))
     }).add(() => {
       this.pending = false
     })

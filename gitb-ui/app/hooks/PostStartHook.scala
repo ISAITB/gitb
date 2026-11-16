@@ -24,7 +24,7 @@ import managers._
 import managers.export.ImportCompleteManager
 import managers.ratelimit.RateLimitManager
 import models.Enums.UserRole
-import models.{Constants, ReportSettings, RestApiLimits, WelcomeTexts}
+import models.{Constants, LanguageSettings, ReportSettings, RestApiLimits, WelcomeTexts}
 import org.apache.commons.io.FileUtils
 import org.apache.commons.io.comparator.NameFileComparator
 import org.apache.commons.lang3.StringUtils
@@ -51,11 +51,14 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
                                actorSystem: ActorSystem,
                                systemConfigurationManager: SystemConfigurationManager,
                                testResultManager: TestResultManager,
+                               testResultTextsManager: TestResultTextsManager,
                                importCompleteManager: ImportCompleteManager,
                                repositoryUtils: RepositoryUtils,
                                environment: Environment,
                                userManager: UserManager,
                                rateLimitManager: RateLimitManager,
+                               translationOverrideManager: TranslationOverrideManager,
+                               dataTranslationManager: DataTranslationManager,
                                config: Configuration)
                               (implicit ec: ExecutionContext) {
 
@@ -87,11 +90,14 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             _ <- checkMasterPassword()
             _ <- loadDataExports()
             _ <- adaptSystemConfiguration()
+            _ <- translationOverrideManager.reload()
+            _ <- dataTranslationManager.reloadLanguageNames()
             _ <- destroyIdleSessions()
             _ <- deleteInactiveUserAccounts()
             _ <- cleanupPendingTestSuiteUploads()
             _ <- cleanupTempFiles()
             _ <- archiveOldTestSessions()
+            _ <- cleanupTestResultTexts()
             _ <- prepareRestApiDocumentation()
             _ <- prepareTheme()
             _ <- setupAdministratorOneTimePassword()
@@ -342,6 +348,14 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             ReportSettings.defaultConfiguration()
           }
           Configurations.applyReportSettings(settings)
+          Future.successful(())
+        }
+        // Language settings.
+        _ <- {
+          val languageSettingsConfig = persistedConfigs.find(config => config.config.name == Constants.LanguageSettings).map(_.config)
+          Configurations.LANGUAGE_SETTINGS = languageSettingsConfig.flatMap(_.parameter)
+            .map(JsonUtil.parseJsLanguageSettings)
+            .getOrElse(LanguageSettings.fromEnvironment())
           Future.successful(())
         }
       } yield ()
@@ -609,6 +623,31 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             case e: Exception =>
               // Errors here must never bubble up and cancel the schedule - log and retry on the next run.
               logger.error("Failed to archive old test session folders.", e)
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Scheduled job that deletes the sets of translated texts recorded with test sessions that are no longer referenced by
+   * any test session (see TestResultTextsManager). It is cheap as it only reads the test sessions if there are sets that
+   * have not been used for a long time.
+   */
+  private def cleanupTestResultTexts(): Future[Cancellable] = {
+    Future.successful {
+      actorSystem.scheduler.scheduleWithFixedDelay(15.minutes, 7.days) {
+        () => {
+          testResultTextsManager.deleteUnusedTexts().map { deleted =>
+            if (deleted > 0) {
+              logger.info("Deleted {} unused set(s) of translated texts of test sessions", deleted)
+            } else {
+              logger.debug("No unused sets of translated texts of test sessions to delete")
+            }
+          }.recover {
+            case e: Exception =>
+              // Errors here must never bubble up and cancel the schedule - log and retry on the next run.
+              logger.warn("Failed to delete unused sets of translated texts of test sessions.", e)
           }
         }
       }

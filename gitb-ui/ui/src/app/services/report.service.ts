@@ -28,6 +28,7 @@ import { TestStepResult } from '../types/test-step-result';
 import { RestService } from './rest.service';
 import { FileReference } from '../types/file-reference';
 import { DataService } from './data.service';
+import { currentLanguage } from './i18n.service';
 import { TestInteractionData } from '../types/test-interaction-data';
 import { FileData } from '../types/file-data.type';
 import { FileParam } from '../types/file-param.type';
@@ -47,9 +48,12 @@ export class ReportService {
     private readonly dataService: DataService
   ) { }
 
-  searchTestCasesInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, testSuiteIds: number[]|undefined) {
+  searchTestCasesInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, testSuiteIds: number[]|undefined, translate?: boolean) {
 		const data: any = {
 			domain_id: domainId
+		}
+		if (translate) {
+			data['translate'] = true
 		}
 		if (specificationIds && specificationIds.length > 0) {
 		  data["specification_ids"] = specificationIds.join(',')
@@ -70,8 +74,11 @@ export class ReportService {
 		})
   }
 
-  searchTestCases(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, testSuiteIds: number[]|undefined) {
+  searchTestCases(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, testSuiteIds: number[]|undefined, translate?: boolean) {
 		const data: any = {}
+		if (translate) {
+			data['translate'] = true
+		}
 		if (domainIds && domainIds.length > 0) {
 		  data["domain_ids"] = domainIds.join(',')
 		}
@@ -385,8 +392,49 @@ export class ReportService {
     })
   }
 
+  /**
+   * The language in which a report is requested: the one provided, otherwise the language of the user interface.
+   */
+  private reportLocale(language?: string): string {
+    return language ?? currentLanguage()
+  }
+
+  /**
+   * Add the certificate settings to the data to send. Translations are sent separately from the settings (the server
+   * checks the settings' texts without them) and only if data translations are supported.
+   */
+  private addCertificateSettingsToData(data: any, settings: ConformanceCertificateSettings) {
+    const { translations, ...settingsToSend } = settings
+    data["settings"] = JSON.stringify(settingsToSend)
+    if (translations && this.dataService.dataTranslationsSupported) {
+      data["translations"] = JSON.stringify(translations)
+    }
+  }
+
+  /**
+   * Add the overview certificate settings to the data to send (see addCertificateSettingsToData). The translations of
+   * the messages are sent in the order of the messages.
+   */
+  private addOverviewCertificateSettingsToData(data: any, settings: ConformanceOverviewCertificateSettings) {
+    const { translations, ...settingsToSend } = settings
+    if (settingsToSend.messages) {
+      settingsToSend.messages = settingsToSend.messages.map(message => {
+        const { translations: _messageTranslations, ...messageToSend } = message
+        return messageToSend
+      })
+    }
+    data["settings"] = JSON.stringify(settingsToSend)
+    if (this.dataService.dataTranslationsSupported) {
+      data["translations"] = JSON.stringify({
+        settings: translations ?? {},
+        messages: (settings.messages ?? []).map(message => message.translations ?? {})
+      })
+    }
+  }
+
   private reportSettingsToData(reportType: number, useStylesheet: boolean, settings: CommunityReportSettings): any {
     let data: any = {
+      locale: this.reportLocale(),
       type: reportType,
       useStylesheet: useStylesheet,
       signPdfReports: settings.signPdfs,
@@ -489,7 +537,7 @@ export class ReportService {
       files = [{ param: "file", data: stylesheet.file}]
     }
     let dataToUse = this.reportSettingsToData(Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE, reportSettings.customPdfsWithCustomXml, reportSettings)
-    dataToUse["settings"] = JSON.stringify(certificateSettings)
+    this.addCertificateSettingsToData(dataToUse, certificateSettings)
     return this.restService.post<void>({
       path: ROUTES.controllers.RepositoryService.updateConformanceCertificateSettings(communityId).url,
       authenticate: true,
@@ -504,7 +552,7 @@ export class ReportService {
       files = [{ param: "file", data: stylesheet.file}]
     }
     let dataToUse = this.reportSettingsToData(Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE, reportSettings.customPdfsWithCustomXml, reportSettings)
-    dataToUse["settings"] = JSON.stringify(certificateSettings)
+    this.addOverviewCertificateSettingsToData(dataToUse, certificateSettings)
     return this.restService.post<void>({
       path: ROUTES.controllers.RepositoryService.updateConformanceOverviewCertificateSettings(communityId).url,
       authenticate: true,
@@ -519,7 +567,7 @@ export class ReportService {
       files = [{ param: "file", data: stylesheet.file}]
     }
     let dataToUse = this.reportSettingsToData(Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE, reportSettings.customPdfsWithCustomXml, reportSettings)
-    dataToUse["settings"] = JSON.stringify(certificateSettings)
+    this.addCertificateSettingsToData(dataToUse, certificateSettings)
     return this.restService.post<HttpResponse<ArrayBuffer>>({
       path: ROUTES.controllers.RepositoryService.exportDemoConformanceCertificateReport(communityId).url,
       data: dataToUse,
@@ -536,7 +584,7 @@ export class ReportService {
       files = [{ param: "file", data: stylesheet.file}]
     }
     let dataToUse = this.reportSettingsToData(Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE, reportSettings.customPdfsWithCustomXml, reportSettings)
-    dataToUse["settings"] = JSON.stringify(certificateSettings)
+    this.addOverviewCertificateSettingsToData(dataToUse, certificateSettings)
     dataToUse["level"] = reportLevel
     dataToUse["id"] = reportLevelIdentifier
     return this.restService.post<HttpResponse<ArrayBuffer>>({
@@ -603,10 +651,11 @@ export class ReportService {
     })
   }
 
-  exportConformanceStatementDocumentationReport(actorId: number, systemId: number) {
+  exportConformanceStatementDocumentationReport(actorId: number, systemId: number, language?: string) {
     const data: any = {
       actor_id: actorId,
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     return this.restService.post<HttpResponse<ArrayBuffer>>({
       path: ROUTES.controllers.RepositoryService.exportConformanceStatementDocumentationReport().url,
@@ -617,9 +666,10 @@ export class ReportService {
     })
   }
 
-  exportOwnConformanceOverviewCertificateReport(systemId: number, domainId: number|undefined, groupId: number|undefined, specificationId: number|undefined, snapshotId: number|undefined) {
+  exportOwnConformanceOverviewCertificateReport(systemId: number, domainId: number|undefined, groupId: number|undefined, specificationId: number|undefined, snapshotId: number|undefined, language?: string) {
     let data: any = {
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (domainId != undefined) data.domain_id = domainId
     if (groupId != undefined) data.group_id = groupId
@@ -634,10 +684,11 @@ export class ReportService {
     })
   }
 
-  exportOwnConformanceCertificateReport(actorId: number, systemId: number, snapshotId?: number) {
+  exportOwnConformanceCertificateReport(actorId: number, systemId: number, snapshotId?: number, language?: string) {
     let data: any = {
       actor_id: actorId,
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
     return this.restService.post<HttpResponse<ArrayBuffer>>({
@@ -649,10 +700,11 @@ export class ReportService {
     })
   }
 
-  exportConformanceOverviewCertificate(communityId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, settings: ConformanceOverviewCertificateSettings|undefined, snapshotId: number|undefined) {
+  exportConformanceOverviewCertificate(communityId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, settings: ConformanceOverviewCertificateSettings|undefined, snapshotId: number|undefined, language?: string) {
     let data: any = {
       system_id: systemId,
       community_id: communityId,
+      locale: this.reportLocale(language)
     }
     if (settings != undefined) {
       let settingsData: any = {
@@ -685,9 +737,10 @@ export class ReportService {
     })
   }
 
-  exportConformanceOverviewReport(systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined) {
+  exportConformanceOverviewReport(systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined, language?: string) {
     let data: any = {
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (domainId != undefined) data.domain_id = domainId
     if (groupId != undefined) data.group_id = groupId
@@ -702,11 +755,12 @@ export class ReportService {
     })
   }
 
-  exportConformanceCertificate(communityId: number, actorId: number, systemId: number, settings: ConformanceCertificateSettings|undefined, snapshotId?: number) {
+  exportConformanceCertificate(communityId: number, actorId: number, systemId: number, settings: ConformanceCertificateSettings|undefined, snapshotId?: number, language?: string) {
     let data: any = {
       community_id: communityId,
       actor_id: actorId,
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (settings != undefined) {
       let settingsData: any = {
@@ -740,6 +794,9 @@ export class ReportService {
   exportTestStepReport(sessionId: string, reportPath: string, reportContentType: string) {
     return this.restService.get<HttpResponse<ArrayBuffer>>({
       path: ROUTES.controllers.RepositoryService.exportTestStepReport(sessionId, reportPath).url,
+      params: {
+        locale: this.reportLocale()
+      },
       authenticate: true,
       arrayBuffer: true,
       httpResponse: true,
@@ -875,11 +932,12 @@ export class ReportService {
     })
   }
 
-  exportConformanceStatementReport(actorId: number, systemId: number, includeTests: boolean, snapshotId?: number) {
+  exportConformanceStatementReport(actorId: number, systemId: number, includeTests: boolean, snapshotId?: number, language?: string) {
     let data:any = {
       actor_id: actorId,
       system_id: systemId,
-      tests: includeTests
+      tests: includeTests,
+      locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
     return this.restService.post<HttpResponse<ArrayBuffer>>({
@@ -896,7 +954,8 @@ export class ReportService {
       path: ROUTES.controllers.RepositoryService.exportTestCaseReport().url,
       params: {
         session_id: session,
-        test_id: testCaseId
+        test_id: testCaseId,
+        locale: this.reportLocale()
       },
       authenticate: true,
       arrayBuffer: true,
@@ -909,7 +968,8 @@ export class ReportService {
     return this.restService.get<HttpResponse<ArrayBuffer>>(({
       path: ROUTES.controllers.RepositoryService.exportTestSessionData().url,
       params: {
-        session_id: session
+        session_id: session,
+        locale: this.reportLocale()
       },
       authenticate: true,
       arrayBuffer: true,

@@ -63,6 +63,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
   @ViewChild("statementParameterSelect") statementParameterSelect?: MultiSelectFilterComponentApi<StatementParameterMinimal>
 
   communityId!: number
+
   triggerId?: number
   update = false
   savePending = false
@@ -70,15 +71,15 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
   deletePending = false
   previewPending = false
   clearStatusPending = false
-  statusTextOk = {id: 1, msg: 'Success'}
-  statusTextError = {id: 2, msg: 'Error'}
-  statusTextUnknown = {id: 0, msg: 'None'}
+  statusTextOk = {id: 1, msg: this.i18n.t('admin.triggers.statusSuccess')}
+  statusTextError = {id: 2, msg: this.i18n.t('admin.triggers.statusError')}
+  statusTextUnknown = {id: 0, msg: this.i18n.t('common.term.none')}
 
   trigger: Partial<Trigger> = {}
   fireExpressions: TriggerFireExpression[] = []
   fireExpressionEmitters: EventEmitter<void>[] = []
   fireExpressionTypes: number[] = []
-  fireConditionsTooltip = 'A condition containing one or more clauses based on regular expressions. The webhook will only fire if the condition is satisfied.'
+  fireConditionsTooltip = this.i18n.t('admin.triggers.fireConditionsTooltip')
   testValueForFireCondition = ''
   testValueTypeForFireCondition?: number
   testFireCondition = false
@@ -165,7 +166,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
       name: "domainParameters",
       textField: "name",
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelDomainLower()} properties...`,
+      filterLabel: this.i18n.t('admin.triggers.selectDomainProperties'),
       textDecorator: (item) => `(${this.parameterType(item)})`,
       loader: () => this.loadDomainParameters()
     }
@@ -173,7 +174,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
       name: "organisationParameters",
       textField: "name",
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelOrganisationLower()} properties...`,
+      filterLabel: this.i18n.t('admin.triggers.selectOrganisationProperties'),
       textDecorator: (item) => `(${this.parameterType(item)})`,
       loader: () => this.loadOrganisationParameters()
     }
@@ -181,7 +182,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
       name: "systemParameters",
       textField: "name",
       showAsFormControl: true,
-      filterLabel: `Select ${this.dataService.labelSystemLower()} properties...`,
+      filterLabel: this.i18n.t('admin.triggers.selectSystemProperties'),
       textDecorator: (item) => `(${this.parameterType(item)})`,
       loader: () => this.loadSystemParameters()
     }
@@ -189,7 +190,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
       name: "statementParameters",
       textField: "name",
       showAsFormControl: true,
-      filterLabel: `Select conformance statement properties...`,
+      filterLabel: this.i18n.t('admin.triggers.selectStatementProperties'),
       textDecorator: (item) => `(${this.parameterType(item)})`,
       loader: () => this.loadStatementParameters()
     }
@@ -392,11 +393,11 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
           this.validation.applyError(data)
         } else {
           if (this.update) {
-            this.popupService.success('Webhook updated.')
+            this.popupService.success(this.i18n.t('admin.triggers.updated'))
             this.dataService.breadcrumbUpdate({id: this.triggerId, type: BreadcrumbType.trigger, label: this.trigger.name})
           } else {
             this.back()
-            this.popupService.success('Webhook created.')
+            this.popupService.success(this.i18n.t('admin.triggers.created'))
           }
         }
       }).add(() => {
@@ -407,13 +408,13 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
 
   delete() {
     this.validation.clearErrors()
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this webhook?", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.triggers.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.triggerService.deleteTrigger(this.triggerId!)
       .subscribe(() => {
         this.back()
-        this.popupService.success('Webhook deleted.')
+        this.popupService.success(this.i18n.t('admin.triggers.deleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -455,7 +456,7 @@ export class TriggerComponent extends BaseComponent implements OnInit, AfterView
     .subscribe(() => {
       this.trigger.latestResultOk = undefined
       this.applyStatusValues(this.statusTextUnknown)
-      this.popupService.success('Webhook status cleared.')
+      this.popupService.success(this.i18n.t('admin.triggers.statusCleared'))
     }).add(() => {
       this.clearStatusPending = false
     })

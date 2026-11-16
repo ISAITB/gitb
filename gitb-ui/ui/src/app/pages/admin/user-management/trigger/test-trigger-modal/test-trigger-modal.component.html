@@ -1,12 +1,12 @@
 <div class="modal-header">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
-	<div class="modal-title">Preview and test service call</div>
+	<div class="modal-title">{{ 'admin.triggers.testModalTitle' | t }}</div>
 </div>
 <form (ngSubmit)="callService()">
     <div class="modal-body">
         @if (editStep) {
             <div class="alert alert-info rounded">
-                <span>This is a sample payload based on the configured input data which you may edit and use to call the service to test its operation. If this call returns output data, it will be displayed but not used for actual updates.</span>
+                <span>{{ 'admin.triggers.testSamplePayloadInfo' | t }}</span>
             </div>
             <div class="editor editor-normal" [class.disable-events]="actionPending">
                 <app-code-editor name="requestEditor" [(ngModel)]="request" [options]="editorOptionsRequest" [submitOnCtrlEnter]="true"></app-code-editor>
@@ -14,14 +14,14 @@
         } @else {
             @if (responseSuccess) {
                 <div class="alert alert-success rounded">
-                    <span>The service call succeeded and produced the following output. Any output data returned was not used for actual updates.</span>
+                    <span>{{ 'admin.triggers.testCallSucceeded' | t }}</span>
                 </div>
                 <div class="editor editor-normal">
                     <app-code-editor name="responseEditor" [(ngModel)]="response" [options]="editorOptionsResponse"></app-code-editor>
                 </div>
             } @else {
                 <div class="alert alert-danger rounded">
-                    <span>The service call failed. The errors raised during the call are listed below.</span>
+                    <span>{{ 'admin.triggers.testCallFailed' | t }}</span>
                 </div>
                 <div class="editor editor-short">
                     <app-code-editor name="responseErrorEditor" [(ngModel)]="response" [options]="editorOptionsResponseError"></app-code-editor>
@@ -33,23 +33,23 @@
         <div class="btn-toolbar">
             <button type="button" class="btn btn-secondary" (click)="close()">
                 <span class="mini-tab"><i [class]="Constants.BUTTON_ICON.CANCEL"></i></span>
-                {{actionPending?'Cancel':'Close'}}
+                {{ (actionPending ? 'common.button.cancel' : 'common.button.close') | t }}
             </button>
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()" [disable]="actionPending">Copy to clipboard</button>
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" class="btn btn-secondary" (click)="copyToClipboard()" [disable]="actionPending">{{ 'common.button.copyToClipboard' | t }}</button>
             @if (canPrettyPrint) {
                 @if (!editStep && prettyPrintedResponse) {
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">Show original</button>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()">{{ 'common.button.showOriginal' | t }}</button>
                 } @else {
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()" [disable]="actionPending">Pretty-print</button>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.PRETTY_PRINT" class="btn btn-secondary" (click)="togglePrettyPrint()" [disable]="actionPending">{{ 'common.button.prettyPrint' | t }}</button>
                 }
             }
             @if (editStep) {
-                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.TEST_SERVICE" class="btn btn-secondary" [disable]="!textProvided(url)" [pending]="actionPending">Call service</button>
+                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.TEST_SERVICE" class="btn btn-secondary" [disable]="!textProvided(url)" [pending]="actionPending">{{ 'admin.triggers.callService' | t }}</button>
                 @if (request != initialRequest) {
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="reset()" [disable]="actionPending">Reset sample payload</button>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="reset()" [disable]="actionPending">{{ 'admin.triggers.resetSamplePayload' | t }}</button>
                 }
             } @else {
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">Back</button>
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">{{ 'common.button.back' | t }}</button>
             }
         </div>
     </div>

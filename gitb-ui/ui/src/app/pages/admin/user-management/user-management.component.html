@@ -2,16 +2,16 @@
     <!-- communities -->
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Communities</div>
+            <div class="card-title">{{ 'admin.community.listTitle' | t }}</div>
             <div class="btn-toolbar">
-                <app-text-filter name="communityFilter" [width]="300" [placeholder]="'Search communities...'" [(ngModel)]="communityFilter" (apply)="applyFilter()"></app-text-filter>
-                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateCommunity()">Create community</a>
+                <app-text-filter name="communityFilter" [width]="300" [placeholder]="'admin.community.searchPlaceholder' | t" [(ngModel)]="communityFilter" (apply)="applyFilter()"></app-text-filter>
+                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateCommunity()">{{ 'admin.community.create' | t }}</a>
             </div>
         </div>
         <div #communityTable table-directive
             [columns]="communityColumns"
             [data]="communities"
-			noDataMessage="No communities found"
+			[noDataMessage]="'admin.community.noneFound' | t"
 			[loadingStatus]="communityStatus"
             [contentRefreshing]="communitiesRefreshing"
             [allowSelect]="true"

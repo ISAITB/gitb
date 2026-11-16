@@ -34,11 +34,13 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 export class ContactSupportComponent extends BaseComponent implements OnInit {
 
   attachments: FileData[] = []
+  /** The names of the feedback types as sent to the server (independent of the user's language). */
+  private static readonly FEEDBACK_TYPE_NAMES: {[key: number]: string} = { 0: 'Technical issue', 1: 'Feature request', 2: 'Question on usage', 3: 'Other' } // i18n-ignore
   feedbackTypes: FeedbackType[] = [
-    {id: 0, description: "Technical issue"},
-    {id: 1, description: "Feature request"},
-    {id: 2, description: "Question on usage"},
-    {id: 3, description: "Other"}
+    {id: 0, description: this.i18n.t('support.feedbackTypeTechnical')},
+    {id: 1, description: this.i18n.t('support.feedbackTypeFeature')},
+    {id: 2, description: this.i18n.t('support.feedbackTypeQuestion')},
+    {id: 3, description: this.i18n.t('support.feedbackTypeOther')}
   ]
   surveyAddress?: string
   sendPending = false
@@ -78,7 +80,7 @@ export class ContactSupportComponent extends BaseComponent implements OnInit {
   private validateAttachments(): string|undefined {
     if (this.attachments.length > 0) {
         if (this.attachments.length > this.maximumAttachments) {
-          return 'A maximum of '+this.maximumAttachments+' attachments can be provided'
+          return this.i18n.t('support.maxAttachments', {count: this.maximumAttachments})
         }
         let totalSize = 0
         for (let attachment of this.attachments) {
@@ -90,7 +92,7 @@ export class ContactSupportComponent extends BaseComponent implements OnInit {
         }
         const maxSize = maxSizeMBs * 1024 * 1024
         if (totalSize > maxSize) {
-          return 'The total size of attachments cannot exceed '+maxSizeMBs+' MBs.'
+          return this.i18n.t('support.maxAttachmentsSize', {size: maxSizeMBs})
         }
     }
     return undefined
@@ -101,7 +103,7 @@ export class ContactSupportComponent extends BaseComponent implements OnInit {
       this.validation.clearErrors()
       const emailInvalid = !this.isValidEmail(this.contactAddress)
       if (emailInvalid) {
-        this.validation.invalid('email', 'Please enter a valid email address.')
+        this.validation.invalid('email', this.i18n.t('support.emailInvalid'))
       }
       const attachmentsError = this.validateAttachments()
       const attachmentsInvalid = attachmentsError != undefined
@@ -110,18 +112,18 @@ export class ContactSupportComponent extends BaseComponent implements OnInit {
       }
       if (!emailInvalid && !attachmentsInvalid) {
         this.sendPending = true
-        this.accountService.submitFeedback(this.contactAddress!, this.feedback!.id, this.feedback!.description, this.contentMessage!, this.attachments)
+        this.accountService.submitFeedback(this.contactAddress!, this.feedback!.id, ContactSupportComponent.FEEDBACK_TYPE_NAMES[this.feedback!.id], this.contentMessage!, this.attachments)
         .subscribe((data) => {
           if (data && data.error_code) {
             if (data.error_hint && data.error_hint.includes("files")) {
               // Error that relates to all attachments.
-              this.allAttachmentsInvalid(data.error_description)
+              this.allAttachmentsInvalid(this.i18n.errorText(data))
             }
             this.validation.applyError(data)
             this.sendPending = false
           } else {
             this.cancel()
-            this.popupService.success('Your feedback was submitted successfully.')
+            this.popupService.success(this.i18n.t('support.feedbackSubmitted'))
           }
         }).add(() => {
           this.sendPending = false

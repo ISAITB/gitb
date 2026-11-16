@@ -114,7 +114,7 @@ export class LinkAccountComponent extends BaseSelfRegistrationPageComponent impl
       this.authService.linkFunctionalAccount(this.selectedAccountId).subscribe((data) => {
         this.dataService.setActualUser(data as ActualUserInfo)
         this.modalRef.dismiss()
-        this.popupService.success('Role successfully linked.')
+        this.popupService.success(this.i18n.t('account.linkAccount.roleLinked'))
       }).add(() => {
         this.createPending = false
       })
@@ -125,7 +125,7 @@ export class LinkAccountComponent extends BaseSelfRegistrationPageComponent impl
         } else {
           this.dataService.setActualUser(data as ActualUserInfo)
           this.modalRef.dismiss()
-          this.popupService.success('Account successfully migrated.')
+          this.popupService.success(this.i18n.t('account.linkAccount.accountMigrated'))
         }
       }).add(() => {
         this.createPending = false
@@ -146,7 +146,7 @@ export class LinkAccountComponent extends BaseSelfRegistrationPageComponent impl
         } else {
           this.dataService.setActualUser(data as ActualUserInfo)
           this.modalRef.dismiss()
-          this.popupService.success('Registration successful.')
+          this.popupService.success(this.i18n.t('account.linkAccount.registrationSuccessful'))
         }
       }).add(() => {
         this.createPending = false

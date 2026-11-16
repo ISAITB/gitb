@@ -2,7 +2,7 @@
     <div class="sub-title">
         <div class="sub-title-text">${escape(text)}</div>
         <#if link != "">
-            <div class="sub-title-link"><a href="#${link}">Top</a></div>
+            <div class="sub-title-link"><a href="#${link}">${t('report.common.top')}</a></div>
         </#if>
     </div>
 </#macro>
@@ -12,11 +12,11 @@
         <div class="step-icon icon value-inline"><img class="icon-img" src="classpath:reports/images/icon-${step.reportResult}.svg"/></div>
     </div></#list></div>
 </#macro>
-<#macro specificationInfo reference="" description="" link=""><#if reference != ""><span class="spec-reference"><#if link != ""><a href="${link}"></#if>${escape(reference)}<#if link != ""></a></#if></span><#elseif link != ""><a href="${link}">Link</a></#if><#if description != ""><#if reference != "" || link != ""><span class="inline-text-separator">|</span></#if><span class="spec-description">${escape(description)}</#if></#macro>
+<#macro specificationInfo reference="" description="" link=""><#if reference != ""><span class="spec-reference"><#if link != ""><a href="${link}"></#if>${escape(reference)}<#if link != ""></a></#if></span><#elseif link != ""><a href="${link}">${t('report.common.link')}</a></#if><#if description != ""><#if reference != "" || link != ""><span class="inline-text-separator">|</span></#if><span class="spec-description">${escape(description)}</#if></#macro>
 <#macro statementOverview data labelDomain labelSpecification labelSpecificationGroup labelSpecificationInGroup labelActor labelOrganisation labelSystem includeTestStatus organisation system reportDate includeOptionalTests=false>
     <div class="section details">
         <div class="section-title">
-            <div>Overview</div>
+            <div>${t('report.common.overview')}</div>
         </div>
         <div class="section-content">
             <div class="columns">
@@ -68,13 +68,13 @@
                     <table>
                         <#if reportDate != "">
                             <tr>
-                                <td class="cell-label">Report date:</td>
+                                <td class="cell-label">${t('report.common.reportDate')}</td>
                                 <td class="cell-value">${reportDate}</td>
                             </tr>
                         </#if>
                         <#if includeTestStatus>
                             <tr>
-                                <td class="cell-label">Status:</td>
+                                <td class="cell-label">${t('report.common.status')}</td>
                                 <td class="cell-value"><div class="value-inline result background-${data.overallStatus}">${printResult(data.overallStatus)}</div></td>
                             </tr>
                         </#if>
@@ -85,7 +85,7 @@
                         <table>
                             <#if includeOptionalTests && data.hasIgnoredTests()>
                                 <tr>
-                                    <td class="cell-label">Required tests:</td>
+                                    <td class="cell-label">${t('report.common.requiredTests')}</td>
                                     <td class="cell-value">${data.requiredTestStatus}</td>
                                 </tr>
                                 <tr>
@@ -93,7 +93,7 @@
                                     <td class="cell-value">${coverageBlock(data.completedTests, data.failedTests, data.undefinedTests, 350)}</td>
                                 </tr>
                                 <tr>
-                                    <td class="cell-label">Optional tests:</td>
+                                    <td class="cell-label">${t('report.common.optionalTests')}</td>
                                     <td class="cell-value">${data.optionalTestStatus}</td>
                                 </tr>
                                 <tr>
@@ -102,11 +102,11 @@
                                 </tr>
                             <#else>
                                 <tr>
-                                    <td class="cell-label">Test results:</td>
+                                    <td class="cell-label">${t('report.common.testResults')}</td>
                                     <td class="cell-value">${data.testStatus}</td>
                                 </tr>
                                 <tr>
-                                    <td class="cell-label">Result ratio:</td>
+                                    <td class="cell-label">${t('report.common.resultRatio')}</td>
                                     <td class="cell-value">${coverageBlock(data.completedTests, data.failedTests, data.undefinedTests, 350)}</td>
                                 </tr>
                             </#if>
@@ -120,7 +120,7 @@
 <#macro statementTestCases data includeTestCaseReports=false>
     <div id="test-cases" class="section test-suites">
         <div class="section-title">
-            <div>Test cases</div>
+            <div>${t('report.common.testCases')}</div>
         </div>
         <div class="section-content">
             ${data.prepareTestCaseGroups()}
@@ -220,15 +220,15 @@
                                     <tr>
                                         <#if data.hasRequiredTests()>
                                             <td class="legend-prescription-icon icon"><img class="icon-img" src="classpath:reports/images/icon-required.svg"/></td>
-                                            <td class="legend-prescription-text">Required test case.</td>
+                                            <td class="legend-prescription-text">${t('report.legend.required')}</td>
                                         </#if>
                                         <#if data.hasOptionalTests()>
                                             <td class="legend-prescription-icon icon"><img class="icon-img" src="classpath:reports/images/icon-optional.svg"/></td>
-                                            <td class="legend-prescription-text">Optional test case.</td>
+                                            <td class="legend-prescription-text">${t('report.legend.optional')}</td>
                                         </#if>
                                         <#if data.hasDisabledTests()>
                                             <td class="legend-prescription-icon icon"><img class="icon-img" src="classpath:reports/images/icon-disabled.svg"/></td>
-                                            <td class="legend-prescription-text">Disabled test case.</td>
+                                            <td class="legend-prescription-text">${t('report.legend.disabled')}</td>
                                         </#if>
                                     </tr>
                                 </table>
@@ -271,9 +271,9 @@
       <div class="comment-header-icon"><#t>
         <img src="classpath:reports/images/icon-comment-admin.svg"/><#t>
       </div><#t>
-      <div class="comment-header-author">Administrator</div><#t>
+      <div class="comment-header-author">${t('report.comment.administrator')}</div><#t>
       <#if comment.forcedResult()><#t>
-        <div class="comment-header-forced-container"><div class="comment-header-forced">Forced test result</div></div><#t>
+        <div class="comment-header-forced-container"><div class="comment-header-forced">${t('report.comment.forcedResult')}</div></div><#t>
       </#if><#t>
       <div class="comment-header-date-container"><div class="comment-header-date">${escape(comment.date())}</div></div><#t>
     </div><#t>

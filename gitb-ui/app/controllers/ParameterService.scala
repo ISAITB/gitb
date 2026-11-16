@@ -15,8 +15,10 @@
 
 package controllers
 
-import controllers.util.{AuthorizedAction, ParameterExtractor, ResponseConstructor}
-import managers.{AuthorizationManager, CommunityLabelManager, ParameterManager}
+import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
+import exceptions.ErrorCodes
+import managers.{AuthorizationManager, CommunityLabelManager, DataTranslationManager, ParameterManager}
+import models.I18nMessage
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 
 import javax.inject.Inject
@@ -43,11 +45,15 @@ class ParameterService @Inject() (authorizedAction: AuthorizedAction,
       parameterManager.checkParameterExistsForEndpoint(parameter.testKey, parameter.endpoint, Some(parameterId)).flatMap { parameterExists =>
         if (parameterExists) {
           communityLabelManager.getLabel(request, models.Enums.LabelType.Endpoint, single = true, lowercase = true).map { endpointLabel =>
-            ResponseConstructor.constructBadRequestResponse(500, "A parameter with this key already exists for the " + endpointLabel +".")
+            ResponseConstructor.constructBadRequestResponse(500, I18nMessage.of("error.endpoint.parameterKeyAlreadyExists", "endpointLower" -> endpointLabel))
           }
         } else{
-          parameterManager.updateParameterWrapper(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          ParameterExtractor.extractTranslations(DataTranslationManager.EntityEndpointParameter, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
+            case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
+            case Right(translations) =>
+              parameterManager.updateParameterWrapper(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, translations).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
           }
         }
       }

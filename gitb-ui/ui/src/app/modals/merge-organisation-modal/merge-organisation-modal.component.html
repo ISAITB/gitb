@@ -4,13 +4,13 @@
         <!-- Redefine the div in each branch to force element re-creation and fade in. -->
         <div class="modal-title" [class.fade-in]="titleAnimated">{{this.operationLabel(this.operation)}}</div>
     } @else {
-        <div class="modal-title" [class.fade-in]="titleAnimated">Merge or move</div>
+        <div class="modal-title" [class.fade-in]="titleAnimated">{{ 'mergeOrganisation.title' | t }}</div>
     }
 </div>
 <div class="modal-body" [pending]="loading">
     @if (step == 0) {
         <div class="alert alert-info">
-            Select the operation to perform. Further actions are determined in the next step.
+            {{ 'mergeOrganisation.selectOperation' | t }}
         </div>
         <div>
             <app-radio-card [radioValue]="Constants.MERGE_OPERATION.MERGE_ORGANISATIONS"
@@ -19,9 +19,9 @@
                             radioId="merge_organisations"
                             radioName="operation"
                             [radioLabel]="operationLabel(Constants.MERGE_OPERATION.MERGE_ORGANISATIONS)">
-                Merge the current {{dataService.labelOrganisationLower()}} and its {{dataService.labelSystemsLower()}} into another {{dataService.labelOrganisationLower()}}.
+                {{ 'mergeOrganisation.mergeOrganisationsDescription' | t }}
                 @if (!loading && !mergeOrganisationsAvailable()) {
-                    <div class="mt-2">No other {{dataService.labelOrganisationsLower()}} are available to merge with.</div>
+                    <div class="mt-2">{{ 'mergeOrganisation.noOtherOrganisationsToMerge' | t }}</div>
                 }
             </app-radio-card>
         </div>
@@ -32,9 +32,9 @@
                             radioId="merge_systems"
                             radioName="operation"
                             [radioLabel]="operationLabel(Constants.MERGE_OPERATION.MERGE_SYSTEMS)">
-                Merge {{dataService.labelSystemsLower()}} within the current {{dataService.labelOrganisationLower()}}.
+                {{ 'mergeOrganisation.mergeSystemsDescription' | t }}
                 @if (!loading && !mergeSystemsAvailable()) {
-                    <div class="mt-2">At least two {{dataService.labelSystemsLower()}} are needed to merge.</div>
+                    <div class="mt-2">{{ 'mergeOrganisation.atLeastTwoSystems' | t }}</div>
                 }
             </app-radio-card>
         </div>
@@ -45,13 +45,13 @@
                             radioId="move_systems"
                             radioName="operation"
                             [radioLabel]="operationLabel(Constants.MERGE_OPERATION.MOVE_SYSTEMS)">
-                Move {{dataService.labelSystemsLower()}} from the current {{dataService.labelOrganisationLower()}} to another.
+                {{ 'mergeOrganisation.moveSystemsDescription' | t }}
                 @if (!loading && !moveSystemsAvailable()) {
                     <div class="mt-2">
                         @if (sourceSystems.length == 0) {
-                            This {{dataService.labelOrganisationLower()}} has no {{dataService.labelSystemsLower()}} to move.
+                            {{ 'mergeOrganisation.noSystemsToMove' | t }}
                         } @else {
-                            No other {{dataService.labelOrganisationsLower()}} are available.
+                            {{ 'mergeOrganisation.noOtherOrganisations' | t }}
                         }
                     </div>
                 }
@@ -61,17 +61,13 @@
         <div class="alert alert-info">
             @switch (operation) {
                 @case (Constants.MERGE_OPERATION.MERGE_ORGANISATIONS) {
-                    Select the target {{dataService.labelOrganisationLower()}} to merge with. Merging combines conformance statements,
-                    test sessions and configuration values. Existing configuration values in the target {{dataService.labelOrganisationLower()}}
-                    and {{dataService.labelSystemsLower()}} have priority.
+                    {{ 'mergeOrganisation.infoMergeOrganisations' | t }}
                 }
                 @case (Constants.MERGE_OPERATION.MERGE_SYSTEMS) {
-                    Choose the {{dataService.labelSystemsLower()}} to merge. Merging combines conformance statements, test sessions
-                    and configuration values. Existing configuration values in target {{dataService.labelSystemsLower()}} have priority.
+                    {{ 'mergeOrganisation.infoMergeSystems' | t }}
                 }
                 @default {
-                    Select the target {{dataService.labelOrganisationLower()}} and choose the {{dataService.labelSystemsLower()}} to move or merge.
-                    Conformance statements, test sessions and configuration values follow the processed {{dataService.labelSystemsLower()}}.
+                    {{ 'mergeOrganisation.infoMoveOrMerge' | t }}
                 }
             }
         </div>
@@ -89,7 +85,7 @@
                                 <span class="ms-2">{{row.system.sname}}</span>
                             </div>
                             <div class="merge-row-action">
-                                <div class="btn-group" role="group" aria-label="Merge action">
+                                <div class="btn-group" role="group" [attr.aria-label]="'mergeOrganisation.actionAriaLabel' | t">
                                     @for (option of actionOptions(); track option.value) {
                                         @let actionId = 'action_' + row.system.id + "_" + option.value;
                                         <input type="radio" class="btn-check" [disabled]="option.value == Constants.MERGE_SYSTEM_ACTION.MERGE && mergeDisabled(row)" [(ngModel)]="row.action" [name]="actionId" [id]="actionId" [value]="option.value" (change)="actionChanged(row)">
@@ -113,12 +109,12 @@
 </div>
 <div class="modal-footer">
     <div class="btn-toolbar">
-        <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" [disable]="pending" (click)="cancel()">Cancel</button>
+        <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" [disable]="pending" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
         @if (step > 0) {
-            <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" [disable]="pending" (click)="previous()">Previous</button>
+            <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" [disable]="pending" (click)="previous()">{{ 'common.button.previous' | t }}</button>
             <button class="btn btn-secondary" type="button" [labelIcon]="actionIcon()" [disable]="actionDisabled()" [pending]="pending" (click)="merge()">{{actionLabel()}}</button>
         } @else {
-            <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" [disable]="loading || operationIncomplete()" (click)="next()">Next</button>
+            <button class="btn btn-secondary" type="button" [labelIcon]="Constants.BUTTON_ICON.NEXT" [disable]="loading || operationIncomplete()" (click)="next()">{{ 'common.button.next' | t }}</button>
         }
     </div>
 </div>

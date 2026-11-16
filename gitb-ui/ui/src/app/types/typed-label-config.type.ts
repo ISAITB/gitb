@@ -17,5 +17,7 @@ import { LabelConfig } from './label-config.type'
 
 export interface TypedLabelConfig extends LabelConfig {
     labelType: number,
-    custom?: boolean
+    custom?: boolean,
+    /** The language to which the label applies (empty or missing for all languages). */
+    language?: string
 }

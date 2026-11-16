@@ -18,6 +18,7 @@ package modules
 import actors.{BulkTaskActor, SessionLaunchActor, SessionManagerActor, SessionUpdateActor, TestEngineSettingsUpdateActor, TriggerActor}
 import com.google.inject.AbstractModule
 import hooks.{OnStopHook, PostStartHook}
+import managers.I18nManager
 import play.api.libs.concurrent.PekkoGuiceSupport
 
 class Module extends AbstractModule with PekkoGuiceSupport {
@@ -37,6 +38,8 @@ class Module extends AbstractModule with PekkoGuiceSupport {
     bindActorFactory[SessionUpdateActor, SessionUpdateActor.Factory]
     bindActorFactory[SessionLaunchActor, SessionLaunchActor.Factory]
     // Bind top level actors - END
+    // Load the translations at start-up (this also makes the English texts of messages available to exceptions).
+    bind(classOf[I18nManager]).asEagerSingleton()
     bind(classOf[PostStartHook]).asEagerSingleton()
     bind(classOf[OnStopHook]).asEagerSingleton()
   }

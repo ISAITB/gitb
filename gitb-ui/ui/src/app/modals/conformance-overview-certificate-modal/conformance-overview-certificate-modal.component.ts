@@ -24,6 +24,7 @@ import {BaseComponent} from 'src/app/pages/base-component.component';
 import {Observable} from 'rxjs';
 import {ConformanceOverviewMessage} from 'src/app/pages/admin/user-management/community-reports/conformance-overview-message';
 import {ConformanceService} from 'src/app/services/conformance.service';
+import {LanguageService} from 'src/app/services/language.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 
@@ -57,8 +58,15 @@ export class ConformanceOverviewCertificateModalComponent extends BaseComponent 
     public readonly dataService: DataService,
     private readonly modalInstance: NgbActiveModal,
     private readonly reportService: ReportService,
-    private readonly conformanceService: ConformanceService
-  ) { super() }
+    private readonly conformanceService: ConformanceService,
+    public readonly languageService: LanguageService
+  ) {
+    super()
+    // Reports are by default produced in the language of the user interface.
+    this.reportLanguage = this.i18n.language
+  }
+
+  reportLanguage: string
 
   expandModal(): void {
     this.modalInstance.update({
@@ -84,7 +92,7 @@ export class ConformanceOverviewCertificateModalComponent extends BaseComponent 
           if (this.reportLevel == 'domain') domainId = this.identifier
           else if (this.reportLevel == 'group') groupId = this.identifier
           else if (this.reportLevel == 'specification') specificationId = this.identifier
-          this.conformanceService.getResolvedMessageForConformanceOverviewCertificate(this.communityId, messageId, this.systemId, domainId, groupId, specificationId, this.snapshotId)
+          this.conformanceService.getResolvedMessageForConformanceOverviewCertificate(this.communityId, messageId, this.systemId, domainId, groupId, specificationId, this.snapshotId, this.reportLanguage)
           .subscribe((data) => {
             if (data) {
               this.message = this.conformanceService.replaceBadgePlaceholdersInCertificateMessage(data)
@@ -141,14 +149,14 @@ export class ConformanceOverviewCertificateModalComponent extends BaseComponent 
             this.settings.messages = undefined
           }
         }
-        exportObservable = this.reportService.exportConformanceOverviewCertificate(this.communityId, this.systemId, domainId, groupId, specId, this.settings, this.snapshotId)
+        exportObservable = this.reportService.exportConformanceOverviewCertificate(this.communityId, this.systemId, domainId, groupId, specId, this.settings, this.snapshotId, this.reportLanguage)
       } else {
-        exportObservable = this.reportService.exportOwnConformanceOverviewCertificateReport(this.systemId, domainId, groupId, specId, this.snapshotId)
+        exportObservable = this.reportService.exportOwnConformanceOverviewCertificateReport(this.systemId, domainId, groupId, specId, this.snapshotId, this.reportLanguage)
       }
     } else {
         fallbackFileName = "conformance_overview_report.pdf"
         contentType = "application/pdf"
-        exportObservable = this.reportService.exportConformanceOverviewReport(this.systemId, domainId, groupId, specId, this.snapshotId)
+        exportObservable = this.reportService.exportConformanceOverviewReport(this.systemId, domainId, groupId, specId, this.snapshotId, this.reportLanguage)
     }
     exportObservable.subscribe((response) => {
       const blobData = new Blob([response.body as ArrayBuffer], {type: contentType});

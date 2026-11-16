@@ -1,64 +1,78 @@
 <div class="page users create">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Custom community labels</div>
+            <div class="card-title">{{ 'admin.communityLabels.title' | t }}</div>
             <div app-community-tag-indicator></div>
         </div>
         <form>
             <div class="card-body">
                 <div class="alert alert-info rounded">
-                    <span>Override the default labels of Test Bed concepts to align them with your community. The labels you provide will be used in all screens, reports and exports.</span>
+                    <p class="mb-0">{{ 'admin.communityLabels.info' | t }}</p>
+                    @if (loaded && languageItems.length > 2) {
+                        <p class="mt-2 mb-0">{{ 'admin.communityLabels.languagesInfo' | t }}</p>
+                    }
                 </div>
-                <table id="labelTable" class="table mb-0 extra-padding">
-                    <thead>
+                @if (loaded && languageItems.length > 2) {
+                    <div class="row mb-3 align-items-center">
+                        <label class="col-auto col-form-label">{{ 'admin.communityLabels.language' | t }}</label>
+                        <div class="col-5 col-xl-3">
+                            <app-multi-select-filter [config]="languageSelectConfig" [pending]="languagePending" (apply)="languageSelected($event)"></app-multi-select-filter>
+                        </div>
+                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.communityLabels.languageTooltip' | t"></div>
+                    </div>
+                }
+                <div class="card table-container rounded mb-0">
+                    <table id="labelTable" class="table mb-0 extra-padding">
+                        <thead>
                         <tr>
-                            <th><span>Concept</span><span class="spaced-left" [ngbTooltip]="'The Test Bed concept to describe with a custom label.'" [tooltipClass]="'tooltipContainer'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
-                            <th><span>Override?</span><span class="spaced-left" [ngbTooltip]="'Whether or not to override the default label.'" [tooltipClass]="'tooltipContainer'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
-                            <th><span>Singular form</span><span class="spaced-left" [ngbTooltip]="'The label when referring to a single element.'" [tooltipClass]="'tooltipContainer'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
-                            <th><span>Plural form</span><span class="spaced-left" [ngbTooltip]="'The label when referring to a multiple elements.'" [tooltipClass]="'tooltipContainer'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
-                            <th><span>Fixed casing?</span><span class="spaced-left" [ngbTooltip]="'Whether or not the label\'s casing should never be adapted.'" [tooltipClass]="'tooltipContainer'"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
+                            <th><span>{{ 'admin.communityLabels.concept' | t }}</span><span class="spaced-left" [ngbTooltip]="'admin.communityLabels.conceptTooltip' | t" [tooltipClass]="'tooltipContainer'" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
+                            <th><span>{{ 'admin.communityLabels.override' | t }}</span><span class="spaced-left" [ngbTooltip]="'admin.communityLabels.overrideTooltip' | t" [tooltipClass]="'tooltipContainer'" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
+                            <th><span>{{ 'admin.communityLabels.singularForm' | t }}</span><span class="spaced-left" [ngbTooltip]="'admin.communityLabels.singularFormTooltip' | t" [tooltipClass]="'tooltipContainer'" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
+                            <th><span>{{ 'admin.communityLabels.pluralForm' | t }}</span><span class="spaced-left" [ngbTooltip]="'admin.communityLabels.pluralFormTooltip' | t" [tooltipClass]="'tooltipContainer'" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
+                            <th><span>{{ 'admin.communityLabels.fixedCasing' | t }}</span><span class="spaced-left" [ngbTooltip]="'admin.communityLabels.fixedCasingTooltip' | t" [tooltipClass]="'tooltipContainer'" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span></th>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @if (loaded) {
-                            @for (label of labels; track index; let index = $index) {
+                        </thead>
+                        <tbody>
+                            @if (loaded) {
+                                @for (label of labels; track index; let index = $index) {
+                                    <tr>
+                                        <td>
+                                            <div>
+                                                <span>{{labelTypeLabel(label.labelType)}}</span>
+                                                <span class="spaced-left" [ngbTooltip]="labelTypeDescription[label.labelType]" container="body"><i [class]="Constants.BUTTON_ICON.HELP"></i></span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <input type="checkbox" class="form-check-input" [name]="'custom'+index" [(ngModel)]="label.custom" (change)="customChecked($event, label)"/>
+                                        </td>
+                                        @if (label.custom) {
+                                            <td><div><input [attr.id]="'label-singular-'+label.labelType" type="text" [name]="'singular'+index" [(ngModel)]="label.singularForm" class="form-control"/></div></td>
+                                            <td><div><input type="text" [name]="'pluralForm'+index" [(ngModel)]="label.pluralForm" class="form-control"/></div></td>
+                                            <td><input type="checkbox" class="form-check-input" [name]="'fixedCase'+index" [(ngModel)]="label.fixedCase"/></td>
+                                        } @else {
+                                            <td><div><input type="text" [value]="label.singularForm" class="form-control" readonly="readonly"/></div></td>
+                                            <td><div><input type="text" [value]="label.pluralForm" class="form-control" readonly="readonly"/></div></td>
+                                            <td><input type="checkbox" class="form-check-input" [checked]="label.fixedCase" [disabled]="true"/></td>
+                                        }
+                                    </tr>
+                                }
+                            } @else {
                                 <tr>
-                                    <td>
-                                        <div>
-                                            <span>{{labelTypeLabel(label.labelType)}}</span>
-                                            <span class="spaced-left" [ngbTooltip]="labelTypeDescription[label.labelType]"><i [class]="Constants.BUTTON_ICON.HELP"></i></span>
+                                    <td colspan="5" class="td-data-loading">
+                                        <div class="cell-content">
+                                            <app-pending-block></app-pending-block>
                                         </div>
                                     </td>
-                                    <td>
-                                        <input type="checkbox" class="form-check-input" [name]="'custom'+index" [(ngModel)]="label.custom" (change)="customChecked($event, label)"/>
-                                    </td>
-                                    @if (label.custom) {
-                                        <td><div><input [attr.id]="'label-singular-'+label.labelType" type="text" [name]="'singular'+index" [(ngModel)]="label.singularForm" class="form-control"/></div></td>
-                                        <td><div><input type="text" [name]="'pluralForm'+index" [(ngModel)]="label.pluralForm" class="form-control"/></div></td>
-                                        <td><input type="checkbox" class="form-check-input" [name]="'fixedCase'+index" [(ngModel)]="label.fixedCase"/></td>
-                                    } @else {
-                                        <td><div><input type="text" [value]="Constants.LABEL_DEFAULT[label.labelType].singularForm" class="form-control" readonly="readonly"/></div></td>
-                                        <td><div><input type="text" [value]="Constants.LABEL_DEFAULT[label.labelType].pluralForm" class="form-control" readonly="readonly"/></div></td>
-                                        <td><input type="checkbox" class="form-check-input" [checked]="Constants.LABEL_DEFAULT[label.labelType].fixedCase" [disabled]="true"/></td>
-                                    }
                                 </tr>
                             }
-                        } @else {
-                            <tr>
-                                <td colspan="5" class="td-data-loading">
-                                    <div class="cell-content">
-                                        <app-pending-block></app-pending-block>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                        </tbody>
+                    </table>
+                </div>
             </div>
             <div class="card-footer">
                 <div class="btn-toolbar">
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="save()" [disable]="!loaded || saveDisabled()" [pending]="busy">Save</button>
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancel()">Back</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="save()" [disable]="!loaded || saveDisabled()" [pending]="busy">{{ 'common.button.save' | t }}</button>
+                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancel()">{{ 'common.button.back' | t }}</button>
                 </div>
             </div>
         </form>

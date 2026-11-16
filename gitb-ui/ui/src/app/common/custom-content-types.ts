@@ -14,6 +14,7 @@
  */
 
 import {Constants} from './constants';
+import {translate} from '../services/i18n.service';
 
 /** Labels and icons for the types of custom content (see Constants.CUSTOM_CONTENT_TYPE). */
 export class CustomContentTypes {
@@ -25,19 +26,30 @@ export class CustomContentTypes {
     Constants.CUSTOM_CONTENT_TYPE.ERROR_TEMPLATE
   ]
 
-  /** The label of a type, e.g. "Landing page". */
-  static label(type: number): string {
+  /** The name of the type's key in the translations (e.g. customContentType.landingPage.singular). */
+  private static key(type: number): string {
     switch (type) {
-      case Constants.CUSTOM_CONTENT_TYPE.LANDING_PAGE: return 'Landing page'
-      case Constants.CUSTOM_CONTENT_TYPE.LEGAL_NOTICE: return 'Legal notice'
-      case Constants.CUSTOM_CONTENT_TYPE.ERROR_TEMPLATE: return 'Error template'
-      default: return 'Custom content'
+      case Constants.CUSTOM_CONTENT_TYPE.LANDING_PAGE: return 'landingPage'
+      case Constants.CUSTOM_CONTENT_TYPE.LEGAL_NOTICE: return 'legalNotice'
+      case Constants.CUSTOM_CONTENT_TYPE.ERROR_TEMPLATE: return 'errorTemplate'
+      default: return 'other'
     }
   }
 
-  /** The label of a type for use within a sentence, e.g. "landing page". */
-  static labelLower(type: number): string {
-    return CustomContentTypes.label(type).toLowerCase()
+  /** The label of a type, e.g. "Landing page". */
+  static label(type: number): string {
+    return translate('customContentType.'+CustomContentTypes.key(type)+'.singular')
+  }
+
+  /** The label of a type when referring to several, e.g. "Landing pages". */
+  static labelPlural(type: number): string {
+    return translate('customContentType.'+CustomContentTypes.key(type)+'.plural')
+  }
+
+  /** The key of a message specific to a type (e.g. admin.customContent.landingPage.created), as each type has its own wording. */
+  static messageKey(type: number, name: string): string {
+    const key = CustomContentTypes.key(type)
+    return 'admin.customContent.'+(key == 'other'? 'landingPage' : key)+'.'+name
   }
 
   static icon(type: number): string {

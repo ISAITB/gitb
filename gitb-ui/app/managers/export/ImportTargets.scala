@@ -145,6 +145,7 @@ object ImportTargets {
         case ImportItemType.DefaultErrorTemplate => targets.hasDefaultErrorTemplates = true
         case ImportItemType.SystemAdministrator => targets.hasSystemAdministrators = true
         case ImportItemType.SystemConfiguration => targets.hasSystemConfigurations = true
+        case ImportItemType.TranslationOverride => targets.hasTranslationOverrides = true
       }
       updateForImportItemList(targets, item.childrenItems)
     }
@@ -230,6 +231,9 @@ object ImportTargets {
       if (settings.getSystemConfigurations != null && !settings.getSystemConfigurations.getConfig.isEmpty) {
         result.hasSystemConfigurations = true
       }
+      if (settings.getTranslationOverrides != null && !settings.getTranslationOverrides.getTranslationOverride.isEmpty) {
+        result.hasTranslationOverrides = true
+      }
     }
   }
 
@@ -273,5 +277,6 @@ class ImportTargets {
   var hasDefaultErrorTemplates: Boolean = false
   var hasSystemAdministrators: Boolean = false
   var hasSystemConfigurations: Boolean = false
+  var hasTranslationOverrides: Boolean = false
 
 }

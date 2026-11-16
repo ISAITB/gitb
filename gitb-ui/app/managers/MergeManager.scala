@@ -79,50 +79,50 @@ class MergeManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally)
   }
 
-  private def invalid(message: String): Nothing = {
+  private def invalid(message: I18nMessage): Nothing = {
     throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, message)
   }
 
   private def validate(sourceOrganisation: Option[Organizations], targetOrganisation: Option[Organizations], sourceSystems: List[Systems], targetSystems: List[Systems], request: MergeRequest): Unit = {
-    if (sourceOrganisation.isEmpty) invalid("The source organisation could not be found")
-    if (!Set(MergeOperation.MERGE_ORGANISATIONS, MergeOperation.MERGE_SYSTEMS, MergeOperation.MOVE_SYSTEMS).contains(request.operation)) invalid("Unsupported operation")
-    if (sourceOrganisation.get.adminOrganization || sourceOrganisation.get.template) invalid("The source organisation cannot be the administration or a template organisation")
+    if (sourceOrganisation.isEmpty) invalid(I18nMessage("error.merge.sourceOrganisationNotFound"))
+    if (!Set(MergeOperation.MERGE_ORGANISATIONS, MergeOperation.MERGE_SYSTEMS, MergeOperation.MOVE_SYSTEMS).contains(request.operation)) invalid(I18nMessage("error.merge.unsupportedOperation"))
+    if (sourceOrganisation.get.adminOrganization || sourceOrganisation.get.template) invalid(I18nMessage("error.merge.sourceOrganisationInvalid"))
     val sameOrganisation = request.operation == MergeOperation.MERGE_SYSTEMS
     if (!sameOrganisation) {
-      if (targetOrganisation.isEmpty) invalid("The target organisation could not be found")
-      if (targetOrganisation.get.id == sourceOrganisation.get.id) invalid("The target organisation must be different from the source organisation")
-      if (targetOrganisation.get.community != sourceOrganisation.get.community) invalid("The target organisation must belong to the same community")
-      if (targetOrganisation.get.adminOrganization || targetOrganisation.get.template) invalid("The target organisation cannot be the administration or a template organisation")
+      if (targetOrganisation.isEmpty) invalid(I18nMessage("error.merge.targetOrganisationNotFound"))
+      if (targetOrganisation.get.id == sourceOrganisation.get.id) invalid(I18nMessage("error.merge.targetOrganisationSameAsSource"))
+      if (targetOrganisation.get.community != sourceOrganisation.get.community) invalid(I18nMessage("error.merge.targetOrganisationDifferentCommunity"))
+      if (targetOrganisation.get.adminOrganization || targetOrganisation.get.template) invalid(I18nMessage("error.merge.targetOrganisationInvalid"))
     }
     // Systems.
     val sourceSystemIds = sourceSystems.map(_.id).toSet
     val targetSystemIds = targetSystems.map(_.id).toSet
     val actionSystemIds = request.systems.map(_.systemId)
-    if (actionSystemIds.toSet.size != actionSystemIds.size) invalid("A system was referenced multiple times")
+    if (actionSystemIds.toSet.size != actionSystemIds.size) invalid(I18nMessage("error.merge.systemReferencedMultipleTimes"))
     request.systems.foreach { systemAction =>
-      if (!sourceSystemIds.contains(systemAction.systemId)) invalid("A referenced system does not belong to the source organisation")
+      if (!sourceSystemIds.contains(systemAction.systemId)) invalid(I18nMessage("error.merge.systemNotInSourceOrganisation"))
       val allowedActions = request.operation match {
         case MergeOperation.MERGE_ORGANISATIONS => Set(MergeSystemActionType.MOVE, MergeSystemActionType.MERGE, MergeSystemActionType.DELETE)
         case MergeOperation.MERGE_SYSTEMS => Set(MergeSystemActionType.KEEP, MergeSystemActionType.MERGE)
         case _ => Set(MergeSystemActionType.KEEP, MergeSystemActionType.MOVE, MergeSystemActionType.MERGE)
       }
-      if (!allowedActions.contains(systemAction.action)) invalid("An action is not supported for the requested operation")
+      if (!allowedActions.contains(systemAction.action)) invalid(I18nMessage("error.merge.actionNotSupported"))
       if (systemAction.action == MergeSystemActionType.MERGE) {
-        if (systemAction.target.isEmpty) invalid("A system to merge into was not provided")
-        if (systemAction.target.get == systemAction.systemId) invalid("A system cannot be merged into itself")
-        if (!targetSystemIds.contains(systemAction.target.get)) invalid("A system to merge into does not belong to the target organisation")
+        if (systemAction.target.isEmpty) invalid(I18nMessage("error.merge.mergeTargetMissing"))
+        if (systemAction.target.get == systemAction.systemId) invalid(I18nMessage("error.merge.systemMergedIntoItself"))
+        if (!targetSystemIds.contains(systemAction.target.get)) invalid(I18nMessage("error.merge.mergeTargetNotInTargetOrganisation"))
       }
     }
     if (request.operation == MergeOperation.MERGE_ORGANISATIONS) {
       // All systems of the organisation being deleted must be explicitly handled.
-      if (sourceSystemIds != actionSystemIds.toSet) invalid("An action must be defined for each system of the source organisation")
+      if (sourceSystemIds != actionSystemIds.toSet) invalid(I18nMessage("error.merge.actionMissingForSystem"))
     } else {
-      if (!request.systems.exists(_.action != MergeSystemActionType.KEEP)) invalid("No changes were requested")
+      if (!request.systems.exists(_.action != MergeSystemActionType.KEEP)) invalid(I18nMessage("error.merge.noChanges"))
     }
     if (request.operation == MergeOperation.MERGE_SYSTEMS) {
       // A system that is merged into another cannot also be the target of a merge.
       val mergedAway = request.systems.filter(_.action == MergeSystemActionType.MERGE).map(_.systemId).toSet
-      if (request.systems.exists(x => x.action == MergeSystemActionType.MERGE && mergedAway.contains(x.target.get))) invalid("A system that is merged into another cannot also be the target of a merge")
+      if (request.systems.exists(x => x.action == MergeSystemActionType.MERGE && mergedAway.contains(x.target.get))) invalid(I18nMessage("error.merge.mergeTargetAlsoMerged"))
     }
   }
 

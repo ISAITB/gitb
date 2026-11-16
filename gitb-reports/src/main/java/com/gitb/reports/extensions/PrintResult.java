@@ -18,17 +18,31 @@ package com.gitb.reports.extensions;
 import freemarker.template.TemplateMethodModelEx;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
 
+/**
+ * Prints the text for a test result (SUCCESS, FAILURE, UNDEFINED) in the language of the report. The CSS class used for
+ * the result is always based on the original value.
+ */
 public class PrintResult implements TemplateMethodModelEx {
+
+    private final BiFunction<String, Map<String, Object>, String> translator;
+
+    public PrintResult(BiFunction<String, Map<String, Object>, String> translator) {
+        this.translator = translator;
+    }
 
     @Override
     public Object exec(List arguments) {
         if (arguments != null && !arguments.isEmpty()) {
             var text = String.valueOf(arguments.get(0));
-            if ("UNDEFINED".equals(text)) {
-                return "INCOMPLETE";
-            }
-            return text;
+            return switch (text) {
+                case "SUCCESS" -> Translate.translate(translator, "report.result.success", Map.of());
+                case "FAILURE" -> Translate.translate(translator, "report.result.failure", Map.of());
+                case "UNDEFINED" -> Translate.translate(translator, "report.result.incomplete", Map.of());
+                default -> text;
+            };
         }
         return null;
     }

@@ -21,6 +21,7 @@ import config.Configurations.{API_ROOT, WEB_CONTEXT_ROOT, WEB_CONTEXT_ROOT_WITH_
 import controllers.util.ResponseConstructor.NotFound
 import controllers.util.{ParameterExtractor, ParameterNames, RequestAttributes, ResponseConstructor}
 import exceptions._
+import managers.ServerEventManager
 import models.Constants
 import org.apache.pekko.stream.Materializer
 import org.slf4j.{Logger, LoggerFactory}
@@ -108,7 +109,29 @@ class AuthenticationFilter @Inject() (router: Router)
           if (isAuthenticatedHttpAccessAllowed(requestHeader)) {
             val sessionIdentifier = requestHeader.session.get(Constants.AccessTokenKey)
             if (sessionIdentifier.isDefined) {
-              next(downstreamRequestFromAccessToken(sessionIdentifier.get, requestHeader))
+              try {
+                next(downstreamRequestFromAccessToken(sessionIdentifier.get, requestHeader))
+              } catch {
+                case _: InvalidTokenException if requestHeader.path.equals("%s/events".formatted(API_ROOT)) =>
+                  /*
+                   * The session expired while the browser's event channel was not connected. Signal this as a closed
+                   * channel (that the client does not retry) as otherwise the browser would keep on reconnecting.
+                   */
+                  logger.debug("Event channel requested with an expired session")
+                  Future.successful {
+                    Results.Ok(ServerEventManager.expiredSessionStream()).as("text/event-stream").withHeaders(CACHE_CONTROL -> "no-cache")
+                  }
+                case _: InvalidTokenException =>
+                  logger.debug("Request with an expired session [{}]", requestHeader.path)
+                  Future.successful {
+                    ResponseConstructor.constructUnauthorizedResponse(ErrorCodes.INVALID_ACCESS_TOKEN, "Invalid access token")
+                  }
+                case e: Exception =>
+                  logger.warn("Unable to authenticate request [{}]: {}", requestHeader.path, e.getMessage)
+                  Future.successful {
+                    ResponseConstructor.constructUnauthorizedResponse(ErrorCodes.INVALID_ACCESS_TOKEN, "Invalid access token")
+                  }
+              }
             } else {
               Future.successful { Unauthorized }
             }
@@ -201,6 +224,7 @@ class AuthenticationFilter @Inject() (router: Router)
       request.path.equals("%sapp".formatted(WEB_CONTEXT_ROOT_WITH_SLASH)) ||
       request.path.startsWith("%sapp/".formatted(WEB_CONTEXT_ROOT_WITH_SLASH)) ||
       request.path.equals("%s/app/configuration".formatted(API_ROOT)) ||
+      request.path.startsWith("%s/i18n/ui/".formatted(API_ROOT)) ||
       request.path.equals("%s/notices/tbdefault".formatted(API_ROOT)) ||
       request.path.equals("%s/user/selfreg".formatted(API_ROOT)) ||
       request.path.startsWith("%s/sso/".formatted(API_ROOT)) ||

@@ -123,30 +123,30 @@ export class OrganisationTestsComponent extends BaseSessionDashboardComponent im
 
   protected getExportFieldInfoForCompletedTests(): FieldInfo[] {
     return [
-      { header: 'Session', field: 'session'},
+      { header: this.i18n.t('common.term.session'), field: 'session'},
       { header: this.dataService.labelDomain(), field: 'domain'},
       { header: this.dataService.labelSpecification(), field: 'specification'},
       { header: this.dataService.labelActor(), field: 'actor'},
-      { header: 'Test suite', field: 'testSuite'},
-      { header: 'Test case', field: 'testCase'},
+      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite'},
+      { header: this.i18n.t('common.term.testCase'), field: 'testCase'},
       { header: this.dataService.labelSystem(), field: 'system'},
-      { header: 'Start time', field: 'startTime'},
-      { header: 'End time', field: 'endTime'},
-      { header: 'Result', field: 'result'},
-      { header: 'Obsolete', field: 'obsolete'}
+      { header: this.i18n.t('common.term.startTime'), field: 'startTime'},
+      { header: this.i18n.t('common.term.endTime'), field: 'endTime'},
+      { header: this.i18n.t('common.term.result'), field: 'result'},
+      { header: this.i18n.t('common.term.obsolete'), field: 'obsolete'}
     ]
   }
 
   protected getExportFieldInfoForActiveTests(): FieldInfo[] {
     return [
-      { header: 'Session', field: 'session'},
+      { header: this.i18n.t('common.term.session'), field: 'session'},
       { header: this.dataService.labelDomain(), field: 'domain'},
       { header: this.dataService.labelSpecification(), field: 'specification'},
       { header: this.dataService.labelActor(), field: 'actor'},
-      { header: 'Test suite', field: 'testSuite'},
-      { header: 'Test case', field: 'testCase'},
+      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite'},
+      { header: this.i18n.t('common.term.testCase'), field: 'testCase'},
       { header: this.dataService.labelSystem(), field: 'system'},
-      { header: 'Start time', field: 'startTime'},
+      { header: this.i18n.t('common.term.startTime'), field: 'startTime'},
     ]
   }
 

@@ -60,7 +60,17 @@ export class CreateEditTestFlagModalComponent extends BaseComponent implements O
       this.testFlagToUse.colour = '#337ab7'
     }
     this.samePresentationForUsers = !this.textProvided(this.testFlagToUse.publicName) && !this.textProvided(this.testFlagToUse.publicColour)
-    this.title = this.testFlagToUse.id != undefined ? 'Update flag' : 'Create flag'
+    this.title = this.i18n.t(this.testFlagToUse.id != undefined ? 'admin.testFlags.updateTitle' : 'admin.testFlags.createTitle')
+    // The name is focused once the modal has taken focus (a focus anchor keeps it off the colour picker).
+    this.dataService.focus('name', 150)
+  }
+
+  translationsOf(field: string): Record<string, string> {
+    return this.testFlagToUse.translations?.[field] ?? {}
+  }
+
+  setTranslations(field: string, translations: Record<string, string>) {
+    this.testFlagToUse.translations = { ...(this.testFlagToUse.translations ?? {}), [field]: translations }
   }
 
   toggleSamePresentationForUsers() {
@@ -87,15 +97,17 @@ export class CreateEditTestFlagModalComponent extends BaseComponent implements O
       const publicColour = this.samePresentationForUsers ? undefined : this.testFlagToUse.publicColour
       this.pending = true
       this.savePending = true
+      // The translations of the public name are dropped when the flag has no public name.
+      const translations = this.dataService.dataTranslationsSupported ? { ...(this.testFlagToUse.translations ?? {}), ...(this.samePresentationForUsers ? { publicName: {} } : {}) } : undefined
       const call = this.testFlagToUse.id != undefined ?
-        this.testFlagService.updateTestFlag(this.testFlagToUse.id, this.testFlagToUse.name!, this.testFlagToUse.description, this.testFlagToUse.colour!, publicName, publicColour, this.testFlagToUse.adminOnly ?? false, this.testFlagToUse.hasConformancePriority ?? false, this.communityId) :
-        this.testFlagService.createTestFlag(this.testFlagToUse.name!, this.testFlagToUse.description, this.testFlagToUse.colour!, publicName, publicColour, this.testFlagToUse.adminOnly ?? false, this.testFlagToUse.hasConformancePriority ?? false, this.communityId)
+        this.testFlagService.updateTestFlag(this.testFlagToUse.id, this.testFlagToUse.name!, this.testFlagToUse.description, this.testFlagToUse.colour!, publicName, publicColour, this.testFlagToUse.adminOnly ?? false, this.testFlagToUse.hasConformancePriority ?? false, this.communityId, translations) :
+        this.testFlagService.createTestFlag(this.testFlagToUse.name!, this.testFlagToUse.description, this.testFlagToUse.colour!, publicName, publicColour, this.testFlagToUse.adminOnly ?? false, this.testFlagToUse.hasConformancePriority ?? false, this.communityId, translations)
       call.subscribe((data) => {
         if (this.isErrorDescription(data)) {
           this.validation.applyError(data)
         } else {
           this.modalInstance.close()
-          this.popupService.success(this.testFlagToUse.id != undefined ? 'Flag updated.' : 'Flag created.')
+          this.popupService.success(this.i18n.t(this.testFlagToUse.id != undefined ? 'admin.testFlags.updated' : 'admin.testFlags.created'))
         }
       }).add(() => {
         this.pending = false
@@ -109,18 +121,18 @@ export class CreateEditTestFlagModalComponent extends BaseComponent implements O
    * without needing any "flag family" concept in the data model. */
   copy() {
     delete this.testFlagToUse.id
-    this.title = 'Create flag'
+    this.title = this.i18n.t('admin.testFlags.createTitle')
   }
 
   delete() {
-    this.confirmationDialogService.confirmedDangerous("Confirm delete", "Are you sure you want to delete this flag? Doing so will also remove it from associated test sessions.", "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.testFlags.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.pending = true
       this.deletePending = true
       this.testFlagService.deleteTestFlag(this.testFlagToUse.id!)
       .subscribe(() => {
         this.modalInstance.close()
-        this.popupService.success('Flag deleted.')
+        this.popupService.success(this.i18n.t('admin.testFlags.deleted'))
       }).add(() => {
         this.pending = false
         this.deletePending = false

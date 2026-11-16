@@ -1,0 +1,1 @@
+Le comunicazioni dell'interfaccia utente funzionano **correttamente**. Ciò significa che il componente `gitb-ui` può inviare eventi alla propria applicazione frontend (in esecuzione nel browser dell'utente) tramite server-sent events, consentendo così agli utenti di eseguire interattivamente le sessioni di test tramite l'interfaccia utente.

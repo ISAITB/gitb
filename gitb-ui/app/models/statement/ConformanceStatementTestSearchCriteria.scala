@@ -26,7 +26,8 @@ case class ConformanceStatementTestSearchCriteria(succeeded: Boolean, failed: Bo
         testSuiteId.isEmpty || testSuiteId.contains(testSuite.id)
     }
 
-    def matchesTestCase(testCase: ConformanceTestCase): Boolean = {
+    /** @param storedName The name as stored if the test case's name was replaced by a translation (the filter text also matches it). */
+    def matchesTestCase(testCase: ConformanceTestCase, storedName: Option[String] = None): Boolean = {
         var matches = (optional || !testCase.optional) && (disabled || !testCase.disabled)
         if (matches) {
             matches = testCase.result match {
@@ -36,7 +37,7 @@ case class ConformanceStatementTestSearchCriteria(succeeded: Boolean, failed: Bo
                 case _ => incomplete
             }
             if (matches) {
-                matches = testCaseFilterTextToUse.isEmpty || testCase.name.toLowerCase.contains(testCaseFilterTextToUse.get.toLowerCase)
+                matches = testCaseFilterTextToUse.isEmpty || (testCase.name :: storedName.toList).exists(_.toLowerCase.contains(testCaseFilterTextToUse.get.toLowerCase))
             }
             if (matches && tagKeys.isDefined) {
                 val keys = TestCaseTagInfo.keysFor(testCase.tags)

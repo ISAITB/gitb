@@ -66,7 +66,7 @@ export class TestDataArchiveReportFormComponent extends BaseReportSettingsFormCo
       this.updatePending = true
       this.reportService.updateReportSettings(this.communityId, Constants.REPORT_TYPE.TEST_DATA_ARCHIVE, false, undefined, this.reportSettings)
       .subscribe(() => {
-        this.popupService.success('Archive settings updated.')
+        this.popupService.success(this.i18n.t('admin.reports.archiveSettingsUpdated'))
       }).add(() => {
         this.updatePending = false
       })

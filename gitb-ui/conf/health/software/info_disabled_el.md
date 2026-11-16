@@ -1,0 +1,1 @@
+Για να ενεργοποιήσετε τον έλεγχο, μεταβείτε στην [οθόνη διαχείρισης συστήματος](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings) και ελέγξτε τις ρυθμίσεις ελέγχου ενημερώσεων λογισμικού.

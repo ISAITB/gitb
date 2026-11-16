@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {forkJoin, mergeMap, Observable, of, share} from 'rxjs';
 import {CommunityService} from 'src/app/services/community.service';
 import {DataService} from 'src/app/services/data.service';
@@ -37,6 +38,8 @@ import {DomainParameterService} from '../../services/domain-parameter.service';
     standalone: false
 })
 export class PlaceholderSelectorComponent implements OnInit {
+
+  private readonly i18n = inject(I18nService)
 
   @Input() placeholders: PlaceholderInfo[] = []
   @Input() domainParameters: boolean = false
@@ -122,7 +125,7 @@ export class PlaceholderSelectorComponent implements OnInit {
         this.communityResourceConfig = {
           name: 'resources',
           textField: 'name',
-          filterLabel: 'Copy resource reference',
+          filterLabel: this.i18n.t('placeholders.copyResourceReference'),
           filterLabelIcon: Constants.BUTTON_ICON.CLIPBOARD,
           singleSelection: true,
           loader: () => {
@@ -136,7 +139,7 @@ export class PlaceholderSelectorComponent implements OnInit {
       this.systemResourceConfig = {
         name: 'systemResources',
         textField: 'name',
-        filterLabel: 'Copy system-wide resource reference',
+        filterLabel: this.i18n.t('placeholders.copySystemResourceReference'),
         filterLabelIcon: Constants.BUTTON_ICON.CLIPBOARD,
         singleSelection: true,
         loader: () => {
@@ -191,11 +194,11 @@ export class PlaceholderSelectorComponent implements OnInit {
     } else {
       valueToCopy = placeholder.key
     }
-    this.copyValue(valueToCopy, 'Placeholder copied to clipboard.')
+    this.copyValue(valueToCopy, this.i18n.t('placeholders.copied'))
   }
 
   selectedParameter(placeholder: KeyValue) {
-    this.copyValue(placeholder.key, 'Placeholder copied to clipboard.')
+    this.copyValue(placeholder.key, this.i18n.t('placeholders.copied'))
   }
 
   private copyValue(value: string, message: string) {
@@ -206,13 +209,13 @@ export class PlaceholderSelectorComponent implements OnInit {
 
   resourceSelected(update: FilterUpdate<CommunityResource>) {
     if (update.values.active.length > 0) {
-      this.copyValue(update.values.active[0].reference, 'Resource reference copied to clipboard.')
+      this.copyValue(update.values.active[0].reference, this.i18n.t('placeholders.resourceReferenceCopied'))
     }
   }
 
   systemResourceSelected(update: FilterUpdate<CommunityResource>) {
     if (update.values.active.length > 0) {
-      this.copyValue(update.values.active[0].reference, 'Resource reference copied to clipboard.')
+      this.copyValue(update.values.active[0].reference, this.i18n.t('placeholders.resourceReferenceCopied'))
     }
   }
 

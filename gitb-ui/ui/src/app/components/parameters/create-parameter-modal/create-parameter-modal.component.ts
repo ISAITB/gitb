@@ -28,7 +28,7 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export class CreateParameterModalComponent extends BaseParameterModalComponent implements OnInit {
 
-  modalTitle: string = 'Create parameter'
+  modalTitle: string = this.i18n.t('parameters.create')
 
   constructor(
     dataService: DataService,

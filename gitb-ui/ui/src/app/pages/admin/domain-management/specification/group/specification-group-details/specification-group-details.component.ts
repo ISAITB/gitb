@@ -64,17 +64,17 @@ export class SpecificationGroupDetailsComponent extends BaseComponent implements
   deleteGroup(withSpecs: boolean) {
     let message: string
     if (withSpecs) {
-      message = "Are you sure you want to delete this "+this.dataService.labelSpecificationLower()+" and any included "+this.dataService.labelSpecificationInGroupsLower()+"?"
+      message = this.i18n.t('admin.domain.specificationGroupDeleteAllConfirm')
     } else {
-      message = "Are you sure you want to delete this "+this.dataService.labelSpecificationGroupLower()+" ("+this.dataService.labelSpecificationInGroupsLower()+" will not be deleted)?"
+      message = this.i18n.t('admin.domain.specificationGroupDeleteKeepConfirm')
     }
-		this.confirmationDialogService.confirmedDangerous("Confirm delete", message, "Delete", "Cancel", Constants.BUTTON_ICON.DELETE)
+		this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), message, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE)
     .subscribe(() => {
       this.deletePending = true
       this.specificationService.deleteSpecificationGroup(this.groupId, withSpecs)
       .subscribe(() => {
         this.back()
-        this.popupService.success(this.dataService.labelSpecificationGroup()+' deleted.')
+        this.popupService.success(this.i18n.t('admin.domain.specificationGroupDeleted'))
       }).add(() => {
         this.deletePending = false
       })
@@ -88,9 +88,9 @@ export class SpecificationGroupDetailsComponent extends BaseComponent implements
   saveGroupChanges() {
     if (!this.saveDisabled()) {
       this.savePending = true
-      this.specificationService.updateSpecificationGroup(this.groupId, this.group.sname!, this.group.fname!, this.group.description, this.group.reportMetadata)
+      this.specificationService.updateSpecificationGroup(this.groupId, this.group.sname!, this.group.fname!, this.group.description, this.group.reportMetadata, this.dataService.dataTranslationsSupported ? this.group.translations : undefined)
         .subscribe(() => {
-          this.popupService.success(this.dataService.labelSpecificationGroup()+' updated.')
+          this.popupService.success(this.i18n.t('admin.domain.specificationGroupUpdated'))
           this.dataService.breadcrumbUpdate({id: this.groupId, type: BreadcrumbType.specificationGroup, label: this.group.sname!})
         }).add(() => {
         this.savePending = false

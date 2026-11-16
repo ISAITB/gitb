@@ -1,0 +1,26 @@
+Spätné volania z [vlastných testovacích služieb](https://www.itb.ec.europa.eu/docs/services/latest/) sú **zakázané**. Takéto spätné volania by sa uskutočňovali počas testovacích relácií na:
+
+- Upozornenie testovacieho nástroja na dokončenie čakajúcich krokov `receive` (alebo krokov `interact` s obsluhou).
+- Odoslanie správ na pridanie do **záznamu testovacej relácie**.
+
+#### Ako spravovať nastavenia spätných volaní?
+
+Nastavenia spätných volaní testovacích služieb si môžete zobraziť a spravovať na [obrazovke správy systému](https://www.itb.ec.europa.eu/docs/itb-ta/latest/systemAdministration/index.html#manage-configuration-settings).
+
+Spätné volania môžete spravovať aj pomocou premenných prostredia komponentu `gitb-ui` takto:
+
+```
+...
+services:
+  ...
+  gitb-ui:
+    ...
+    environment:
+     - TEST_SERVICE_CALLBACKS_ENABLED=true
+     - TEST_SERVICE_CALLBACKS_SOAP_ENABLED=false
+     - TEST_SERVICE_CALLBACKS_REST_ENABLED=true
+     - TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED=true
+  ...
+```
+
+Ďalšie informácie o dostupných premenných prostredia nájdete v [príručke produkčnej inštalácie](https://www.itb.ec.europa.eu/docs/guides/latest/installingTheTestBedProduction/index.html#configuration-properties).

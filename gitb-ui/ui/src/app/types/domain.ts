@@ -15,6 +15,7 @@
 
 import { EntityWithId } from "./entity-with-id"
 import {TagData} from './tag-data';
+import {DataTranslations} from './data-translations';
 
 export interface Domain extends EntityWithId {
 
@@ -24,6 +25,7 @@ export interface Domain extends EntityWithId {
   reportMetadata?: string
   apiKey?: string
   tags?: TagData[]
+  translations?: DataTranslations
 
   tagForCommunityAdmin?: boolean;
   tagForTestBedAdmin?: boolean;

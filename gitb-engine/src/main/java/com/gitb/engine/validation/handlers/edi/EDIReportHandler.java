@@ -26,7 +26,9 @@ import com.gitb.tr.TestAssertionReportType;
 import com.gitb.tr.TestResultType;
 import com.gitb.types.DataType;
 import com.gitb.types.StringType;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.validation.handlers.common.AbstractReportHandler;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,8 +38,11 @@ public class EDIReportHandler extends AbstractReportHandler{
 
 	public static final String EDI_ITEM_NAME = "EDI";
 
-    protected EDIReportHandler(StringType edi) {
+    private final Locale locale;
+
+    protected EDIReportHandler(StringType edi, Locale locale) {
         super();
+        this.locale = locale == null ? Locale.ENGLISH : locale;
 
         AnyContent attachment = new AnyContent();
 	    attachment.setType(DataType.MAP_DATA_TYPE);
@@ -49,7 +54,7 @@ public class EDIReportHandler extends AbstractReportHandler{
 	    ediAttachment.setValue(edi.getValue());
 	    attachment.getItem().add(ediAttachment);
 	    
-	    report.setName("EDI Document Validation");
+	    report.setName(EngineTexts.text(this.locale, "report.edi.name"));
         report.setReports(new TestAssertionGroupReportsType());
 	    report.setContext(attachment);
     }
@@ -66,6 +71,31 @@ public class EDIReportHandler extends AbstractReportHandler{
         error.setLocation(EDI_ITEM_NAME+":"+(-result/100)+":"+(-result%100));
 	    JAXBElement<TestAssertionReportType> element = objectFactory.createTestAssertionGroupReportsTypeError(error);
 	    report.getReports().getInfoOrWarningOrError().add(element);
+    }
+
+    /**
+     * Add an error for a segment that cannot be validated, listing one or more examples of correct usage.
+     *
+     * @param result The validation result (encoding the line and column).
+     * @param segment The segment type (e.g. "UNH").
+     * @param examples The examples of correct usage (at least one).
+     */
+    public void addSegmentError(int result, String segment, String... examples) {
+        var description = new StringBuilder(EngineTexts.text(locale, "edi.segmentInvalid", segment, examples[0]));
+        for (int i = 1; i < examples.length; i++) {
+            description.append('\n').append(EngineTexts.text(locale, "edi.segmentExampleAlternative", examples[i]));
+        }
+        addError(result, description.toString());
+    }
+
+    /**
+     * Add an error with a localised text.
+     *
+     * @param key The key of the text in the engine messages.
+     * @param args The text's arguments.
+     */
+    public void addText(String key, Object... args) {
+        addError(EngineTexts.text(locale, key, args));
     }
 
     public void addError(String errorMessage) {

@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ElementRef, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {TranslatableInputComponent} from 'src/app/components/translatable-input/translatable-input.component';
 import {BaseReportSettingsFormComponent} from './base-report-settings-form.component';
 import {ConformanceService} from 'src/app/services/conformance.service';
 import {CertificateSettings} from 'src/app/types/certificate-settings';
@@ -32,7 +33,7 @@ import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 })
 export abstract class BaseCertificateSettingsFormComponent<T extends CertificateSettings> extends BaseReportSettingsFormComponent {
 
-  @ViewChild("titleField") titleField?: ElementRef;
+  @ViewChild("titleField") titleField?: TranslatableInputComponent;
 
   settings: Partial<T>|undefined
   placeholders: PlaceholderInfo[] = []
@@ -70,7 +71,7 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
 
   protected focusTitleField() {
     setTimeout(() => {
-      this.titleField?.nativeElement.focus()
+      this.titleField?.focus()
     }, 1)
   }
 
@@ -117,7 +118,7 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
     this.updatePending = true
     this.updateSettings()
     .subscribe(() => {
-      this.popupService.success('Conformance certificate settings updated.')
+       this.popupService.success(this.i18n.t('admin.reports.certificateSettingsUpdated'))
     }).add(() => {
       this.updatePending = false
     })
@@ -125,9 +126,18 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
 
   includeTitleChanged() {
     if (this.settings!.includeTitle) {
-      setTimeout(() => {
-        this.titleField?.nativeElement.focus()
-      }, 1)
+      this.focusTitleField()
+    }
+  }
+
+  /** The translations of a field of the settings (e.g. the title). */
+  translationsOf(field: string): Record<string, string> {
+    return this.settings?.translations?.[field] ?? {}
+  }
+
+  setTranslations(field: string, translations: Record<string, string>) {
+    if (this.settings) {
+      this.settings.translations = { ...(this.settings.translations ?? {}), [field]: translations }
     }
   }
 

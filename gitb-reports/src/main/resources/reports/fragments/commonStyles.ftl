@@ -3,10 +3,12 @@
         size: a4 landscape;
         margin: 50px;
         <#if pageCounter>
+            <#-- The page counter text is a CSS string in which the page numbers are inserted as counters. -->
+            <#assign pageNumberText = tRaw('report.common.pageNumber', 'page', '@@PAGE@@', 'pages', '@@PAGES@@')?replace("\\", "\\\\")?replace("'", "\\'")?replace("@@PAGE@@", "'+counter(page)+'")?replace("@@PAGES@@", "'+counter(pages)+'")>
             @bottom-right {
                 font-family: "FreeSans";
                 font-size: 10px;
-                content: 'Page '+counter(page)+' of '+counter(pages);
+                content: '${pageNumberText}';
             }
         </#if>
     }

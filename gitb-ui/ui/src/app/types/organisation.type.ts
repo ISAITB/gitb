@@ -15,6 +15,7 @@
 
 import { EntityWithId } from "./entity-with-id";
 import { CustomContent } from "./custom-content";
+import { DataTranslations } from "./data-translations";
 
 export interface Organisation extends EntityWithId {
 
@@ -26,6 +27,8 @@ export interface Organisation extends EntityWithId {
     errorTemplate?: number
     template: boolean
     templateName?: string
+    /** The translations of the name of the template (field 'templateName' to language to text), as loaded for editing. */
+    translations?: DataTranslations
     adminOrganization: boolean
     selfRegistrationToken?: string
     selfRegistrationDefault: boolean

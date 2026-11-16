@@ -1,12 +1,12 @@
 <div #conformanceItemPage id="conformanceDashboardPage" class="page conformancedashboard">
     <div class="card mb-0">
         <div class="card-header">
-            <div class="card-title">Conformance statements</div>
+            <div class="card-title">{{ 'admin.conformanceDashboard.title' | t }}</div>
             <div class="btn-toolbar allStatementControls">
                 @if (listView) {
                     <app-filter-control #filterControl [pending]="filterLoading" (toggle)="toggleFilters()" (refresh)="refreshFilters()" (clear)="clearFilters()"></app-filter-control>
                     @if (showExport) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_CSV" class="btn btn-secondary"  (click)="onExportConformanceStatementsAsCsv()" [pending]="exportPending">Export CSV</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_CSV" class="btn btn-secondary"  (click)="onExportConformanceStatementsAsCsv()" [pending]="exportPending">{{ 'common.button.exportCsv' | t }}</button>
                     }
                 }
                 <div class="btn-group me-0" ngbDropdown>
@@ -22,14 +22,14 @@
                     <div id="dropdown-snapshot" ngbDropdownMenu aria-labelledby="button-snapshot">
                       <button ngbDropdownItem type="button" (click)="viewLatestConformanceSnapshot()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SNAPSHOT"></i>{{latestSnapshotButtonLabel}}</button>
                       <div class="divider dropdown-divider"></div>
-                      <button ngbDropdownItem type="button" (click)="manageConformanceSnapshots()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.EDIT"></i>Manage conformance snapshots</button>
+                      <button ngbDropdownItem type="button" (click)="manageConformanceSnapshots()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.EDIT"></i>{{ 'admin.conformanceDashboard.manageSnapshots' | t }}</button>
                     </div>
                 </div>
                 <div class="extra-control-container">
                     <div class="btn input-switch">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" role="switch" id="viewTypeToggle" [(ngModel)]="listView" (change)="viewTypeToggled()">
-                            <label class="form-check-label" for="viewTypeToggle">List view</label>
+                            <label class="form-check-label" for="viewTypeToggle">{{ 'admin.conformanceDashboard.listView' | t }}</label>
                         </div>
                     </div>
                 </div>
@@ -45,7 +45,7 @@
                                     @if (availableCommunities == undefined) {
                                         <div class="pending-container">
                                             <div class="pending-icon"><app-pending-block></app-pending-block></div>
-                                            <div class="pending-message">Loading communities...</div>
+                                            <div class="pending-message">{{ 'admin.conformanceDashboard.loadingCommunities' | t }}</div>
                                         </div>
                                     } @else if (availableCommunities.length > 0) {
                                         <app-multi-select-filter #communityDropdown [config]="communitySelectConfig!" (apply)="communityChanged(false, $event)"></app-multi-select-filter>
@@ -57,7 +57,7 @@
                                     @if (availableOrganisations == undefined) {
                                         <div class="pending-container">
                                             <div class="pending-icon"><app-pending-block></app-pending-block></div>
-                                            <div class="pending-message">Loading {{dataService.labelOrganisationsLower()}}...</div>
+                                            <div class="pending-message">{{ 'admin.conformanceDashboard.loadingOrganisations' | t }}</div>
                                         </div>
                                     } @else if (availableOrganisations.length > 0) {
                                         <app-multi-select-filter #organisationDropdown [config]="organisationSelectConfig!" (apply)="organisationChanged($event)"></app-multi-select-filter>
@@ -68,7 +68,7 @@
                                         @if (availableSystems == undefined) {
                                             <div class="pending-container">
                                                 <div class="pending-icon"><app-pending-block></app-pending-block></div>
-                                                <div class="pending-message">Loading {{dataService.labelSystemsLower()}}...</div>
+                                                <div class="pending-message">{{ 'admin.conformanceDashboard.loadingSystems' | t }}</div>
                                             </div>
                                             } @else if (availableSystems.length > 0) {
                                             <app-multi-select-filter #systemDropdown [config]="systemSelectConfig!" (apply)="systemChanged($event)"></app-multi-select-filter>
@@ -80,24 +80,24 @@
                         @if ((selectedCommunityId != undefined && selectedOrganisationId != undefined && selectedSystemId != undefined) && dataStatus.status == Constants.STATUS.FINISHED && (hasStatementsBeforeFiltering || statements.length > 0)) {
                             <div #searchControls class="partyButtons">
                                 <div class="text-filter">
-                                    <app-text-filter name="statementFilter" [width]="350" [placeholder]="'Search statements...'" [(ngModel)]="searchCriteria.filterText" (apply)="getConformanceStatementsForTreeView()"></app-text-filter>
+                                    <app-text-filter name="statementFilter" [width]="350" [placeholder]="'admin.conformanceDashboard.searchStatementsPlaceholder' | t" [(ngModel)]="searchCriteria.filterText" (apply)="getConformanceStatementsForTreeView()"></app-text-filter>
                                 </div>
                                 <div class="status-filter">
                                     <app-checkbox-option-panel
                                         #showStatementFilter
-                                        label="Show statements..."
+                                        [label]="'admin.conformanceDashboard.showStatements' | t"
                                         [labelIcon]="Constants.BUTTON_ICON.FILTER"
                                         [options]="statusOptions"
                                         (updated)="filterByStatus($event)"></app-checkbox-option-panel>
                                 </div>
                                 <div class="btn-group export-group" ngbDropdown>
-                                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="selectedSystemId == undefined || exportOverviewPending" [pending]="exportOverviewPending" class="btn btn-secondary text-nowrap" (click)="exportOverview('pdf')">Download report</button>
+                                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="selectedSystemId == undefined || exportOverviewPending" [pending]="exportOverviewPending" class="btn btn-secondary text-nowrap" (click)="exportOverview('pdf')">{{ 'common.button.downloadReport' | t }}</button>
                                     <button id="button-export" type="button" [disabled]="selectedSystemId == undefined || exportOverviewPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                         <span class="caret"></span>
-                                        <span class="sr-only visually-hidden">Download report</span>
+                                        <span class="sr-only visually-hidden">{{ 'common.button.downloadReport' | t }}</span>
                                     </button>
                                     <div id="dropdown-export" ngbDropdownMenu aria-labelledby="button-export">
-                                        <button ngbDropdownItem type="button" (click)="exportOverview('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>Download report as XML</button>
+                                        <button ngbDropdownItem type="button" (click)="exportOverview('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
                                     </div>
                                 </div>
                             </div>
@@ -106,30 +106,30 @@
                 }
                 @if (availableCommunities && availableCommunities.length == 0) {
                     <div class="alert alert-info rounded mb-0" [class.top-margin]="treeControlsExist()">
-                        <span>No communities are defined.</span>
+                        <span>{{ 'admin.conformanceDashboard.noCommunitiesDefined' | t }}</span>
                     </div>
                 } @else if (selectedCommunityId != undefined && availableOrganisations && availableOrganisations.length == 0) {
                     <div class="alert alert-info rounded mb-0" [class.top-margin]="treeControlsExist()">
-                        <span>No {{dataService.labelOrganisationsLower()}} are defined.</span>
+                        <span>{{ 'admin.conformanceDashboard.noOrganisationsDefined' | t }}</span>
                     </div>
                 } @else if (selectedOrganisationId != undefined && availableSystems && availableSystems.length == 0) {
                     <div class="alert alert-info rounded mb-0 top-margin">
-                        <span>No {{dataService.labelSystemsLower()}} are defined.</span>
+                        <span>{{ 'admin.conformanceDashboard.noSystemsDefined' | t }}</span>
                     </div>
                 } @else if (availableCommunities && selectedSystemId == undefined){
                     <div class="alert alert-info rounded mb-0 top-margin">
-                        <span>Select a {{dataService.labelSystemLower()}} to view its conformance statements.</span>
+                        <span>{{ 'admin.conformanceDashboard.selectSystem' | t }}</span>
                     </div>
                 } @else if (availableCommunities && availableOrganisations && availableSystems && selectedSystemId != undefined) {
                     @if (dataStatus.status == Constants.STATUS.FINISHED) {
                         @if (statements.length == 0) {
                             @if (hasStatementsBeforeFiltering) {
                                 <div class="alert alert-info rounded mb-0 top-margin">
-                                    <span>No conformance statements match your search criteria.</span>
+                                    <span>{{ 'admin.conformanceDashboard.noStatementsMatch' | t }}</span>
                                 </div>
                             } @else {
                                 <div class="alert alert-info rounded mb-0 top-margin">
-                                    <span>No conformance statements defined.</span>
+                                    <span>{{ 'admin.conformanceDashboard.noStatementsDefined' | t }}</span>
                                 </div>
                             }
                         } @else {
@@ -156,7 +156,7 @@
                     } @else {
                         <div class="pending-container top-margin">
                             <div class="pending-icon"><app-pending-block></app-pending-block></div>
-                            <div class="pending-message">Loading conformance statements...</div>
+                            <div class="pending-message">{{ 'admin.conformanceDashboard.loadingStatements' | t }}</div>
                         </div>
                     }
                 }

@@ -15,8 +15,8 @@
 
 import config.Configurations
 import controllers.util.ResponseConstructor
-import managers.CustomContentManager
-import models.{Constants, ErrorPageData}
+import managers.{CustomContentManager, I18nManager}
+import models.{Constants, ErrorPageData, I18nMessage}
 import org.apache.commons.lang3.{RandomStringUtils, StringUtils}
 import org.slf4j.LoggerFactory
 import play.api.http.HttpErrorHandler
@@ -27,7 +27,7 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class ErrorHandler @Inject() (customContentManager: CustomContentManager, restApiErrorHandler: RestApiErrorHandler)
+class ErrorHandler @Inject() (customContentManager: CustomContentManager, restApiErrorHandler: RestApiErrorHandler, i18nManager: I18nManager)
                              (implicit ec: ExecutionContext) extends HttpErrorHandler {
 
   private val logger = LoggerFactory.getLogger(this.getClass)
@@ -51,10 +51,11 @@ class ErrorHandler @Inject() (customContentManager: CustomContentManager, restAp
     val errorIdentifier = RandomStringUtils.secure().nextAlphabetic(10).toUpperCase()
     logger.error("Error ["+errorIdentifier+"]", ex)
     if (errorAsJson) {
-      val result = ResponseConstructor.constructServerError("Unexpected error", "An unexpected error occurred.", Some(errorIdentifier))
+      val result = ResponseConstructor.constructServerError("Unexpected error", I18nMessage("error.unexpected"), Some(errorIdentifier))
       Future.successful(result)
     } else {
-      customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, models.Enums.CustomContentType.LegalNotice).map { legalNotice =>
+      customContentManager.getCommunityDefaultCustomContent(Constants.DefaultCommunityId, models.Enums.CustomContentType.LegalNotice)
+        .flatMap(notice => customContentManager.translateContent(notice, Some(i18nManager.resolveLanguage(request)))).map { legalNotice =>
         if (legalNotice.isDefined && !StringUtils.isBlank(legalNotice.get.content)) {
           Some(legalNotice.get.content)
         } else {
@@ -75,7 +76,7 @@ class ErrorHandler @Inject() (customContentManager: CustomContentManager, restAp
             Configurations.RELEASE_INFO_ADDRESS,
             Configurations.PUBLIC_CONTEXT_ROOT_WITH_SLASH,
             Configurations.restApiSwaggerLink()
-          ))
+          ), new utils.ViewTexts(i18nManager, i18nManager.resolveLanguage(request)))
         )
       }.recover {
         case e: Exception =>

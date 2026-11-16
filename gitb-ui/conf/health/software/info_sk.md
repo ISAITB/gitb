@@ -1,0 +1,1 @@
+Vydanie **%s**, zverejnené **%s**, je dostupné na použitie%s.

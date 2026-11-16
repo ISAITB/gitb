@@ -1,26 +1,26 @@
 <div class="modal-header">
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
-    <div class="modal-title">Link a new role to your account</div>
+    <div class="modal-title">{{ 'account.linkAccount.title' | t }}</div>
 </div>
 <form>
 	<div class="modal-body" appFileDropTarget>
 		<div class="row pt-1">
-			<legend class="col-3 col-form-label text-end pt-0">I want to ...</legend>
+			<legend class="col-3 col-form-label text-end pt-0">{{ 'account.linkAccount.choiceLabel' | t }}</legend>
 			<div class="col-8">
 				<div class="form-check pb-2">
 					<input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_link" [value]="Constants.CREATE_ACCOUNT_OPTION.LINK" (change)="choiceChanged()">
-					<label class="form-check-label" for="choice_link">Confirm a role assigned to me by an administrator</label>
+					<label class="form-check-label" for="choice_link">{{ 'account.linkAccount.choiceLink' | t }}</label>
 				</div>
 				@if (dataService.configuration.registrationEnabled) {
 					<div class="form-check pb-2">
 						<input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_register" [value]="Constants.CREATE_ACCOUNT_OPTION.SELF_REGISTER" (change)="choiceChanged()">
-						<label class="form-check-label" for="choice_register">Register in a public community</label>
+						<label class="form-check-label" for="choice_register">{{ 'account.linkAccount.choiceRegister' | t }}</label>
 					</div>
 				}
 				@if (dataService.configuration.ssoInMigration) {
 					<div class="form-check pb-2">
 						<input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_migrate" [value]="Constants.CREATE_ACCOUNT_OPTION.MIGRATE" (change)="choiceChanged()">
-						<label class="form-check-label" for="choice_migrate">Migrate an existing legacy account</label>
+						<label class="form-check-label" for="choice_migrate">{{ 'account.linkAccount.choiceMigrate' | t }}</label>
 					</div>
 				}
 			</div>
@@ -31,14 +31,14 @@
 					<div class="alert alert-info rounded" [class.mb-0]="linkedAccounts.length == 0">
 						@if (linkedAccounts.length > 0) {
                             <div class="alert-section">
-                                The following roles have been assigned to you. Select the one you want to confirm and link to your account.
+                                {{ 'account.linkAccount.rolesAssigned' | t }}
                             </div>
                             <div class="alert-section">
-                                <span class="alert-label">Privacy note</span>
-                                By confirming you grant your consent to record your name, email and user ID.
+                                <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                                {{ 'account.linkAccount.linkPrivacy' | t }}
                             </div>
 						} @else {
-							<span>There are no unconfirmed roles currently assigned to you.</span>
+							<span>{{ 'account.linkAccount.noUnconfirmedRoles' | t }}</span>
 						}
 					</div>
 				</div>
@@ -55,24 +55,24 @@
 			<div>
 				<div class="link-account-separator">
 					<div class="alert alert-info rounded">
-                        <div class="alert-section">Provide the credentials you have been using previously to authenticate.</div>
+                        <div class="alert-section">{{ 'account.linkAccount.migrateCredentials' | t }}</div>
                         <div class="alert-section">
-                            <span class="alert-label">Privacy note</span>
-                            By completing this you grant your consent to record your name, email and user ID.
+                            <span class="alert-label">{{ 'common.term.privacyNote' | t }}</span>
+                            {{ 'account.linkAccount.migratePrivacy' | t }}
                         </div>
 					</div>
 				</div>
 				<div class="row mt-3">
-					<label class="col-3 col-form-label text-end" for="username">* Username:</label>
+					<label class="col-3 col-form-label text-end" for="username">* {{ 'account.linkAccount.usernameLabel' | t }}</label>
 					<div class="col-7"><input id="username" name="username" autocomplete="username" [(ngModel)]="email" class="form-control" type="text" [invalid]="validation.get('username')"></div>
-					<div app-tooltip class="col-auto" tbTooltip="The username you have been using up to now to log in."></div>
+					<div app-tooltip class="col-auto" [tbTooltip]="'account.linkAccount.usernameTooltip' | t"></div>
 				</div>
 				<div class="row mt-3">
-					<label class="col-3 col-form-label text-end" for="password">* Password:</label>
+					<label class="col-3 col-form-label text-end" for="password">* {{ 'account.linkAccount.passwordLabel' | t }}</label>
 					<div class="col-7">
 						<app-secret-input inputId="password" inputName="password" name="passwordSecret" [autocomplete]="'current-password'" [(ngModel)]="password"></app-secret-input>
 					</div>
-					<div app-tooltip class="col-auto" tbTooltip="The password you have been using up to now."></div>
+					<div app-tooltip class="col-auto" [tbTooltip]="'account.linkAccount.passwordTooltip' | t"></div>
 				</div>
 			</div>
 		}
@@ -84,8 +84,8 @@
 	</div>
 	<div class="modal-footer">
 		<div class="btn-toolbar">
-			<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">Cancel</button>
-			<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.LINK_ACCOUNT" type="submit" (click)="create()" [disable]="!createEnabled()" [pending]="createPending">Complete</button>
+			<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+			<button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.LINK_ACCOUNT" type="submit" (click)="create()" [disable]="!createEnabled()" [pending]="createPending">{{ 'account.linkAccount.complete' | t }}</button>
 		</div>
 	</div>
 </form>

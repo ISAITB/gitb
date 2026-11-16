@@ -133,7 +133,7 @@ export class TestTriggerModalComponent extends BaseComponent implements OnInit {
       // The request is editable so it is formatted once (use "Reset sample payload" to restore the initial payload).
       const formatted = prettyPrint(this.request, this.editorOptionsRequest.mode)
       if (formatted == undefined) {
-        this.popupService.warning('The content could not be formatted.')
+        this.popupService.warning(this.i18n.t('common.contentNotFormatted'))
       } else {
         this.request = formatted
       }
@@ -143,7 +143,7 @@ export class TestTriggerModalComponent extends BaseComponent implements OnInit {
     } else if (this.response != undefined) {
       const formatted = prettyPrint(this.response, this.editorOptionsResponse.mode)
       if (formatted == undefined) {
-        this.popupService.warning('The content could not be formatted.')
+        this.popupService.warning(this.i18n.t('common.contentNotFormatted'))
       } else {
         this.originalResponse = this.response
         this.response = formatted
@@ -159,7 +159,7 @@ export class TestTriggerModalComponent extends BaseComponent implements OnInit {
     }
     if (contents) {
       this.dataService.copyToClipboard(contents).subscribe(() => {
-        this.popupService.success('Content copied to clipboard.')
+        this.popupService.success(this.i18n.t('common.contentCopied'))
       })
     }
   }
