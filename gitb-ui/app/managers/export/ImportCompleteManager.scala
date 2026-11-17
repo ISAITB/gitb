@@ -2635,7 +2635,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, data.isAllowAutomationApi, data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames,
-                    apiKey, None, Option(data.getTags), domainId
+                    apiKey, None, Option(data.getTags), domainId, CommunityLanguages.serialise(data.getLanguages.asScala)
                   ), checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, 0L))
                 },
                 (data: com.gitb.xml.export.Community, _: String, _: ImportItem) => {
@@ -2649,7 +2649,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, Some(data.isAllowAutomationApi), data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames,
-                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), ctx.onSuccessCalls
+                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), CommunityLanguages.serialise(data.getLanguages.asScala), ctx.onSuccessCalls
                   )
                 },
                 None,

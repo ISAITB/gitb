@@ -135,7 +135,7 @@ export class CreateCommunityComponent extends BaseComponent implements OnInit {
           this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView!, this.community.allowUserManagement!, this.community.allowXmlReports!, this.community.allowObsoleteSessionDeletion!,
           this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!,
           this.community.domain?.id, this.community.preferences!, this.dataService.serializeTags(this.community.tags),
-          this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined)
+          this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined, this.community.languages ?? [])
           .subscribe(() => {
             this.cancelCreateCommunity()
             if (this.dataService.configuration.registrationEnabled && this.community.selfRegType != Constants.SELF_REGISTRATION_TYPE.NOT_SUPPORTED && this.community.selfRegJoinExisting && !this.community.selfRegAllowOrganisationTokens) {

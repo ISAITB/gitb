@@ -159,3 +159,8 @@
     opacity: 0.4;
     margin-left: 5px;
 }
+// A locked item (always selected) only shows its checkbox as disabled: its text is presented as that of other items
+// (otherwise the label is faded by the disabled checkbox on top of the opacity of the item's decoration).
+.itemContainer .form-check-input:disabled ~ .form-check-label {
+    opacity: 1;
+}

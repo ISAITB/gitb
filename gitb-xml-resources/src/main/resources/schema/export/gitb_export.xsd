@@ -61,6 +61,8 @@
                     <xsd:element name="reportSettings" type="CommunityReportSettings" minOccurs="0"/>
                     <xsd:element name="defaultUserPreferences" type="UserPreferences" minOccurs="0"/>
                     <xsd:element name="tags" type="xsd:string" minOccurs="0"/>
+                    <!-- The additional (non-default) languages enabled for the community. If missing only the Test Bed default language applies. -->
+                    <xsd:element name="languages" type="xsd:string" minOccurs="0" maxOccurs="unbounded"/>
                     <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="domain" type="xsd:IDREF"/>

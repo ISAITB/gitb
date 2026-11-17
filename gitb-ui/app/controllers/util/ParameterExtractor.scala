@@ -23,7 +23,7 @@ import controllers.util.ParameterNames
 import models.automation.TestServiceSearchCriteria
 import models.statement.{AvailableStatementsSearchCriteria, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria}
 import models.theme.{Theme, ThemeFiles}
-import models.{Actor, Badges, I18nMessage, Communities, CommunityReportSettings, CustomContents, CommunityResources, Configs, Constants, Domain, DomainParameter, Endpoints, Enums, FileInfo, NamedFile, OrganisationParameterValues, Organizations, Parameters, PropertyKind, SpecificationGroups, Specifications, SystemParameterValues, Systems, TestFlags, TestService, TestServiceWithParameter, Trigger, TriggerData, TriggerFireExpression, Triggers, UserPreferenceDefaults, UserPreferences, Users}
+import models.{Actor, Badges, I18nMessage, Communities, CommunityLanguages,CommunityReportSettings, CustomContents, CommunityResources, Configs, Constants, Domain, DomainParameter, Endpoints, Enums, FileInfo, NamedFile, OrganisationParameterValues, Organizations, Parameters, PropertyKind, SpecificationGroups, Specifications, SystemParameterValues, Systems, TestFlags, TestService, TestServiceWithParameter, Trigger, TriggerData, TriggerFireExpression, Triggers, UserPreferenceDefaults, UserPreferences, Users}
 import org.apache.commons.lang3.StringUtils
 import play.api.mvc._
 import utils.{ClamAVClient, CryptoUtil, HtmlUtil, JsonUtil, MimeUtil}
@@ -495,6 +495,7 @@ object ParameterExtractor {
     }
     val tags = ParameterExtractor.optionalBodyParameter(request, ParameterNames.TAGS)
     val domainId:Option[Long] = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.DOMAIN_ID)
+    val languages = extractCommunityLanguages(request)
     Communities(
       0L, sname, fname, email, selfRegType, selfRegToken, selfRegTokenHelpText, selfRegNotification, interactionNotification, description,
       selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties, selfRegAllowOrganisationTokens, selfRegAllowOrganisationTokenManagement,
@@ -502,8 +503,21 @@ object ParameterExtractor {
       allowCertificateDownload, allowStatementManagement, allowSystemManagement,
       allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
       allowAdminSenderNames, allowOrganisationSenderNames,
-      CryptoUtil.generateApiKey(), None, tags, domainId
+      CryptoUtil.generateApiKey(), None, tags, domainId, CommunityLanguages.serialise(languages)
     )
+  }
+
+  /**
+   * The additional (non-default) languages enabled for a community from the optional comma-separated "languages" parameter.
+   * Languages not available at Test Bed level are rejected.
+   */
+  def extractCommunityLanguages(request: Request[AnyContent]): List[String] = {
+    val codes = CommunityLanguages.split(optionalBodyParameter(request, ParameterNames.LANGUAGES))
+    val unsupported = CommunityLanguages.unsupported(codes)
+    if (unsupported.nonEmpty) {
+      throw new IllegalArgumentException("Unsupported language(s) [" + unsupported.mkString(", ") + "]")
+    }
+    CommunityLanguages.normalise(codes)
   }
 
   def extractSystemAdminInfo(request:Request[AnyContent]):Users = {

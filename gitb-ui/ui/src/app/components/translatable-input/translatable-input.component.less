@@ -117,6 +117,13 @@
             border-color: @green-success-border;
             color: @green-success-text;
         }
+        // A language that is not enabled for the community (shown to community administrators): less highlighted.
+        &.not-enabled {
+            border-style: dashed;
+            &:not(.has-value) {
+                background: transparent;
+            }
+        }
         &.active {
             // An inset ring: unlike an outline it is never clipped by the collapse animation or the scrolling area, so no
             // margins or padding are needed to make room for it (which interfered with the height of the collapse).

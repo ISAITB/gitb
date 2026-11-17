@@ -518,7 +518,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView, this.community.allowUserManagement, this.community.allowXmlReports, this.community.allowObsoleteSessionDeletion!,
       this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!,
       this.community.domain?.id, this.community.preferences!, forceUserPreferenceUpdate, this.dataService.serializeTags(this.community!.tags),
-      this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined)
+      this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined, this.community.languages ?? [])
     .subscribe(() => {
       this.originalDomainId = this.community.domain?.id
       if (this.organisationStatus.status == Constants.STATUS.FINISHED) {
@@ -536,6 +536,10 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
         this.dataService.setMessagesSplitView(this.community.preferences!.messagesSplitView)
         this.dataService.setDefaultPageSize(this.community.preferences!.pageSize)
         this.dataService.setHomePageType(this.community.preferences!.homePageType)
+      }
+      if (this.communityId == this.dataService.community?.id) {
+        // Apply the languages directly to the community of the user (otherwise this awaits the server's notification).
+        this.dataService.updateCommunityConfiguration({ id: this.communityId, languages: [...(this.community.languages ?? [])] })
       }
       this.copyTags(this.community.tags)
       if (this.selfRegistrationWarningActive) {

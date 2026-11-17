@@ -49,6 +49,15 @@
         </div>
     </div>
 }
+@if (languageSelectionPossible) {
+    <div class="mt-3 row">
+        <label class="col-3 col-form-label text-end" for="communityLanguages">{{ 'admin.community.languagesLabel' | t }}</label>
+        <div class="col-8 col-md-6">
+            <app-multi-select-filter [config]="languageSelectConfig" (apply)="languagesSelected($event)"></app-multi-select-filter>
+        </div>
+        <div class="col-auto" app-tooltip [tbTooltip]="'admin.community.languagesTooltip' | t"></div>
+    </div>
+}
 <div class="row mt-3">
     <label class="col-3 col-form-label text-end">{{ 'admin.community.tagLabel' | t }}</label>
     <div class="col-8 col-md-6">

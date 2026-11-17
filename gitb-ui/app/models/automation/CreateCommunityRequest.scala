@@ -24,5 +24,6 @@ case class CreateCommunityRequest(shortName: String,
                                   interactionNotifications: Option[Boolean],
                                   apiKey: Option[String],
                                   domainApiKey: Option[String],
+                                  languages: Option[List[String]],
                                   translations: FieldTranslations = Map.empty) {
 }

@@ -24,5 +24,6 @@ case class UpdateCommunityRequest(communityApiKey: String,
                                   supportEmail: Option[Option[String]],
                                   interactionNotifications: Option[Boolean],
                                   domainApiKey: Option[Option[String]],
+                                  languages: Option[List[String]],
                                   translations: FieldTranslations = Map.empty) {
  }

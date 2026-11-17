@@ -49,5 +49,11 @@ export interface MultiSelectConfig<T extends EntityWithId> {
    *  set, a single selected item shows its own text instead of "(1)", and more than one shows
    *  "(N <countLabel>)" instead of "(N)" - e.g. countLabel: 'recipients' -> "(3 recipients)". */
   countLabel?: string
+  /** Multi-selection only. When set, it provides the full label to display for the current (non-empty) selection, given the
+   *  number of selected items (e.g. "Available: 2"). It takes precedence over countLabel. */
+  selectionLabel?: (count: number) => string
+  /** Multi-selection only. Ids of items that are always selected: they are displayed as checked and disabled, and cannot be
+   *  removed by the user (not even by clearing the selection). They need to be part of the initial or replaced selection. */
+  lockedItemIds?: number[]
 
 }

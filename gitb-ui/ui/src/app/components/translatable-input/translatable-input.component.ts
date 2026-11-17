@@ -182,6 +182,27 @@ export class TranslatableInputComponent implements OnChanges, AfterViewInit, OnD
     }))
   }
 
+  /**
+   * Whether a language is enabled for the community (always true for users other than community administrators). This is
+   * evaluated whenever displayed, as the languages of the community can change while the control is presented.
+   */
+  isEnabled(code: string): boolean {
+    const communityLanguages = this.communityLanguages
+    return communityLanguages == undefined || communityLanguages.includes(code)
+  }
+
+  /**
+   * The languages enabled for the community (the Test Bed default and the additional ones) when the user is a community
+   * administrator, who works with the languages of their community. Test Bed administrators and (the unlikely case of)
+   * other users see all languages as enabled, in which case this is undefined.
+   */
+  private get communityLanguages(): string[]|undefined {
+    if (this.dataService.isCommunityAdmin && this.dataService.community != undefined) {
+      return [this.defaultLanguage, ...(this.dataService.community.languages ?? [])]
+    }
+    return undefined
+  }
+
   /** Whether there is a language to provide texts for, other than the default one. */
   get canTranslate(): boolean {
     return this.otherPills.length > 0 && (this.alwaysEnabled || this.dataService.dataTranslationsSupported)
@@ -189,7 +210,7 @@ export class TranslatableInputComponent implements OnChanges, AfterViewInit, OnD
 
   /** Whether to hint (while the panel is hidden) that translations are missing. */
   get showBadge(): boolean {
-    return !this.open && this.dataService.highlightMissingTranslations && this.otherPills.some(pill => !pill.hasValue)
+    return !this.open && this.dataService.highlightMissingTranslations && this.otherPills.some(pill => this.isEnabled(pill.code) && !pill.hasValue)
   }
 
   toggle() {

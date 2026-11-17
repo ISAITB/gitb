@@ -899,7 +899,9 @@ object JsonUtil {
       "allowObsoleteSessionDeletion" -> community.allowObsoleteSessionDeletion,
       "allowAdminSenderNames" -> community.allowAdminSenderNames,
       "allowOrganisationSenderNames" -> community.allowOrganisationSenderNames,
-      "domainId" -> community.domain
+      "domainId" -> community.domain,
+      // The additional (non-default) languages enabled for the community.
+      "languages" -> CommunityLanguages.parse(community.languages)
     )
     if (includeAdminInfo) {
       json = json.+("email" -> (if (community.supportEmail.isDefined) JsString(community.supportEmail.get) else JsNull))
@@ -1693,8 +1695,23 @@ object JsonUtil {
       (json \ "interactionNotifications").asOpt[Boolean],
       (json \ "apiKey").asOpt[String],
       (json \ "domain").asOpt[String],
+      parseJsCommunityLanguagesForAutomationApi(json),
       parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityCommunity, CommunityAutomationApiExcludedTranslationFields)
     )
+  }
+
+  /**
+   * The optional "languages" array of a community (the additional languages enabled for it besides the Test Bed default).
+   * Languages that are not available at Test Bed level are rejected.
+   */
+  private def parseJsCommunityLanguagesForAutomationApi(json: JsValue): Option[List[String]] = {
+    (json \ "languages").asOpt[List[String]].map { codes =>
+      val unsupported = CommunityLanguages.unsupported(codes)
+      if (unsupported.nonEmpty) {
+        throw AutomationApiException(ErrorCodes.INVALID_REQUEST, s"Property 'languages' includes languages that are not available (${unsupported.mkString(", ")})")
+      }
+      CommunityLanguages.normalise(codes)
+    }
   }
 
   // The help text for self-registration and the label of the latest conformance status are not supported via the automation API.
@@ -1721,6 +1738,7 @@ object JsonUtil {
       (json \ "supportEmail").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "interactionNotifications").asOpt[Boolean],
       (json \ "domain").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
+      parseJsCommunityLanguagesForAutomationApi(json),
       parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityCommunity, CommunityAutomationApiExcludedTranslationFields)
     )
   }

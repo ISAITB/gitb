@@ -237,6 +237,7 @@ object ParameterNames {
   val ENDONYM    = "endonym"
   val NAMES      = "names"
   val TRANSLATIONS = "translations"
+  val LANGUAGES = "languages"
   val EDIT = "edit"
   val TEST_SUITE_URI = "testSuiteUri"
 	val LIMIT      = "limit"

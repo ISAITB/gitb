@@ -2335,6 +2335,10 @@ export class DataService {
     if (changedKeys.includes('allowCommunityView')) {
       this.showCommunityViewMenu = !this.isCommunityAdmin && !this.isSystemAdmin && this.community.allowCommunityView
     }
+    if (changedKeys.includes('languages')) {
+      // The languages available to the community's users changed (the language in use may no longer be one of them).
+      this.languageSettingsChangeSource.next()
+    }
   }
 
   /**

@@ -57,6 +57,8 @@ export interface Community extends CommunityLimited {
   apiKey?: string;
   preferences?: UserPreferences
   tags?: TagData[]
+  /** The additional (non-default) languages enabled for the community (the Test Bed default always applies). */
+  languages?: string[]
   statementDocumentationReportEnabled?: boolean
   testFlags?: TestFlagForUser[]
   /** The translations of the texts of the community (field to language to text). */

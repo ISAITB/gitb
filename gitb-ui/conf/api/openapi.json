@@ -6650,6 +6650,13 @@
             "type": "boolean",
             "default": false
           },
+          "languages": {
+            "description": "The additional languages (codes) to enable for the community, besides the Test Bed's default language that always applies. These must be languages available in the Test Bed (otherwise the request is rejected). If not provided, only the Test Bed's default language is enabled.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "apiKey": {
             "description": "The API key to set for the community. If this key is already assigned, a new one will be generated.",
             "type": "string"
@@ -6691,6 +6698,13 @@
           "interactionNotifications": {
             "description": "Whether to receive notifications for pending interactions by email at the support mailbox (see supportEmail). Skip this if no update should be made.",
             "type": "boolean"
+          },
+          "languages": {
+            "description": "The additional languages (codes) enabled for the community, besides the Test Bed's default language that always applies. These must be languages available in the Test Bed (otherwise the request is rejected). Provide an empty array to enable only the default language. Skip this if no update should be made.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "domain": {
             "description": "The API key identifying a domain that should be linked to the community. Skip this if no update should be made or set to an empty string to unlink the community from its existing domain (without deleting the domain).",

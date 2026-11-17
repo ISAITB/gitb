@@ -50,7 +50,8 @@ case class Communities(
                         apiKey: String,
                         latestStatusLabel: Option[String],
                         tags: Option[String],
-                        domain: Option[Long]) {
+                        domain: Option[Long],
+                        languages: Option[String]) {
 
   def withApiKey(apiKey: String): Communities = {
     copy(apiKey = apiKey)
@@ -94,7 +95,8 @@ class Community(
                  _domain:Option[Domain],
                  _defaultSelfRegOrganisation: Option[Organizations],
                  _defaultUserPreferences: Option[UserPreferenceDefaults],
-                 _tags: Option[String]) {
+                 _tags: Option[String],
+                 _languages: Option[String]) {
   var id:Long = _id
   var shortname:String = _shortname
   var fullname:String = _fullname
@@ -131,6 +133,8 @@ class Community(
   var defaultSelfRegOrganisation: Option[Organizations] = _defaultSelfRegOrganisation
   var defaultUserPreferences: Option[UserPreferenceDefaults] = _defaultUserPreferences
   var tags: Option[String] = _tags
+  // The additional (non-default) languages enabled for the community, as a comma-separated list (see CommunityLanguages)
+  var languages: Option[String] = _languages
 
   def this(_case:Communities, _domain:Option[Domain], _defaultSelfRegOrganisation: Option[Organizations], _defaultUserPreferences: Option[UserPreferenceDefaults]) =
     this(
@@ -169,7 +173,8 @@ class Community(
       _domain,
       _defaultSelfRegOrganisation,
       _defaultUserPreferences,
-      _case.tags
+      _case.tags,
+      _case.languages
     )
 
   def this(_case:Communities, _domain:Option[Domain], _defaultSelfRegOrganisation: Option[Organizations]) =
@@ -215,7 +220,8 @@ class Community(
       apiKey,
       None,
       tags,
-      d
+      d,
+      languages
     )
   }
 

@@ -15,7 +15,7 @@
 
 import {Injectable} from '@angular/core';
 import {ActivatedRouteSnapshot, RouterStateSnapshot} from '@angular/router';
-import {catchError, forkJoin, Observable, of, switchMap, tap} from 'rxjs';
+import {catchError, forkJoin, NEVER, Observable, of, switchMap, tap} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {I18nService} from '../services/i18n.service';
 import {LanguageService} from '../services/language.service';
@@ -28,6 +28,8 @@ import {CommunityService} from '../services/community.service';
 import {AuthService} from '../services/auth.service';
 import {Constants} from '../common/constants';
 import {AuthenticationStatus} from '../types/authentication-status';
+import {IntlMessageFormat} from 'intl-messageformat';
+import {languageName, PSEUDO_LANGUAGE} from '../common/languages';
 
 @Injectable({
   providedIn: 'root'
@@ -62,7 +64,53 @@ export class ProfileResolver {
         }
       }),
       switchMap(() => this.applyUserLanguage()),
+      switchMap(() => this.enforceCommunityLanguages()),
       map(() => void 0)
+    )
+  }
+
+  /**
+   * A user of a community can only use the languages enabled for the community. If the language in use (e.g. selected
+   * before login) is not one of them, the community's default language (the Test Bed default) is used instead and the user
+   * is informed with a notice, shown once the application is presented, in the language they had selected.
+   *
+   * The application is reloaded to apply the default language: texts and data (e.g. the community's labels) were already
+   * loaded for the unsupported language.
+   */
+  private enforceCommunityLanguages(): Observable<void> {
+    if (this.authProviderService.getAuthenticatedStatus() !== AuthenticationStatus.AuthenticatedWithAccessToken) {
+      return of(void 0)
+    }
+    const unsupported = this.i18nService.language
+    if (unsupported == PSEUDO_LANGUAGE || this.languageService.availableLanguages.includes(unsupported)) {
+      return of(void 0)
+    }
+    const defaultLanguage = this.languageService.defaultLanguage
+    return this.accountService.getUiTranslations(unsupported).pipe(
+      catchError(() => of(undefined)),
+      tap(texts => {
+        // The notice is in the language that the user had selected.
+        const text = texts?.['app.languageNotSupportedForCommunity']
+        if (text != undefined) {
+          try {
+            this.languageService.setUnsupportedLanguageNotice(String(new IntlMessageFormat(text, unsupported, undefined, {ignoreTag: true}).format({language: languageName(unsupported)})))
+          } catch (error) {
+            console.error('Unable to format the unsupported language notice', error)
+          }
+        }
+      }),
+      switchMap(() => this.accountService.updatePreferenceForLanguage(defaultLanguage).pipe(
+        catchError(error => {
+          console.error('Unable to save the language preference', error)
+          return of(void 0)
+        })
+      )),
+      tap(() => {
+        this.languageService.rememberLanguage(defaultLanguage)
+        window.location.reload()
+      }),
+      // Nothing is presented until the application is reloaded.
+      switchMap(() => NEVER)
     )
   }
 

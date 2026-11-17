@@ -226,6 +226,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       val domainId: Option[Long] = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.DOMAIN_ID)
       val forceUserPreferences = ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.FORCE_PREFERENCES).getOrElse(false)
       val tags = ParameterExtractor.optionalBodyParameter(request, ParameterNames.TAGS)
+      val languages = ParameterExtractor.extractCommunityLanguages(request)
       ParameterExtractor.extractTranslations(DataTranslationManager.EntityCommunity, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
         case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
         case Right(translations) =>
@@ -236,7 +237,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
             allowCertificateDownload, allowStatementManagement, allowSystemManagement,
             allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
             allowAdminSenderNames, allowOrganisationSenderNames,
-            domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, translations
+            domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, languages, translations
           ).map { changes =>
             serverEventManager.publishCommunityUpdate(communityId, changes)
             ResponseConstructor.constructEmptyResponse

@@ -30,6 +30,8 @@ import {ConfirmationDialogService} from '../../../../../services/confirmation-di
 import {SessionColumnCase} from 'src/app/services/session-columns.service';
 import {NavigationTarget} from 'src/app/types/navigation-target';
 import {Utils} from 'src/app/common/utils';
+import {LanguageItem} from 'src/app/types/language-item';
+import {languageOption} from 'src/app/common/languages';
 
 @Component({
     selector: 'app-community-form',
@@ -55,6 +57,9 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
   ownSessionsValid = true
   allSessionsValid = true
   selfRegDefaultOrganisationSelectionConfig!: MultiSelectConfig<Organisation>
+  // The languages to enable for the community (only shown if the Test Bed has more than one language).
+  languageSelectionPossible = false
+  languageSelectConfig!: MultiSelectConfig<LanguageItem>
 
   protected readonly OWN_SESSIONS_TOOLTIP = this.i18n.t('admin.community.sessionColumnsOwnTooltip')
   protected readonly ALL_SESSIONS_TOOLTIP = this.i18n.t('admin.community.sessionColumnsDashboardTooltip')
@@ -122,6 +127,43 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
         this.selfRegDefaultOrganisationSelectionConfig.replaceSelectedItems!.emit([this.community.selfRegDefaultOrganisation!])
       })
     }
+    this.initialiseLanguages()
+  }
+
+  private initialiseLanguages() {
+    const defaultLanguage = this.dataService.configuration.defaultLanguage
+    const instanceLanguages = this.dataService.configuration.availableLanguages
+    this.languageSelectionPossible = instanceLanguages.length > 1
+    if (this.community.languages == undefined) {
+      this.community.languages = []
+    }
+    if (this.languageSelectionPossible) {
+      const currentLanguage = this.i18n.language
+      const items: LanguageItem[] = [...new Set([defaultLanguage, ...instanceLanguages])].map(code => {
+        const option = languageOption(code, currentLanguage)
+        return { id: 0, code: code, label: option.text, ownName: option.hint }
+      }).sort((a, b) => a.label.localeCompare(b.label, currentLanguage)).map((item, index) => ({ ...item, id: index }))
+      const defaultItem = items.find(item => item.code == defaultLanguage)!
+      this.languageSelectConfig = {
+        name: 'communityLanguages',
+        textField: 'label',
+        // The language's own name and, for the default language, a note that it is the Test Bed default.
+        textDecorator: (item) => item.code == defaultLanguage ? [item.ownName, this.i18n.t('admin.community.languagesDefaultHint')].filter(x => x.length > 0).join(' ') : item.ownName,
+        showAsFormControl: true,
+        filterLabel: this.i18n.t('admin.community.languagesSummary', { count: 1 }),
+        selectionLabel: (count) => this.i18n.t('admin.community.languagesSummary', { count: count }),
+        searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
+        noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
+        lockedItemIds: [defaultItem.id],
+        initialValues: items.filter(item => item.code == defaultLanguage || this.community.languages!.includes(item.code)),
+        loader: () => of(items)
+      }
+    }
+  }
+
+  languagesSelected(event: FilterUpdate<LanguageItem>) {
+    // The default language always applies and is not recorded.
+    this.community.languages = event.values.active.map(item => item.code).filter(code => code != this.dataService.configuration.defaultLanguage)
   }
 
   translationsOf(field: string): Record<string, string> {

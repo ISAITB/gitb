@@ -226,7 +226,7 @@ export class CommunityService {
     allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean,
-    domainId: number|undefined, userPreferences: UserPreferences, tags: string|undefined, translations?: DataTranslations) {
+    domainId: number|undefined, userPreferences: UserPreferences, tags: string|undefined, translations?: DataTranslations, languages?: string[]) {
     const data: any = {
       community_sname: shortName,
       community_fname: fullName,
@@ -285,6 +285,7 @@ export class CommunityService {
     }
     if (domainId != undefined) data.domain_id = domainId
     if (translations != undefined) data.translations = JSON.stringify(translations)
+    if (languages != undefined) data.languages = languages.join(',')
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.createCommunity().url,
       data: data,
@@ -300,7 +301,7 @@ export class CommunityService {
     allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean,
-    domainId: number|undefined, userPreferences: UserPreferences, forceUserPreferenceUpdate: boolean, tags: string|undefined, translations?: DataTranslations) {
+    domainId: number|undefined, userPreferences: UserPreferences, forceUserPreferenceUpdate: boolean, tags: string|undefined, translations?: DataTranslations, languages?: string[]) {
     const data: any = {
       community_sname: shortName,
       community_fname: fullName,
@@ -361,6 +362,7 @@ export class CommunityService {
     }
     if (domainId != undefined) data.domain_id = domainId
     if (translations != undefined) data.translations = JSON.stringify(translations)
+    if (languages != undefined) data.languages = languages.join(',')
     return this.restService.post<void>({
       path: ROUTES.controllers.CommunityService.updateCommunity(communityId).url,
       data: data,

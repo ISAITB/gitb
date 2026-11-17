@@ -433,6 +433,8 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
             this.filterLabel = ""
           }
         }
+      } else if (this.config.selectionLabel != undefined) {
+        this.filterLabel = this.config.selectionLabel(this.selectedItemIds.length)
       } else if (this.config.countLabel != undefined && this.selectedItems.length == 1) {
         this.filterLabel = this.selectedItems[0][this.config.textField]
       } else if (this.config.countLabel != undefined) {
@@ -445,7 +447,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
 
   private hasCheckedItems(itemMap: ItemMap<T>) {
     for (let itemId in itemMap) {
-      if (itemMap[itemId].selected) {
+      if (itemMap[itemId].selected && !this.isLocked(itemMap[itemId].item)) {
         return true
       }
     }
@@ -772,7 +774,15 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
     this.itemClicked(this.selectedSelectedItems, item)
   }
 
+  isLocked(item: T): boolean {
+    return this.config.lockedItemIds?.includes(item.id) ?? false
+  }
+
   private itemClicked(itemMap: ItemMap<T>, item: T) {
+    if (itemMap === this.selectedSelectedItems && this.isLocked(item)) {
+      // Locked items are always selected.
+      return
+    }
     itemMap[item.id].selected = !itemMap[item.id].selected
     if (itemMap[item.id].selected) {
       this.updateCheckFlag(true)
@@ -872,13 +882,15 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
 
   private clearSelectedItemMap(itemMap: ItemMap<T>) {
     for (let itemId in itemMap) {
-      itemMap[itemId].selected = false
+      if (!this.isLocked(itemMap[itemId].item)) {
+        itemMap[itemId].selected = false
+      }
     }
   }
 
   updateCheckFlag(forcedValue?: boolean) {
     if (forcedValue == undefined) {
-      this.hasCheckedSelectedItem = this.hasCheckedItems(this.selectedSelectedItems) || this.hasCheckedItems(this.selectedAvailableItems) || this.selectedItemIds.length > 0
+      this.hasCheckedSelectedItem = this.hasCheckedItems(this.selectedSelectedItems) || this.hasCheckedItems(this.selectedAvailableItems) || this.selectedItemIds.some(id => !this.config.lockedItemIds?.includes(id))
     } else {
       this.hasCheckedSelectedItem = forcedValue
     }

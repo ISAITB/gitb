@@ -47,8 +47,53 @@ export class LanguageService {
     private readonly authProviderService: AuthProviderService
   ) { }
 
-  get availableLanguages(): string[] {
+  private static readonly UNSUPPORTED_NOTICE_KEY = 'itb-language-unsupported-notice'
+
+  /**
+   * Record a notice (in the language the user had selected) that their language is not supported by their community.
+   * It is kept in the tab's session storage, as it is shown once the application is reloaded with the community's default
+   * language.
+   */
+  setUnsupportedLanguageNotice(notice: string) {
+    try {
+      sessionStorage.setItem(LanguageService.UNSUPPORTED_NOTICE_KEY, notice)
+    } catch (e) {
+      // Storage not available: no notice.
+    }
+  }
+
+  /** The notice recorded for the user (if any), which is removed so that it is only shown once. */
+  takeUnsupportedLanguageNotice(): string|undefined {
+    try {
+      const notice = sessionStorage.getItem(LanguageService.UNSUPPORTED_NOTICE_KEY)
+      if (notice != undefined) {
+        sessionStorage.removeItem(LanguageService.UNSUPPORTED_NOTICE_KEY)
+        return notice
+      }
+    } catch (e) {
+      // Storage not available.
+    }
+    return undefined
+  }
+
+  /** The languages available at Test Bed level. */
+  get instanceLanguages(): string[] {
     return this.dataService.configuration?.availableLanguages ?? ['en']
+  }
+
+  /**
+   * The languages available to the user. For a user of a community (other than a Test Bed administrator) these are the
+   * languages enabled for the community: the Test Bed default and the community's additional languages. Otherwise they
+   * are all languages available at Test Bed level.
+   */
+  get availableLanguages(): string[] {
+    const instanceLanguages = this.instanceLanguages
+    const community = this.dataService.community
+    if (community != undefined && !this.dataService.isSystemAdmin && this.authProviderService.isAuthenticated()) {
+      const defaultLanguage = this.defaultLanguage
+      return [defaultLanguage, ...(community.languages ?? []).filter(code => code != defaultLanguage && instanceLanguages.includes(code))]
+    }
+    return instanceLanguages
   }
 
   get defaultLanguage(): string {

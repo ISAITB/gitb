@@ -37,7 +37,7 @@
             <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollBack" [attr.aria-label]="'common.translations.previous' | t" (click)="scrollBy(-1)"><i class="fa-solid fa-chevron-left"></i></button>
             <div class="translation-pills" #scroller (scroll)="updateScrollState()">
                 @for (pill of otherPills; track pill.code) {
-                    <button type="button" class="translation-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" [appButtonTooltip]="pill.name" (click)="select(pill.code)">{{ pill.code }}</button>
+                    <button type="button" class="translation-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" [class.not-enabled]="!isEnabled(pill.code)" [appButtonTooltip]="isEnabled(pill.code) ? pill.name : ('common.translations.notEnabledForCommunity' | t:{language: pill.name})" (click)="select(pill.code)">{{ pill.code }}</button>
                 }
             </div>
             <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollForward" [attr.aria-label]="'common.translations.next' | t" (click)="scrollBy(1)"><i class="fa-solid fa-chevron-right"></i></button>

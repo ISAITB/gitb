@@ -35,6 +35,7 @@ import {NavigationTarget} from 'src/app/types/navigation-target';
 import {MessageComposeService} from '../../services/message-compose.service';
 import {ServerEventService} from '../../services/server-event.service';
 import {PopupNotificationAction} from '../../types/popup-notification-action';
+import {LanguageService} from '../../services/language.service';
 
 @Component({
     selector: 'app-index',
@@ -73,11 +74,12 @@ export class IndexComponent implements OnInit, OnDestroy {
     private readonly healthCheckService: HealthCheckService,
     private readonly messageService: MessageService,
     private readonly messageComposeService: MessageComposeService,
-    private readonly serverEventService: ServerEventService
+    private readonly serverEventService: ServerEventService,    private readonly languageService: LanguageService
   ) {}
 
   ngOnInit(): void {
     this.logoutInProgress = false
+    this.showUnsupportedLanguageNotice()
     this.bannerSubscription = this.dataService.onBannerChange$.subscribe((newBanner) => {
       setTimeout(() => {
         this.pageTitle = newBanner
@@ -193,6 +195,18 @@ export class IndexComponent implements OnInit, OnDestroy {
       this.healthCheckService.requestRefresh()
     } else {
       this.dataService.updateMenuItemStatus(MenuItem.serviceHealthDashboard, MenuItemStatus.None)
+    }
+  }
+
+  /**
+   * Inform the user (once, in the language they had selected) that the language they had selected is not supported by
+   * their community, and that the community's default language is being used instead.
+   */
+  private showUnsupportedLanguageNotice() {
+    const notice = this.languageService.takeUnsupportedLanguageNotice()
+    if (notice != undefined) {
+      // Presented as plain text (the language name is defined by administrators).
+      setTimeout(() => this.popupService.infoWithSubtitle(notice, undefined, true))
     }
   }
 
