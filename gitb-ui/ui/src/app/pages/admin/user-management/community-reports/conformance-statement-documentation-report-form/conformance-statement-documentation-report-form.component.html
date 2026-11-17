@@ -87,7 +87,7 @@
             <div [ngbCollapse]="reportSettings.customPdfs" [animation]="false">
                 <div class="row pt-3">
                     <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedDocumentation' | t }}</legend>
-                    <div class="col-9">
+                    <div class="col-9 checkbox-inline-group">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="includeStatementDocumentationStatementDocumentation" name="includeStatementDocumentationStatementDocumentation" [(ngModel)]="settings.includeStatementDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
                             <label class="form-check-label" for="includeStatementDocumentationStatementDocumentation">{{ 'admin.reports.includeStatementDocumentation' | t }}
@@ -113,7 +113,7 @@
                 </div>
                 <div class="row pt-3">
                     <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.additionalInformation' | t }}</legend>
-                    <div class="col-9">
+                    <div class="col-9 checkbox-inline-group">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="includeOverviewStatementDocumentation" name="includeOverviewStatementDocumentation" [(ngModel)]="settings.includeOverview">
                             <label class="form-check-label" for="includeOverviewStatementDocumentation">{{ 'admin.reports.overview' | t }}

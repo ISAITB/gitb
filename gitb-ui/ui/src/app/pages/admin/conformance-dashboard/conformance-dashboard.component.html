@@ -98,6 +98,9 @@
                                     </button>
                                     <div id="dropdown-export" ngbDropdownMenu aria-labelledby="button-export">
                                         <button ngbDropdownItem type="button" (click)="exportOverview('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
+                                        @if (overviewCertificateAvailable) {
+                                            <button ngbDropdownItem type="button" (click)="exportOverview('certificate')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.item.downloadOverviewCertificate' | t }}</button>
+                                        }
                                     </div>
                                 </div>
                             </div>
@@ -146,6 +149,7 @@
                                     [organisationId]="selectedOrganisationId"
                                     [systemId]="selectedSystemId"
                                     [snapshotId]="activeConformanceSnapshot?.id"
+                                    [overviewCertificateLevels]="overviewCertificateLevels"
                                     (selectionChanged)="onStatementSelect($event)"
                                     (export)="onExportConformanceItem($event)"
                                     (testStatusOpened)="manageTestStatusOpened($event)"

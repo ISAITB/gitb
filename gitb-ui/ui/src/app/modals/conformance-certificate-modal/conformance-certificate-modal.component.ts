@@ -13,68 +13,66 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ElementRef, EventEmitter, Input, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
-import {HttpResponse} from '@angular/common/http';
+import {AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
 import {ReportService} from 'src/app/services/report.service';
 import {ConformanceCertificateSettings} from 'src/app/types/conformance-certificate-settings';
 import {saveAs} from 'file-saver';
-import {Observable} from 'rxjs';
 import {ConformanceService} from 'src/app/services/conformance.service';
-import {LanguageService} from 'src/app/services/language.service';
-import {I18nService} from 'src/app/services/i18n.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 
+/**
+ * Modal for administrators to generate a conformance statement certificate, optionally overriding the certificate
+ * settings and selecting the language to generate it in. All data needed is loaded before the modal is opened.
+ */
 @Component({
   selector: 'app-conformance-certificate-modal',
   templateUrl: './conformance-certificate-modal.component.html',
-  styleUrls: ['./conformance-certificate-modal.component.less'],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
-export class ConformanceCertificateModalComponent implements OnInit {
+export class ConformanceCertificateModalComponent implements OnInit, AfterViewInit {
 
   @Input() communityId!: number
   @Input() actorId!: number
   @Input() systemId!: number
   @Input() snapshotId?: number
-  @Input() format!: 'xml'|'pdf'
+  /** The settings to override (not set if the certificate is produced by a custom service). */
   @Input() settings?: ConformanceCertificateSettings
-  @Input() certificateEnabled!: boolean
-  @Input() testCaseCount?: number
+  /** The codes of the languages the certificate can be generated in. */
+  @Input() languages: string[] = []
+  /** The code of the language selected initially (the one in which the settings were loaded). */
+  @Input() language!: string
   @ViewChild("editorContainer") editorContainerRef?: ElementRef;
-  @ViewChild("reportOption") reportOptionRef?: ElementRef;
-  @ViewChild("certificateOption") certificateOptionRef?: ElementRef;
 
   exportPending = false
-  messagePending = false
-  messageLoaded = false
-  statementReportDisabled = false
-  previousChoice = Constants.REPORT_OPTION_CHOICE.REPORT
-  choice = Constants.REPORT_OPTION_CHOICE.REPORT
+  languagePending = false
   Constants = Constants
   maximised = false
   editorHeight = 300
   editorSizeEmitter = new EventEmitter<number>()
+  // The message section is displayed immediately when the modal opens, and animated only when toggled by the user.
+  animateCollapse = false
 
-  reportLanguage: string
+  reportLanguage!: string
 
   constructor(
     private readonly dataService: DataService,
     private readonly modalInstance: NgbActiveModal,
     private readonly reportService: ReportService,
-    private readonly conformanceService: ConformanceService,
-    public readonly languageService: LanguageService,
-    i18n: I18nService
-  ) {
-    // Reports are by default produced in the language of the user interface.
-    this.reportLanguage = i18n.language
-  }
+    private readonly conformanceService: ConformanceService
+  ) {}
 
   ngOnInit(): void {
-    this.statementReportDisabled = this.testCaseCount != undefined && this.testCaseCount > this.dataService.configuration.conformanceStatementReportMaxTestCases
+    this.reportLanguage = this.language
+  }
+
+  ngAfterViewInit(): void {
+    setTimeout(() => {
+      this.animateCollapse = true
+    })
   }
 
   expandModal(): void {
@@ -89,63 +87,23 @@ export class ConformanceCertificateModalComponent implements OnInit {
     }
   }
 
-  private handleCertificateOption() {
+  /**
+   * The title and message are texts that depend on the language, so they are reloaded (replacing any changes made to
+   * them). The remaining options are kept as set by the user.
+   */
+  languageChanged(language: string) {
+    this.reportLanguage = language
     if (this.settings) {
-      if (!this.messageLoaded) {
-        this.messagePending = true
-        this.conformanceService.getResolvedMessageForConformanceStatementCertificate(this.communityId, this.systemId, this.actorId, this.snapshotId, this.reportLanguage)
-          .subscribe((data) => {
-            if (data) {
-              this.settings!.message = this.conformanceService.replaceBadgePlaceholdersInCertificateMessage(data)
-            }
-          }).add(() => {
-          this.messagePending = false
-          setTimeout(() => {
-            this.messageLoaded = true
-          }, 1)
+      this.languagePending = true
+      this.conformanceService.getConformanceCertificateSettingsWithResolvedMessage(this.communityId, this.systemId, this.actorId, this.snapshotId, language)
+        .subscribe((data) => {
+          if (data && this.settings) {
+            this.settings.title = data.title
+            this.settings.message = data.message
+          }
+        }).add(() => {
+          this.languagePending = false
         })
-      }
-    }
-  }
-
-  choiceChanged(event?: Event) {
-    if (this.choice == Constants.REPORT_OPTION_CHOICE.CERTIFICATE) {
-      this.handleCertificateOption()
-      this.previousChoice = this.choice
-    } else if (this.choice == Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT && this.statementReportDisabled) {
-      // We want to skip this option
-      setTimeout(() => {
-        (event?.target as HTMLElement).blur();
-        if (this.previousChoice == Constants.REPORT_OPTION_CHOICE.REPORT) {
-          if (this.format == 'pdf' && this.certificateEnabled) {
-            this.choice = Constants.REPORT_OPTION_CHOICE.CERTIFICATE
-            if (this.certificateOptionRef) {
-              this.certificateOptionRef.nativeElement.focus()
-            }
-            this.handleCertificateOption()
-          } else {
-            this.choice = Constants.REPORT_OPTION_CHOICE.REPORT
-            if (this.reportOptionRef) {
-              this.reportOptionRef.nativeElement.focus()
-            }
-          }
-          this.previousChoice = this.choice
-        } else if (this.previousChoice == Constants.REPORT_OPTION_CHOICE.CERTIFICATE) {
-          this.choice = Constants.REPORT_OPTION_CHOICE.REPORT
-          this.previousChoice = this.choice
-          if (this.reportOptionRef) {
-            this.reportOptionRef.nativeElement.focus()
-          }
-        }
-      }, 1)
-    } else {
-      this.previousChoice = this.choice
-    }
-  }
-
-  certificateChoicesVisible() {
-    if (this.settings?.includeTitle) {
-      this.dataService.focus('title')
     }
   }
 
@@ -157,41 +115,14 @@ export class ConformanceCertificateModalComponent implements OnInit {
 
   generate() {
     this.exportPending = true
-    let fallbackFileName: string
-    let contentType: string
-    let exportObservable: Observable<HttpResponse<ArrayBuffer>>
-    if (this.choice == Constants.REPORT_OPTION_CHOICE.CERTIFICATE) {
-      fallbackFileName = "conformance_certificate.pdf"
-      contentType = "application/pdf"
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        exportObservable = this.reportService.exportConformanceCertificate(this.communityId, this.actorId, this.systemId, this.settings, this.snapshotId, this.reportLanguage)
-      } else {
-        exportObservable = this.reportService.exportOwnConformanceCertificateReport(this.actorId, this.systemId, this.snapshotId, this.reportLanguage)
-      }
-    } else {
-      const includeDetails = this.choice == Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT && !this.statementReportDisabled
-      if (this.format == 'pdf') {
-        contentType = "application/pdf"
-        fallbackFileName = "conformance_report.pdf"
-        exportObservable = this.reportService.exportConformanceStatementReport(this.actorId, this.systemId, includeDetails, this.snapshotId, this.reportLanguage)
-      } else {
-        contentType = "application/xml"
-        fallbackFileName = "conformance_report.xml"
-        if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-          exportObservable = this.reportService.exportConformanceStatementReportInXML(this.actorId, this.systemId, this.communityId, includeDetails, this.snapshotId)
-        } else {
-          exportObservable = this.reportService.exportOwnConformanceStatementReportInXML(this.actorId, this.systemId, includeDetails, this.snapshotId)
-        }
-      }
-    }
-    exportObservable.subscribe((response) => {
-      const blobData = new Blob([response.body as ArrayBuffer], {type: contentType})
-      saveAs(blobData, Utils.fileNameFromContentDisposition(response, fallbackFileName))
-      this.modalInstance.dismiss()
-    }).add(() => {
-      this.exportPending = false
-    })
-
+    this.reportService.exportConformanceCertificate(this.communityId, this.actorId, this.systemId, this.settings, this.snapshotId, this.reportLanguage)
+      .subscribe((response) => {
+        const blobData = new Blob([response.body as ArrayBuffer], {type: "application/pdf"})
+        saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_certificate.pdf"))
+        this.modalInstance.dismiss()
+      }).add(() => {
+        this.exportPending = false
+      })
   }
 
   cancel() {

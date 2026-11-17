@@ -319,11 +319,23 @@ public class ReportGenerator {
     }
 
     public void writeTestStepStatusXmlReport(InputStream inputStream, OutputStream outputStream, boolean addContext) {
+        writeTestStepStatusXmlReport(inputStream, outputStream, addContext, null);
+    }
+
+    /**
+     * Write the XML report of a test step.
+     *
+     * @param language The language of the report's content (recorded as the xml:lang attribute of the report). Ignored if null.
+     */
+    public void writeTestStepStatusXmlReport(InputStream inputStream, OutputStream outputStream, boolean addContext, String language) {
         try {
             Unmarshaller unmarshaller = jaxbContext.createUnmarshaller();
             JAXBElement<TestStepStatus> stepStatus = unmarshaller.unmarshal(new StreamSource(inputStream), TestStepStatus.class);
             if (!addContext && stepStatus.getValue().getReport() instanceof TAR tarReport) {
                 tarReport.setContext(null);
+            }
+            if (language != null && stepStatus.getValue().getReport() != null) {
+                stepStatus.getValue().getReport().setLang(language);
             }
             Marshaller marshaller = jaxbContext.createMarshaller();
             marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, Boolean.TRUE);
@@ -334,9 +346,21 @@ public class ReportGenerator {
     }
 
     public void writeTestStepStatusXmlReport(TAR report, OutputStream outputStream, boolean addContext) {
+        writeTestStepStatusXmlReport(report, outputStream, addContext, null);
+    }
+
+    /**
+     * Write the XML report of a test step.
+     *
+     * @param language The language of the report's content (recorded as the xml:lang attribute of the report). Ignored if null.
+     */
+    public void writeTestStepStatusXmlReport(TAR report, OutputStream outputStream, boolean addContext, String language) {
         try {
             if (!addContext) {
                 report.setContext(null);
+            }
+            if (language != null) {
+                report.setLang(language);
             }
             Marshaller marshaller = jaxbContext.createMarshaller();
             marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, Boolean.TRUE);

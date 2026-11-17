@@ -83,6 +83,8 @@ object Constants {
   val MimeTypeZIP = "application/zip"
   val MimeTypePDF = "application/pdf"
   val MimeTypeXML = "application/xml"
+  // The header via which the language of the content is communicated to external services.
+  val LocaleHeader = "Gitb-Locale"
   val MimeTypeJSON = "application/json"
   val MimeTypeTextXML = "text/xml"
   val MimeTypeTextPlain = "text/plain"

@@ -1,0 +1,35 @@
+<div class="modal-header">
+    <div class="modal-title">{{ 'certificate.modalTitle' | t }}</div>
+</div>
+<form>
+    <div class="modal-body">
+        <div class="row pt-1">
+            <legend class="col-3 col-form-label text-end pt-0">* {{ 'certificate.reportType' | t }}</legend>
+            <div class="col-8">
+                <div class="form-check">
+                    <input #reportOption class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_report" [value]="Constants.REPORT_OPTION_CHOICE.REPORT" (change)="choiceChanged($event)">
+                    <label class="form-check-label" for="choice_report">{{ 'certificate.statementReport' | t }}</label>
+                </div>
+                <div class="form-check pt-2" [class.disabled-option]="statementReportDisabled">
+                    @if (statementReportDisabled) {
+                        <input class="form-check-input" type="radio" [(ngModel)]="choice" aria-disabled="true" tabindex="-1" name="choice" id="choice_detailed" [value]="Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT" (change)="choiceChanged($event)">
+                    } @else {
+                        <input class="form-check-input" type="radio" [(ngModel)]="choice" name="choice" id="choice_detailed" [value]="Constants.REPORT_OPTION_CHOICE.DETAILED_REPORT" (change)="choiceChanged($event)">
+                    }
+                    <label class="form-check-label" for="choice_detailed">
+                        <span>{{ 'certificate.statementReportWithTests' | t }}</span>
+                        @if (statementReportDisabled) {
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'certificate.statementReportDisabledTooltip' | t"></div>
+                        }
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <div class="btn-toolbar">
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()">{{ 'common.button.cancel' | t }}</button>
+            <button class="btn btn-secondary" [labelIcon]="(format == 'pdf')?Constants.BUTTON_ICON.REPORT_PDF:Constants.BUTTON_ICON.REPORT_XML" type="submit" (click)="generate()" [pending]="exportPending">{{ 'certificate.generateReport' | t }}</button>
+        </div>
+    </div>
+</form>

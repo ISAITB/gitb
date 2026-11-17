@@ -816,7 +816,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
     if (this.statusCounters) {
       testCaseCount = this.statusCounters.completed + this.statusCounters.failed + this.statusCounters.other
     }
-    this.reportSupportService.handleConformanceStatementReport(this.communityIdOfStatement!, this.actorId, this.systemId, this.snapshotId, format, false, testCaseCount)
+    this.reportSupportService.handleConformanceStatementReport(this.communityIdOfStatement!, this.actorId, this.systemId, this.snapshotId, format, testCaseCount)
     .subscribe(() => {
       this.exportPending = false
     })
@@ -824,10 +824,10 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
 
   onExportConformanceCertificate() {
     this.exportPending = true
-    this.reportService.exportOwnConformanceCertificateReport(this.actorId, this.systemId, this.snapshotId)
-    .subscribe((response) => {
-      const blobData = new Blob([response.body as ArrayBuffer], {type: 'application/pdf'});
-      saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_certificate.pdf"));
+    // Non-administrators get the certificate directly, whereas administrators can override its settings and language first.
+    this.reportSupportService.handleConformanceStatementCertificate(this.communityIdOfStatement!, this.actorId, this.systemId, this.snapshotId)
+    .subscribe(() => {
+      // Do nothing further
     }).add(() => {
       this.exportPending = false
     })

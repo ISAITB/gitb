@@ -96,6 +96,20 @@ export class LanguageService {
     return instanceLanguages
   }
 
+  /**
+   * The languages available for a community: the Test Bed default and the additional languages enabled for the
+   * community (as long as they are available at Test Bed level). Without a community (e.g. the Test Bed's own
+   * statements) these are all languages available at Test Bed level.
+   */
+  languagesForCommunity(community?: {languages?: string[]}): string[] {
+    const instanceLanguages = this.instanceLanguages
+    if (community == undefined) {
+      return instanceLanguages
+    }
+    const defaultLanguage = this.defaultLanguage
+    return [defaultLanguage, ...(community.languages ?? []).filter(code => code != defaultLanguage && instanceLanguages.includes(code))]
+  }
+
   get defaultLanguage(): string {
     return this.dataService.configuration?.defaultLanguage ?? 'en'
   }

@@ -24,7 +24,7 @@ import com.gitb.tr
 import com.gitb.tr._
 import com.gitb.utils.{XMLDateTimeUtils, XMLUtils}
 import config.Configurations
-import exceptions.{AutomationApiException, ErrorCodes, NotFoundException, ServiceCallException}
+import exceptions.{AutomationApiException, ErrorCodes, NotFoundException, ServiceCallException, UnauthorizedAccessException}
 import managers.ReportManager.{ActorInfo, XmlReportInputs}
 import managers.translations.Translations.FieldTranslations
 import models.Enums.ConformanceStatementItemType.ConformanceStatementItemType
@@ -242,10 +242,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     DB.run(PersistenceSchema.testStepReports.filter(_.testSessionId === sessionId).result.map(_.toList))
   }
 
-  private def generateTestStepXmlReport(xmlFile: Path, xmlReport: Path): Path = {
+  private def generateTestStepXmlReport(xmlFile: Path, xmlReport: Path, language: String): Path = {
     Using.resource(Files.newInputStream(xmlFile)) { fis =>
       Using.resource(Files.newOutputStream(xmlReport)) { fos =>
-        ReportGenerator.getInstance().writeTestStepStatusXmlReport(fis, fos, false)
+        ReportGenerator.getInstance().writeTestStepStatusXmlReport(fis, fos, false, language)
         fos.flush()
       }
     }
@@ -376,6 +376,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
 
   private def createDemoTestCaseOverviewReport(language: String): TestCaseOverviewReportType = {
     val report = new TestCaseOverviewReportType
+    report.setLang(language)
     report.setResult(TestResultType.FAILURE)
     report.getMessage.add(reportText(language, "report.sample.sessionFailure"))
     report.setSessionId(UUID.randomUUID().toString)
@@ -439,7 +440,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           // Generate the XML report and apply stylesheet if defined and needed.
           generateDemoTestStepReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), language).flatMap { _ =>
             // Call service.
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -469,7 +470,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         val report = createDemoTAR(None, None, language)
         // Generate report
         Using.resource(Files.newOutputStream(reportPath)) { output =>
-          ReportGenerator.getInstance().writeTestStepStatusXmlReport(report, output, false)
+          ReportGenerator.getInstance().writeTestStepStatusXmlReport(report, output, false, language)
           output.flush()
         }
         applyXsltToReportAndPrettyPrint(reportPath, transformer)
@@ -499,7 +500,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           if (!Files.exists(xmlInput)) {
             val stepDataFile = new File(sessionFolderInfo.path.toFile, stepXmlFilePath)
             if (stepDataFile.exists()) {
-              generateTestStepXmlReport(stepDataFile.toPath, xmlInput)
+              generateTestStepXmlReport(stepDataFile.toPath, xmlInput, language)
             } else {
               throw new IllegalStateException("Unable to retrieve report data")
             }
@@ -511,7 +512,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             // The PDF report will always be unique and generated on the fly.
             case Constants.MimeTypePDF => (".report.pdf", (stepDataFile: File, report: File) => generateTestStepPdfReport(stepDataFile.toPath, report.toPath, language))
             // The XML report once generated will be cached as it will never change.
-            case _ => (".report.xml", (stepDataFile: File, report: File) => generateTestStepXmlReport(stepDataFile.toPath, report.toPath))
+            case _ => (".report.xml", (stepDataFile: File, report: File) => generateTestStepXmlReport(stepDataFile.toPath, report.toPath, language))
           }
           val report = if (contentType == Constants.MimeTypePDF) {
             // This name will be unique to ensure that PDF reports are never cached.
@@ -531,7 +532,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         }
       }
       // Call custom PDF generation service (for PDFs), apply XSLT (for XML reports), sign (for PDF reports) and clean up.
-      report <- finaliseTestSessionReport(reportPath, reportInfo, contentType, reportSettings, communityId, ReportType.TestStepReport)
+      report <- finaliseTestSessionReport(reportPath, reportInfo, contentType, reportSettings, communityId, ReportType.TestStepReport, language)
     } yield {
       report.map { path =>
         ReportFileInfo(path, resolveReportFileName(ReportType.TestStepReport, reportSettings.flatMap(_.fileNameExpression), sessionInfo._2, extension))
@@ -560,7 +561,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           // Generate the XML report and apply stylesheet if defined and needed.
           generateDemoTestCaseReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), language).flatMap { _ =>
             // Call service.
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -597,7 +598,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  private def generateCustomPdf(reportSettings: CommunityReportSettings, sessionReportPath: SessionReportPath, reportType: ReportType): Future[Path] = {
+  private def generateCustomPdf(reportSettings: CommunityReportSettings, sessionReportPath: SessionReportPath, reportType: ReportType, language: String): Future[Path] = {
     if (sessionReportPath.report.isDefined) {
       for {
         xmlInputs <- {
@@ -625,7 +626,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         result <- {
           // Call remote service.
           val pdfPath = sessionReportPath.report.get.resolveSibling(UUID.randomUUID().toString + ".pdf")
-          callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlInputs.input.get, pdfPath).map { _ =>
+          callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlInputs.input.get, pdfPath, language).map { _ =>
             pdfPath
           }.andThen { _ =>
             xmlInputs.cleanup()
@@ -742,7 +743,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         }
       }
       // Call custom PDF generation service (for PDFs), apply XSLT (for XML reports), sign (for PDF reports) and clean up.
-      report <- finaliseTestSessionReport(reportPath, reportInfo, contentType, reportSettings, communityId, ReportType.TestCaseReport)
+      report <- finaliseTestSessionReport(reportPath, reportInfo, contentType, reportSettings, communityId, ReportType.TestCaseReport, language)
     } yield {
       report.map { path =>
         ReportFileInfo(path, resolveReportFileName(ReportType.TestCaseReport, reportSettings.flatMap(_.fileNameExpression), sessionInfo._2, extension))
@@ -750,14 +751,14 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
-  private def finaliseTestSessionReport(reportPath: Path, reportInfo: SessionReportPath, contentType: String, reportSettings: Option[CommunityReportSettings], communityId: Option[Long], reportType: ReportType): Future[Option[Path]] = {
+  private def finaliseTestSessionReport(reportPath: Path, reportInfo: SessionReportPath, contentType: String, reportSettings: Option[CommunityReportSettings], communityId: Option[Long], reportType: ReportType, language: String): Future[Option[Path]] = {
     val task = if (reportInfo.report.isDefined) {
       if (contentType == Constants.MimeTypePDF) {
         for {
           pdfReport <- {
             // Call the custom PDF generation service
             if (reportSettings.exists(x => x.customPdfs && x.customPdfService.isDefined)) {
-              generateCustomPdf(reportSettings.get, reportInfo, reportType)
+              generateCustomPdf(reportSettings.get, reportInfo, reportType, language)
             } else {
               Future.successful(reportInfo.report.get)
             }
@@ -846,15 +847,61 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield report.file
   }
 
-  def generateConformanceCertificate(reportPath: Path, certificateSettings: Option[ConformanceCertificateInfo], actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
-    getReportSettings(communityId, ReportType.ConformanceStatementCertificate).zip(
-      conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap(x => conformanceManager.translateStatements(x.getDetails(None), snapshotId, language))
+  /**
+   * Generate the conformance statement certificate for a user downloading it for their own organisation's statement.
+   * This is only allowed if the statement is successful.
+   */
+  def generateOwnConformanceCertificate(reportPath: Path, actorId: Long, systemId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
+    DB.run(systemManager.getCommunityIdOfSystemInternal(systemId)).flatMap { communityId =>
+      generateConformanceCertificate(reportPath, None, actorId, systemId, communityId, snapshotId, language, requireSuccess = true)
+    }
+  }
+
+  /**
+   * Generate the conformance overview certificate for a user downloading it for their own organisation's system.
+   * This is only allowed if certificates are enabled for the overview's level and the overview is successful.
+   */
+  def generateOwnConformanceOverviewCertificate(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
+    val level = if (domainId.isDefined) {
+      OverviewLevelType.DomainLevel
+    } else if (groupId.isDefined) {
+      OverviewLevelType.SpecificationGroupLevel
+    } else if (specificationId.isDefined) {
+      OverviewLevelType.SpecificationLevel
+    } else {
+      OverviewLevelType.OrganisationLevel
+    }
+    DB.run(
+      for {
+        communityId <- systemManager.getCommunityIdOfSystemInternal(systemId)
+        levelEnabled <- communityManager.conformanceOverviewCertificateEnabledInternal(communityId, level)
+      } yield (communityId, levelEnabled)
     ).flatMap { data =>
-      if (data._2.isEmpty) {
+      if (data._2) {
+        generateConformanceOverviewCertificate(reportPath, None, systemId, domainId, groupId, specificationId, data._1, snapshotId, language, requireSuccess = true)
+      } else {
+        Future.failed(UnauthorizedAccessException("Overview certificates are not enabled for the requested level"))
+      }
+    }
+  }
+
+  def generateConformanceCertificate(reportPath: Path, certificateSettings: Option[ConformanceCertificateInfo], actorId: Long, systemId: Long, communityId: Long, snapshotId: Option[Long], language: String, requireSuccess: Boolean = false): Future[ReportFileInfo] = {
+    getReportSettings(communityId, ReportType.ConformanceStatementCertificate).zip(
+      conformanceManager.getConformanceStatementsResultBuilder(None, None, None, Some(List(actorId)), None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false).flatMap { builder =>
+        // The overall status of the statement and its detailed results.
+        val overallStatus = builder.getOverview(None).headOption.map(_.result)
+        conformanceManager.translateStatements(builder.getDetails(None), snapshotId, language).map(details => (details, overallStatus))
+      }
+    ).flatMap { data =>
+      val statements = data._2._1
+      if (statements.isEmpty) {
         // The statement does not exist (e.g. it is not part of the requested snapshot).
         Future.failed(NotFoundException(ErrorCodes.SYSTEM_NOT_FOUND, I18nMessage.of("error.conformanceStatement.notFound")))
+      } else if (requireSuccess && !data._2._2.contains(TestResultType.SUCCESS.value())) {
+        // Non-administrators can only obtain a certificate for a successful statement.
+        Future.failed(UnauthorizedAccessException("User cannot download a conformance certificate for a statement that is not successful"))
       } else {
-        generateConformanceCertificate(reportPath, data._1, None, certificateSettings, data._2, communityId, None, snapshotId: Option[Long], isDemo = false, language)
+        generateConformanceCertificate(reportPath, data._1, None, certificateSettings, statements, communityId, None, snapshotId: Option[Long], isDemo = false, language)
       }
     }
   }
@@ -906,7 +953,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           generateDemoConformanceStatementReportInXML(xmlReportPath, transformerToUse, addTestCases = true, communityId, language).flatMap { _ =>
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -1286,10 +1333,18 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     counters.resultStatus()
   }
 
-  def generateConformanceOverviewCertificate(reportPath: Path, certificateSettingsWithMessages: Option[ConformanceOverviewCertificateWithMessages], systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
+  def generateConformanceOverviewCertificate(reportPath: Path, certificateSettingsWithMessages: Option[ConformanceOverviewCertificateWithMessages], systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], communityId: Long, snapshotId: Option[Long], language: String, requireSuccess: Boolean = false): Future[ReportFileInfo] = {
     for {
       reportSettings <- getReportSettings(communityId, ReportType.ConformanceOverviewCertificate)
       conformanceData <- getConformanceDataForOverviewReport(systemId, domainId, groupId, specificationId, snapshotId, communityId, Some(language))
+      _ <- {
+        if (requireSuccess && conformanceData.overallResult != TestResultType.SUCCESS.value()) {
+          // Non-administrators can only obtain a certificate for a successful overview.
+          Future.failed(UnauthorizedAccessException("User cannot download a conformance overview certificate for an overview that is not successful"))
+        } else {
+          Future.successful(())
+        }
+      }
       certificateSettings <- {
         if (reportSettings.customPdfs) {
           Future.successful(None)
@@ -1492,7 +1547,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     for {
       labels <- getReportLabels(communityId, language)
       conformanceData <- createDemoDataForConformanceOverviewReport(communityId, level, labels, language)
-      report <- generateConformanceOverviewReportInXML(reportPath, transformer, communityId, conformanceData, isDemo = true)
+      report <- generateConformanceOverviewReportInXML(reportPath, transformer, communityId, conformanceData, isDemo = true, language)
     } yield report
   }
 
@@ -1502,16 +1557,17 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       fileNameOverride <- getReportSettings(communityId, ReportType.ConformanceOverviewReport).map(_.fileNameExpression)
       report <- {
         val transformer = repositoryUtils.getCommunityReportStylesheet(communityId, ReportType.ConformanceOverviewReport)
-        generateConformanceOverviewReportInXML(reportPath, transformer, communityId, conformanceData, isDemo = false)
+        generateConformanceOverviewReportInXML(reportPath, transformer, communityId, conformanceData, isDemo = false, language)
       }
     } yield ReportFileInfo(report, resolveReportFileName(ReportType.ConformanceOverviewReport, fileNameOverride, overviewReportNameContext(conformanceData), "xml"))
   }
 
-  private def generateConformanceOverviewReportInXML(reportPath: Path, transformer: Option[Path], communityId: Long, conformanceData: ConformanceData, isDemo: Boolean): Future[Path] = {
+  private def generateConformanceOverviewReportInXML(reportPath: Path, transformer: Option[Path], communityId: Long, conformanceData: ConformanceData, isDemo: Boolean, language: String): Future[Path] = {
     for {
       partyDefinition <- getPartyDefinitionForXmlReport(conformanceData.organisationId.get, conformanceData.organisationName.get, conformanceData.systemId.get, conformanceData.systemName.get, conformanceData.systemVersion, conformanceData.systemDescription, communityId, isDemo)
       report <- {
         val report = new ConformanceOverviewReportType
+        report.setLang(language)
         // Metadata
         report.setMetadata(new com.gitb.tr.ReportMetadata)
         report.getMetadata.setReportTime(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
@@ -1729,7 +1785,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           generateDemoConformanceOverviewReportInXML(xmlReportPath, transformerToUse, communityId, conformanceData.reportLevel, language).flatMap { _ =>
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -2506,6 +2562,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       report <- {
         // Build the report
         val report = new ConformanceStatementReportType
+        report.setLang(language)
         // Metadata
         report.setMetadata(new com.gitb.tr.ReportMetadata)
         report.getMetadata.setReportTime(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
@@ -2771,13 +2828,18 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     groupResults.get._2
   }
 
-  private def callCustomPdfGenerationService(serviceUri: String, inputXmlPath: Path, outputPdfPath: Path): Future[Unit] = {
+  /**
+   * Call the custom PDF generation service to produce a PDF from the provided XML report. The language of the report's
+   * content is communicated to the service via the Gitb-Locale header (the report XML also records it as xml:lang).
+   */
+  private def callCustomPdfGenerationService(serviceUri: String, inputXmlPath: Path, outputPdfPath: Path, language: String): Future[Unit] = {
     val task = for {
       request <- {
         Future.successful {
           HttpRequest.newBuilder()
             .header("Content-Type", Constants.MimeTypeXML)
             .header("Accept", Constants.MimeTypePDF)
+            .header(Constants.LocaleHeader, language)
             .POST(HttpRequest.BodyPublishers.ofInputStream(() => Files.newInputStream(inputXmlPath)))
             .uri(URI.create(serviceUri))
             .build()
@@ -2853,7 +2915,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
               // Generate the XML report and apply stylesheet if defined and needed.
               generateConformanceStatementReportInXML(tempXmlReport, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), addTestCases, conformanceInfo, isDemo = true, language).flatMap { _ =>
                 // Call service.
-                callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath).map { _ =>
+                callCustomPdfGenerationService(reportSettings.customPdfService.get, tempXmlReport, reportPath, language).map { _ =>
                   reportPath
                 }
               }.andThen { _ =>
@@ -2899,7 +2961,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           generateConformanceStatementReportInXML(xmlReportPath, transformer, addTestCases, conformanceInfo, isDemo = false, language).flatMap { _ =>
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -3367,6 +3429,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       }
       report <- {
         val report = new ConformanceStatementDocumentationReportType
+        language.foreach(report.setLang)
         report.setMetadata(new com.gitb.tr.ReportMetadata)
         report.getMetadata.setReportTime(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
         report.setStatement(new ConformanceStatementObject)
@@ -3408,7 +3471,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       labels <- getReportLabels(communityId, language)
       report <- {
         val conformanceInfo = createDemoDataForConformanceStatementReport(labels, language)
-        generateConformanceStatementDocumentationReportInXML(reportPath, transformer, 0L, conformanceInfo, settings, isDemo = true)
+        generateConformanceStatementDocumentationReportInXML(reportPath, transformer, 0L, conformanceInfo, settings, isDemo = true, Some(language))
       }
     } yield report
   }
@@ -3466,7 +3529,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           }
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
           generateConformanceStatementDocumentationReportInXML(xmlReportPath, transformer, actorId, conformanceInfo, settings, isDemo = false, Some(language)).flatMap { _ =>
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>
@@ -3500,8 +3563,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       _ <- {
         if (isDelegated) {
           val xmlReportPath = reportPath.resolveSibling(UUID.randomUUID().toString + ".xml")
-          generateConformanceStatementDocumentationReportInXML(xmlReportPath, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), 0L, conformanceInfo, settings, isDemo = true).flatMap { _ =>
-            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath).map { _ =>
+          generateConformanceStatementDocumentationReportInXML(xmlReportPath, transformer.filter(_ => reportSettings.customPdfsWithCustomXml), 0L, conformanceInfo, settings, isDemo = true, Some(language)).flatMap { _ =>
+            callCustomPdfGenerationService(reportSettings.customPdfService.get, xmlReportPath, reportPath, language).map { _ =>
               reportPath
             }
           }.andThen { _ =>

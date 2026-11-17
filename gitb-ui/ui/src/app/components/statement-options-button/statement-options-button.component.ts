@@ -29,6 +29,7 @@ import {Constants} from '../../common/constants';
 import {NavigationTarget} from '../../types/navigation-target';
 import {Utils} from '../../common/utils';
 import {I18nService} from '../../services/i18n.service';
+import {ReportSupportService} from '../../services/report-support.service';
 
 @Component({
   selector: 'app-statement-options-button',
@@ -45,8 +46,10 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
   @Input() snapshotId?: number
   @Input() pending?: boolean
   @Input() inTable? = false
+  /** The overall status of the statement (used to determine whether a certificate can be downloaded). */
+  @Input() status?: string
   @Output() opening = new EventEmitter<T>()
-  @Output() export = new EventEmitter<{ item: T, format: 'xml'|'pdf' }>()
+  @Output() export = new EventEmitter<{ item: T, format: 'xml'|'pdf'|'certificate' }>()
 
   @ViewChild('optionButton') optionButton?: CheckBoxOptionPanelComponentApi
 
@@ -60,6 +63,7 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
   protected static VIEW_DOMAIN = '7'
   protected static PREVIEW_BADGE = '8'
   protected static COPY_BADGE_URL = '9'
+  protected static EXPORT_CERTIFICATE = '10'
 
   showBadgeOptions?: boolean
 
@@ -67,7 +71,8 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
     private readonly conformanceService: ConformanceService,
     private readonly dataService: DataService,
     private readonly modalService: NgbModal,
-    private readonly routingService: RoutingService
+    private readonly routingService: RoutingService,
+    private readonly reportSupportService: ReportSupportService
   ) {}
 
   optionsOpening() {
@@ -113,6 +118,9 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
         reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_PDF, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF});
         if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
           reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_XML, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML});
+        }
+        if (this.reportSupportService.canDownloadCertificate(this.status)) {
+          reportOptions.push({key: StatementOptionsButtonComponent.EXPORT_CERTIFICATE, label: this.i18n.t('statements.detail.downloadCertificate'), default: true, iconClass: Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE});
         }
         optionState.push(reportOptions)
         const viewOptions: CheckboxOption[] = []
@@ -160,6 +168,8 @@ export class StatementOptionsButtonComponent<T extends ConformanceIds> implement
       this.export.emit({ item: this.item, format: 'xml' })
     } else if (event[StatementOptionsButtonComponent.EXPORT_PDF]) {
       this.export.emit({ item: this.item, format: 'pdf' })
+    } else if (event[StatementOptionsButtonComponent.EXPORT_CERTIFICATE]) {
+      this.export.emit({ item: this.item, format: 'certificate' })
     } else if (event[StatementOptionsButtonComponent.COPY_BADGE_URL]) {
       this.pending = true
       this.conformanceService.copyBadgeURL(this.item.systemId, this.item.actorId, this.snapshotId).subscribe(() => {

@@ -22,7 +22,7 @@ import config.Configurations
 import controllers.dto.ExportDemoCertificateInfo
 import controllers.util.ParameterExtractor.requiredBodyParameter
 import controllers.util._
-import exceptions.{ErrorCodes, InvalidRequestException, ServiceCallException}
+import exceptions.{ErrorCodes, InvalidRequestException, ServiceCallException, UnauthorizedAccessException}
 import jakarta.xml.bind.JAXBElement
 import managers._
 import managers.export._
@@ -424,11 +424,14 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def exportConformanceOverviewCertificateInternal(settings: Option[ConformanceOverviewCertificateWithMessages], communityId: Long, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], language: String): Future[Result] = {
+  private def exportConformanceOverviewCertificateInternal(generate: Path => Future[ReportFileInfo]): Future[Result] = {
     val reportPath = getReportTempFile(".pdf")
-    reportManager.generateConformanceOverviewCertificate(reportPath, settings, systemId, domainId, groupId, specificationId, communityId, snapshotId, language)
+    generate(reportPath)
       .map(sendReportFile)
       .recover {
+        case e: UnauthorizedAccessException =>
+          FileUtils.deleteQuietly(reportPath.toFile)
+          throw e
         case e: Exception =>
           FileUtils.deleteQuietly(reportPath.toFile)
           logger.warn("Error while generating conformance certificate preview", e)
@@ -443,9 +446,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val domainId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.DOMAIN_ID)
       val groupId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.GROUP_ID)
       val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
-      systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
-        exportConformanceOverviewCertificateInternal(None, communityId, systemId, domainId, groupId, specificationId, snapshotId, reportLanguageFromBody(request))
-      }
+      val language = reportLanguageFromBody(request)
+      exportConformanceOverviewCertificateInternal(reportPath =>
+        reportManager.generateOwnConformanceOverviewCertificate(reportPath, systemId, domainId, groupId, specificationId, snapshotId, language)
+      )
     }
   }
 
@@ -459,7 +463,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val specificationId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SPECIFICATION_ID)
       val jsSettings = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SETTINGS)
       val settings = jsSettings.map(JsonUtil.parseJsConformanceOverviewCertificateWithMessages(_, communityId))
-      exportConformanceOverviewCertificateInternal(settings, communityId, systemId, domainId, groupId, specificationId, snapshotId, reportLanguageFromBody(request))
+      val language = reportLanguageFromBody(request)
+      exportConformanceOverviewCertificateInternal(reportPath =>
+        reportManager.generateConformanceOverviewCertificate(reportPath, settings, systemId, domainId, groupId, specificationId, communityId, snapshotId, language)
+      )
     }
   }
 
@@ -619,9 +626,9 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def exportConformanceCertificateInternal(settings: Option[ConformanceCertificateInfo], communityId: Long, systemId: Long, actorId: Long, snapshotId: Option[Long], language: String): Future[Result] = {
+  private def exportConformanceCertificateInternal(generate: Path => Future[ReportFileInfo]): Future[Result] = {
     val reportPath = getReportTempFile(".pdf")
-    reportManager.generateConformanceCertificate(reportPath, settings, actorId, systemId, communityId, snapshotId, language)
+    generate(reportPath)
       .map(sendReportFile)
       .recover {
         case e: Exception =>
@@ -680,9 +687,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     val systemId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SYSTEM_ID).toLong
     val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
     authorizationManager.canViewOwnConformanceCertificateReport(request, systemId, snapshotId).flatMap { _ =>
-      systemManager.getCommunityIdOfSystem(systemId).flatMap { communityId =>
-        exportConformanceCertificateInternal(None, communityId, systemId, actorId, snapshotId, reportLanguageFromBody(request))
-      }
+      val language = reportLanguageFromBody(request)
+      exportConformanceCertificateInternal(reportPath =>
+        reportManager.generateOwnConformanceCertificate(reportPath, actorId, systemId, snapshotId, language)
+      )
     }
   }
 
@@ -708,7 +716,10 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
           }
         }).getOrElse(Future.successful(None))
       }
-      result <- exportConformanceCertificateInternal(settings, communityId, systemId, actorId, snapshotId, reportLanguageFromBody(request))
+      language = reportLanguageFromBody(request)
+      result <- exportConformanceCertificateInternal(reportPath =>
+        reportManager.generateConformanceCertificate(reportPath, settings, actorId, systemId, communityId, snapshotId, language)
+      )
     } yield result
   }
 

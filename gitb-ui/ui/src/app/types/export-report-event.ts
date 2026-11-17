@@ -20,6 +20,6 @@ export interface ExportReportEvent {
     statementReport: boolean
     item: ConformanceStatementItem
     actorId?: number
-    format: 'xml'|'pdf'
+    format: 'xml'|'pdf'|'certificate'
 
 }

@@ -1035,7 +1035,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(getCommunityIdOfSystemInternal(systemId))
   }
 
-  private def getCommunityIdOfSystemInternal(systemId: Long): DBIO[Long] = {
+  def getCommunityIdOfSystemInternal(systemId: Long): DBIO[Long] = {
     PersistenceSchema.systems
       .join(PersistenceSchema.organizations).on(_.owner === _.id)
       .filter(_._1.id === systemId)

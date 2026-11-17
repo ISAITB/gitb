@@ -47,6 +47,7 @@ import {ConformanceStatementWithResults} from '../types/conformance-statement-wi
 import {ConformanceSnapshotList} from '../types/conformance-snapshot-list';
 import {CommunityKeystore} from '../types/community-keystore';
 import {ConformanceOverviewCertificateSettings} from '../types/conformance-overview-certificate-settings';
+import {OverviewCertificateLevels} from '../types/overview-certificate-levels';
 import {BadgePlaceholderInfo} from '../modals/conformance-certificate-modal/badge-placeholder-info';
 import {Constants} from '../common/constants';
 import {SystemParameter} from '../types/system-parameter';
@@ -61,7 +62,7 @@ import {CreateStatementSearchCriteria} from '../pages/organisation/create-confor
 import {TestCaseSearchCriteria} from '../types/test-case-search-criteria';
 import {TestSuiteMinimalInfo} from '../types/test-suite-minimal-info';
 import {TestCaseTagsForFiltering} from '../types/test-case-tag-filter-info';
-import {Observable, tap} from 'rxjs';
+import {map, mergeMap, Observable, of, tap} from 'rxjs';
 import {share} from 'rxjs/operators';
 import {PopupService} from './popup.service';
 import {I18nService} from './i18n.service';
@@ -512,6 +513,51 @@ export class ConformanceService {
     })
   }
 
+  /**
+   * Get the conformance statement certificate settings in the provided language, with the message having its
+   * placeholders resolved for the statement.
+   */
+  getConformanceCertificateSettingsWithResolvedMessage(communityId: number, systemId: number, actorId: number, snapshotId: number|undefined, language: string): Observable<ConformanceCertificateSettings|undefined> {
+    return this.getConformanceCertificateSettings(communityId, false, language).pipe(
+      mergeMap((settings) => {
+        if (settings == undefined) {
+          return of(undefined)
+        }
+        return this.getResolvedMessageForConformanceStatementCertificate(communityId, systemId, actorId, snapshotId, language).pipe(
+          map((message) => {
+            if (message) {
+              settings.message = this.replaceBadgePlaceholdersInCertificateMessage(message)
+            }
+            return settings
+          })
+        )
+      })
+    )
+  }
+
+  /**
+   * Get the conformance overview certificate settings in the provided language, along with the message (having its
+   * placeholders resolved) that applies to the report level and identifier (if any).
+   */
+  getConformanceOverviewCertificateSettingsWithResolvedMessage(communityId: number, systemId: number, level: 'all'|'domain'|'group'|'specification', identifier: number|undefined, snapshotId: number|undefined, language: string): Observable<{settings: ConformanceOverviewCertificateSettings, message?: string}|undefined> {
+    return this.getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId, level, identifier, snapshotId, language).pipe(
+      mergeMap((settings) => {
+        if (settings == undefined) {
+          return of(undefined)
+        }
+        if (settings.messages && settings.messages.length == 1) {
+          const domainId = level == 'domain' ? identifier : undefined
+          const groupId = level == 'group' ? identifier : undefined
+          const specificationId = level == 'specification' ? identifier : undefined
+          return this.getResolvedMessageForConformanceOverviewCertificate(communityId, settings.messages[0].id!, systemId, domainId, groupId, specificationId, snapshotId, language).pipe(
+            map((message) => ({settings: settings, message: message ? this.replaceBadgePlaceholdersInCertificateMessage(message) : undefined}))
+          )
+        }
+        return of({settings: settings, message: undefined})
+      })
+    )
+  }
+
   deleteCommunityKeystore(communityId: number) {
     return this.restService.delete<void>({
       path: ROUTES.controllers.ConformanceService.deleteCommunityKeystore(communityId).url,
@@ -527,13 +573,13 @@ export class ConformanceService {
 		})
   }
 
-  conformanceOverviewCertificateEnabled(communityId: number, reportLevel: 'all'|'domain'|'specification'|'group') {
-    return this.restService.get<{exists: boolean}>({
+  /**
+   * Get the overview levels for which overview certificates are enabled in the community.
+   */
+  conformanceOverviewCertificateEnabledLevels(communityId: number) {
+    return this.restService.get<OverviewCertificateLevels>({
       path: ROUTES.controllers.ConformanceService.conformanceOverviewCertificateEnabled(communityId).url,
-      authenticate: true,
-      params: {
-        level: reportLevel
-      }
+      authenticate: true
     })
   }
 

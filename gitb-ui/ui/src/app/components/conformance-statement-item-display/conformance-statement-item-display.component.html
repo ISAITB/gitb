@@ -19,6 +19,7 @@
                 [parentItem]="item"
                 [domainId]="domainId"
                 [snapshotId]="snapshotId"
+                [overviewCertificateLevels]="overviewCertificateLevels"
                 (selectionChanged)="childSelectionChanged($event)"
                 (export)="onExport($event)"
                 (selected)="childSelected($event)"
@@ -45,7 +46,7 @@
                 }
                 @if (withExport && expandable && hasChildren && !allChildrenHidden) {
                     <div class="item-controls">
-                        @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
+                        @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true || overviewCertificateAvailable) {
                             <app-checkbox-option-panel #optionButton
                                                        [label]="'common.term.options' | t"
                                                        [icon]="Constants.BUTTON_ICON.ACTIONS"
@@ -85,6 +86,7 @@
                             <div class="options-button">
                                 <app-statement-options-button #ownOptionsButton
                                                               [item]="conformanceIds"
+                                                              [status]="status"
                                                               [snapshotId]="snapshotId"
                                                               [communityId]="communityId"
                                                               [organisationId]="organisationId"
@@ -126,6 +128,7 @@
                             [systemId]="systemId"
                             [domainId]="domainId"
                             [snapshotId]="snapshotId"
+                            [overviewCertificateLevels]="overviewCertificateLevels"
                             [parentItem]="item"
                             (selectionChanged)="childSelectionChanged($event)"
                             (export)="onExport($event)"

@@ -13,60 +13,73 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, ElementRef, EventEmitter, Input, ViewChild, ChangeDetectionStrategy} from '@angular/core';
-import {HttpResponse} from '@angular/common/http';
+import {AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from 'src/app/common/constants';
 import {DataService} from 'src/app/services/data.service';
 import {ReportService} from 'src/app/services/report.service';
 import {saveAs} from 'file-saver';
 import {ConformanceOverviewCertificateSettings} from 'src/app/types/conformance-overview-certificate-settings';
 import {BaseComponent} from 'src/app/pages/base-component.component';
-import {Observable} from 'rxjs';
 import {ConformanceOverviewMessage} from 'src/app/pages/admin/user-management/community-reports/conformance-overview-message';
 import {ConformanceService} from 'src/app/services/conformance.service';
-import {LanguageService} from 'src/app/services/language.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 
+/**
+ * Modal for administrators to generate a conformance overview certificate, optionally overriding the certificate
+ * settings and selecting the language to generate it in. All data needed is loaded before the modal is opened.
+ */
 @Component({
     selector: 'app-conformance-overview-certificate-modal',
     templateUrl: './conformance-overview-certificate-modal.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class ConformanceOverviewCertificateModalComponent extends BaseComponent {
+export class ConformanceOverviewCertificateModalComponent extends BaseComponent implements OnInit, AfterViewInit {
 
   @Input() communityId!: number
   @Input() systemId!: number
   @Input() identifier?: number
   @Input() snapshotId?: number
   @Input() reportLevel!: 'all'|'domain'|'specification'|'group'
+  /** The settings to override (not set if the certificate is produced by a custom service). */
   @Input() settings?: ConformanceOverviewCertificateSettings
+  /** The message (with resolved placeholders) that applies to the report level, if there is one to override. */
+  @Input() message?: string
+  /** The codes of the languages the certificate can be generated in. */
+  @Input() languages: string[] = []
+  /** The code of the language selected initially (the one in which the settings were loaded). */
+  @Input() language!: string
   @ViewChild("editorContainer") editorContainerRef?: ElementRef;
 
-  message?: string
-  messagePending = false
-  messageLoaded = false
+  languagePending = false
   exportPending = false
-  choice = Constants.REPORT_OPTION_CHOICE.REPORT
   Constants = Constants
   maximised = false
   editorHeight = 300
   editorSizeEmitter = new EventEmitter<number>()
+  // The message section is displayed immediately when the modal opens, and animated only when toggled by the user.
+  animateCollapse = false
+  reportLanguage!: string
 
   constructor(
     public readonly dataService: DataService,
     private readonly modalInstance: NgbActiveModal,
     private readonly reportService: ReportService,
-    private readonly conformanceService: ConformanceService,
-    public readonly languageService: LanguageService
+    private readonly conformanceService: ConformanceService
   ) {
     super()
-    // Reports are by default produced in the language of the user interface.
-    this.reportLanguage = this.i18n.language
   }
 
-  reportLanguage: string
+  ngOnInit(): void {
+    this.reportLanguage = this.language
+  }
+
+  ngAfterViewInit(): void {
+    setTimeout(() => {
+      this.animateCollapse = true
+    })
+  }
 
   expandModal(): void {
     this.modalInstance.update({
@@ -80,39 +93,24 @@ export class ConformanceOverviewCertificateModalComponent extends BaseComponent 
     }
   }
 
-  choiceChanged() {
-    if (this.choice == Constants.REPORT_OPTION_CHOICE.CERTIFICATE && (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) && this.settings) {
-      if (!this.messageLoaded) {
-        if (this.settings && this.settings.messages && this.settings.messages.length == 1) {
-          const messageId = this.settings.messages[0].id!
-          this.messagePending = true
-          let domainId: number|undefined = undefined
-          let groupId: number|undefined = undefined
-          let specificationId: number|undefined = undefined
-          if (this.reportLevel == 'domain') domainId = this.identifier
-          else if (this.reportLevel == 'group') groupId = this.identifier
-          else if (this.reportLevel == 'specification') specificationId = this.identifier
-          this.conformanceService.getResolvedMessageForConformanceOverviewCertificate(this.communityId, messageId, this.systemId, domainId, groupId, specificationId, this.snapshotId, this.reportLanguage)
-          .subscribe((data) => {
-            if (data) {
-              this.message = this.conformanceService.replaceBadgePlaceholdersInCertificateMessage(data)
-            }
-          }).add(() => {
-            this.messagePending = false
-            setTimeout(() => {
-              this.messageLoaded = true
-            }, 1)
-          })
-        } else {
-          this.messageLoaded = true
-        }
-      }
-    }
-  }
-
-  certificateChoicesVisible() {
-    if (this.settings?.includeTitle) {
-      this.dataService.focus('title')
+  /**
+   * The title and message are texts that depend on the language, so they are reloaded (replacing any changes made to
+   * them). The remaining options are kept as set by the user.
+   */
+  languageChanged(language: string) {
+    this.reportLanguage = language
+    if (this.settings) {
+      this.languagePending = true
+      this.conformanceService.getConformanceOverviewCertificateSettingsWithResolvedMessage(this.communityId, this.systemId, this.reportLevel, this.identifier, this.snapshotId, language)
+        .subscribe((data) => {
+          if (data && this.settings) {
+            this.settings.title = data.settings.title
+            this.settings.messages = data.settings.messages
+            this.message = data.message
+          }
+        }).add(() => {
+          this.languagePending = false
+        })
     }
   }
 
@@ -130,41 +128,26 @@ export class ConformanceOverviewCertificateModalComponent extends BaseComponent 
     if (this.reportLevel == 'domain') domainId = this.identifier
     if (this.reportLevel == 'group') groupId = this.identifier
     if (this.reportLevel == 'specification') specId = this.identifier
-    let fallbackFileName: string
-    let contentType: string
-    let exportObservable: Observable<HttpResponse<ArrayBuffer>>
-    if (this.choice == Constants.REPORT_OPTION_CHOICE.CERTIFICATE) {
-      fallbackFileName = "conformance_overview_certificate.pdf"
-      contentType = "application/pdf"
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        if (this.settings) {
-          if (this.textProvided(this.message)) {
-            const messageDefinition: ConformanceOverviewMessage = {
-              level: this.reportLevel,
-              message: this.message
-            }
-            if (this.reportLevel != 'all') messageDefinition.identifier = this.identifier
-            this.settings.messages = [messageDefinition]
-          } else {
-            this.settings.messages = undefined
-          }
+    if (this.settings) {
+      if (this.textProvided(this.message)) {
+        const messageDefinition: ConformanceOverviewMessage = {
+          level: this.reportLevel,
+          message: this.message
         }
-        exportObservable = this.reportService.exportConformanceOverviewCertificate(this.communityId, this.systemId, domainId, groupId, specId, this.settings, this.snapshotId, this.reportLanguage)
+        if (this.reportLevel != 'all') messageDefinition.identifier = this.identifier
+        this.settings.messages = [messageDefinition]
       } else {
-        exportObservable = this.reportService.exportOwnConformanceOverviewCertificateReport(this.systemId, domainId, groupId, specId, this.snapshotId, this.reportLanguage)
+        this.settings.messages = undefined
       }
-    } else {
-        fallbackFileName = "conformance_overview_report.pdf"
-        contentType = "application/pdf"
-        exportObservable = this.reportService.exportConformanceOverviewReport(this.systemId, domainId, groupId, specId, this.snapshotId, this.reportLanguage)
     }
-    exportObservable.subscribe((response) => {
-      const blobData = new Blob([response.body as ArrayBuffer], {type: contentType});
-      saveAs(blobData, Utils.fileNameFromContentDisposition(response, fallbackFileName));
-      this.modalInstance.dismiss()
-    }).add(() => {
-      this.exportPending = false
-    })
+    this.reportService.exportConformanceOverviewCertificate(this.communityId, this.systemId, domainId, groupId, specId, this.settings, this.snapshotId, this.reportLanguage)
+      .subscribe((response) => {
+        const blobData = new Blob([response.body as ArrayBuffer], {type: "application/pdf"});
+        saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_overview_certificate.pdf"));
+        this.modalInstance.dismiss()
+      }).add(() => {
+        this.exportPending = false
+      })
   }
 
   cancel() {

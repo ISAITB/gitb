@@ -77,7 +77,7 @@
                                             [options]="statusOptions"
                                             (updated)="filterByStatus($event)"></app-checkbox-option-panel>
                                     </div>
-                                    @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
+                                    @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true || overviewCertificateAvailable) {
                                         <div class="btn-group export-group" ngbDropdown>
                                             <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="system == undefined || exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="exportOverview('pdf')">{{ 'common.button.downloadReport' | t }}</button>
                                             <button id="button-export" type="button" [disabled]="system == undefined || exportPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
@@ -85,7 +85,12 @@
                                                 <span class="sr-only visually-hidden">{{ 'common.button.downloadReport' | t }}</span>
                                             </button>
                                             <div id="dropdown-export" ngbDropdownMenu aria-labelledby="button-export">
-                                                <button ngbDropdownItem type="button" (click)="exportOverview('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
+                                                @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
+                                                    <button ngbDropdownItem type="button" (click)="exportOverview('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
+                                                }
+                                                @if (overviewCertificateAvailable) {
+                                                    <button ngbDropdownItem type="button" (click)="exportOverview('certificate')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.item.downloadOverviewCertificate' | t }}</button>
+                                                }
                                             </div>
                                         </div>
                                     } @else {
@@ -120,6 +125,7 @@
                                                                                  [organisationId]="organisationId"
                                                                                  [systemId]="system?.id"
                                                                                  [snapshotId]="activeConformanceSnapshot?.id"
+                                                                                 [overviewCertificateLevels]="overviewCertificateLevels"
                                                                                  (selectionChanged)="onStatementSelect($event)"
                                                                                  (export)="onExportConformanceOverview($event)"
                                                                                  (testStatusOpened)="manageTestStatusOpened($event)"

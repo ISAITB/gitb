@@ -33,6 +33,8 @@ import {CheckBoxOptionPanelComponentApi} from '../checkbox-option-panel/check-bo
 import {StatementOptionsButtonApi} from '../statement-options-button/statement-options-button-api';
 import {RoutingService} from '../../services/routing.service';
 import {NavigationTarget} from '../../types/navigation-target';
+import {OverviewReportLevel, ReportSupportService} from '../../services/report-support.service';
+import {OverviewCertificateLevels} from '../../types/overview-certificate-levels';
 
 @Component({
     selector: 'app-conformance-statement-item-display',
@@ -78,6 +80,7 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
 
   protected static EXPORT_XML_OVERVIEW = '0'
   protected static EXPORT_PDF_OVERVIEW = '1'
+  protected static EXPORT_CERTIFICATE_OVERVIEW = '2'
 
   optionPending = false
   hasChildren = false
@@ -93,12 +96,60 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
   specificationId?: number
   conformanceIds?: ConformanceIds
 
+  /** Whether the current user can download an overview certificate for this item. */
+  overviewCertificateAvailable = false
   parentItemOptions?: CheckboxOption[][]
+  private levels?: OverviewCertificateLevels
+
+  /** The overview levels for which overview certificates are enabled in the community (set by the page once known). */
+  @Input() set overviewCertificateLevels(levels: OverviewCertificateLevels|undefined) {
+    this.levels = levels
+    this.refreshOverviewOptions()
+  }
+
+  get overviewCertificateLevels(): OverviewCertificateLevels|undefined {
+    return this.levels
+  }
 
   constructor(
     public readonly dataService: DataService,
-    private readonly routingService: RoutingService
+    private readonly routingService: RoutingService,
+    private readonly reportSupportService: ReportSupportService
   ) { super() }
+
+  /** The overview report level that corresponds to the item. */
+  private overviewReportLevel(): OverviewReportLevel {
+    if (this.item.itemType == Constants.CONFORMANCE_STATEMENT_ITEM_TYPE.DOMAIN) {
+      return 'domain'
+    } else if (this.item.itemType == Constants.CONFORMANCE_STATEMENT_ITEM_TYPE.SPECIFICATION_GROUP) {
+      return 'group'
+    } else if (this.item.itemType == Constants.CONFORMANCE_STATEMENT_ITEM_TYPE.SPECIFICATION) {
+      return 'specification'
+    } else {
+      return 'all'
+    }
+  }
+
+  /**
+   * (Re)build the options to present for the item's overview. This is repeated when the levels for which overview
+   * certificates are enabled become known (the item may be displayed before that).
+   */
+  private refreshOverviewOptions() {
+    if (this.item == undefined || !this.hasChildren || this.item.hidden || !this.withExport) {
+      return
+    }
+    this.overviewCertificateAvailable = this.reportSupportService.overviewCertificateAvailable(this.levels, this.overviewReportLevel(), this.dataService.conformanceStatusForConformanceItem(this.item))
+    const reportOptions: CheckboxOption[] = [
+      {key: ConformanceStatementItemDisplayComponent.EXPORT_PDF_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
+    ]
+    if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
+      reportOptions.push({key: ConformanceStatementItemDisplayComponent.EXPORT_XML_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
+    }
+    if (this.overviewCertificateAvailable) {
+      reportOptions.push({key: ConformanceStatementItemDisplayComponent.EXPORT_CERTIFICATE_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewCertificate'), default: true, iconClass: Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE})
+    }
+    this.parentItemOptions = [reportOptions]
+  }
 
   documentEscape(): void {
     this.itemsComponents?.documentEscape()
@@ -157,15 +208,9 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
       this.actorId = this.item.id
       this.specificationId = this.parentItem?.id
     }
-    if (this.hasChildren && !this.item.hidden && this.withExport) {
-      const reportOptions: CheckboxOption[] = [
-        {key: ConformanceStatementItemDisplayComponent.EXPORT_PDF_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF}
-      ]
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-        reportOptions.push({key: ConformanceStatementItemDisplayComponent.EXPORT_XML_OVERVIEW, label: this.i18n.t('statements.item.downloadOverviewReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML})
-      }
-      this.parentItemOptions = [reportOptions]
-    }
+    this.overviewCertificateAvailable = false
+    this.parentItemOptions = undefined
+    this.refreshOverviewOptions()
     if (this.withOptions) {
       this.conformanceIds = {
         systemId: this.systemId!,
@@ -319,6 +364,8 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
       this.onExport({statementReport: false, item: this.item, format: 'xml'})
     } else if (event[ConformanceStatementItemDisplayComponent.EXPORT_PDF_OVERVIEW]) {
       this.onExport({statementReport: false, item: this.item, format: 'pdf'})
+    } else if (event[ConformanceStatementItemDisplayComponent.EXPORT_CERTIFICATE_OVERVIEW]) {
+      this.onExport({statementReport: false, item: this.item, format: 'certificate'})
     }
   }
 

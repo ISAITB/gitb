@@ -17,6 +17,7 @@ import {Component, EventEmitter, Input, OnInit, Output, QueryList, ViewChildren,
 import {Constants} from 'src/app/common/constants';
 import {ConformanceStatementItem} from 'src/app/types/conformance-statement-item';
 import {ExportReportEvent} from 'src/app/types/export-report-event';
+import {OverviewCertificateLevels} from 'src/app/types/overview-certificate-levels';
 import {ConformanceStatementItemsDisplayComponentApi} from './conformance-statement-items-display-component-api';
 import {
   ConformanceStatementItemDisplayComponentApi
@@ -50,6 +51,8 @@ export class ConformanceStatementItemsDisplayComponent implements OnInit, Confor
   @Input() domainId?: number
   @Input() parentItem?: ConformanceStatementItem
   @Input() snapshotId?: number
+  /** The overview levels for which overview certificates are enabled in the community (if known). */
+  @Input() overviewCertificateLevels?: OverviewCertificateLevels
 
   @Output() selectionChanged = new EventEmitter<ConformanceStatementItem>()
   @Output() export = new EventEmitter<ExportReportEvent>()

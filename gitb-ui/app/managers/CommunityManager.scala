@@ -1728,23 +1728,29 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def conformanceOverviewCertificateEnabled(communityId: Long, level: OverviewLevelType): Future[Boolean] = {
-    DB.run(
-      PersistenceSchema.conformanceOverviewCertificates
-        .filter(_.community === communityId)
-        .map(x => (x.enableAllLevel, x.enableDomainLevel, x.enableGroupLevel, x.enableSpecificationLevel))
-        .result
-        .headOption
-    ).map { flags =>
-      if (flags.isDefined) {
-        level match {
-          case OverviewLevelType.DomainLevel => flags.get._2
-          case OverviewLevelType.SpecificationGroupLevel => flags.get._3
-          case OverviewLevelType.SpecificationLevel => flags.get._4
-          case _ => flags.get._1
-        }
-      } else {
-        false
+  /**
+   * The levels (all, domain, group, specification) for which overview certificates are enabled in the community.
+   */
+  def conformanceOverviewCertificateEnabledLevels(communityId: Long): Future[(Boolean, Boolean, Boolean, Boolean)] = {
+    DB.run(conformanceOverviewCertificateEnabledLevelsInternal(communityId))
+  }
+
+  def conformanceOverviewCertificateEnabledLevelsInternal(communityId: Long): DBIO[(Boolean, Boolean, Boolean, Boolean)] = {
+    PersistenceSchema.conformanceOverviewCertificates
+      .filter(_.community === communityId)
+      .map(x => (x.enableAllLevel, x.enableDomainLevel, x.enableGroupLevel, x.enableSpecificationLevel))
+      .result
+      .headOption
+      .map(_.getOrElse((false, false, false, false)))
+  }
+
+  def conformanceOverviewCertificateEnabledInternal(communityId: Long, level: OverviewLevelType): DBIO[Boolean] = {
+    conformanceOverviewCertificateEnabledLevelsInternal(communityId).map { flags =>
+      level match {
+        case OverviewLevelType.DomainLevel => flags._2
+        case OverviewLevelType.SpecificationGroupLevel => flags._3
+        case OverviewLevelType.SpecificationLevel => flags._4
+        case _ => flags._1
       }
     }
   }

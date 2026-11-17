@@ -56,6 +56,20 @@ textarea {
     }
 }
 
+// A group of inline checkboxes that may wrap onto several lines. The vertical distance between the lines matches the one
+// between stacked options (form-check with pb-2), as for example in a community's user permissions. A row gap is used
+// (rather than padding) so that spacing is added only between wrapped lines and never after the last one.
+.checkbox-inline-group {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+
+    // Messages (e.g. validation feedback) take a line of their own.
+    > .invalid-feedback {
+        flex: 0 0 100%;
+    }
+}
+
 .btn span.label-icon i {
     width: 0.85rem;
 }

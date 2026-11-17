@@ -186,11 +186,19 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
     }
     let reportObservable: Observable<any>
     if (event.statementReport) {
-      const testCaseCount = this.countTestCases(event.item)
-      reportObservable = this.reportSupportService.handleConformanceStatementReport(this.selectedCommunityId!, event.actorId!, this.selectedSystemId!, this.snapshotIdToUse(), event.format, true, testCaseCount)
+      if (event.format == 'certificate') {
+        reportObservable = this.reportSupportService.handleConformanceStatementCertificate(this.selectedCommunityId!, event.actorId!, this.selectedSystemId!, this.snapshotIdToUse())
+      } else {
+        const testCaseCount = this.countTestCases(event.item)
+        reportObservable = this.reportSupportService.handleConformanceStatementReport(this.selectedCommunityId!, event.actorId!, this.selectedSystemId!, this.snapshotIdToUse(), event.format, testCaseCount)
+      }
     } else {
       const reportLevel = this.determineReportLevel(event)
-      reportObservable = this.reportSupportService.handleConformanceOverviewReport(this.selectedCommunityId!, this.selectedSystemId!, event.item.id, reportLevel, this.snapshotIdToUse(), event.format, this.dataService.conformanceStatusForConformanceItem(event.item))
+      if (event.format == 'certificate') {
+        reportObservable = this.reportSupportService.handleConformanceOverviewCertificate(this.selectedCommunityId!, this.selectedSystemId!, event.item.id, reportLevel, this.snapshotIdToUse())
+      } else {
+        reportObservable = this.reportSupportService.handleConformanceOverviewReport(this.selectedCommunityId!, this.selectedSystemId!, event.item.id, reportLevel, this.snapshotIdToUse(), event.format)
+      }
     }
     reportObservable.subscribe(() => {
       // Do nothing further
@@ -261,6 +269,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
       this.availableOrganisations = undefined
       this.availableSystems = undefined
       this.statements = []
+      this.overviewCertificateAvailable = false
       if (this.dataService.isSystemAdmin) {
         // Force a switch back to the latest snapshot and refresh
         this.viewLatestConformanceSnapshot(true)
@@ -416,6 +425,7 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
       if (this.selectedSystemId == undefined) {
         this.dataStatus.status = Constants.STATUS.FINISHED
         this.statements = []
+        this.overviewCertificateAvailable = false
       } else {
         this.getConformanceStatementsForTreeView()
       }
@@ -459,10 +469,19 @@ export class ConformanceDashboardComponent extends BaseConformanceItemDisplayCom
     }
   }
 
-  exportOverview(format: 'xml'|'pdf') {
+  protected override overviewCertificateCommunityId(): number|undefined {
+    return this.selectedCommunityId
+  }
+
+  exportOverview(format: 'xml'|'pdf'|'certificate') {
     this.exportOverviewPending = true
-    const overallStatus = this.dataService.conformanceStatusForConformanceItems(this.statements)
-    this.reportSupportService.handleConformanceOverviewReport(this.selectedCommunityId!, this.selectedSystemId!, undefined, "all", this.snapshotIdToUse(), format, overallStatus)
+    let reportObservable: Observable<any>
+    if (format == 'certificate') {
+      reportObservable = this.reportSupportService.handleConformanceOverviewCertificate(this.selectedCommunityId!, this.selectedSystemId!, undefined, "all", this.snapshotIdToUse())
+    } else {
+      reportObservable = this.reportSupportService.handleConformanceOverviewReport(this.selectedCommunityId!, this.selectedSystemId!, undefined, "all", this.snapshotIdToUse(), format)
+    }
+    reportObservable
     .subscribe(() => {
       // Do nothing further
     }).add(() => {

@@ -295,7 +295,13 @@ export class ConformanceStatementsComponent extends BaseConformanceItemDisplayCo
       event.item.exportPdfPending = true
     }
     const reportLevel = this.determineReportLevel(event)
-    this.reportSupportService.handleConformanceOverviewReport(this.communityIdForSnapshots, this.system!.id, event.item.id, reportLevel, this.activeConformanceSnapshot?.id, event.format, this.dataService.conformanceStatusForConformanceItem(event.item))
+    let reportObservable: Observable<any>
+    if (event.format == 'certificate') {
+      reportObservable = this.reportSupportService.handleConformanceOverviewCertificate(this.communityIdForSnapshots, this.system!.id, event.item.id, reportLevel, this.activeConformanceSnapshot?.id)
+    } else {
+      reportObservable = this.reportSupportService.handleConformanceOverviewReport(this.communityIdForSnapshots, this.system!.id, event.item.id, reportLevel, this.activeConformanceSnapshot?.id, event.format)
+    }
+    reportObservable
     .subscribe(() => {
       // Do nothing further.
     }).add(() => {
@@ -307,10 +313,19 @@ export class ConformanceStatementsComponent extends BaseConformanceItemDisplayCo
     })
   }
 
-  exportOverview(format: 'xml'|'pdf') {
+  protected override overviewCertificateCommunityId(): number|undefined {
+    return this.communityIdForSnapshots
+  }
+
+  exportOverview(format: 'xml'|'pdf'|'certificate') {
     this.exportPending = true
-    const overallStatus = this.dataService.conformanceStatusForConformanceItems(this.statements)
-    this.reportSupportService.handleConformanceOverviewReport(this.communityIdForSnapshots, this.system!.id, undefined, "all", this.activeConformanceSnapshot?.id, format, overallStatus)
+    let reportObservable: Observable<any>
+    if (format == 'certificate') {
+      reportObservable = this.reportSupportService.handleConformanceOverviewCertificate(this.communityIdForSnapshots, this.system!.id, undefined, "all", this.activeConformanceSnapshot?.id)
+    } else {
+      reportObservable = this.reportSupportService.handleConformanceOverviewReport(this.communityIdForSnapshots, this.system!.id, undefined, "all", this.activeConformanceSnapshot?.id, format)
+    }
+    reportObservable
     .subscribe(() => {
       // Do nothing further
     }).add(() => {

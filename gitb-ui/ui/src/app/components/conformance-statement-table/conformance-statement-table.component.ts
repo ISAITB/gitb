@@ -290,14 +290,20 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
     return `${statement.actorId}_${statement.systemId}_${this.snapshotId}`;
   }
 
-  onExportConformanceStatement(statement: ConformanceResultFull, format: 'xml'|'pdf') {
+  onExportConformanceStatement(statement: ConformanceResultFull, format: 'xml'|'pdf'|'certificate') {
     if (format == 'xml') {
       statement.exportXmlPending = true
     } else {
       statement.exportPdfPending = true
     }
     const testCaseCount = statement.completed + statement.failed + statement.undefined
-    this.reportSupportService.handleConformanceStatementReport(statement.communityId, statement.actorId, statement.systemId, this.snapshotId, format, true, testCaseCount)
+    let reportObservable: Observable<any>
+    if (format == 'certificate') {
+      reportObservable = this.reportSupportService.handleConformanceStatementCertificate(statement.communityId, statement.actorId, statement.systemId, this.snapshotId)
+    } else {
+      reportObservable = this.reportSupportService.handleConformanceStatementReport(statement.communityId, statement.actorId, statement.systemId, this.snapshotId, format, testCaseCount)
+    }
+    reportObservable
       .subscribe(() => {
         // Do nothing further
       })

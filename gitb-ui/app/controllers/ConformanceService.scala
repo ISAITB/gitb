@@ -34,7 +34,7 @@ import org.apache.commons.io.{FileUtils, FilenameUtils}
 import org.apache.commons.lang3.RandomStringUtils
 import org.apache.pekko.actor.ActorSystem
 import org.slf4j.{Logger, LoggerFactory}
-import play.api.libs.json.JsString
+import play.api.libs.json.{JsString, Json}
 import play.api.mvc._
 import utils._
 import utils.signature.SigUtils
@@ -1245,9 +1245,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def conformanceOverviewCertificateEnabled(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewCommunityBasic(request, communityId).flatMap { _ =>
-      val reportLevel = OverviewLevelType.withName(ParameterExtractor.requiredQueryParameter(request, ParameterNames.LEVEL))
-      communityManager.conformanceOverviewCertificateEnabled(communityId, reportLevel).map { checkResult =>
-        ResponseConstructor.constructJsonResponse(JsonUtil.jsExists(checkResult).toString())
+      // Return the flags indicating the levels for which overview certificates are enabled.
+      communityManager.conformanceOverviewCertificateEnabledLevels(communityId).map { flags =>
+        ResponseConstructor.constructJsonResponse(Json.obj(
+          "all" -> flags._1,
+          "domain" -> flags._2,
+          "group" -> flags._3,
+          "specification" -> flags._4
+        ).toString())
       }
     }
   }

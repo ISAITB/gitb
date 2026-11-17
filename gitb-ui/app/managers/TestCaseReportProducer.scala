@@ -97,7 +97,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
               generateDetailedTestCaseReportPdf(input, sessionData.get, labelSupplier.getOrElse(() => Future.successful(Map.empty[Short, CommunityLabels])).apply(), reportSpecSupplier.getOrElse(() => reportHelper.createReportSpecs(None, language)).apply(), adminView, language)
             })
             case _ => (".report.xml", (input: ReportGenerationInput) => {
-              generateDetailedTestCaseReportXml(input, sessionData.get, adminView)
+              generateDetailedTestCaseReportXml(input, sessionData.get, adminView, language)
             })
           }
           /*
@@ -168,7 +168,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
               for {
                 labels <- labelSupplier.apply()
                 pdfReportPath <- generateDetailedTestCaseReportPdf(pdfInput, sessionData.get, Future.successful(labels), reportSpecSupplier.apply(), adminView, language)
-                xmlReportPath <- generateDetailedTestCaseReportXml(xmlInput, sessionData.get, adminView)
+                xmlReportPath <- generateDetailedTestCaseReportXml(xmlInput, sessionData.get, adminView, language)
               } yield TestSessionDataExport(Some(xmlReportPath), Some(pdfReportPath), fileNames, inlineFileContents, sessionFolderInfo)
             }
           }
@@ -258,11 +258,12 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
     }
   }
 
-  private def generateDetailedTestCaseReportXml(input: ReportGenerationInput, testData: TestSessionData, adminView: Boolean): Future[Path] = {
+  private def generateDetailedTestCaseReportXml(input: ReportGenerationInput, testData: TestSessionData, adminView: Boolean, language: String): Future[Path] = {
     val reportPath = Paths.get(input.exportedReportPath.getAbsolutePath)
     for {
       overview <- Future.successful {
         val overview = new TestCaseOverviewReportType()
+        overview.setLang(language)
         overview.setResult(TestResultType.fromValue(testData.result.result))
         testData.result.outputMessage.foreach { msgs =>
           msgs.split('\n').foreach { msg =>

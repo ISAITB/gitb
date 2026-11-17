@@ -70,6 +70,8 @@ import {PendingButtonDirective} from './directives/pending-button.directive';
 import {ButtonTooltipDirective} from './directives/button-tooltip.directive';
 import {ConformanceDashboardComponent} from './pages/admin/conformance-dashboard/conformance-dashboard.component';
 import {ConformanceCertificateModalComponent} from './modals/conformance-certificate-modal/conformance-certificate-modal.component';
+import {ConformanceStatementReportModalComponent} from './modals/conformance-statement-report-modal/conformance-statement-report-modal.component';
+import {ReportLanguageSelectComponent} from './components/report-language-select/report-language-select.component';
 import {TestResultStatusDisplayComponent} from './components/test-result-status-display/test-result-status-display.component';
 import {DomainManagementComponent} from './pages/admin/domain-management/domain-management.component';
 import {CreateDomainComponent} from './pages/admin/domain-management/domain/create-domain/create-domain.component';
@@ -384,6 +386,8 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     InvalidFormControlDirective,
     ConformanceDashboardComponent,
     ConformanceCertificateModalComponent,
+    ConformanceStatementReportModalComponent,
+    ReportLanguageSelectComponent,
     TestResultStatusDisplayComponent,
     DomainManagementComponent,
     CreateDomainComponent,

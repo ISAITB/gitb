@@ -804,40 +804,48 @@ export class ReportService {
     })
   }
 
-  exportTestCaseDocumentationPreviewReport(documentation: string) {
+  exportTestCaseDocumentationPreviewReport(documentation: string, language?: string) {
     return this.restService.post<ArrayBuffer>(({
       path: ROUTES.controllers.TestSuiteService.previewTestCaseDocumentationInReports().url,
       data: {
-        documentation: documentation
+        documentation: documentation,
+        locale: this.reportLocale(language)
       },
       authenticate: true,
       arrayBuffer: true
     }))
   }
 
-  exportTestSuiteDocumentationPreviewReport(documentation: string) {
+  exportTestSuiteDocumentationPreviewReport(documentation: string, language?: string) {
     return this.restService.post<ArrayBuffer>(({
       path: ROUTES.controllers.TestSuiteService.previewTestSuiteDocumentationInReports().url,
       data: {
-        documentation: documentation
+        documentation: documentation,
+        locale: this.reportLocale(language)
       },
       authenticate: true,
       arrayBuffer: true
     }))
   }
 
-  exportTestCaseDocumentationReport(testCaseId: number) {
+  exportTestCaseDocumentationReport(testCaseId: number, language?: string) {
     return this.restService.get<HttpResponse<ArrayBuffer>>({
       path: ROUTES.controllers.RepositoryService.exportTestCaseDocumentationReport(testCaseId).url,
+      params: {
+        locale: this.reportLocale(language)
+      },
       authenticate: true,
       arrayBuffer: true,
       httpResponse: true
     })
   }
 
-  exportTestSuiteDocumentationReport(testSuiteId: number) {
+  exportTestSuiteDocumentationReport(testSuiteId: number, language?: string) {
     return this.restService.get<HttpResponse<ArrayBuffer>>({
       path: ROUTES.controllers.RepositoryService.exportTestSuiteDocumentationReport(testSuiteId).url,
+      params: {
+        locale: this.reportLocale(language)
+      },
       authenticate: true,
       arrayBuffer: true,
       httpResponse: true
@@ -864,10 +872,11 @@ export class ReportService {
     })
   }
 
-  exportConformanceOverviewReportInXML(communityId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined) {
+  exportConformanceOverviewReportInXML(communityId: number, systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined, language?: string) {
     let data:any = {
       community_id: communityId,
-      system_id: systemId
+      system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (domainId != undefined) data.domain_id = domainId
     if (groupId != undefined) data.group_id = groupId
@@ -882,9 +891,10 @@ export class ReportService {
     })
   }
 
-  exportOwnConformanceOverviewReportInXML(systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined) {
+  exportOwnConformanceOverviewReportInXML(systemId: number, domainId: number|undefined, groupId: number|undefined, specId: number|undefined, snapshotId: number|undefined, language?: string) {
     let data:any = {
       system_id: systemId,
+      locale: this.reportLocale(language)
     }
     if (domainId != undefined) data.domain_id = domainId
     if (groupId != undefined) data.group_id = groupId
@@ -899,12 +909,13 @@ export class ReportService {
     })
   }
 
-  exportConformanceStatementReportInXML(actorId: number, systemId: number, communityId: number, includeTests: boolean, snapshotId?: number) {
+  exportConformanceStatementReportInXML(actorId: number, systemId: number, communityId: number, includeTests: boolean, snapshotId?: number, language?: string) {
     let data:any = {
       community_id: communityId,
       actor_id: actorId,
       system_id: systemId,
-      tests: includeTests
+      tests: includeTests,
+      locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
     return this.restService.post<HttpResponse<ArrayBuffer>>({
@@ -916,11 +927,12 @@ export class ReportService {
     })
   }
 
-  exportOwnConformanceStatementReportInXML(actorId: number, systemId: number, includeTests: boolean, snapshotId: number|undefined) {
+  exportOwnConformanceStatementReportInXML(actorId: number, systemId: number, includeTests: boolean, snapshotId: number|undefined, language?: string) {
     let data:any = {
       actor_id: actorId,
       system_id: systemId,
-      tests: includeTests
+      tests: includeTests,
+      locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
     return this.restService.post<HttpResponse<ArrayBuffer>>({

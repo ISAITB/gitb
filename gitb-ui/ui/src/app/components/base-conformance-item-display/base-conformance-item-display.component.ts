@@ -13,7 +13,9 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, ElementRef, EventEmitter, HostListener, NgZone, OnDestroy, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, Component, ElementRef, EventEmitter, HostListener, inject, NgZone, OnDestroy, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {ReportSupportService} from '../../services/report-support.service';
+import {OverviewCertificateLevels} from '../../types/overview-certificate-levels';
 import {CheckboxOption} from '../checkbox-option-panel/checkbox-option';
 import {ConformanceStatementItem} from 'src/app/types/conformance-statement-item';
 import {DataService} from 'src/app/services/data.service';
@@ -74,6 +76,12 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
   protected readonly PagingPlacement = PagingPlacement;
 
   readonly Constants = Constants
+  /** Whether the overall overview certificate can be downloaded (for the top level of the displayed statements). */
+  overviewCertificateAvailable = false
+  /** The overview levels for which overview certificates are enabled in the community (once loaded). */
+  overviewCertificateLevels?: OverviewCertificateLevels
+  private overviewCertificateLevelsCommunityId?: number
+  private readonly overviewReportSupportService = inject(ReportSupportService)
   searchCriteria: ConformanceStatementSearchCriteria = {
     succeeded: true,
     failed: true,
@@ -245,6 +253,44 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
     this.hasStatementsBeforeFiltering = data.hasStatements
     this.updateTreeViewPagination(pagingInfo.targetPage, data.count)
     this.resetConformanceItemTree()
+    this.loadOverviewCertificateLevels()
+  }
+
+  /** The community for which overview certificates apply to the displayed statements. */
+  protected abstract overviewCertificateCommunityId(): number|undefined
+
+  /**
+   * Load (once per community, with a single lookup for the whole page) the levels for which overview certificates are
+   * enabled, and determine whether the overall overview certificate can be downloaded.
+   */
+  private loadOverviewCertificateLevels() {
+    const communityId = this.overviewCertificateCommunityId()
+    if (communityId != this.overviewCertificateLevelsCommunityId) {
+      this.overviewCertificateLevelsCommunityId = communityId
+      this.overviewCertificateLevels = undefined
+      if (communityId != undefined) {
+        this.conformanceService.conformanceOverviewCertificateEnabledLevels(communityId).subscribe((levels) => {
+          if (this.overviewCertificateLevelsCommunityId == communityId) {
+            this.overviewCertificateLevels = levels
+            this.updateOverviewCertificateAvailability()
+          }
+        })
+      }
+    }
+    this.updateOverviewCertificateAvailability()
+  }
+
+  /**
+   * Update whether an overview certificate can be downloaded for the overall overview of the displayed statements
+   * (considering the user, the status and whether certificates are enabled for the top level).
+   */
+  protected updateOverviewCertificateAvailability() {
+    if (this.statements.length == 0) {
+      this.overviewCertificateAvailable = false
+    } else {
+      const status = this.dataService.conformanceStatusForConformanceItems(this.statements)
+      this.overviewCertificateAvailable = this.overviewReportSupportService.overviewCertificateAvailable(this.overviewCertificateLevels, 'all', status)
+    }
   }
 
   /** Restores tree-view search criteria/paging. Called once system/snapshot context is resolved

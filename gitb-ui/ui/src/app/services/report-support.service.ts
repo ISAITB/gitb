@@ -16,9 +16,11 @@
 import {Injectable} from '@angular/core';
 import {HttpResponse} from '@angular/common/http';
 import {ConformanceCertificateModalComponent} from '../modals/conformance-certificate-modal/conformance-certificate-modal.component';
+import {ConformanceStatementReportModalComponent} from '../modals/conformance-statement-report-modal/conformance-statement-report-modal.component';
 import {ConformanceCertificateSettings} from '../types/conformance-certificate-settings';
 import {ConformanceService} from './conformance.service';
-import {forkJoin, mergeMap, Observable, of} from 'rxjs';
+import {map, mergeMap, Observable, of} from 'rxjs';
+import {OverviewCertificateLevels} from '../types/overview-certificate-levels';
 import {
   ConformanceOverviewCertificateModalComponent
 } from '../modals/conformance-overview-certificate-modal/conformance-overview-certificate-modal.component';
@@ -30,6 +32,10 @@ import {Constants} from '../common/constants';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from '../common/utils';
 import {currentLanguage} from './i18n.service';
+import {LanguageService} from './language.service';
+import {CommunityService} from './community.service';
+
+export type OverviewReportLevel = 'all'|'domain'|'specification'|'group'
 
 @Injectable({
   providedIn: 'root'
@@ -40,27 +46,68 @@ export class ReportSupportService {
     private readonly conformanceService: ConformanceService,
     private readonly modalService: NgbModal,
     private readonly reportService: ReportService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly languageService: LanguageService,
+    private readonly communityService: CommunityService
   ) {}
 
-  private showConformanceOverviewModal(communityId: number, systemId: number, identifier: number|undefined, reportLevel: 'all'|'domain'|'specification'|'group', snapshotId: number|undefined, settings: ConformanceOverviewCertificateSettings|undefined) {
-    this.dataService.setImplicitCommunity(communityId)
-    const modal = this.modalService.open(ConformanceOverviewCertificateModalComponent, { size: 'lg' })
-    const modalInstance = modal.componentInstance as ConformanceOverviewCertificateModalComponent
-    modal.hidden.subscribe(() => {
-      this.dataService.clearImplicitCommunity()
-    })
-    modalInstance.settings = settings
-    modalInstance.communityId = communityId
-    modalInstance.systemId = systemId
-    modalInstance.identifier = identifier
-    modalInstance.snapshotId = snapshotId
-    modalInstance.reportLevel = reportLevel
+  private isAdministrator(): boolean {
+    return this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin
   }
 
-  private showConformanceStatementModal(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined, format: 'xml'|'pdf', settings: ConformanceCertificateSettings|undefined, certificateEnabled: boolean, testCaseCount: number|undefined) {
+  /**
+   * Whether the current user may download a certificate for a conformance statement or overview with the provided
+   * status. Administrators always can, whereas other users can only if the community allows it and the status is
+   * successful. Certificates may also need to be enabled for the specific overview level (see overviewCertificateAvailable).
+   */
+  canDownloadCertificate(status: string|undefined): boolean {
+    if (this.isAdministrator()) {
+      return true
+    }
+    return status == Constants.TEST_CASE_RESULT.SUCCESS && this.dataService.community?.allowCertificateDownload == true
+  }
+
+  /**
+   * Whether the current user can download an overview certificate for the level and status (considering the user's
+   * role and permissions, the status and the levels for which certificates are enabled in the community).
+   */
+  overviewCertificateAvailable(levels: OverviewCertificateLevels|undefined, level: OverviewReportLevel, status: string|undefined): boolean {
+    return levels != undefined && levels[level] && this.canDownloadCertificate(status)
+  }
+
+  private saveReport(response: HttpResponse<ArrayBuffer>, contentType: string, fallbackFileName: string) {
+    const blobData = new Blob([response.body as ArrayBuffer], {type: contentType})
+    saveAs(blobData, Utils.fileNameFromContentDisposition(response, fallbackFileName))
+  }
+
+  /**
+   * The languages in which a certificate can be generated for the community: the ones available to the community
+   * (and all those of the Test Bed for the Test Bed's own statements).
+   */
+  private certificateLanguages(communityId: number): Observable<string[]> {
+    if (communityId == Constants.DEFAULT_COMMUNITY_ID) {
+      return of(this.languageService.languagesForCommunity(undefined))
+    }
+    const ownCommunity = this.dataService.community
+    if (ownCommunity?.id == communityId) {
+      return of(this.languageService.languagesForCommunity(ownCommunity))
+    }
+    return this.communityService.getCommunityById(communityId, false, false).pipe(
+      map((community) => this.languageService.languagesForCommunity(community))
+    )
+  }
+
+  /**
+   * The language to select initially: the one of the user interface if it is among the available ones, otherwise the default.
+   */
+  private initialCertificateLanguage(languages: string[]): string {
+    const uiLanguage = currentLanguage()
+    return languages.includes(uiLanguage) ? uiLanguage : this.languageService.defaultLanguage
+  }
+
+  private showConformanceCertificateModal(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined, settings: ConformanceCertificateSettings|undefined, languages: string[], language: string) {
     this.dataService.setImplicitCommunity(communityId)
-    const modal = this.modalService.open(ConformanceCertificateModalComponent, { size: 'lg' })
+    const modal = this.modalService.open(ConformanceCertificateModalComponent, { size: 'xl' })
     const modalInstance = modal.componentInstance as ConformanceCertificateModalComponent
     modal.hidden.subscribe(() => {
       this.dataService.clearImplicitCommunity()
@@ -70,125 +117,174 @@ export class ReportSupportService {
     modalInstance.actorId = actorId
     modalInstance.systemId = systemId
     modalInstance.snapshotId = snapshotId
+    modalInstance.languages = languages
+    modalInstance.language = language
+  }
+
+  private showConformanceOverviewCertificateModal(communityId: number, systemId: number, identifier: number|undefined, reportLevel: OverviewReportLevel, snapshotId: number|undefined, settings: ConformanceOverviewCertificateSettings|undefined, message: string|undefined, languages: string[], language: string) {
+    this.dataService.setImplicitCommunity(communityId)
+    const modal = this.modalService.open(ConformanceOverviewCertificateModalComponent, { size: 'xl' })
+    const modalInstance = modal.componentInstance as ConformanceOverviewCertificateModalComponent
+    modal.hidden.subscribe(() => {
+      this.dataService.clearImplicitCommunity()
+    })
+    modalInstance.settings = settings
+    modalInstance.message = message
+    modalInstance.communityId = communityId
+    modalInstance.systemId = systemId
+    modalInstance.identifier = identifier
+    modalInstance.snapshotId = snapshotId
+    modalInstance.reportLevel = reportLevel
+    modalInstance.languages = languages
+    modalInstance.language = language
+  }
+
+  private showConformanceStatementReportModal(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined, format: 'xml'|'pdf', testCaseCount: number|undefined) {
+    this.dataService.setImplicitCommunity(communityId)
+    const modal = this.modalService.open(ConformanceStatementReportModalComponent, { size: 'lg' })
+    const modalInstance = modal.componentInstance as ConformanceStatementReportModalComponent
+    modal.hidden.subscribe(() => {
+      this.dataService.clearImplicitCommunity()
+    })
+    modalInstance.communityId = communityId
+    modalInstance.actorId = actorId
+    modalInstance.systemId = systemId
+    modalInstance.snapshotId = snapshotId
     modalInstance.format = format
-    modalInstance.certificateEnabled = certificateEnabled
     modalInstance.testCaseCount = testCaseCount
   }
 
-  handleConformanceStatementReport(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined, format: 'xml'|'pdf', certificateEnabled: boolean, testCaseCount: number|undefined): Observable<any> {
-    if (format == 'xml') {
-      this.showConformanceStatementModal(communityId, actorId, systemId, snapshotId, 'xml', undefined, false, testCaseCount)
-      return of(true)
-    } else {
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        const $reportSettings = this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE)
-        const $certificateSettings = this.conformanceService.getConformanceCertificateSettings(communityId, false, currentLanguage())
-        return forkJoin([$reportSettings, $certificateSettings]).pipe(
-          mergeMap((data) => {
-            let certificateSettingsToUse = data[1]
-            if (data[0].customPdfs) {
-              // Don't present settings to override as we're using a custom generation service.
-              certificateSettingsToUse = undefined
-            }
-            this.showConformanceStatementModal(communityId, actorId, systemId, snapshotId, 'pdf', certificateSettingsToUse, true, testCaseCount)
-            return of(true)
+  /**
+   * Generate a conformance statement report (PDF or XML) after selecting its type (with or without test case results).
+   */
+  handleConformanceStatementReport(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined, format: 'xml'|'pdf', testCaseCount: number|undefined): Observable<any> {
+    this.showConformanceStatementReportModal(communityId, actorId, systemId, snapshotId, format, testCaseCount)
+    return of(true)
+  }
+
+  /**
+   * Generate a conformance statement certificate. Non-administrators get the certificate directly (in the language of
+   * the user interface), whereas administrators can override the certificate's settings and language (unless there is
+   * nothing to select).
+   */
+  handleConformanceStatementCertificate(communityId: number, actorId: number, systemId: number, snapshotId: number|undefined): Observable<any> {
+    if (!this.isAdministrator()) {
+      return this.reportService.exportOwnConformanceCertificateReport(actorId, systemId, snapshotId).pipe(
+        map((response) => {
+          this.saveReport(response, 'application/pdf', 'conformance_certificate.pdf')
+          return true
+        })
+      )
+    }
+    // Everything needed by the modal is loaded before opening it.
+    return this.certificateLanguages(communityId).pipe(
+      mergeMap((languages) => {
+        const language = this.initialCertificateLanguage(languages)
+        return this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_CERTIFICATE).pipe(
+          mergeMap((reportSettings) => {
+            // Don't present settings to override if we're using a custom generation service.
+            const $settings = reportSettings.customPdfs ? of(undefined) : this.conformanceService.getConformanceCertificateSettingsWithResolvedMessage(communityId, systemId, actorId, snapshotId, language)
+            return $settings.pipe(
+              mergeMap((settings) => {
+                if (settings == undefined && languages.length <= 1) {
+                  // Nothing to select: generate the certificate directly.
+                  return this.reportService.exportConformanceCertificate(communityId, actorId, systemId, undefined, snapshotId, language).pipe(
+                    map((response) => {
+                      this.saveReport(response, 'application/pdf', 'conformance_certificate.pdf')
+                      return true
+                    })
+                  )
+                } else {
+                  this.showConformanceCertificateModal(communityId, actorId, systemId, snapshotId, settings, languages, language)
+                  return of(true)
+                }
+              })
+            )
           })
         )
-      } else {
-        this.showConformanceStatementModal(communityId, actorId, systemId, snapshotId, 'pdf', undefined, certificateEnabled, testCaseCount)
-        return of(true)
-      }
+      })
+    )
+  }
+
+  private overviewIds(reportLevel: OverviewReportLevel, identifier: number|undefined) {
+    return {
+      domainId: reportLevel == 'domain' ? identifier : undefined,
+      groupId: reportLevel == 'group' ? identifier : undefined,
+      specId: reportLevel == 'specification' ? identifier : undefined
     }
   }
 
-  handleConformanceOverviewReport(communityId: number, systemId: number, identifier: number|undefined, reportLevel: 'all'|'domain'|'specification'|'group', snapshotId: number|undefined, format: 'xml'|'pdf', status: string): Observable<any> {
-    let domainId: number|undefined
-    let groupId: number|undefined
-    let specId: number|undefined
-    if (reportLevel == 'domain') domainId = identifier
-    if (reportLevel == 'group') groupId = identifier
-    if (reportLevel == 'specification') specId = identifier
+  /**
+   * Generate a conformance overview report (PDF or XML) directly.
+   */
+  handleConformanceOverviewReport(communityId: number, systemId: number, identifier: number|undefined, reportLevel: OverviewReportLevel, snapshotId: number|undefined, format: 'xml'|'pdf'): Observable<any> {
+    const ids = this.overviewIds(reportLevel, identifier)
     if (format == 'xml') {
       let observable: Observable<HttpResponse<ArrayBuffer>>
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        observable = this.reportService.exportConformanceOverviewReportInXML(communityId, systemId, domainId, groupId, specId, snapshotId)
+      if (this.isAdministrator()) {
+        observable = this.reportService.exportConformanceOverviewReportInXML(communityId, systemId, ids.domainId, ids.groupId, ids.specId, snapshotId)
       } else {
-        observable = this.reportService.exportOwnConformanceOverviewReportInXML(systemId, domainId, groupId, specId, snapshotId)
+        observable = this.reportService.exportOwnConformanceOverviewReportInXML(systemId, ids.domainId, ids.groupId, ids.specId, snapshotId)
       }
       return observable.pipe(
-          mergeMap((response) => {
-            const blobData = new Blob([response.body as ArrayBuffer], {type: "application/xml"})
-            saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_overview_report.xml"))
-            return of(true)
+        map((response) => {
+          this.saveReport(response, 'application/xml', 'conformance_overview_report.xml')
+          return true
+        })
+      )
+    } else {
+      return this.reportService.exportConformanceOverviewReport(systemId, ids.domainId, ids.groupId, ids.specId, snapshotId).pipe(
+        map((response) => {
+          this.saveReport(response, 'application/pdf', 'conformance_overview_report.pdf')
+          return true
+        })
+      )
+    }
+  }
+
+  /**
+   * Generate a conformance overview certificate. Non-administrators get the certificate directly (in the language of
+   * the user interface), whereas administrators can override the certificate's settings and language (unless there is
+   * nothing to select).
+   */
+  handleConformanceOverviewCertificate(communityId: number, systemId: number, identifier: number|undefined, reportLevel: OverviewReportLevel, snapshotId: number|undefined): Observable<any> {
+    const ids = this.overviewIds(reportLevel, identifier)
+    if (!this.isAdministrator()) {
+      return this.reportService.exportOwnConformanceOverviewCertificateReport(systemId, ids.domainId, ids.groupId, ids.specId, snapshotId).pipe(
+        map((response) => {
+          this.saveReport(response, 'application/pdf', 'conformance_overview_certificate.pdf')
+          return true
+        })
+      )
+    }
+    // Everything needed by the modal is loaded before opening it.
+    return this.certificateLanguages(communityId).pipe(
+      mergeMap((languages) => {
+        const language = this.initialCertificateLanguage(languages)
+        return this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE).pipe(
+          mergeMap((reportSettings) => {
+            // Don't present settings to override if we're using a custom generation service.
+            const $settings = reportSettings.customPdfs ? of(undefined) : this.conformanceService.getConformanceOverviewCertificateSettingsWithResolvedMessage(communityId, systemId, reportLevel, identifier, snapshotId, language)
+            return $settings.pipe(
+              mergeMap((settingsWithMessage) => {
+                if (settingsWithMessage == undefined && languages.length <= 1) {
+                  // Nothing to select: generate the certificate directly.
+                  return this.reportService.exportConformanceOverviewCertificate(communityId, systemId, ids.domainId, ids.groupId, ids.specId, undefined, snapshotId, language).pipe(
+                    map((response) => {
+                      this.saveReport(response, 'application/pdf', 'conformance_overview_certificate.pdf')
+                      return true
+                    })
+                  )
+                } else {
+                  this.showConformanceOverviewCertificateModal(communityId, systemId, identifier, reportLevel, snapshotId, settingsWithMessage?.settings, settingsWithMessage?.message, languages, language)
+                  return of(true)
+                }
+              })
+            )
           })
         )
-    } else {
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        // Get the overview certificate settings for the admin to verify before producing a certificate (if that choice is selected)
-        const $reportSettings = this.reportService.loadReportSettings(communityId, Constants.REPORT_TYPE.CONFORMANCE_OVERVIEW_CERTIFICATE)
-        const $certificateSettings = this.conformanceService.getConformanceOverviewCertificateSettingsWithApplicableMessage(communityId, reportLevel, identifier, snapshotId, currentLanguage())
-        return forkJoin([$reportSettings, $certificateSettings])
-          .pipe(
-            mergeMap((data) => {
-              if (data[1]) {
-                if ((reportLevel == 'all' && data[1].enableAllLevel) ||
-                  (reportLevel == 'domain' && data[1].enableDomainLevel) ||
-                  (reportLevel == 'group' && data[1].enableGroupLevel) ||
-                  (reportLevel == 'specification' && data[1].enableSpecificationLevel)) {
-                    let certificateSettingsToUse: ConformanceOverviewCertificateSettings|undefined = data[1]
-                    if (data[0].customPdfs) {
-                      // Don't present settings to override as we're using a custom generation service.
-                      certificateSettingsToUse = undefined
-                    }
-                    // This can either be a report or a certificate
-                    this.showConformanceOverviewModal(communityId, systemId, identifier, reportLevel, snapshotId, certificateSettingsToUse)
-                    return of(true)
-                } else {
-                  // This can only be a report as the certificate settings don't foresee support for the requested reporting level
-                  return this.reportService.exportConformanceOverviewReport(systemId, domainId, groupId, specId, snapshotId)
-                    .pipe(mergeMap((response) => {
-                      const blobData = new Blob([response.body as ArrayBuffer], {type: "application/pdf"})
-                      saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_overview_report.pdf"))
-                      return of(true)
-                    }))
-                }
-              } else {
-                return of(true)
-              }
-            })
-          )
-      } else {
-        const certificateEnabled = status == Constants.TEST_CASE_RESULT.SUCCESS && this.dataService.community?.allowCertificateDownload == true
-        if (certificateEnabled) {
-          return this.conformanceService.conformanceOverviewCertificateEnabled(communityId, reportLevel)
-          .pipe(
-            mergeMap((result) => {
-              if (result.exists) {
-                // This can either be a report or a certificate
-                this.showConformanceOverviewModal(communityId, systemId, identifier, reportLevel, snapshotId, undefined)
-                return of(true)
-              } else {
-                // This is a report
-                return this.reportService.exportConformanceOverviewReport(systemId, domainId, groupId, specId, snapshotId)
-                  .pipe(mergeMap((response) => {
-                    const blobData = new Blob([response.body as ArrayBuffer], {type: "application/pdf"})
-                    saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_overview_report.pdf"))
-                    return of(true)
-                  }))
-              }
-            })
-          )
-        } else {
-          // This is a report
-          return this.reportService.exportConformanceOverviewReport(systemId, domainId, groupId, specId, snapshotId)
-            .pipe(mergeMap((response) => {
-              const blobData = new Blob([response.body as ArrayBuffer], {type: "application/pdf"})
-              saveAs(blobData, Utils.fileNameFromContentDisposition(response, "conformance_overview_report.pdf"))
-              return of(true)
-            }))
-        }
-      }
-    }
+      })
+    )
   }
 
 }
