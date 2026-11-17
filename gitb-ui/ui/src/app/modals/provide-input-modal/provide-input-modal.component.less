@@ -23,7 +23,31 @@ textarea {
     resize: vertical;
 }
 
-.multi-value-control {
-    flex: 1 1 auto;
-    min-width: 0;
+// A value of a multi-line input (text area, code or rich text editor) with its remove button attached to its top right.
+.multi-value-side {
+    display: flex;
+    align-items: flex-start;
+    .multi-value-control {
+        flex: 1 1 auto;
+        min-width: 0;
+        textarea.form-control:focus {
+            position: relative;
+            z-index: 3;
+        }
+    }
+    // Only when the remove button is displayed is the control's top right corner squared to attach to it.
+    &.with-button .multi-value-control {
+        .attached-side-control();
+        textarea.form-control {
+            border-top-right-radius: 0;
+        }
+        & ::ng-deep {
+            .cm-editor, .tox-hugerte {
+                border-top-right-radius: 0;
+            }
+        }
+    }
+    .multi-value-button {
+        .attached-side-button();
+    }
 }

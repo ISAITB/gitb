@@ -272,7 +272,7 @@
                                                 </div>
                                             </div>
                                             @if (displayedTestSuites.length > 1 && !dataService.configuration.preparingForShutdown) {
-                                                <button class="btn btn-primary" (click)="onMultipleTestSelect(); $event.stopPropagation();" [pending]="statementExecutionPending" [icon]="true" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'statements.detail.runAllTooltip' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                                                <button class="btn btn-primary" (click)="onMultipleTestSelect(); $event.stopPropagation();" [pending]="statementExecutionPending" [icon]="true" [appButtonTooltip]="'statements.detail.runAllTooltip' | t">
                                                     <span><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></span>
                                                 </button>
                                             }

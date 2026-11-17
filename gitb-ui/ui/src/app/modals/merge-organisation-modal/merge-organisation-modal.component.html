@@ -89,7 +89,7 @@
                                     @for (option of actionOptions(); track option.value) {
                                         @let actionId = 'action_' + row.system.id + "_" + option.value;
                                         <input type="radio" class="btn-check" [disabled]="option.value == Constants.MERGE_SYSTEM_ACTION.MERGE && mergeDisabled(row)" [(ngModel)]="row.action" [name]="actionId" [id]="actionId" [value]="option.value" (change)="actionChanged(row)">
-                                        <label class="btn" #pop=ngbTooltip [ngClass]="{ 'btn-outline-primary': option.value == row.action, 'btn-outline-secondary': option.value != row.action }" [for]="actionId" tooltipClass="shortTooltip" container="body" [ngbTooltip]="option.label" [triggers]="'mouseover:mouseout'" [openDelay]="Constants.TOOLTIP_DELAY" (click)="pop.close(false)" [aria-label]="option.label">
+                                        <label class="btn" [ngClass]="{ 'btn-outline-primary': option.value == row.action, 'btn-outline-secondary': option.value != row.action }" [for]="actionId" [appButtonTooltip]="option.label" [aria-label]="option.label">
                                             <span><i [class]="option.icon"></i></span>
                                         </label>
                                     }

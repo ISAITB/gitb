@@ -24,7 +24,7 @@ import {UserInteractionInput} from 'src/app/types/user-interaction-input';
 import {ValidationState} from '../../types/validation-state';
 import {ValueLabel} from '../../types/value-label';
 import {Constants} from '../../common/constants';
-import {NgbActiveModal, NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
+import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from '../../common/utils';
 import {I18nService} from 'src/app/services/i18n.service';
 
@@ -382,8 +382,7 @@ export class ProvideInputModalComponent implements OnInit, AfterViewInit {
     }
   }
 
-  onValueRemove(request: UserInteraction, index: number, pop?: NgbTooltip) {
-    Utils.dismissTooltip(pop)
+  onValueRemove(request: UserInteraction, index: number) {
     request.tempValues.splice(index, 1)
     if (request.tempValues.length == 0) {
       this.resetTempValues(request, false)
@@ -406,8 +405,7 @@ export class ProvideInputModalComponent implements OnInit, AfterViewInit {
     request.tempFiles[index] = file
   }
 
-  onFileRemove(request: UserInteraction, index: number, pop?: NgbTooltip) {
-    Utils.dismissTooltip(pop)
+  onFileRemove(request: UserInteraction, index: number) {
     request.tempFiles.splice(index, 1);
     if (request.tempFiles.length == 0) {
       this.addTempFile(request);

@@ -4,7 +4,7 @@
             <div class="input-group">
                 <input #textInput type="text" class="form-control" [attr.id]="id" [name]="name ?? ''" [attr.maxlength]="maxlength" [placeholder]="placeholder" [readonly]="readonly" [(ngModel)]="text" [ngModelOptions]="{standalone: true}" [invalid]="invalid">
                 @if (canTranslate) {
-                <button type="button" class="btn btn-secondary translate-button position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                <button type="button" class="btn btn-secondary translate-button position-relative" [class.has-translations]="hasTranslations" [class.active]="open" [appButtonTooltip]="'common.translations.tooltip' | t" (click)="toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
                 }
             </div>
         }
@@ -13,7 +13,7 @@
             <div class="translatable-area-side">
                 <textarea #textarea ctrlEnterSubmit class="form-control" [class.translatable-area]="canTranslate" [class.has-side-button]="canTranslate" [attr.id]="id" [name]="name ?? ''" [attr.maxlength]="maxlength" [placeholder]="placeholder" [rows]="rows" [(ngModel)]="text" [ngModelOptions]="{standalone: true}" [invalid]="invalid"></textarea>
                 @if (canTranslate) {
-                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" [appButtonTooltip]="'common.translations.tooltip' | t" (click)="toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
                 }
             </div>
         }
@@ -24,7 +24,7 @@
                     <app-editor [type]="editorType" [height]="editorHeight" [ngModel]="text" (ngModelChange)="text = $event" [ngModelOptions]="{standalone: true}"></app-editor>
                 </div>
                 @if (canTranslate) {
-                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" #pop=ngbTooltip [ngbTooltip]="'common.translations.tooltip' | t" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
+                <button type="button" class="btn btn-secondary translate-button translate-side position-relative" [class.has-translations]="hasTranslations" [class.active]="open" [appButtonTooltip]="'common.translations.tooltip' | t" (click)="toggle()"><i [class]="Constants.BUTTON_ICON.TRANSLATE"></i><span class="buttonBadge badgeComments badge-fade position-absolute top-0 start-100 border border-light rounded-circle" [class.badge-faded]="!showBadge"></span></button>
                 }
             </div>
         }
@@ -32,12 +32,12 @@
     <div #collapse [ngbCollapse]="!open" [animation]="true" (shown)="panelShown()">
         <div class="translation-panel">
             @if (defaultPill; as pill) {
-                <button type="button" class="translation-pill default-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" #pop=ngbTooltip [ngbTooltip]="'common.translations.defaultLanguage' | t:{language: pill.name}" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();select(pill.code)">{{ pill.code }}</button>
+                <button type="button" class="translation-pill default-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" [appButtonTooltip]="'common.translations.defaultLanguage' | t:{language: pill.name}" (click)="select(pill.code)">{{ pill.code }}</button>
             }
             <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollBack" [attr.aria-label]="'common.translations.previous' | t" (click)="scrollBy(-1)"><i class="fa-solid fa-chevron-left"></i></button>
             <div class="translation-pills" #scroller (scroll)="updateScrollState()">
                 @for (pill of otherPills; track pill.code) {
-                    <button type="button" class="translation-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" #pop=ngbTooltip [ngbTooltip]="pill.name" container="body" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" (click)="pop.close();select(pill.code)">{{ pill.code }}</button>
+                    <button type="button" class="translation-pill" [class.active]="pill.code == activeLanguage" [class.has-value]="pill.hasValue" [appButtonTooltip]="pill.name" (click)="select(pill.code)">{{ pill.code }}</button>
                 }
             </div>
             <button type="button" class="translation-chevron" [class.d-none]="!canScrollBack && !canScrollForward" [disabled]="!canScrollForward" [attr.aria-label]="'common.translations.next' | t" (click)="scrollBy(1)"><i class="fa-solid fa-chevron-right"></i></button>

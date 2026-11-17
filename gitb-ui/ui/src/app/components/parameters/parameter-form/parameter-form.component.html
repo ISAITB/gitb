@@ -218,11 +218,11 @@
                                                 }
                                             </div>
                                         </td>
-                                        <td><div class="cell-content"><button class="btn btn-secondary" type="button" (click)="removePresetValue(index)" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.delete' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button></div></td>
+                                        <td><div class="cell-content"><button class="btn btn-secondary" type="button" (click)="removePresetValue(index)" [appButtonTooltip]="'common.button.delete' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button></div></td>
                                         @if (parameter.presetValues!.length > 1) {
                                             <td class="drag-handle">
                                                 <div class="cell-content">
-                                                    <button cdkDragHandle #pop="ngbTooltip" (mousedown)="mouseDownOnDragButton(pop)" (mouseout)="mouseOutOnDragButton(pop)" class="btn btn-secondary" type="button" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.reorder' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
+                                                    <button cdkDragHandle class="btn btn-secondary" type="button" [appButtonTooltip]="'common.button.reorder' | t"><span><i [class]="Constants.BUTTON_ICON.REORDER"></i></span></button>
                                                 </div>
                                             </td>
                                         }
@@ -236,7 +236,7 @@
         </div>
         <div class="row">
             <div class="col-8 offset-3">
-                <button class="btn btn-secondary" type="button" (click)="addPresetValue()" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+                <button class="btn btn-secondary" type="button" (click)="addPresetValue()" [appButtonTooltip]="'common.button.add' | t"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
             </div>
         </div>
     </div>

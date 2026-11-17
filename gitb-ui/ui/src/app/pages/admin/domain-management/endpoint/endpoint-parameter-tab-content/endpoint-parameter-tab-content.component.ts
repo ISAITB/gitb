@@ -29,7 +29,7 @@ import {Constants} from 'src/app/common/constants';
 import {CreateParameterModalComponent} from 'src/app/components/parameters/create-parameter-modal/create-parameter-modal.component';
 import {ConformanceService} from 'src/app/services/conformance.service';
 import {DataService} from 'src/app/services/data.service';
-import {NgbModal, NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
+import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 import {ActorService} from 'src/app/services/actor.service';
 import {ConfigurationDocumentationModalComponent} from 'src/app/modals/configuration-documentation-modal/configuration-documentation-modal.component';
@@ -254,16 +254,5 @@ export class EndpointParameterTabContentComponent implements OnInit {
     if (this.manageEndpoints) {
       this.createEndpoint.emit()
     }
-  }
-
-  protected mouseDownOnDragButton(pop: NgbTooltip) {
-    pop.close()
-    pop.disableTooltip = true
-  }
-
-  protected mouseOutOnDragButton(pop: NgbTooltip) {
-    setTimeout(() => {
-      pop.disableTooltip = false
-    }, 50)
   }
 }

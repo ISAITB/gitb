@@ -24,10 +24,10 @@
           </div>
         }
         <div class="property-controls">
-          <button class="btn btn-secondary" (click)="apply()" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.apply' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" container="body">
+          <button class="btn btn-secondary" (click)="apply()" [appButtonTooltip]="'common.button.apply' | t">
               <span><i [class]="Constants.BUTTON_ICON.CONFIRM"></i></span>
           </button>
-          <button class="btn btn-secondary" (click)="cancel()" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.cancel' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" container="body">
+          <button class="btn btn-secondary" (click)="cancel()" [appButtonTooltip]="'common.button.cancel' | t">
               <span><i [class]="Constants.BUTTON_ICON.CANCEL"></i></span>
           </button>
         </div>

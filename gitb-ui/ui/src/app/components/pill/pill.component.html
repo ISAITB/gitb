@@ -6,7 +6,7 @@
     @if (actionPending) {
         <span class="pill-pending"><i [class]="Constants.BUTTON_ICON.PENDING_SMALL"></i></span>
     } @else if (actionIcon) {
-        <span class="pill-action" #pop="ngbTooltip" (click)="Utils.dismissTooltip(pop);actionClicked($event)" tooltipClass="shortTooltip" container="body" [ngbTooltip]="actionTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+        <span class="pill-action" (click)="actionClicked($event)" [appButtonTooltip]="actionTooltip">
             <i [class]="actionIcon"></i>
         </span>
     }

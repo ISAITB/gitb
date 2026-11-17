@@ -22,7 +22,7 @@
         <div class="col-8 col-md-6">
             <div class="input-group">
                 <input id="specLink" name="specLink" [(ngModel)]="reference.specLink" [ngModelOptions]="{standalone: true}" class="form-control" type="text">
-                <a [href]="reference.specLink" target="blank" class="btn btn-secondary" [class.disabled]="reference.specLink == undefined || reference.specLink.length == 0" role="button" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'specificationReference.visit' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <a [href]="reference.specLink" target="blank" class="btn btn-secondary" [class.disabled]="reference.specLink == undefined || reference.specLink.length == 0" role="button" [appButtonTooltip]="'specificationReference.visit' | t">
                     <i [class]="Constants.BUTTON_ICON.GO_IN_NEW_TAB"></i>
                 </a>
             </div>

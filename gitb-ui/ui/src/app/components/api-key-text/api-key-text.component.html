@@ -14,31 +14,31 @@
         }
         @if (supportEdit) {
             @if (editing) {
-                <button class="btn btn-secondary" type="button" (click)="editConfirm()" [disabled]="key == undefined || key.length == 0" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.confirm' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="editConfirm()" [disabled]="key == undefined || key.length == 0" [appButtonTooltip]="'common.button.confirm' | t">
                     <i [class]="Constants.BUTTON_ICON.CONFIRM" aria-hidden="true"></i>
                 </button>
-                <button class="btn btn-secondary" type="button" (click)="editCancel()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.cancel' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="editCancel()" [appButtonTooltip]="'common.button.cancel' | t">
                     <i [class]="Constants.BUTTON_ICON.CANCEL" aria-hidden="true"></i>
                 </button>
             } @else {
-                <button class="btn btn-secondary" type="button" (click)="editStart()" [disabled]="updatePending || deletePending" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.edit' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="editStart()" [disabled]="updatePending || deletePending" [appButtonTooltip]="'common.button.edit' | t">
                     <i [class]="Constants.BUTTON_ICON.EDIT" aria-hidden="true"></i>
                 </button>
             }
         }
         @if (!editing) {
             @if (supportUpdate) {
-                <button class="btn btn-secondary" type="button" (click)="doUpdate()" [disabled]="updatePending || deletePending" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.reset' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="doUpdate()" [disabled]="updatePending || deletePending" [appButtonTooltip]="'common.button.reset' | t">
                     <i [class]="Constants.BUTTON_ICON.RESET" aria-hidden="true"></i>
                 </button>
             }
             @if (supportDelete) {
-                <button class="btn btn-secondary" type="button" (click)="doDelete()" [disabled]="updatePending || deletePending" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.delete' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="doDelete()" [disabled]="updatePending || deletePending" [appButtonTooltip]="'common.button.delete' | t">
                     <i [class]="Constants.BUTTON_ICON.DELETE" aria-hidden="true"></i>
                 </button>
             }
             @if (supportCopy) {
-                <button class="btn btn-secondary" type="button" (click)="copy()" [disabled]="updatePending || deletePending" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.copy' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                <button class="btn btn-secondary" type="button" (click)="copy()" [disabled]="updatePending || deletePending" [appButtonTooltip]="'common.button.copy' | t">
                     <i [class]="Constants.BUTTON_ICON.CLIPBOARD" aria-hidden="true"></i>
                 </button>
             }

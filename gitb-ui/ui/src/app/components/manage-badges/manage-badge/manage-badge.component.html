@@ -1,6 +1,6 @@
 <app-file-select [icon]="forReport?'fa solid fa-file-pdf':undefined" [fileName]="badge.file?badge.file.name:badge.nameToShow" (onUpload)="selectBadge($event)" [placeholder]="'badges.filePlaceholder' | t" [accepts]="acceptedFileTypes" [extraActions]="true">
     @if (badge.enabled) {
-        <button type="button" class="btn btn-secondary" (click)="previewBadge()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
-        <button type="button" class="btn btn-secondary" (click)="removeBadge()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+        <button type="button" class="btn btn-secondary" (click)="previewBadge()" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
+        <button type="button" class="btn btn-secondary" (click)="removeBadge()" [appButtonTooltip]="'common.button.remove' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
     }
 </app-file-select>

@@ -33,7 +33,7 @@ import {ActionMethods} from './action-methods';
 import {PreviewParametersModalComponent} from 'src/app/modals/preview-parameters-modal/preview-parameters-modal.component';
 import {RoutingService} from 'src/app/services/routing.service';
 import {CdkDragDrop} from '@angular/cdk/drag-drop';
-import {NgbModal, NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
+import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 import {ConfigurationDocumentationModalComponent} from 'src/app/modals/configuration-documentation-modal/configuration-documentation-modal.component';
 
@@ -382,16 +382,5 @@ export class CommunityPropertiesComponent implements OnInit {
     setTimeout(() => {
       this.systemPropertiesCollapseFinished = value
     }, 1)
-  }
-
-  mouseDownOnDragButton(pop: NgbTooltip) {
-    pop.close()
-    pop.disableTooltip = true
-  }
-
-  mouseOutOnDragButton(pop: NgbTooltip) {
-    setTimeout(() => {
-      pop.disableTooltip = false
-    }, 50)
   }
 }

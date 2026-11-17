@@ -46,7 +46,7 @@
                         @let codeValidation = validation.get('languageCode') | async;
                         <div class="input-group" [class.has-validation]="codeValidation?.invalid == true && codeValidation?.feedback != undefined">
                             <input id="translationLanguageCode" name="translationLanguageCode" type="text" class="form-control" maxlength="3" ngbAutofocus [(ngModel)]="languageCode" (ngModelChange)="languageCodeChanged()" (blur)="languageCodeBlurred()" [invalid]="validation.get('languageCode')">
-                            <button type="button" class="btn btn-secondary" [pending]="searchingName" [icon]="true" [disabled]="languageCode.trim().length == 0" (click)="searchName()" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'admin.translations.upload.languageNameSearchTooltip' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                            <button type="button" class="btn btn-secondary" [pending]="searchingName" [icon]="true" [disabled]="languageCode.trim().length == 0" (click)="searchName()" [appButtonTooltip]="'admin.translations.upload.languageNameSearchTooltip' | t">
                                 <i [class]="Constants.BUTTON_ICON.VIEW"></i>
                             </button>
                         </div>

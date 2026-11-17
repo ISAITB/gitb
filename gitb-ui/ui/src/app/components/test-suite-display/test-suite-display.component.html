@@ -12,10 +12,10 @@
                         <div class="testSuiteControls">
                             <div class="btn-toolbar">
                                 @if (testSuite.hasDocumentation && showViewDocumentation) {
-                                    <button type="button" class="btn btn-secondary" (click)="showTestSuiteDocumentation(testSuite); $event.stopPropagation();" [icon]="true" [pending]="viewDocumentationPending[testSuite.id]" tooltipClass="shortTooltip" container="body"  [ngbTooltip]="'common.term.documentation' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
+                                    <button type="button" class="btn btn-secondary" (click)="showTestSuiteDocumentation(testSuite); $event.stopPropagation();" [icon]="true" [pending]="viewDocumentationPending[testSuite.id]" [appButtonTooltip]="'common.term.documentation' | t"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
                                 }
                                 @if (showExecute && testSuite.testCases.length > 1) {
-                                    <button class="btn btn-primary" (click)="onTestSuiteSelect(testSuite); $event.stopPropagation();" [pending]="testSuite.executionPending" [icon]="true" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'statements.detail.runAllTooltip' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
+                                    <button class="btn btn-primary" (click)="onTestSuiteSelect(testSuite); $event.stopPropagation();" [pending]="testSuite.executionPending" [icon]="true" [appButtonTooltip]="'statements.detail.runAllTooltip' | t"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
                                 }
                             </div>
                         </div>

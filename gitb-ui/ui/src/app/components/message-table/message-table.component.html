@@ -64,7 +64,7 @@
                             <td class="important-col centered">
                                 <div class="cell-content">
                                     @if (row.important) {
-                                        <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.important' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"></i>
+                                        <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" [appButtonTooltip]="'messages.important' | t"></i>
                                     }
                                 </div>
                             </td>

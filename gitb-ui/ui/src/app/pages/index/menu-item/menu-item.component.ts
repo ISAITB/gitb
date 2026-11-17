@@ -15,6 +15,7 @@
 
 import {Component, ContentChild, Input, OnDestroy, OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {Subscription} from 'rxjs';
+import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {DataService} from 'src/app/services/data.service';
 import {MenuItem} from 'src/app/types/menu-item.enum';
 import {MenuItemStatus} from '../../../types/menu-item-status.enum';
@@ -84,6 +85,12 @@ export class MenuItemComponent implements OnInit, OnDestroy {
    * (ctrl/cmd/shift/alt, or a non-primary button) opens the destination in a new tab/window rather
    * than navigating away from the current one, so display state must not be cleared in that case.
    */
+  // Dismisses the tooltip, also cancelling it if its delayed display is still pending, until the pointer leaves the entry.
+  cancelTooltip(tooltip: NgbTooltip) {
+    tooltip.disableTooltip = true
+    tooltip.close(false)
+  }
+
   itemClicked(event?: MouseEvent) {
     if (event == undefined || Utils.isPlainNavigationClick(event)) {
       this.dataService.clearAllDisplayStates()

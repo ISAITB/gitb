@@ -2,9 +2,9 @@
     <div class="name">
         {{actorForDisplay}}
         @if (actor.diagramRole == ActorRole.SystemUnderTest) {
-            <div class="actor-role-pill" [ngbTooltip]="'diagram.actor.sutTooltip' | t" tooltipClass="shortTooltip" container="body" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">{{ 'diagram.actor.sut' | t }}</div>
+            <div class="actor-role-pill" [appButtonTooltip]="'diagram.actor.sutTooltip' | t">{{ 'diagram.actor.sut' | t }}</div>
         } @else if (actor.diagramRole == ActorRole.User) {
-            <div class="actor-role-pill" [ngbTooltip]="'diagram.actor.userTooltip' | t" tooltipClass="shortTooltip" container="body" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">{{ 'diagram.actor.user' | t }}</div>
+            <div class="actor-role-pill" [appButtonTooltip]="'diagram.actor.userTooltip' | t">{{ 'diagram.actor.user' | t }}</div>
         }
     </div>
 </div>

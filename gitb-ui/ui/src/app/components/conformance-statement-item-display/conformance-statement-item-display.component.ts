@@ -31,10 +31,8 @@ import {ConformanceIds} from '../../types/conformance-ids';
 import {TestStatusBaseApi} from '../test-status-base/test-status-base-api';
 import {CheckBoxOptionPanelComponentApi} from '../checkbox-option-panel/check-box-option-panel-component-api';
 import {StatementOptionsButtonApi} from '../statement-options-button/statement-options-button-api';
-import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {RoutingService} from '../../services/routing.service';
 import {NavigationTarget} from '../../types/navigation-target';
-import {Utils} from '../../common/utils';
 
 @Component({
     selector: 'app-conformance-statement-item-display',
@@ -312,8 +310,7 @@ export class ConformanceStatementItemDisplayComponent extends BaseComponent impl
     this.export.emit(event)
   }
 
-  exportPdfClicked(pop?: NgbTooltip) {
-    Utils.dismissTooltip(pop)
+  exportPdfClicked() {
     this.onExport({statementReport: false, item: this.item, format: 'pdf'})
   }
 

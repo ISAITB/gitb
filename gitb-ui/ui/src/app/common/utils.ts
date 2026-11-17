@@ -13,10 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { HttpHeaders, HttpResponse } from "@angular/common/http"
-import { HttpRequestConfig } from "../types/http-request-config.type"
-import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
-import {Constants} from './constants';
+import {HttpHeaders, HttpResponse} from '@angular/common/http';
+import {HttpRequestConfig} from '../types/http-request-config.type';
 import {PropertyKind} from '../types/property-kind.type';
 import {translate} from '../services/i18n.service';
 
@@ -92,16 +90,6 @@ export class Utils {
      */
     public static isPlainNavigationClick(event: MouseEvent): boolean {
         return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
-    }
-
-    public static dismissTooltip(pop?: NgbTooltip): void {
-      if (pop) {
-        pop.disableTooltip = true
-        pop.close()
-        setTimeout(() => {
-          pop.disableTooltip = false
-        }, Constants.TOOLTIP_DELAY + 50)
-      }
     }
 
     /**

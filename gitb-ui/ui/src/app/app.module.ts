@@ -67,6 +67,7 @@ import {TestAssertionReportComponent} from './components/diagram/report/test-ass
 import {CodeEditorModalComponent} from './components/code-editor-modal/code-editor-modal.component';
 import {CodeEditorComponent} from './components/code-editor/code-editor.component';
 import {PendingButtonDirective} from './directives/pending-button.directive';
+import {ButtonTooltipDirective} from './directives/button-tooltip.directive';
 import {ConformanceDashboardComponent} from './pages/admin/conformance-dashboard/conformance-dashboard.component';
 import {ConformanceCertificateModalComponent} from './modals/conformance-certificate-modal/conformance-certificate-modal.component';
 import {TestResultStatusDisplayComponent} from './components/test-result-status-display/test-result-status-display.component';
@@ -573,6 +574,7 @@ import { MessageItemComponent } from './components/message-item/message-item.com
         NgbCollapseModule,
         NgbDatepickerModule,
         NgbTooltipModule,
+        ButtonTooltipDirective,
         NgbDropdownModule,
         NgbPopoverModule,
         NgbNavModule,

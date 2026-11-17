@@ -52,17 +52,17 @@
         <div class="cell-content">
             <div class="btn-toolbar">
                 @if (showActionButton) {
-                    <button type="button" [ngClass]="{'pending': data[actionPendingProperty]}" [pending]="data[actionPendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="action(); $event.stopPropagation();" container="body" tooltipClass="shortTooltip" [ngbTooltip]="actionTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                    <button type="button" [ngClass]="{'pending': data[actionPendingProperty]}" [pending]="data[actionPendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="action(); $event.stopPropagation();" [appButtonTooltip]="actionTooltip">
                         <i [ngClass]="actionIcon"></i>
                     </button>
                 }
                 @if (showDeleteButton) {
-                    <button type="button" [ngClass]="{'pending': data[deletePendingProperty]}" [pending]="data[deletePendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="delete(); $event.stopPropagation();" container="body" tooltipClass="shortTooltip" [ngbTooltip]="deleteTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                    <button type="button" [ngClass]="{'pending': data[deletePendingProperty]}" [pending]="data[deletePendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="delete(); $event.stopPropagation();" [appButtonTooltip]="deleteTooltip">
                         <i [ngClass]="deleteIcon"></i>
                     </button>
                 }
                 @if (showExportButton) {
-                    <button type="button" [ngClass]="{'pending': data[exportPendingProperty]}" [pending]="data[exportPendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="export(); $event.stopPropagation();" container="body" tooltipClass="shortTooltip" [ngbTooltip]="exportTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">
+                    <button type="button" [ngClass]="{'pending': data[exportPendingProperty]}" [pending]="data[exportPendingProperty]" [icon]="true" class="btn btn-sm btn-secondary" (click)="export(); $event.stopPropagation();" [appButtonTooltip]="exportTooltip">
                         <i [ngClass]="exportIcon"></i>
                     </button>
                 }

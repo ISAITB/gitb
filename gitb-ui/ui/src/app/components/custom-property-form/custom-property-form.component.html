@@ -160,13 +160,10 @@
                                                  [reset]="resetMap[property.id]">
                                     @if (property.value != undefined) {
                                         <button type="button" class="btn btn-secondary"
-                                                (click)="downloadProperty(property)" tooltipClass="shortTooltip"
-                                                [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY"
-                                                [triggers]="'mouseover:mouseout'" container="body"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                                                (click)="downloadProperty(property)"
+                                                [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
                                         <button type="button" class="btn btn-secondary" (click)="removeFile(property)"
-                                                tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t"
-                                                [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"
-                                                container="body"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+                                                [appButtonTooltip]="'common.button.remove' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                                     }
                                 </app-file-select>
                             }

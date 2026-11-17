@@ -199,13 +199,13 @@
             @if (readonly) {
                 <div class="input-group">
                     <input type="text" class="form-control" readonly="readonly" [value]="faviconNameToShow">
-                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </div>
             } @else {
                 <app-file-select [fileName]="faviconNameToShow" (onUpload)="selectFavicon($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('faviconFile')">
-                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="faviconDownloadPending" [icon]="true" (click)="downloadFavicon()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.faviconFile, theme.faviconPath, 'admin.systemSettings.faviconPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </app-file-select>
             }
         </div>
@@ -217,13 +217,13 @@
             @if (readonly) {
                 <div class="input-group">
                     <input type="text" class="form-control" readonly="readonly" [value]="headerLogoNameToShow">
-                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </div>
             } @else {
                 <app-file-select [fileName]="headerLogoNameToShow" (onUpload)="selectHeaderLogo($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('headerLogoFile')">
-                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                    <button type="button" class="btn btn-secondary" [pending]="headerDownloadPending" [icon]="true" (click)="downloadHeaderLogo()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                    <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.headerLogoFile, theme.headerLogoPath, 'admin.systemSettings.headerLogoPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                 </app-file-select>
             }
         </div>
@@ -244,13 +244,13 @@
                 @if (readonly) {
                     <div class="input-group">
                         <input type="text" class="form-control" readonly="readonly" [value]="footerLogoNameToShow">
-                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                     </div>
                 } @else {
                     <app-file-select [fileName]="footerLogoNameToShow" (onUpload)="selectFooterLogo($event)" [accepts]="acceptedFileTypes" [extraActions]="true" [validation]="validation.get('footerLogoFile')">
-                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
-                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.preview' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                        <button type="button" class="btn btn-secondary" [pending]="footerDownloadPending" [icon]="true" (click)="downloadFooterLogo()" [appButtonTooltip]="'common.button.download' | t"><i [class]="Constants.BUTTON_ICON.DOWNLOAD"></i></button>
+                        <button type="button" class="btn btn-secondary" (click)="previewThemeResource(theme.footerLogoFile, theme.footerLogoPath, 'admin.systemSettings.footerLogoPreviewTitle')" [appButtonTooltip]="'common.button.preview' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
                     </app-file-select>
                 }
             </div>

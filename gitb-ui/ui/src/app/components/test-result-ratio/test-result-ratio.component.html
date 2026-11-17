@@ -1,6 +1,6 @@
 <div class="root-container" (click)="$event.stopPropagation();$event.preventDefault()">
     @if (hasIgnored) {
-        <div class="expand-icon" (click)="expand()" [ngbTooltip]="'common.button.expand' | t" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
+        <div class="expand-icon" (click)="expand()" [appButtonTooltip]="'common.button.expand' | t"><span><i [class]="Constants.BUTTON_ICON.MORE"></i></span></div>
     }
     <div class="ratio-container">
         @if (hasRequired) {

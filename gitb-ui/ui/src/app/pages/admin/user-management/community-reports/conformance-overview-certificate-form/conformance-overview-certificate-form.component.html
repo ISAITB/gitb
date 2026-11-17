@@ -96,7 +96,7 @@
                         <div class="col-8 col-md-6">
                             <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
                                 @if (reportSettings!.stylesheetExists) {
-                                    <button type="button" class="btn btn-secondary" (click)="viewStylesheet(reportType)" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.view' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'" container="body"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
+                                    <button type="button" class="btn btn-secondary" (click)="viewStylesheet(reportType)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
                                 }
                             </app-file-select>
                         </div>

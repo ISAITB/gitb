@@ -2,23 +2,23 @@
     <div class="message-item-header" (click)="toggleExpanded()">
         <div class="message-item-row">
             @if (important) {
-                <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.important' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"></i>
+                <i class="important-icon" [class]="Constants.BUTTON_ICON.MESSAGE_IMPORTANT" [appButtonTooltip]="'messages.important' | t"></i>
             }
             <div class="message-item-subject">
                 <span>{{ subject || ('messages.noSubject' | t) }}</span>
             </div>
             @if (showOptions) {
                 <div class="btn-toolbar" (click)="$event.stopPropagation()">
-                    <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="replyPending" #pop="ngbTooltip" [disable]="markReadOrUnreadPending || deletePending" (click)="Utils.dismissTooltip(pop);reply()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.reply' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.REPLY"></i></button>
+                    <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="replyPending" [disable]="markReadOrUnreadPending || deletePending" (click)="reply()" [appButtonTooltip]="'messages.reply' | t"><i [class]="Constants.BUTTON_ICON.REPLY"></i></button>
                     @if (this.read != undefined && this.showMarkReadOrUnread) {
                         @if (this.read) {
-                            <button type="button" class="btn btn-sm btn-secondary" [icon]="true" #pop="ngbTooltip" [pending]="markReadOrUnreadPending" [disable]="replyPending || deletePending" (click)="Utils.dismissTooltip(pop);markReadOrUnread()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.markUnread' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.MESSAGE_UNREAD"></i></button>
+                            <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="markReadOrUnreadPending" [disable]="replyPending || deletePending" (click)="markReadOrUnread()" [appButtonTooltip]="'messages.markUnread' | t"><i [class]="Constants.BUTTON_ICON.MESSAGE_UNREAD"></i></button>
                         } @else {
-                            <button type="button" class="btn btn-sm btn-secondary" [icon]="true" #pop="ngbTooltip" [pending]="markReadOrUnreadPending" [disable]="replyPending || deletePending" (click)="Utils.dismissTooltip(pop);markReadOrUnread()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'messages.markRead' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.MESSAGE_READ"></i></button>
+                            <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="markReadOrUnreadPending" [disable]="replyPending || deletePending" (click)="markReadOrUnread()" [appButtonTooltip]="'messages.markRead' | t"><i [class]="Constants.BUTTON_ICON.MESSAGE_READ"></i></button>
                         }
                     }
                     @if (this.showDelete) {
-                        <button type="button" class="btn btn-sm btn-secondary" [icon]="true" #pop="ngbTooltip" [pending]="deletePending" [disable]="replyPending || markReadOrUnreadPending" (click)="Utils.dismissTooltip(pop);delete()" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.delete' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+                        <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="deletePending" [disable]="replyPending || markReadOrUnreadPending" (click)="delete()" [appButtonTooltip]="'common.button.delete' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                     }
                 </div>
             }

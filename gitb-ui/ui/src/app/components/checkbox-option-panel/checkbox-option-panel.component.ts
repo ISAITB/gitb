@@ -35,8 +35,6 @@ import {Observable, of, Subscription, tap} from 'rxjs';
 import {share} from 'rxjs/operators';
 import {Constants} from '../../common/constants';
 import {DataService} from '../../services/data.service';
-import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
-import {Utils} from '../../common/utils';
 
 @Component({
     selector: 'app-checkbox-option-panel',
@@ -106,8 +104,7 @@ export class CheckboxOptionPanelComponent implements OnInit, OnDestroy, CheckBox
     this.closed.emit()
   }
 
-  buttonClicked(pop?: NgbTooltip) {
-    Utils.dismissTooltip(pop)
+  buttonClicked() {
     let obs$: Observable<any>
     if (!this.open) {
       this.opening.emit()

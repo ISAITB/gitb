@@ -59,13 +59,13 @@
                                                                          (onUpload)="onFileSelect(interaction, fileIndex, $event)"
                                                                          [extraActions]="inputFile.file != undefined"
                                                                          [validation]="validation.get('input_'+index+(fileIndex==0?'':('_'+fileIndex)))">
-                                                            <button #pop=ngbTooltip type="button" class="btn btn-secondary" (click)="onFileRemove(interaction, fileIndex, pop)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+                                                            <button type="button" class="btn btn-secondary" (click)="onFileRemove(interaction, fileIndex)" [appButtonTooltip]="'common.button.remove' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
                                                         </app-file-select>
                                                     </div>
                                                 }
                                                 @if (interaction.multiple) {
                                                     <div class="d-flex">
-                                                        <button type="button" [disabled]="interaction.tempFiles[interaction.tempFiles.length-1].file == undefined || interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES" class="btn btn-secondary" (click)="addTempFile(interaction)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+                                                        <button type="button" [disabled]="interaction.tempFiles[interaction.tempFiles.length-1].file == undefined || interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES" class="btn btn-secondary" (click)="addTempFile(interaction)" [appButtonTooltip]="'common.button.add' | t"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
                                                         @if (interaction.tempFiles.length >= Constants.MAX_PROVIDE_INPUT_FILES) {
                                                             <div class="ms-2" app-tooltip [tbTooltip]="'testExecution.maxFilesTooltip' | t:{max: Constants.MAX_PROVIDE_INPUT_FILES}"></div>
                                                         }
@@ -136,7 +136,7 @@
 			@let valueValidation = validation.get('input_'+index+(valueIndex==0?'':('_'+valueIndex)));
 			@switch (interaction.inputType) {
 				@case ("CODE") {
-					<div class="d-flex gap-2 align-items-start">
+					<div class="multi-value-side" [class.with-button]="interaction.multiple">
 						<div class="multi-value-control">
 							<app-code-editor (focusChange)="codeEditorFocus($event, name)" [name]="name" [attr.id]="name" [(ngModel)]="value.data" [options]="{lineNumbers:true, mode: interaction.mimeType}" [submitOnCtrlEnter]="true" (loaded)="editorInitialized($event, interaction, value)" [ngClass]="{'focused': editorFocus[name]}" [invalid]="valueValidation"></app-code-editor>
 						</div>
@@ -144,7 +144,7 @@
 					</div>
 				}
 				@case ("MULTILINE_TEXT") {
-					<div class="d-flex gap-2 align-items-start">
+					<div class="multi-value-side" [class.with-button]="interaction.multiple">
 						<div class="multi-value-control">
 							<textarea class="form-control" ctrlEnterSubmit [name]="name" [attr.id]="name" [attr.rows]="(interaction.size != undefined && interaction.size > 1)?interaction.size:null" [(ngModel)]="value.data" [invalid]="valueValidation"></textarea>
 						</div>
@@ -152,7 +152,7 @@
 					</div>
 				}
 				@case ("RICH_TEXT") {
-					<div class="d-flex gap-2 align-items-start">
+					<div class="multi-value-side" [class.with-button]="interaction.multiple">
 						<div class="multi-value-control">
 							<app-editor [name]="name" [attr.id]="name" [type]="'minimal'" [height]="editorHeight(interaction)" [focusOnInit]="value.focus == true" [(ngModel)]="value.data" [invalid]="valueValidation"></app-editor>
 						</div>
@@ -175,7 +175,7 @@
 		}
 		@if (interaction.multiple) {
 			<div class="d-flex">
-				<button type="button" [disabled]="!hasValue(interaction, interaction.tempValues[interaction.tempValues.length-1].data) || interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES" class="btn btn-secondary" (click)="addTempValue(interaction, index)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.add' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
+				<button type="button" [disabled]="!hasValue(interaction, interaction.tempValues[interaction.tempValues.length-1].data) || interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES" class="btn btn-secondary" (click)="addTempValue(interaction, index)" [appButtonTooltip]="'common.button.add' | t"><i [class]="Constants.BUTTON_ICON.NEW"></i></button>
 				@if (interaction.tempValues.length >= Constants.MAX_PROVIDE_INPUT_VALUES) {
 					<div class="ms-2" app-tooltip [tbTooltip]="'testExecution.maxValuesTooltip' | t:{max: Constants.MAX_PROVIDE_INPUT_VALUES}"></div>
 				}
@@ -184,7 +184,8 @@
 	</div>
 </ng-template>
 <ng-template #removeButton let-interaction="interaction" let-valueIndex="valueIndex" let-removable="removable">
-	@if (removable) {
-		<button #pop="ngbTooltip" type="button" class="btn btn-secondary" (click)="onValueRemove(interaction, valueIndex, pop)" container="body" tooltipClass="shortTooltip" [ngbTooltip]="'common.button.remove' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
+	@if (interaction.multiple) {
+		<!-- Always displayed (disabled if there is nothing to remove) to keep the control's layout stable. -->
+		<button type="button" class="btn btn-secondary multi-value-button" [disabled]="!removable" (click)="onValueRemove(interaction, valueIndex)" [appButtonTooltip]="'common.button.remove' | t"><i [class]="Constants.BUTTON_ICON.DELETE"></i></button>
 	}
 </ng-template>

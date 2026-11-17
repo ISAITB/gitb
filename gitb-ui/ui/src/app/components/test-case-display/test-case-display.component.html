@@ -79,13 +79,13 @@
                                                                (opening)="optionsOpening(testCase)"></app-checkbox-option-panel>
                                 }
                                 @if (testCase.hasDocumentation && showViewDocumentation) {
-                                    <button type="button" class="btn btn-secondary" (click)="showTestCaseDocumentation(testCase)" [icon]="true" [pending]="viewDocumentationPending[testCase.id]" tooltipClass="shortTooltip" container="body"  [ngbTooltip]="'common.term.documentation' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
+                                    <button type="button" class="btn btn-secondary" (click)="showTestCaseDocumentation(testCase)" [icon]="true" [pending]="viewDocumentationPending[testCase.id]" [appButtonTooltip]="'common.term.documentation' | t"><i [class]="Constants.BUTTON_ICON.DOCUMENTATION"></i></button>
                                 }
                                 @if (editTarget) {
-                                    <a class="btn btn-secondary" [navTarget]="editTarget(testCase)" tooltipClass="shortTooltip" container="body"  [ngbTooltip]="'common.button.edit' | t" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EDIT"></i></a>
+                                    <a class="btn btn-secondary" [navTarget]="editTarget(testCase)" [appButtonTooltip]="'common.button.edit' | t"><i [class]="Constants.BUTTON_ICON.EDIT"></i></a>
                                 }
                                 @if (showExecute) {
-                                    <button class="btn btn-primary" (click)="onTestSelect(testCase)" [pending]="testCase.executionPending" [icon]="true" tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.run' | t" [disabled]="testCase.disabled" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
+                                    <button class="btn btn-primary" (click)="onTestSelect(testCase)" [pending]="testCase.executionPending" [icon]="true" [appButtonTooltip]="'common.button.run' | t" [disabled]="testCase.disabled"><i [class]="Constants.BUTTON_ICON.EXECUTE"></i></button>
                                 }
                             </div>
                         }

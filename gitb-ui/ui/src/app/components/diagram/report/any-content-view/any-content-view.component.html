@@ -56,19 +56,16 @@
                             <div class="btn-toolbar">
                                 @if (showValueInline) {
                                     <button class="btn btn-secondary" type="button" (click)="copy()"
-                                            tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.copy' | t"
-                                            [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i
+                                            [appButtonTooltip]="'common.button.copy' | t"><i
                                         [class]="Constants.BUTTON_ICON.CLIPBOARD" aria-hidden="true"></i></button>
                                 } @else {
                                     <button class="btn btn-secondary" type="button" (click)="download()"
                                             [class.pending]="downloadPending" [pending]="downloadPending" [icon]="true"
-                                            tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.download' | t"
-                                            [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i
+                                            [appButtonTooltip]="'common.button.download' | t"><i
                                         [class]="Constants.BUTTON_ICON.DOWNLOAD" aria-hidden="true"></i></button>
                                     <button class="btn btn-secondary" type="button" (click)="open()"
                                             [class.pending]="openPending" [pending]="openPending" [icon]="true"
-                                            tooltipClass="shortTooltip" container="body" [ngbTooltip]="'common.button.view' | t"
-                                            [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'"><i
+                                            [appButtonTooltip]="'common.button.view' | t"><i
                                         [class]="Constants.BUTTON_ICON.VIEW" aria-hidden="true"></i></button>
                                 }
                             </div>

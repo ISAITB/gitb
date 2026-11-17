@@ -20,6 +20,7 @@ import { CommonModule } from '@angular/common';
 import { Constants } from '../../common/constants';
 import { MessageComposeService } from '../../services/message-compose.service';
 import {I18nService} from '../../services/i18n.service';
+import {ButtonTooltipDirective} from '../../directives/button-tooltip.directive';
 
 /** The minimised "Draft message" bar, shown at the bottom of the page (to the left of the scroll-to-top
  * control) while a message is being composed but the compose modal has been minimised. Mounted once at
@@ -27,7 +28,7 @@ import {I18nService} from '../../services/i18n.service';
 @Component({
   selector: 'app-minimised-message',
   standalone: true,
-  imports: [CommonModule, NgbTooltipModule],
+  imports: [CommonModule, NgbTooltipModule, ButtonTooltipDirective],
   templateUrl: './minimised-message.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './minimised-message.component.less'

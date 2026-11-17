@@ -36,9 +36,7 @@
         display: flex;
         align-items: flex-start;
         textarea.has-side-button {
-            flex: 1 1 auto;
-            min-width: 0;
-            border-top-right-radius: 0;
+            .attached-side-control();
             &:focus {
                 position: relative;
                 z-index: 3;
@@ -62,15 +60,7 @@
     }
     .translatable-area-side, .translatable-rich-side {
         .translate-side {
-            flex: 0 0 auto;
-            margin-left: -1px;
-            // The height of a line of text, which is the height of the button next to it.
-            height: calc(1.5em + 0.75rem + calc(var(--bs-border-width) * 2));
-            border-top-left-radius: 0;
-            border-bottom-left-radius: 0;
-            &:hover, &:focus {
-                z-index: 2;
-            }
+            .attached-side-button();
         }
     }
     .translation-panel {

@@ -93,7 +93,7 @@
         <div class="btn-toolbar">
             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.CANCEL" type="button" (click)="cancel()" [disable]="pending">{{ 'common.button.cancel' | t }}</button>
             @if (testFlagToUse.id) {
-                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.COPY" type="button" (click)="copy()" [disable]="saveDisabled()" [ngbTooltip]="'admin.testFlags.copyTooltip' | t" tooltipClass="shortTooltip" [openDelay]="Constants.TOOLTIP_DELAY" [triggers]="'mouseover:mouseout'">{{ 'common.button.copy' | t }}</button>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.COPY" type="button" (click)="copy()" [disable]="saveDisabled()" [appButtonTooltip]="'admin.testFlags.copyTooltip' | t">{{ 'common.button.copy' | t }}</button>
             }
             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" [disable]="saveDisabled()" [pending]="savePending">{{ 'common.button.save' | t }}</button>
         </div>
