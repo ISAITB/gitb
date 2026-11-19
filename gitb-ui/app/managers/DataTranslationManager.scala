@@ -33,6 +33,8 @@ object DataTranslationManager {
 
   /** The entity type of the user-defined languages (the identifier is the language code). */
   val EntityLanguage = "language"
+  /** Entity types whose translations are always loaded for editing, even if translations are not enabled. */
+  val AlwaysEditableTypes: Set[String] = Set(EntityLanguage)
   /** The field of a language entity with its name (in the language of each translation). */
   val FieldName = "name"
   /** The entity type of the domains. */
@@ -300,6 +302,14 @@ class DataTranslationManager @Inject() (dbConfigProvider: DatabaseConfigProvider
    */
   def enabled: Boolean = {
     Configurations.LANGUAGE_SETTINGS.supportDataTranslations && Configurations.LANGUAGE_SETTINGS.availableLanguages.size > 1
+  }
+
+  /**
+   * The language if translated texts apply to it (translations are enabled and it is not the default language), otherwise
+   * none, in which case the stored texts are presented and no language-specific behaviour (e.g. sorting) is needed.
+   */
+  def translationLanguage(language: Option[String]): Option[String] = {
+    language.filter(x => enabled && x != Configurations.LANGUAGE_SETTINGS.defaultLanguage)
   }
 
   /**
@@ -805,10 +815,21 @@ class DataTranslationManager @Inject() (dbConfigProvider: DatabaseConfigProvider
   }
 
   /**
-   * All translations of an entity (field to language to text), for editing.
+   * Whether the recorded translations of an entity type are to be loaded for editing: only if translations are enabled,
+   * except for types that are always editable (language names).
+   */
+  private def editable(entityType: String): Boolean = {
+    enabled || DataTranslationManager.AlwaysEditableTypes.contains(entityType)
+  }
+
+  /**
+   * All translations of an entity (field to language to text), for editing. Empty (without any query) if translations
+   * are not enabled: recorded translations are kept but neither shown nor exposed.
    */
   def getAll(entityType: String, entityId: String): Future[FieldTranslations] = {
-    DB.run(
+    if (!editable(entityType)) {
+      Future.successful(Map.empty)
+    } else DB.run(
       PersistenceSchema.dataTranslations
         .filter(_.entityType === entityType)
         .filter(_.entityId === entityId)
@@ -820,9 +841,21 @@ class DataTranslationManager @Inject() (dbConfigProvider: DatabaseConfigProvider
 
   /**
    * The translations of several entities of a type: entity ID to field to language to text. Entities without
-   * translations are absent.
+   * translations are absent. Empty (without any query) if translations are not enabled.
    */
   def getAllOf(entityType: String, entityIds: Iterable[String]): Future[EntityTranslations[String]] = {
+    if (!editable(entityType)) {
+      Future.successful(Map.empty)
+    } else {
+      getAllOfForExport(entityType, entityIds)
+    }
+  }
+
+  /**
+   * The translations of several entities of a type as recorded, whether translations are enabled or not. For export
+   * only: the archive is authoritative on import, so an export made while translations are off must keep them.
+   */
+  def getAllOfForExport(entityType: String, entityIds: Iterable[String]): Future[EntityTranslations[String]] = {
     if (entityIds.isEmpty) {
       Future.successful(Map.empty)
     } else {
@@ -840,10 +873,13 @@ class DataTranslationManager @Inject() (dbConfigProvider: DatabaseConfigProvider
   }
 
   /**
-   * The translations of all entities of a type: entity ID to field to language to text.
+   * The translations of all entities of a type: entity ID to field to language to text. Empty (without any query) if
+   * translations are not enabled.
    */
   def getAllOfType(entityType: String): Future[EntityTranslations[String]] = {
-    DB.run(
+    if (!editable(entityType)) {
+      Future.successful(Map.empty)
+    } else DB.run(
       PersistenceSchema.dataTranslations
         .filter(_.entityType === entityType)
         .result

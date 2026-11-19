@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, ChangeDetectionStrategy, inject} from '@angular/core';
+import {BreadcrumbService} from 'src/app/services/breadcrumb.service';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Constants} from 'src/app/common/constants';
 import {
@@ -75,6 +76,8 @@ interface DomainListState {
     standalone: false
 })
 export class DomainDetailsComponent extends BaseTabbedComponent implements OnInit, OnDestroy {
+
+  private readonly breadcrumbService = inject(BreadcrumbService)
 
   private static readonly MESSAGING_SERVICE_ENDPOINT_REGEXP = /^https?:\/\/\S+\/messaging/
   private static readonly VALIDATION_SERVICE_ENDPOINT_REGEXP = /^https?:\/\/\S+\/validation/
@@ -183,7 +186,8 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
         this.domain.tags = []
       }
       this.copyTags(this.domain.tags)
-      this.routingService.domainBreadcrumbs(this.domainId, this.domain.sname!)
+      // The label is resolved by the server (in the language in use).
+      this.routingService.publishBreadcrumbs(this.routingService.domainBreadcrumbs(this.domainId))
     }).add(() => {
       this.loaded = true
     })
@@ -498,7 +502,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     .subscribe(() => {
       this.copyTags(this.domain.tags)
       this.popupService.success(this.i18n.t('admin.domain.updated'))
-      this.dataService.breadcrumbUpdate({id: this.domainId, type: BreadcrumbType.domain, label: this.domain.sname!})
+      this.breadcrumbService.refreshLabel(BreadcrumbType.domain, this.domainId)
     }).add(() => {
       this.savePending = false
     })

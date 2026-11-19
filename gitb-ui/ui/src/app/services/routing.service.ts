@@ -804,7 +804,7 @@ export class RoutingService {
    * factory without a label and forcing the publish here - the breadcrumb component resolves the
    * missing label asynchronously itself (see BreadcrumbComponent.updateBreadcrumbs()).
    */
-  private publishBreadcrumbs(crumbs: BreadcrumbItem[]): BreadcrumbItem[] {
+  publishBreadcrumbs(crumbs: BreadcrumbItem[]): BreadcrumbItem[] {
     this.dataService.breadcrumbUpdate({ breadcrumbs: crumbs })
     return crumbs
   }

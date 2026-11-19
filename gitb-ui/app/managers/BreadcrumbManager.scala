@@ -24,12 +24,22 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
+class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider,
+                                   dataTranslationManager: DataTranslationManager)
                                   (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
   import dbConfig.profile.api._
 
-  def getLabels(ids: BreadcrumbLabelRequest): Future[BreadcrumbLabelResponse] = {
+  /**
+   * The short name of an entity in the given language (the base name if there is no translation).
+   */
+  private def shortNameAction(entityType: String, id: Long, baseName: String, language: String): DBIO[String] = {
+    dataTranslationManager.overlayAction(entityType, List(id.toString), List(DataTranslationManager.FieldShortName), language).map { texts =>
+      texts.getOrElse((id.toString, DataTranslationManager.FieldShortName), baseName)
+    }
+  }
+
+  def getLabels(ids: BreadcrumbLabelRequest, language: String): Future[BreadcrumbLabelResponse] = {
     DB.run(for {
       // User info to apply restrictions.
       userInfo <- PersistenceSchema.users.filter(_.id === ids.userId)
@@ -40,7 +50,13 @@ class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
       // Domain.
       domain <- {
         if (ids.domain.isDefined && (userInfo._3.isEmpty || userInfo._3.get == ids.domain.get)) {
-          PersistenceSchema.domains.filter(_.id === ids.domain.get).map(_.shortname).result.headOption
+          for {
+            base <- PersistenceSchema.domains.filter(_.id === ids.domain.get).map(x => (x.id, x.shortname)).result.headOption
+            name <- base match {
+              case Some((id, shortName)) => shortNameAction(DataTranslationManager.EntityDomain, id, shortName, language).map(Some(_))
+              case None => DBIO.successful(None)
+            }
+          } yield name
         } else {
           DBIO.successful(None)
         }
@@ -48,11 +64,17 @@ class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
       // Specification group.
       specificationGroup <- {
         if (ids.specificationGroup.isDefined) {
-          PersistenceSchema.specificationGroups
-            .filter(_.id === ids.specificationGroup.get)
-            // Filter also by the user's assigned domain unless no domain is assigned (e.g. for a Test Bed admin).
-            .filterOpt(userInfo._3)((q, id) => q.domain === id)
-            .map(_.shortname).result.headOption
+          for {
+            base <- PersistenceSchema.specificationGroups
+              .filter(_.id === ids.specificationGroup.get)
+              // Filter also by the user's assigned domain unless no domain is assigned (e.g. for a Test Bed admin).
+              .filterOpt(userInfo._3)((q, id) => q.domain === id)
+              .map(x => (x.id, x.shortname)).result.headOption
+            name <- base match {
+              case Some((id, shortName)) => shortNameAction(DataTranslationManager.EntitySpecificationGroup, id, shortName, language).map(Some(_))
+              case None => DBIO.successful(None)
+            }
+          } yield name
         } else {
           DBIO.successful(None)
         }
@@ -60,23 +82,25 @@ class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
       // Specification.
       specification <- {
         if (ids.specification.isDefined) {
-          PersistenceSchema.specifications
-            .joinLeft(PersistenceSchema.specificationGroups).on(_.group === _.id)
-            .filter(_._1.id === ids.specification.get)
-            // Filter also by the user's assigned domain unless no domain is assigned (e.g. for a Test Bed admin).
-            .filterOpt(userInfo._3)((q, id) => q._1.domain === id)
-            .map(x => (x._1.shortname, x._2.map(_.shortname))).result.headOption
-            .map(x => {
-              if (x.isDefined) {
-                if (x.get._2.isDefined) {
-                  Some(x.get._2.get + " - " + x.get._1)
-                } else {
-                  Some(x.get._1)
-                }
-              } else {
-                None
-              }
-            })
+          for {
+            base <- PersistenceSchema.specifications
+              .joinLeft(PersistenceSchema.specificationGroups).on(_.group === _.id)
+              .filter(_._1.id === ids.specification.get)
+              // Filter also by the user's assigned domain unless no domain is assigned (e.g. for a Test Bed admin).
+              .filterOpt(userInfo._3)((q, id) => q._1.domain === id)
+              .map(x => (x._1.id, x._1.shortname, x._2.map(_.id), x._2.map(_.shortname))).result.headOption // 1: Specification ID, 2: Specification name, 3: Group ID, 4: Group name
+            name <- base match {
+              case Some((specId, specName, groupId, groupName)) =>
+                for {
+                  translatedSpec <- shortNameAction(DataTranslationManager.EntitySpecification, specId, specName, language)
+                  translatedGroup <- (groupId, groupName) match {
+                    case (Some(id), Some(name)) => shortNameAction(DataTranslationManager.EntitySpecificationGroup, id, name, language).map(Some(_))
+                    case _ => DBIO.successful(None)
+                  }
+                } yield Some(translatedGroup.map(_ + " - ").getOrElse("") + translatedSpec)
+              case None => DBIO.successful(None)
+            }
+          } yield name
         } else {
           DBIO.successful(None)
         }
@@ -97,9 +121,15 @@ class BreadcrumbManager @Inject() (dbConfigProvider: DatabaseConfigProvider)
       community <- {
         if (ids.community.isDefined && (ids.community.get == userInfo._2 || userInfo._2 == Constants.DefaultCommunityId)) {
           // Return own community, or other community only if this is a Test Bed admin.
-          PersistenceSchema.communities
-            .filter(_.id === ids.community)
-            .map(_.shortname).result.headOption
+          for {
+            base <- PersistenceSchema.communities
+              .filter(_.id === ids.community)
+              .map(x => (x.id, x.shortname)).result.headOption
+            name <- base match {
+              case Some((id, shortName)) => shortNameAction(DataTranslationManager.EntityCommunity, id, shortName, language).map(Some(_))
+              case None => DBIO.successful(None)
+            }
+          } yield name
         } else {
           DBIO.successful(None)
         }

@@ -17,7 +17,7 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import managers.breadcrumb.BreadcrumbLabelRequest
-import managers.{AuthorizationManager, BreadcrumbManager}
+import managers.{AuthorizationManager, BreadcrumbManager, I18nManager}
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 import utils.JsonUtil
 
@@ -27,6 +27,7 @@ import scala.concurrent.ExecutionContext
 class BreadcrumbService @Inject()(authorizationManager: AuthorizationManager,
                                   breadcrumbManager: BreadcrumbManager,
                                   authorizedAction: AuthorizedAction,
+                                  i18nManager: I18nManager,
                                   cc: ControllerComponents)
                                  (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -41,7 +42,7 @@ class BreadcrumbService @Inject()(authorizationManager: AuthorizationManager,
       val organisation = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.ORGANIZATION_ID)
       val system = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SYSTEM_ID)
 
-      breadcrumbManager.getLabels(BreadcrumbLabelRequest(userId, domain, specification, specificationGroup, actor, community, organisation, system)).map { result =>
+      breadcrumbManager.getLabels(BreadcrumbLabelRequest(userId, domain, specification, specificationGroup, actor, community, organisation, system), i18nManager.resolveLanguage(request)).map { result =>
         val json: String = JsonUtil.jsBreadcrumbLabelResponse(result).toString
         ResponseConstructor.constructJsonResponse(json)
       }

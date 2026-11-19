@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {AfterViewInit, Component, EventEmitter, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, Component, EventEmitter, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {BreadcrumbService} from 'src/app/services/breadcrumb.service';
 import {ActivatedRoute, Router} from '@angular/router';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {CdkDragDrop, moveItemInArray} from '@angular/cdk/drag-drop';
@@ -70,6 +71,8 @@ interface CommunityOrganisationsListState {
     standalone: false
 })
 export class CommunityDetailsComponent extends BaseTabbedComponent implements OnInit, AfterViewInit, OnDestroy {
+
+  private readonly breadcrumbService = inject(BreadcrumbService)
 
   @ViewChild("organisationTable") organisationTable?: TableApi
   @ViewChild("adminsTable") adminsTable?: TableApi
@@ -218,7 +221,8 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
     }
     this.resourceActions = this.createCommunityResourceActions()
     this.initialUserPreferences = { ...this.community.preferences! }
-    this.routingService.communityBreadcrumbs(this.communityId, this.community.sname)
+    // The label is resolved by the server (in the language in use).
+    this.routingService.publishBreadcrumbs(this.routingService.communityBreadcrumbs(this.communityId))
     let domains$: Observable<Domain[]> = of([])
     if (this.dataService.isSystemAdmin) {
       domains$ = this.conformanceService.getDomains()
@@ -547,7 +551,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       } else {
         this.popupService.success(this.i18n.t('admin.community.updated'))
       }
-      this.dataService.breadcrumbUpdate({id: this.communityId, type: BreadcrumbType.community, label: this.community.sname!})
+      this.breadcrumbService.refreshLabel(BreadcrumbType.community, this.communityId)
     }).add(() => {
       this.savePending = false
     })

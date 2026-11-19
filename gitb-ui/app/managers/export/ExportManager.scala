@@ -65,7 +65,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
    */
   private def loadTranslations(idsByType: Map[String, Iterable[Long]]): Future[Map[String, EntityTranslations[String]]] = {
     Future.sequence(idsByType.toList.map { case (entityType, ids) =>
-      dataTranslationManager.getAllOf(entityType, ids.map(_.toString).toSet).map(entityType -> _)
+      dataTranslationManager.getAllOfForExport(entityType, ids.map(_.toString).toSet).map(entityType -> _)
     }).map(_.toMap)
   }
 
@@ -1381,7 +1381,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       // Translations of the default custom content and of the welcome page.
       val customContentIds = (data.landingPages.toList ++ data.legalNotices.toList ++ data.errorTemplates.toList).flatten.map(_.id)
       val fWelcomePage = if (exportSettings.systemConfigurations) {
-        dataTranslationManager.getAllOf(DataTranslationManager.EntityWelcomePage, List(DataTranslationManager.WelcomePageId))
+        dataTranslationManager.getAllOfForExport(DataTranslationManager.EntityWelcomePage, List(DataTranslationManager.WelcomePageId))
       } else {
         Future.successful(Map.empty[String, FieldTranslations])
       }

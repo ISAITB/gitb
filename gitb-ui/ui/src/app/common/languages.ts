@@ -35,12 +35,11 @@ export const BUILT_IN_LANGUAGES: string[] = [
 
 /**
  * The identifiers of the HugeRTE (rich text editor) language packs (src/hugerte-langs) of the application's languages.
- * Languages without a pack (e.g. Maltese) show the editor in English. The Portuguese pack is the Brazilian one, as no
- * European Portuguese pack is available.
+ * Languages without a pack show the editor in English.
  */
 export const HUGERTE_LANGUAGES: Record<string, string> = {
   bg: 'bg_BG', cs: 'cs', da: 'da', de: 'de', el: 'el', es: 'es', et: 'et', fi: 'fi', fr: 'fr_FR', ga: 'ga', hr: 'hr',
-  hu: 'hu_HU', it: 'it', lt: 'lt', lv: 'lv', nl: 'nl', pl: 'pl', pt: 'pt_BR', ro: 'ro', sk: 'sk', sl: 'sl_SI', sv: 'sv_SE'
+  hu: 'hu_HU', it: 'it', lt: 'lt', lv: 'lv', mt: 'mt', nl: 'nl', pl: 'pl', pt: 'pt_PT', ro: 'ro', sk: 'sk', sl: 'sl_SI', sv: 'sv_SE'
 }
 
 /**

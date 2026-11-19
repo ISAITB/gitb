@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, EventEmitter, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {BreadcrumbService} from 'src/app/services/breadcrumb.service';
 import {ActivatedRoute, Router} from '@angular/router';
 import {finalize, forkJoin, map, mergeMap, Observable, of, share, Subject, tap} from 'rxjs';
 import {Constants} from 'src/app/common/constants';
@@ -54,6 +55,8 @@ interface SpecificationListState {
     standalone: false
 })
 export class SpecificationDetailsComponent extends BaseTabbedComponent implements OnInit, OnDestroy {
+
+  private readonly breadcrumbService = inject(BreadcrumbService)
 
   @ViewChild("testSuiteTable") testSuiteTable?: TableApi
   @ViewChild("actorTable") actorTable?: TableApi
@@ -194,19 +197,11 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       if (this.specification.groups && this.specification.groups.length > 0 && this.specification.group != undefined) {
         this.specification.groupObject = this.specification.groups.find(x => x.id == this.specification.group)
       }
-      this.routingService.specificationBreadcrumbs(this.domainId, this.specificationId, this.breadcrumbLabel())
+      // The label ("group - specification") is resolved by the server (in the language in use).
+      this.routingService.publishBreadcrumbs(this.routingService.specificationBreadcrumbs(this.domainId, this.specificationId))
     }).add(() => {
       this.loaded = true
     })
-  }
-
-  private breadcrumbLabel() {
-    let label = ''
-    if (this.specification.group != undefined) {
-      label += this.specification.groups?.find((group) => group.id == this.specification.group)?.sname + " - "
-    }
-    label += this.specification.sname!
-    return label
   }
 
   loadActors(forceLoad?: boolean) {
@@ -466,7 +461,7 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       this.specificationService.updateSpecification(this.specificationId, this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined)
         .subscribe(() => {
           this.popupService.success(this.i18n.t('admin.domain.specificationUpdated'))
-          this.dataService.breadcrumbUpdate({id: this.specificationId, type: BreadcrumbType.specification, label: this.breadcrumbLabel()})
+          this.breadcrumbService.refreshLabel(BreadcrumbType.specification, this.specificationId)
         }).add(() => {
         this.savePending = false
       })

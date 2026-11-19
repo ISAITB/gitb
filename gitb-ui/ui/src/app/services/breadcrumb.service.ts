@@ -18,13 +18,34 @@ import { RestService } from './rest.service';
 import { ROUTES } from '../common/global';
 import { BreadcrumbLabelRequest } from '../types/breadcrumb-label-request';
 import { BreadcrumbLabelResponse } from '../types/breadcrumb-label-response';
+import { BreadcrumbType } from '../types/breadcrumb-type';
+import { DataService } from './data.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class BreadcrumbService {
 
-  constructor(private readonly restService: RestService) { }
+  constructor(private readonly restService: RestService, private readonly dataService: DataService) { }
+
+  /**
+   * Looks up the label of a single (translatable) crumb from the server, in the language in use, and updates the displayed crumb.
+   */
+  refreshLabel(type: BreadcrumbType, id: number) {
+    const ids: BreadcrumbLabelRequest = {}
+    switch (type) {
+      case BreadcrumbType.domain: ids.domain = id; break
+      case BreadcrumbType.specificationGroup: ids.specificationGroup = id; break
+      case BreadcrumbType.specification: ids.specification = id; break
+      case BreadcrumbType.community: ids.community = id; break
+    }
+    this.getBreadcrumbLabels(ids).subscribe((data) => {
+      const label = data.domain ?? data.specificationGroup ?? data.specification ?? data.community
+      if (label) {
+        this.dataService.breadcrumbUpdate({ id: id, type: type, label: label })
+      }
+    })
+  }
 
   getBreadcrumbLabels(ids: BreadcrumbLabelRequest) {
     let data: any = {}

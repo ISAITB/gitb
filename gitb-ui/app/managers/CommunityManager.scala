@@ -406,15 +406,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
 
   /**
    * The translations of a community to present to its users (short and full name), by field and language. Nothing is
-   * returned if translations are not enabled.
+   * returned if translations are not enabled (see `DataTranslationManager.getAll`).
    */
   def getCommunityNameTranslations(communityId: Long): Future[FieldTranslations] = {
-    if (dataTranslationManager.enabled) {
-      dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString).map { translations =>
-        translations.view.filterKeys(field => field == DataTranslationManager.FieldShortName || field == DataTranslationManager.FieldFullName).toMap
-      }
-    } else {
-      Future.successful(Map.empty)
+    dataTranslationManager.getAll(DataTranslationManager.EntityCommunity, communityId.toString).map { translations =>
+      translations.view.filterKeys(field => field == DataTranslationManager.FieldShortName || field == DataTranslationManager.FieldFullName).toMap
     }
   }
 

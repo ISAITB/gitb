@@ -28,8 +28,9 @@ object ConformanceStatementItem {
             items: Option[Iterable[ConformanceStatementItem]],
             displayOrder: Short,
             results: Option[ConformanceStatementResults] = None,
-            actorToShow: Boolean = true): ConformanceStatementItem = {
-    new ConformanceStatementItem(id, name, description, reportMetadata, itemType, items, displayOrder, results, actorToShow)
+            actorToShow: Boolean = true,
+            storedName: Option[String] = None): ConformanceStatementItem = {
+    new ConformanceStatementItem(id, name, description, reportMetadata, itemType, items, displayOrder, results, actorToShow, storedName)
   }
 
 }
@@ -42,7 +43,9 @@ class ConformanceStatementItem(val id: Long,
                                var items: Option[Iterable[ConformanceStatementItem]],
                                val displayOrder: Short,
                                val results: Option[ConformanceStatementResults] = None,
-                               val actorToShow: Boolean = true) {
+                               val actorToShow: Boolean = true,
+                               // The name as stored, set only if the name was replaced by a translation (used for filtering, never serialised).
+                               val storedName: Option[String] = None) {
 
   def withChildren(children: Iterable[ConformanceStatementItem]): ConformanceStatementItem = {
     if (children.isEmpty) {

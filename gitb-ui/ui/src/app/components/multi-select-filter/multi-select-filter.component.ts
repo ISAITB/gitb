@@ -14,7 +14,7 @@
  */
 
 import {Component, ElementRef, EventEmitter, forwardRef, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
-import {compareText, I18nService} from 'src/app/services/i18n.service';
+import {compareText, currentLanguage, I18nService} from 'src/app/services/i18n.service';
 import {DataService} from 'src/app/services/data.service';
 import {ItemMap} from './item-map';
 import {MultiSelectConfig} from './multi-select-config';
@@ -695,7 +695,13 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
           this.squashSelectedItemsWithSameText()
         }
         this.selectedAvailableItems = newSelectedAvailableItems
-        this.availableItems = newAvailableItems
+        if (this.sortingForTranslations()) {
+          // The loader's order follows the stored texts: sort the available and selected items by the displayed ones.
+          this.selectedItems = this.sortItems(this.selectedItems)
+          this.availableItems = this.sortItems(newAvailableItems)
+        } else {
+          this.availableItems = newAvailableItems
+        }
         this.visibleAvailableItems = this.availableItems
       }),
       share()
@@ -789,6 +795,11 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
     } else {
       this.updateCheckFlag()
     }
+  }
+
+  /** Sorting by displayed text is needed only if translated texts are presented (not for the default language, whose texts are the stored ones). */
+  private sortingForTranslations(): boolean {
+    return this.config.sortAvailableItems == true && this.dataService.dataTranslationsSupported && currentLanguage() != (this.dataService.configuration?.defaultLanguage ?? 'en')
   }
 
   private sortItems(items: T[]) {

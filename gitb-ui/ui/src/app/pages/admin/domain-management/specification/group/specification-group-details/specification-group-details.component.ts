@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { BreadcrumbService } from 'src/app/services/breadcrumb.service';
 import { ActivatedRoute } from '@angular/router';
 import { Constants } from 'src/app/common/constants';
 import { BaseComponent } from 'src/app/pages/base-component.component';
@@ -32,6 +33,8 @@ import { SpecificationGroup } from 'src/app/types/specification-group';
     standalone: false
 })
 export class SpecificationGroupDetailsComponent extends BaseComponent implements OnInit {
+
+  private readonly breadcrumbService = inject(BreadcrumbService)
 
   group: Partial<SpecificationGroup> = {}
   domainId!: number
@@ -55,7 +58,8 @@ export class SpecificationGroupDetailsComponent extends BaseComponent implements
     this.specificationService.getSpecificationGroup(this.groupId)
     .subscribe((data) => {
       this.group = data
-      this.routingService.specificationGroupBreadcrumbs(this.domainId, this.groupId, this.group.sname!)
+      // The label is resolved by the server (in the language in use).
+      this.routingService.publishBreadcrumbs(this.routingService.specificationGroupBreadcrumbs(this.domainId, this.groupId))
     }).add(() => {
       this.loaded = true
     })
@@ -91,7 +95,7 @@ export class SpecificationGroupDetailsComponent extends BaseComponent implements
       this.specificationService.updateSpecificationGroup(this.groupId, this.group.sname!, this.group.fname!, this.group.description, this.group.reportMetadata, this.dataService.dataTranslationsSupported ? this.group.translations : undefined)
         .subscribe(() => {
           this.popupService.success(this.i18n.t('admin.domain.specificationGroupUpdated'))
-          this.dataService.breadcrumbUpdate({id: this.groupId, type: BreadcrumbType.specificationGroup, label: this.group.sname!})
+          this.breadcrumbService.refreshLabel(BreadcrumbType.specificationGroup, this.groupId)
         }).add(() => {
         this.savePending = false
       })

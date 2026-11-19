@@ -48,7 +48,7 @@ class TestFlagService @Inject()(authorizedAction: AuthorizedAction,
 
   def getAllTestFlagsByCommunity(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageTestFlags(request, communityId).flatMap { _ =>
-      testFlagManager.getAllTestFlagsWithTranslationsByCommunity(communityId, forEditing = true).map { result =>
+      testFlagManager.getAllTestFlagsWithTranslationsByCommunity(communityId).map { result =>
         val json: String = JsonUtil.jsTestFlags(result.flags, result.translations).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -132,7 +132,7 @@ class TestFlagService @Inject()(authorizedAction: AuthorizedAction,
    * determined by the database. This is done in the background (failures are only logged).
    */
   private def publishTestFlags(communityId: Long): Unit = {
-    testFlagManager.getAllTestFlagsWithTranslationsByCommunity(communityId, forEditing = false).map { result =>
+    testFlagManager.getAllTestFlagsWithTranslationsByCommunity(communityId).map { result =>
       serverEventManager.publishCommunityTestFlags(communityId, result.flags, result.translations)
     }.recover {
       case e: Exception => logger.warn(s"Unable to publish updated test flags for community [$communityId] to server event channels", e)

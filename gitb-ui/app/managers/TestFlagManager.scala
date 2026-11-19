@@ -94,18 +94,17 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
       )
-      translations <- getTranslations(result.data, forEditing = true)
+      translations <- getTranslations(result.data)
     } yield TestFlagsPage(result, translations)
   }
 
   /**
-   * All the flags of a community with their translations: for editing (always), otherwise for presenting them to users
-   * (only if translations are enabled, see `getTranslations`).
+   * All the flags of a community with their translations (only if translations are enabled, see `getTranslations`).
    */
-  def getAllTestFlagsWithTranslationsByCommunity(communityId: Long, forEditing: Boolean): Future[TestFlagsWithTranslations] = {
+  def getAllTestFlagsWithTranslationsByCommunity(communityId: Long): Future[TestFlagsWithTranslations] = {
     for {
       flags <- getAllTestFlagsByCommunity(communityId)
-      translations <- getTranslations(flags, forEditing)
+      translations <- getTranslations(flags)
     } yield TestFlagsWithTranslations(flags, translations)
   }
 
@@ -140,11 +139,10 @@ class TestFlagManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
 
   /**
    * The recorded translations of test flags (test flag ID to field to language to text) for presenting them to users
-   * (including the Test Bed's server events). Nothing is returned if translations are not enabled, unless `forEditing`
-   * is set (administrators editing the flags always need them).
+   * (including the Test Bed's server events) or editing them. Nothing is returned if translations are not enabled.
    */
-  def getTranslations(testFlags: Iterable[TestFlags], forEditing: Boolean = false): Future[EntityTranslations[Long]] = {
-    if (testFlags.isEmpty || (!forEditing && !dataTranslationManager.enabled)) {
+  def getTranslations(testFlags: Iterable[TestFlags]): Future[EntityTranslations[Long]] = {
+    if (testFlags.isEmpty) {
       Future.successful(Map.empty)
     } else {
       dataTranslationManager.getAllOf(DataTranslationManager.EntityTestFlag, testFlags.map(_.id.toString)).map { translations =>

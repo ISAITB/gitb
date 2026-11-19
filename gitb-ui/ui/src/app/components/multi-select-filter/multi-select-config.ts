@@ -38,6 +38,8 @@ export interface MultiSelectConfig<T extends EntityWithId> {
   initialValues?: T[]
   maxWidth?: number
   squashItemsWithSameText?: boolean
+  /** Sort the available (and selected) items by their displayed text when translated texts are presented (non-default language), as the loader's order then follows the stored texts. */
+  sortAvailableItems?: boolean
   enableSelectAll?: boolean
   textDecorator?: (item: T) => string
   iconField?: string

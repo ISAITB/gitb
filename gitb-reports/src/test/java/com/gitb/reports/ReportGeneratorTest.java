@@ -33,6 +33,8 @@ import jakarta.xml.bind.JAXBElement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.slf4j.LoggerFactory;
 
 import javax.xml.datatype.DatatypeConfigurationException;
@@ -472,6 +474,40 @@ public class ReportGeneratorTest {
         try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "ConformanceStatementOverview.pdf"))) {
             generator.writeConformanceStatementOverviewReport(data, outputStream, specs);
         }
+    }
+
+    @Test
+    void testConformanceStatementOverviewWithUnresolvableImage() throws IOException, DatatypeConfigurationException {
+        // A message image whose URI is invalid and is not a community resource (e.g. a badge placeholder that could not be
+        // replaced as no badge exists) must be skipped, not fail the report.
+        var specs = newSpecs().withResourceResolver((uri) -> null);
+        ConformanceStatementOverview data = new ConformanceStatementOverview();
+        data.setTitle("Certificate");
+        data.setLabelOrganisation("Organisation");
+        data.setLabelSystem("System");
+        data.setLabelDomain("Domain");
+        data.setLabelSpecification("Specification");
+        data.setLabelSpecificationGroup("Group");
+        data.setLabelSpecificationInGroup("Option");
+        data.setLabelActor("Actor");
+        data.setOrganisation("My organisation");
+        data.setSystem("My system");
+        data.setTestDomain("My domain");
+        data.setTestSpecification("My specification");
+        data.setTestActor("My actor");
+        data.setIncludeDetails(true);
+        data.setIncludeMessage(true);
+        data.setIncludeTestStatus(false);
+        data.setIncludeTestCases(false);
+        data.setIncludePageNumbers(false);
+        data.setMessage("<p>Before</p><p><img src=\"$com.gitb.placeholder.BadgeUrl%7bFAILURE|7|1|2|120%7d\" alt=\"\" width=\"62\" height=\"55\"/></p><p>After the image.</p>");
+        data.setOverallStatus("SUCCESS");
+        data.setTestSuites(List.of());
+        var file = Path.of(tempDirectory.toString(), "ConformanceStatementOverviewUnresolvableImage.pdf");
+        try (var outputStream = Files.newOutputStream(file)) {
+            generator.writeConformanceStatementOverviewReport(data, outputStream, specs);
+        }
+        assertTrue(Files.size(file) > 0);
     }
 
     @Test

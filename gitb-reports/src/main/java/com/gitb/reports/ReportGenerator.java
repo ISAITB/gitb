@@ -283,7 +283,12 @@ public class ReportGenerator {
                     } else if (specsToUse.getResourceResolver() != null) {
                         // Check if this is a community-specific resource.
                         String resolvedResource = specsToUse.getResourceResolver().apply(uri);
-                        return Objects.requireNonNullElseGet(resolvedResource, () -> super.resolveURI(baseUri, uri));
+                        if (resolvedResource != null) {
+                            return resolvedResource;
+                        }
+                        // Not a community resource: let the default resolver try. It returns null (which the renderer
+                        // handles by skipping the resource) if the URI cannot be resolved, so null must not be rejected here.
+                        return super.resolveURI(baseUri, uri);
                     }
                     return super.resolveURI(baseUri, uri);
                 }

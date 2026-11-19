@@ -1290,6 +1290,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           case "domain"        => query.sortBy(_.domain.desc)
           case "testSuite"     => query.sortBy(_.testSuite.desc)
           case "community"     => query.sortBy(_.community.desc)
+          case "flag"          => query.sortBy(_.flagId.desc)
           case _ => query
         }
       }

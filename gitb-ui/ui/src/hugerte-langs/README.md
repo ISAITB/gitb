@@ -9,6 +9,11 @@ Source: the language packs of the `hugerte-rails-langs` gem (version 1.20250515,
 (https://www.tiny.cloud/get-tiny/language-packages/), HugeRTE's origin. HugeRTE itself ships no language packs.
 Some packs may be incomplete (missing texts are shown in English).
 
-- Maltese (`mt`) has no pack: the editor is shown in English.
-- The Portuguese pack (`pt_BR`) is Brazilian Portuguese, used for `pt` as no European Portuguese pack is available.
+- `mt.js` (Maltese) and `pt_PT.js` (European Portuguese) are Test Bed translations, as no upstream pack exists for them
+  (`pt_PT` was derived from the upstream `pt_BR` pack, MIT). Both are pending a native review.
 - Only the packs of the built-in languages are included.
+- The upstream packs predate the HugeRTE version in use: the Test Bed added the texts they lack to every pack (the
+  templates `Text color {0}`, `Background color {0}`, `Alignment {0}`, `Block {0}`, `Font {0}`, `Font size {0}`,
+  `Format {0}`, `Saturation {0}%, Brightness {1}%`, and `Reveal or hide additional toolbar items`, `UPPER CASE`,
+  `lower case`, `Capitalize Each Word`, `Capitalize first word`). After upgrading HugeRTE, check again for texts that
+  the editor translates but the packs do not contain (they are shown in English).

@@ -27,7 +27,7 @@ case class AvailableStatementsSearchCriteria(filterText: Option[String], selecte
 
   def checkItem(item: ConformanceStatementItem, onlyCheckStatus: Boolean): Boolean = {
     var matches = if (!onlyCheckStatus && filterTextToApply.isDefined) {
-      filterTextToApply.exists(item.name.toLowerCase.contains)
+      filterTextToApply.exists(text => (item.name :: item.storedName.toList).exists(_.toLowerCase.contains(text)))
     } else {
       true
     }
