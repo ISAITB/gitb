@@ -383,12 +383,12 @@ class AutomationApiHelper @Inject()(dbConfigProvider: DatabaseConfigProvider)
     } yield (actorId, endpointId)
   }
 
+  /**
+   * The use of a property definition ("R" for required, "O" for optional) given the (optional) value provided through the
+   * automation API. When no value is provided the default (e.g. the current use of an updated property) is returned.
+   */
   def propertyUseText(required: Option[Boolean], defaultValue: String = "O"): String = {
-    if (required.isDefined) {
-      "R"
-    } else {
-      defaultValue
-    }
+    required.map(isRequired => if (isRequired) "R" else "O").getOrElse(defaultValue)
   }
 
   /**
