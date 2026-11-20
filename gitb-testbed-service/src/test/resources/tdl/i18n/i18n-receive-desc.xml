@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-receive-desc" xmlns="http://www.gitb.com/tdl/v1/" xmlns:gitb="http://www.gitb.com/core/v1/">
+    <metadata>
+        <name>The description of a receive step is a translation reference</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <gitb:actor id="SUT" role="SUT"/>
+        <gitb:actor id="SIMULATED"/>
+    </actors>
+    <steps>
+        <!-- The handler logs the step's description when it starts waiting: this must be its text and not the key. -->
+        <receive handler="HttpMessagingV2" desc="$TXT{receive.desc}" timeout="500" timeoutIsError="true"/>
+    </steps>
+</testcase>

@@ -69,6 +69,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import static com.gitb.engine.messaging.handlers.utils.MessagingHandlerUtils.getMessageFromBindings;
 import static com.gitb.utils.MessagingReportUtils.generateSuccessReport;
@@ -182,7 +183,7 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
 							context.dispatcher()
 					);
 				}
-				MessagingReport report = messagingHandler
+				MessagingReport report = withResolvedDescription(() -> messagingHandler
 					.receiveMessage(
 							messagingContext.getSessionId(),
 							transactionContext.getTransactionId(),
@@ -190,7 +191,7 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
 							step,
 							inputMessage,
 							messagingContext.getMessagingThreads()
-				);
+				));
 				if (report instanceof DeferredMessagingReport deferredReport) {
 					// This means that we should not resolve this step but rather wait for a message to be delivered to the actor.
 					if (deferredReport.getCallbackData() != null) {
@@ -623,6 +624,32 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
     protected MessagingContext getMessagingContext() {
         return messagingContext;
     }
+
+	/**
+	 * Runs the call to the messaging handler with the step's description resolved. A description that is a reference
+	 * (e.g. a translation key such as $TXT{key}) would otherwise be seen by the handler as its raw text (e.g. in
+	 * the message it logs). The step's definition is restored afterwards, as the description is resolved again when
+	 * needed (e.g. for reports) given that its value may depend on the scope.
+	 */
+	private <R> R withResolvedDescription(Supplier<R> handlerCall) {
+		String originalDescription = step.getDesc();
+		boolean replaced = false;
+		if (VariableResolver.isVariableReference(originalDescription)) {
+			try {
+				step.setDesc(TestCaseUtils.extractStepDescription(step, scope));
+				replaced = true;
+			} catch (RuntimeException e) {
+				// Keep the original description (it is only used for informational purposes by handlers).
+			}
+		}
+		try {
+			return handlerCall.get();
+		} finally {
+			if (replaced) {
+				step.setDesc(originalDescription);
+			}
+		}
+	}
 
 	public static ActorRef create(ActorContext context, com.gitb.tdl.Receive step, TestCaseScope scope, String stepId, StepContext stepContext) throws Exception {
 		return create(ReceiveStepProcessorActor.class, context, step, scope, stepId, stepContext);

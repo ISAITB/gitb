@@ -60,20 +60,21 @@ class TranslationsTest extends BaseIntegrationTest {
         stubTdl("i18n-presentation", "tdl/i18n/i18n-presentation.xml");
         stubTdl("i18n-nested", "tdl/i18n/i18n-nested.xml");
         stubTdl("i18n-template", "tdl/i18n/i18n-template.xml");
+        stubTdl("i18n-receive-desc", "tdl/i18n/i18n-receive-desc.xml");
         // The repository tells whether the test suite has suite-level bundles (these use the same definition as "i18n-layers").
         stubTdl("i18n-flag-false", "tdl/i18n/i18n-layers.xml", false);
         stubTdl("i18n-flag-true", "tdl/i18n/i18n-layers.xml", true);
         stubTdl("i18n-flag-false-presentation", "tdl/i18n/i18n-presentation.xml", false);
         // A test case without any translations (and a suite without bundles) that calls scriptlets declaring their own.
         stubTdl("i18n-scriptlet-only", "tdl/i18n/i18n-scriptlet-only.xml", false);
-        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
+        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-receive-desc", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
             // The test suite of the test case (declaring a suite-level bundle).
             stubResource(testCaseId, TranslationBundles.RESERVED_TEST_SUITE, testSuiteDefinition("main-suite", SUITE_BUNDLE));
             stubBundle(testCaseId, SUITE_BUNDLE, null, Map.of("greeting", "Hello suite", "suite.only", "Suite only"));
             stubBundle(testCaseId, SUITE_BUNDLE, "fr", Map.of("greeting", "Bonjour suite", "suite.only", "Suite seulement"));
             // Test case and scriptlet level bundles.
-            stubBundle(testCaseId, TEST_CASE_BUNDLE, null, Map.of("greeting", "Hello test case", "doc", "<p>Inline doc</p>", "welcome", "Welcome ${name}!"));
-            stubBundle(testCaseId, TEST_CASE_BUNDLE, "fr", Map.of("greeting", "Bonjour test case éè", "doc", "<p>Doc en ligne</p>", "welcome", "Bienvenue ${name} !"));
+            stubBundle(testCaseId, TEST_CASE_BUNDLE, null, Map.of("greeting", "Hello test case", "doc", "<p>Inline doc</p>", "welcome", "Welcome ${name}!", "receive.desc", "Receive the call"));
+            stubBundle(testCaseId, TEST_CASE_BUNDLE, "fr", Map.of("greeting", "Bonjour test case éè", "doc", "<p>Doc en ligne</p>", "welcome", "Bienvenue ${name} !", "receive.desc", "Recevoir l'appel"));
             stubBundle(testCaseId, SCRIPTLET_BUNDLE, null, Map.of("greeting", "Hello scriptlet"));
             stubBundle(testCaseId, SCRIPTLET_BUNDLE, "fr", Map.of("greeting", "Bonjour scriptlet"));
             // Localised file.
@@ -232,6 +233,26 @@ class TranslationsTest extends BaseIntegrationTest {
     void translatedTextsCanContainPlaceholders() throws Exception {
         assertEquals(List.of("Welcome World!"), logs(run("i18n-template").assertSuccess()));
         assertEquals(List.of("Bienvenue World !"), logs(runWithLocale("i18n-template", "fr").assertSuccess()));
+    }
+
+    @Test
+    void receiveStepDescriptionIsResolvedInTheHandlersLog() throws Exception {
+        // The messaging handler logs the description of the step it waits for: it must be the text in the session's language.
+        var handlerLogger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(com.gitb.engine.messaging.handlers.layer.application.http.HttpMessagingHandlerV2.class);
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        handlerLogger.addAppender(appender);
+        try {
+            // The receive step times out (it is an error): only the log of the handler matters here.
+            run("i18n-receive-desc", java.util.UUID.randomUUID().toString(), List.of(), "fr");
+            run("i18n-receive-desc", java.util.UUID.randomUUID().toString());
+            var messages = appender.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage).filter(m -> m.startsWith("Waiting to receive")).toList();
+            assertEquals(2, messages.size());
+            assertTrue(messages.get(0).endsWith(" for step [Recevoir l'appel]"), messages.get(0));
+            assertTrue(messages.get(1).endsWith(" for step [Receive the call]"), messages.get(1));
+        } finally {
+            handlerLogger.detachAppender(appender);
+        }
     }
 
     @Test
