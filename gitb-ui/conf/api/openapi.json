@@ -6389,9 +6389,9 @@
             "type": "string"
           },
           "required": {
-            "description": "Whether the property must be set before executing test sessions.",
+            "description": "Whether the property must be set before executing test sessions. When updating an existing property, omitting this leaves its current setting unchanged.",
             "type": "boolean",
-            "default": true
+            "default": false
           },
           "editableByUsers": {
             "description": "Whether the property can be set by organisation users.",
@@ -6472,9 +6472,9 @@
             "type": "string"
           },
           "required": {
-            "description": "Whether the property must be set before executing test sessions.",
+            "description": "Whether the property must be set before executing test sessions. When updating an existing property, omitting this leaves its current setting unchanged.",
             "type": "boolean",
-            "default": true
+            "default": false
           },
           "editableByUsers": {
             "description": "Whether the property can be set by organisation users.",
@@ -6550,9 +6550,9 @@
             "type": "string"
           },
           "required": {
-            "description": "Whether the property must be set before executing test sessions.",
+            "description": "Whether the property must be set before executing test sessions. When updating an existing property, omitting this leaves its current setting unchanged.",
             "type": "boolean",
-            "default": true
+            "default": false
           },
           "editableByUsers": {
             "description": "Whether the property can be set by organisation users.",
