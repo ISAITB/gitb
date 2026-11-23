@@ -106,13 +106,51 @@ public class TestCaseConverter {
         TestCase presentation = new TestCase();
         presentation.setId(testCase.getId());
         presentation.setMetadata(testCase.getMetadata());
-        presentation.setActors(testCase.getActors());
+        presentation.setActors(translatedActors(testCase.getActors()));
         presentation.setSupportsParallelExecution(testCase.isSupportsParallelExecution());
         if (testCase.getPreliminary() != null) {
             presentation.setPreliminary(convertPreliminary(testCase.getPreliminary()));
         }
         presentation.setSteps(convertSequence(testCaseId, "", testCase.getSteps()));
         return presentation;
+    }
+
+    /**
+     * Resolve full-value translation references in the names of the test case's actors and of the built-in roles
+     * (engine, user, administrator). A copy is returned as the parsed test case is shared between sessions and languages.
+     */
+    private Roles translatedActors(Roles original) {
+        if (original == null) {
+            return null;
+        }
+        var copy = new Roles();
+        copy.setEngineDisplayOrder(original.getEngineDisplayOrder());
+        copy.setUserDisplayOrder(original.getUserDisplayOrder());
+        copy.setAdminDisplayOrder(original.getAdminDisplayOrder());
+        copy.setEngineName(translatedText(original.getEngineName()));
+        copy.setUserName(translatedText(original.getUserName()));
+        copy.setAdminName(translatedText(original.getAdminName()));
+        for (var role: original.getActor()) {
+            var roleCopy = new TestRole();
+            roleCopy.setId(role.getId());
+            roleCopy.setName(translatedText(role.getName()));
+            roleCopy.setRole(role.getRole());
+            roleCopy.setDisplayOrder(role.getDisplayOrder());
+            roleCopy.getEndpoint().addAll(role.getEndpoint());
+            copy.getActor().add(roleCopy);
+        }
+        return copy;
+    }
+
+    private String translatedText(String text) {
+        if (text != null) {
+            var referencedVariable = VariableResolver.containerName(text);
+            if (referencedVariable != null && getExpressionHandler().isTranslationMap(referencedVariable)) {
+                // The text is looked up in a translation bundle for the session's language.
+                return getExpressionHandler().getVariableResolver().resolveVariableAsString(text).getValue();
+            }
+        }
+        return text;
     }
 
     private <T extends TestStep> void addToSequence(Sequence sequence, T step) {
@@ -546,12 +584,7 @@ public class TestCaseConverter {
         String result = null;
         if (documentation != null) {
             if (documentation.getValue() != null && !documentation.getValue().isBlank()) {
-                result = documentation.getValue().trim();
-                var referencedVariable = VariableResolver.containerName(result);
-                if (referencedVariable != null && getExpressionHandler().isTranslationMap(referencedVariable)) {
-                    // The text is looked up in a translation bundle for the session's language.
-                    result = getExpressionHandler().getVariableResolver().resolveVariableAsString(result).getValue();
-                }
+                result = translatedText(documentation.getValue().trim());
             } else if (documentation.getImport() != null && !documentation.getImport().isBlank()) {
                 ITestCaseRepository repository = ModuleManager.getInstance().getTestCaseRepository();
                 String testSuiteContext = documentation.getFrom();

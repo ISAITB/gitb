@@ -81,7 +81,17 @@ public class CheckTranslations extends AbstractCheck {
             String location = getTestCaseLocation(testCase.getId(), context);
             checkDeclarations(testCase.getTranslations(), "resourceType.testCase", testCase.getId(), location);
             Layer testCaseLayer = declarations.layer(testCase.getTranslations());
-            checkMetadataReferences(testCase.getMetadata(), List.of(testCaseLayer, suiteLayer), "resourceType.testCase", testCase.getId(), location);
+            List<Layer> testCaseChain = List.of(testCaseLayer, suiteLayer);
+            checkMetadataReferences(testCase.getMetadata(), testCaseChain, "resourceType.testCase", testCase.getId(), location);
+            if (testCase.getActors() != null) {
+                // Names of the test case's actors and of the built-in roles shown in the presentation.
+                for (var role: testCase.getActors().getActor()) {
+                    checkReference(role.getName(), testCaseChain, "resourceType.testCase", testCase.getId(), location);
+                }
+                checkReference(testCase.getActors().getEngineName(), testCaseChain, "resourceType.testCase", testCase.getId(), location);
+                checkReference(testCase.getActors().getUserName(), testCaseChain, "resourceType.testCase", testCase.getId(), location);
+                checkReference(testCase.getActors().getAdminName(), testCaseChain, "resourceType.testCase", testCase.getId(), location);
+            }
             if (testCase.getScriptlets() != null) {
                 for (Scriptlet scriptlet: testCase.getScriptlets().getScriptlet()) {
                     checkDeclarations(scriptlet.getTranslations(), "resourceType.scriptlet", scriptlet.getId(), location);

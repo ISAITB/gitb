@@ -219,6 +219,28 @@ class TdlValidatorTranslationsTest {
     }
 
     @Test
+    void referencesInActorAndRoleNamesAreChecked() throws IOException {
+        var files = validSuite();
+        // Positive control: existing keys in an actor name and in the engine, user and administrator names.
+        files.put("i18n/tc1.properties", "tc.name=Test case\ntc.desc=Description\ntc.log=Log\nactor.name=Actor\nrole.name=Role\n");
+        files.put("i18n/tc1_fr.properties", "tc.name=Cas de test\ntc.desc=Description fr\ntc.log=Journal\nactor.name=Acteur\nrole.name=Rôle\n");
+        var valid = testCase("", DEFAULT_TC_BUNDLES, "", "")
+                .replace("<gitb:actor id=\"A\" role=\"SUT\"/>", "<gitb:actor id=\"A\" name=\"$TXT{actor.name}\" role=\"SUT\"/>")
+                .replace("<actors>", "<actors engineName=\"$TXT{role.name}\" userName=\"$TXT{role.name}\" adminName=\"$TXT{role.name}\">");
+        files.put("testCases/tc1.xml", valid);
+        assertFalse(codes(validate(files)).contains("TDL-155"), describe(validate(files)));
+        // A missing key in each of the four places.
+        files.put("testCases/tc1.xml", valid.replace("$TXT{actor.name}", "$TXT{missing.actor}").replace("engineName=\"$TXT{role.name}\"", "engineName=\"$TXT{missing.engine}\"")
+                .replace("userName=\"$TXT{role.name}\"", "userName=\"$TXT{missing.user}\"").replace("adminName=\"$TXT{role.name}\"", "adminName=\"$TXT{missing.admin}\""));
+        var report = validate(files);
+        var descriptions = report.getItems().stream().filter(i -> i.getCode().equals("TDL-155")).map(ValidationReport.ValidationReportItem::getDescription).toList();
+        assertEquals(4, descriptions.size(), describe(report));
+        for (var key: List.of("missing.actor", "missing.engine", "missing.user", "missing.admin")) {
+            assertTrue(descriptions.stream().anyMatch(d -> d.contains(key)), key + " in " + descriptions);
+        }
+    }
+
+    @Test
     void keysThatCannotBeReferencedAreReported() throws IOException {
         var files = validSuite();
         files.put("i18n/tc1.properties", "tc.name=Test case\ntc.desc=Description\ntc.log=Log\nbad\\ key=x\n");

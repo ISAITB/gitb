@@ -69,13 +69,14 @@ class TranslationsTest extends BaseIntegrationTest {
         stubResource("i18n-artifact", "docs/fixed.txt", "Fixed");
         stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "fr/docs/fixed.txt", "Fixed fr (must not be used)");
         stubTdl("i18n-receive-desc", "tdl/i18n/i18n-receive-desc.xml");
+        stubTdl("i18n-actors", "tdl/i18n/i18n-actors.xml");
         // The repository tells whether the test suite has suite-level bundles (these use the same definition as "i18n-layers").
         stubTdl("i18n-flag-false", "tdl/i18n/i18n-layers.xml", false);
         stubTdl("i18n-flag-true", "tdl/i18n/i18n-layers.xml", true);
         stubTdl("i18n-flag-false-presentation", "tdl/i18n/i18n-presentation.xml", false);
         // A test case without any translations (and a suite without bundles) that calls scriptlets declaring their own.
         stubTdl("i18n-scriptlet-only", "tdl/i18n/i18n-scriptlet-only.xml", false);
-        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-receive-desc", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
+        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-receive-desc", "i18n-actors", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
             // The test suite of the test case (declaring a suite-level bundle).
             stubResource(testCaseId, TranslationBundles.RESERVED_TEST_SUITE, testSuiteDefinition("main-suite", SUITE_BUNDLE));
             stubBundle(testCaseId, SUITE_BUNDLE, null, Map.of("greeting", "Hello suite", "suite.only", "Suite only"));
@@ -241,6 +242,36 @@ class TranslationsTest extends BaseIntegrationTest {
     void translatedTextsCanContainPlaceholders() throws Exception {
         assertEquals(List.of("Welcome World!"), logs(run("i18n-template").assertSuccess()));
         assertEquals(List.of("Bienvenue World !"), logs(runWithLocale("i18n-template", "fr").assertSuccess()));
+    }
+
+    @Test
+    void presentationResolvesActorAndRoleNames() {
+        // Names of the test case's actors and of the engine, user and administrator roles accept full-value references.
+        var fr = TestCaseManager.getTestCasePresentationByTestCaseId("i18n-actors", configurationsWithLocale("fr"));
+        var base = TestCaseManager.getTestCasePresentationByTestCaseId("i18n-actors", List.of());
+        var frActors = fr.getActors();
+        assertEquals("Bonjour test case éè", frActors.getActor().get(0).getName());
+        assertEquals("Plain actor", frActors.getActor().get(1).getName());
+        assertEquals("Bonjour test case éè", frActors.getEngineName());
+        assertEquals("Suite seulement", frActors.getUserName());
+        assertEquals("Plain administrator", frActors.getAdminName());
+        // The shared definition is not altered by the resolution (another language and a repeated one still work).
+        var baseActors = base.getActors();
+        assertEquals("Hello test case", baseActors.getActor().get(0).getName());
+        assertEquals("Hello test case", baseActors.getEngineName());
+        assertEquals("Suite only", baseActors.getUserName());
+        assertEquals("SUT", baseActors.getActor().get(0).getId());
+        assertEquals("Bonjour test case éè", TestCaseManager.getTestCasePresentationByTestCaseId("i18n-actors", configurationsWithLocale("fr")).getActors().getActor().get(0).getName());
+    }
+
+    @Test
+    void outputMessagesSupportTemplates() throws Exception {
+        assertEquals("Welcome World!", outputMessage(run("i18n-actors").assertSuccess()));
+        assertEquals("Bienvenue World !", outputMessage(runWithLocale("i18n-actors", "fr").assertSuccess()));
+    }
+
+    private static String outputMessage(TestRunResult result) {
+        return ((com.gitb.tr.TAR) result.status().getReport()).getContext().getItem().get(0).getValue();
     }
 
     @Test
