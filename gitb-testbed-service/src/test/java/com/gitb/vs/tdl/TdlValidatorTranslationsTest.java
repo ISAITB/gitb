@@ -302,6 +302,39 @@ class TdlValidatorTranslationsTest {
     }
 
     // ------------------------------------------------------------------------------------------------------------
+    // Localised artifact imports.
+
+    private static final String LOCALISED_IMPORT = "<imports><artifact name=\"a\" type=\"string\" localised=\"true\">docs/a.txt</artifact></imports>";
+
+    private static String testCaseWithImports(String imports) {
+        // The imports come right after the metadata (before the translations).
+        return testCase("", DEFAULT_TC_BUNDLES, "", "").replace("</metadata>", "</metadata>\n" + imports);
+    }
+
+    @Test
+    void localisedArtifactImportNeedsVariantsForLanguagesInBundles() throws IOException {
+        var files = validSuite();
+        files.put("testCases/tc1.xml", testCaseWithImports(LOCALISED_IMPORT));
+        files.put("docs/a.txt", "A");
+        var report = validate(files);
+        var finding = item(report, "TDL-159");
+        assertEquals(ErrorLevel.WARNING, finding.getLevel());
+        assertTrue(finding.getDescription().contains("[fr]"), finding.getDescription());
+        assertTrue(finding.getDescription().contains("[docs/a.txt]"), finding.getDescription());
+        // Control: with the variant there is no finding.
+        files.put("docs/a_fr.txt", "A fr");
+        assertFalse(codes(validate(files)).contains("TDL-159"));
+    }
+
+    @Test
+    void artifactImportThatIsNotLocalisedNeedsNoVariants() throws IOException {
+        var files = validSuite();
+        files.put("testCases/tc1.xml", testCaseWithImports(LOCALISED_IMPORT.replace(" localised=\"true\"", "")));
+        files.put("docs/a.txt", "A");
+        assertFalse(codes(validate(files)).contains("TDL-159"));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
     // Language of the report.
 
     @Test

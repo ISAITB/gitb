@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-artifact" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Artifact imports can be localised</name>
+        <version>1.0</version>
+    </metadata>
+    <imports>
+        <artifact type="string" name="localised" localised="true">docs/greeting.txt</artifact>
+        <artifact type="string" name="fixed">docs/fixed.txt</artifact>
+    </imports>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <steps stopOnError="true">
+        <log>$localised</log>
+        <log>$fixed</log>
+    </steps>
+</testcase>

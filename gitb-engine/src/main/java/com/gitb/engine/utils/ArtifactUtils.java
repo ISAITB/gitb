@@ -51,7 +51,7 @@ public class ArtifactUtils {
 		ITestCaseRepository testCaseRepository = ModuleManager.getInstance().getTestCaseRepository();
 		DataType data = null;
 		if (testCaseRepository != null) {
-			try (InputStream inputStream = testCaseRepository.getTestArtifact(fromToConsider, context.getTestCase().getId(), pathToLookup)) {
+			try (InputStream inputStream = readArtifact(testCaseRepository, context, artifact, fromToConsider, pathToLookup)) {
 				if (inputStream != null) {
 					// Create data type from artifact.
 					data = DataTypeFactory.getInstance().create(
@@ -66,6 +66,14 @@ public class ArtifactUtils {
 			}
 		}
 		return Pair.of(pathToLookup, data);
+	}
+
+	private static InputStream readArtifact(ITestCaseRepository repository, TestCaseContext context, TestArtifact artifact, String testSuiteContext, String path) {
+		if (artifact.isLocalised()) {
+			// The variant of the file for the session's language (or the base file).
+			return repository.getLocalisedArtifact(testSuiteContext, context.getTestCase().getId(), path, context.getLocale());
+		}
+		return repository.getTestArtifact(testSuiteContext, context.getTestCase().getId(), path);
 	}
 
 }

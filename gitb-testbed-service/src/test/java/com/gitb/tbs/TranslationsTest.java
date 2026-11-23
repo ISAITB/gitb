@@ -60,6 +60,14 @@ class TranslationsTest extends BaseIntegrationTest {
         stubTdl("i18n-presentation", "tdl/i18n/i18n-presentation.xml");
         stubTdl("i18n-nested", "tdl/i18n/i18n-nested.xml");
         stubTdl("i18n-template", "tdl/i18n/i18n-template.xml");
+        stubTdl("i18n-artifact", "tdl/i18n/i18n-artifact.xml", false);
+        // Artifact imports: the base file is requested as is, the localised variants through the reserved path.
+        stubResource("i18n-artifact", "docs/greeting.txt", "Base greeting (not used)");
+        stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "-/docs/greeting.txt", "Hello");
+        stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "fr/docs/greeting.txt", "Bonjour");
+        stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "fr_BE/docs/greeting.txt", "Bonjour (BE)");
+        stubResource("i18n-artifact", "docs/fixed.txt", "Fixed");
+        stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "fr/docs/fixed.txt", "Fixed fr (must not be used)");
         stubTdl("i18n-receive-desc", "tdl/i18n/i18n-receive-desc.xml");
         // The repository tells whether the test suite has suite-level bundles (these use the same definition as "i18n-layers").
         stubTdl("i18n-flag-false", "tdl/i18n/i18n-layers.xml", false);
@@ -233,6 +241,14 @@ class TranslationsTest extends BaseIntegrationTest {
     void translatedTextsCanContainPlaceholders() throws Exception {
         assertEquals(List.of("Welcome World!"), logs(run("i18n-template").assertSuccess()));
         assertEquals(List.of("Bienvenue World !"), logs(runWithLocale("i18n-template", "fr").assertSuccess()));
+    }
+
+    @Test
+    void localisedArtifactImportUsesTheVariantOfTheSessionLanguage() throws Exception {
+        // Without a locale the base file is looked up (through the localised path), a non-localised import is never varied.
+        assertEquals(List.of("Hello", "Fixed"), logs(run("i18n-artifact").assertSuccess()));
+        assertEquals(List.of("Bonjour", "Fixed"), logs(runWithLocale("i18n-artifact", "fr").assertSuccess()));
+        assertEquals(List.of("Bonjour (BE)", "Fixed"), logs(runWithLocale("i18n-artifact", "fr-BE").assertSuccess()));
     }
 
     @Test

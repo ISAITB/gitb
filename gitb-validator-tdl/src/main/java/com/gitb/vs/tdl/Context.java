@@ -83,7 +83,25 @@ public class Context {
     private final Set<String> validTestCaseIds = new HashSet<>();
     private final Set<String> validScriptletIds = new HashSet<>();
     private final Set<String> localisedDocumentationImports = new TreeSet<>();
+    private final Set<LocalisedImport> localisedArtifactImports = new LinkedHashSet<>();
     private TranslationDeclarations translationDeclarations;
+
+    /**
+     * A local artifact import marked as localised.
+     *
+     * @param path The path of the base file.
+     * @param location The location to report against.
+     * @param resourceTypeKey The report text key of the importing resource's type (test case or scriptlet).
+     * @param resourceId The identifier of the importing resource.
+     */
+    public record LocalisedImport(String path, String location, String resourceTypeKey, String resourceId) {}
+
+    /**
+     * The local artifact imports (of test cases and scriptlets) that are marked as localised and were encountered so far.
+     */
+    public Set<LocalisedImport> getLocalisedArtifactImports() {
+        return localisedArtifactImports;
+    }
 
     /**
      * Access to the translation bundles declared in the test suite.

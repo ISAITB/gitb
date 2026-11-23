@@ -94,6 +94,7 @@ public class CheckTranslations extends AbstractCheck {
             }
         }
         checkLocalisedDocumentation();
+        checkLocalisedArtifactImports();
         for (var entry: externalFiles.entrySet()) {
             report.addItem(ErrorCode.EXTERNAL_TRANSLATION_BUNDLE_USED, getTestSuiteLocation(context), String.join(", ", entry.getValue()), entry.getKey());
         }
@@ -158,6 +159,20 @@ public class CheckTranslations extends AbstractCheck {
                 Path variant = context.resolveTestSuiteResourceIfValid(TranslationBundles.variantPath(importPath, language));
                 if (variant == null) {
                     report.addItem(ErrorCode.LOCALISED_DOCUMENTATION_WITHOUT_VARIANT, getTestSuiteLocation(context), report.text("resourceType.testSuite"), StringUtils.defaultString(context.getTestSuite() == null ? null : context.getTestSuite().getId()), importPath, language);
+                }
+            }
+        }
+    }
+
+    private void checkLocalisedArtifactImports() {
+        if (languages.isEmpty()) {
+            return;
+        }
+        for (Context.LocalisedImport artifactImport: context.getLocalisedArtifactImports()) {
+            for (String language: languages) {
+                Path variant = context.resolveTestSuiteResourceIfValid(TranslationBundles.variantPath(artifactImport.path(), language));
+                if (variant == null) {
+                    addItem(ErrorCode.LOCALISED_IMPORT_WITHOUT_VARIANT, artifactImport.location(), artifactImport.resourceTypeKey(), artifactImport.resourceId(), artifactImport.path(), language);
                 }
             }
         }

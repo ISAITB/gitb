@@ -50,6 +50,9 @@ public class CheckTestCaseImports extends AbstractTestCaseObserver {
                         addReportItem(ErrorCode.INVALID_TEST_CASE_IMPORT, currentTestCase.getId(), artifact.getValue());
                     } else {
                         context.getReferencedResourcePaths().add(resolvedPath.toAbsolutePath());
+                        if (artifact.isLocalised()) {
+                            context.getLocalisedArtifactImports().add(new Context.LocalisedImport(artifact.getValue(), getLocation(), testCaseIsWrappedScriptlet ? "resourceType.scriptlet" : "resourceType.testCase", currentTestCase.getId()));
+                        }
                     }
                 }
             } else {
