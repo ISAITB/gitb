@@ -93,7 +93,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
   def getActorDefinitions: Action[AnyContent] = authorizedAction.async { request =>
     val specId = ParameterExtractor.requiredQueryParameter(request, ParameterNames.SPECIFICATION_ID).toLong
     authorizationManager.canViewActorsBySpecificationId(request, specId).flatMap { _ =>
-      actorManager.getActorsWithSpecificationId(None, Some(List(specId))).map { actors =>
+      actorManager.getActorsWithSpecificationId(None, Some(List(specId)), Some(i18nManager.resolveLanguage(request))).map { actors =>
         val json = JsonUtil.jsActorsNonCase(actors).toString()
         ResponseConstructor.constructJsonResponse(json)
       }

@@ -86,11 +86,16 @@
     .item-results {
         display: flex;
         margin-left: auto;
+        padding-left: 10px;
         align-items: center;
+        gap: 10px;
         &> div {
             display: flex;
             align-items: center;
-            margin-left: 20px;
+        }
+        .item-status {
+            // 10px gap + 5px = 15px between the ratio bar and the result icon (matching the right padding of the header).
+            margin-left: 5px;
         }
     }
     .item-pending {
@@ -104,5 +109,5 @@
     }
 }
 .options-button {
-    margin-left: 20px;
+    margin-left: 5px;
 }

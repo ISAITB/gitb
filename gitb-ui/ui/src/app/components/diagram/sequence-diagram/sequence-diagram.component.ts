@@ -13,7 +13,8 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy, inject} from '@angular/core';
+import {I18nService} from 'src/app/services/i18n.service';
 import {ActorInfo} from '../actor-info';
 import {StepData} from '../step-data';
 import {ActorRole} from '../../../types/actor-role';
@@ -35,6 +36,8 @@ export class SequenceDiagramComponent implements OnInit {
   @Input() test!: string
   @Input() actorInfoOfTests!: {[key: string]: TestCaseDefinitionActors}
   @Input() events!: DiagramEvents
+
+  private readonly i18n = inject(I18nService)
 
   actorInfo?: ActorInfo[]
   sutActor?: ActorInfo
@@ -82,7 +85,7 @@ export class SequenceDiagramComponent implements OnInit {
     return actorDefinition.actor.concat([
       {
         id: Constants.TEST_ENGINE_ACTOR_ID,
-        name: (actorDefinition.engineName == undefined)?Constants.TEST_ENGINE_ACTOR_NAME:actorDefinition.engineName,
+        name: (actorDefinition.engineName == undefined)?this.i18n.t('diagram.actor.testEngine'):actorDefinition.engineName,
         diagramRole: ActorRole.TestEngine,
         displayOrder: actorDefinition.engineDisplayOrder
       },
@@ -94,7 +97,7 @@ export class SequenceDiagramComponent implements OnInit {
       },
       {
         id: Constants.ADMINISTRATOR_ACTOR_ID,
-        name: (actorDefinition.adminName == undefined)?Constants.ADMINISTRATOR_ACTOR_NAME:actorDefinition.adminName,
+        name: (actorDefinition.adminName == undefined)?this.i18n.t('diagram.actor.administrator'):actorDefinition.adminName,
         diagramRole: ActorRole.Administrator,
         displayOrder: actorDefinition.adminDisplayOrder
       }

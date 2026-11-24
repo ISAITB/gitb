@@ -8,7 +8,7 @@
     @if (icon) {
       <span class="input-group-text"><i [ngClass]="icon"></i></span>
     }
-    <input type="text" autocomplete="off" class="form-control" [invalid]="validation" [class.clickable]="!disableUpload" [value]="(fileName != undefined)?fileName:''" [attr.placeholder]="placeholder" (click)="onButtonClick()" readonly="readonly"/>
+    <input type="text" autocomplete="off" class="form-control" [invalid]="validation" [class.clickable]="!disableUpload" [value]="(fileName != undefined)?fileName:''" [attr.placeholder]="placeholder ?? ('common.fileSelect.placeholder' | t)" (click)="onButtonClick()" readonly="readonly"/>
     @if (!disableUpload) {
       <button class="btn btn-secondary btn-icon" type="button" (click)="onButtonClick()" [appButtonTooltip]="'common.button.open' | t"><i [class]="Constants.BUTTON_ICON.FILE_OPEN"></i></button>
     }

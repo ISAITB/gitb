@@ -1269,7 +1269,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				actorIdsToDisplay <- getActorIdsToDisplayInStatements(statements, snapshotId)
 			} yield (statements, actorIdsToDisplay)
 		).flatMap { results =>
-			createConformanceItemTree(ConformanceItemTreeData(results._1, Some(results._2)), withResults, snapshotId, language = language)
+			createConformanceItemTree(ConformanceItemTreeData(results._1, Some(results._2)), withResults, snapshotId, language = language, withDescriptions = withDescriptions)
 		}
 	}
 
@@ -1502,7 +1502,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		}
 	}
 
-	def createConformanceItemTree(data: ConformanceItemTreeData, withResults: Boolean, snapshotId: Option[Long], testSuiteMapper: Option[ConformanceStatement => List[ConformanceTestSuite]] = None, language: Option[String] = None): Future[List[ConformanceStatementItem]] = {
+	def createConformanceItemTree(data: ConformanceItemTreeData, withResults: Boolean, snapshotId: Option[Long], testSuiteMapper: Option[ConformanceStatement => List[ConformanceTestSuite]] = None, language: Option[String] = None, withDescriptions: Boolean = true): Future[List[ConformanceStatementItem]] = {
 		val actorIdsToDisplay = if (data.actorIdsToDisplay.isDefined) {
 			Future.successful(data.actorIdsToDisplay.get)
 		} else {
@@ -1514,6 +1514,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			ids <- actorIdsToDisplay
 			translated <- translatedTexts
 		} yield (ids, translated.domains, translated.groups, translated.specifications, translated.actors)).map { case (actorIds, translatedDomains, translatedGroups, translatedSpecifications, translatedActors) =>
+			// Descriptions (translated or not) are only included when requested.
+			def descriptionToUse(translated: Option[String], stored: Option[String]): Option[String] = if (withDescriptions) translated.orElse(stored) else None
 			// Convert to hierarchical item structure.
 			val domainMap = new mutable.HashMap[Long, (ConformanceStatementItem,
 				mutable.HashMap[Long, (ConformanceStatementItem, mutable.HashMap[Long, (ConformanceStatementItem, ListBuffer[ConformanceStatementItem])])], // Specification groups pointing to specifications
@@ -1532,12 +1534,12 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				} else {
 					None
 				}
-				val actorItem = ConformanceStatementItem(statement.actorId, translatedActors.get(statement.actorId).flatMap(_.name).getOrElse(statement.actorFull), translatedActors.get(statement.actorId).flatMap(_.description).orElse(statement.actorDescription), statement.actorReportMetadata, ConformanceStatementItemType.ACTOR, None, 0,
+				val actorItem = ConformanceStatementItem(statement.actorId, translatedActors.get(statement.actorId).flatMap(_.name).getOrElse(statement.actorFull), descriptionToUse(translatedActors.get(statement.actorId).flatMap(_.description), statement.actorDescription), statement.actorReportMetadata, ConformanceStatementItemType.ACTOR, None, 0,
 					actorResults, actorIds.contains(statement.actorId),
 						storedNameIfTranslated(translatedActors.get(statement.actorId).flatMap(_.name).getOrElse(statement.actorFull), statement.actorFull)
 				)
 				if (!domainMap.contains(statement.domainId)) {
-					domainMap += (statement.domainId -> (ConformanceStatementItem(statement.domainId, translatedDomains.get(statement.domainId).flatMap(_.fullName).getOrElse(statement.domainNameFull), translatedDomains.get(statement.domainId).flatMap(_.description).orElse(statement.domainDescription), statement.domainReportMetadata, ConformanceStatementItemType.DOMAIN, None, 0, storedName = storedNameIfTranslated(translatedDomains.get(statement.domainId).flatMap(_.fullName).getOrElse(statement.domainNameFull), statement.domainNameFull)), new mutable.HashMap(), new mutable.HashMap()))
+					domainMap += (statement.domainId -> (ConformanceStatementItem(statement.domainId, translatedDomains.get(statement.domainId).flatMap(_.fullName).getOrElse(statement.domainNameFull), descriptionToUse(translatedDomains.get(statement.domainId).flatMap(_.description), statement.domainDescription), statement.domainReportMetadata, ConformanceStatementItemType.DOMAIN, None, 0, storedName = storedNameIfTranslated(translatedDomains.get(statement.domainId).flatMap(_.fullName).getOrElse(statement.domainNameFull), statement.domainNameFull)), new mutable.HashMap(), new mutable.HashMap()))
 				}
 				val domainEntry = domainMap(statement.domainId)
 				if (statement.specificationGroupId.isDefined) {
@@ -1545,7 +1547,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					if (!domainEntry._2.contains(statement.specificationGroupId.get)) {
 						// Record the specification group (its name is the short name for full statements and the full name otherwise).
 						domainEntry._2 += (statement.specificationGroupId.get -> (
-							ConformanceStatementItem(statement.specificationGroupId.get, translatedGroups.get(statement.specificationGroupId.get).flatMap(texts => if (statement.isInstanceOf[ConformanceStatementFull]) texts.shortName else texts.fullName).getOrElse(statement.specificationGroupName.get), translatedGroups.get(statement.specificationGroupId.get).flatMap(_.description).orElse(statement.specificationGroupDescription), statement.specificationGroupReportMetadata, ConformanceStatementItemType.SPECIFICATION_GROUP, None, statement.specificationGroupDisplayOrder.getOrElse(0),
+							ConformanceStatementItem(statement.specificationGroupId.get, translatedGroups.get(statement.specificationGroupId.get).flatMap(texts => if (statement.isInstanceOf[ConformanceStatementFull]) texts.shortName else texts.fullName).getOrElse(statement.specificationGroupName.get), descriptionToUse(translatedGroups.get(statement.specificationGroupId.get).flatMap(_.description), statement.specificationGroupDescription), statement.specificationGroupReportMetadata, ConformanceStatementItemType.SPECIFICATION_GROUP, None, statement.specificationGroupDisplayOrder.getOrElse(0),
 									storedName = storedNameIfTranslated(translatedGroups.get(statement.specificationGroupId.get).flatMap(texts => if (statement.isInstanceOf[ConformanceStatementFull]) texts.shortName else texts.fullName).getOrElse(statement.specificationGroupName.get), statement.specificationGroupName.get)),
 							new mutable.HashMap())
 							)
@@ -1553,7 +1555,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					val specificationGroupEntry = domainEntry._2(statement.specificationGroupId.get)
 					if (!specificationGroupEntry._2.contains(statement.specificationId)) {
 						// Record the specification
-						specificationGroupEntry._2 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), translatedSpecifications.get(statement.specificationId).flatMap(_.description).orElse(statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder, storedName = storedNameIfTranslated(translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), statement.specificationNameFull)), new ListBuffer))
+						specificationGroupEntry._2 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), descriptionToUse(translatedSpecifications.get(statement.specificationId).flatMap(_.description), statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder, storedName = storedNameIfTranslated(translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), statement.specificationNameFull)), new ListBuffer))
 					}
 					// Record the actor
 					val specificationEntry = specificationGroupEntry._2(statement.specificationId)
@@ -1561,7 +1563,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 				} else {
 					// Specification not in group
 					if (!domainEntry._3.contains(statement.specificationId)) {
-						domainEntry._3 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), translatedSpecifications.get(statement.specificationId).flatMap(_.description).orElse(statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder, storedName = storedNameIfTranslated(translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), statement.specificationNameFull)), new ListBuffer))
+						domainEntry._3 += (statement.specificationId -> (ConformanceStatementItem(statement.specificationId, translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), descriptionToUse(translatedSpecifications.get(statement.specificationId).flatMap(_.description), statement.specificationDescription), statement.specificationReportMetadata, ConformanceStatementItemType.SPECIFICATION, None, statement.specificationDisplayOrder, storedName = storedNameIfTranslated(translatedSpecifications.get(statement.specificationId).flatMap(_.fullName).getOrElse(statement.specificationNameFull), statement.specificationNameFull)), new ListBuffer))
 					}
 					// Record the actor
 					val specificationEntry = domainEntry._3(statement.specificationId)

@@ -584,7 +584,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def getActorsWithSpecificationId(actorIds: Option[List[Long]], specIds: Option[List[Long]]): Future[List[Actor]] = {
+  def getActorsWithSpecificationId(actorIds: Option[List[Long]], specIds: Option[List[Long]], language: Option[String] = None): Future[List[Actor]] = {
     DB.run(
       PersistenceSchema.actors
         .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
@@ -595,7 +595,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
         .result
     ).map { results =>
       results.map(x => new Actor(x._1, null, null, x._2)).toList
-    }
+    }.flatMap(actors => dataTranslationManager.translateActors(actors, None, language))
   }
 
   def searchActorsWithSpecificationId(specificationId: Long, page: Long, limit: Long): Future[SearchResult[Actor]] = {

@@ -33,8 +33,6 @@ export class Constants {
 	public static readonly TEST_ENGINE_ACTOR_ID = 'com.gitb.TestEngine'
 	public static readonly TESTER_ACTOR_ID = 'com.gitb.Operator'
 	public static readonly ADMINISTRATOR_ACTOR_ID = 'com.gitb.Administrator'
-	public static readonly TEST_ENGINE_ACTOR_NAME = 'Test Engine'
-	public static readonly ADMINISTRATOR_ACTOR_NAME = 'Administrator'
 
   public static readonly SESSION_DATA = {
     VIEW_RETURN: 'viewReturn',

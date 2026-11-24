@@ -34,7 +34,7 @@ export class FileSelectComponent implements OnInit, OnDestroy {
 
   @Input() icon?: string
   @Input() fileName?: string
-  @Input() placeholder = 'Drop or browse for file ...'
+  @Input() placeholder?: string
   @Input() accepts?: string[]
   @Input() maxSize!: number
   @Input() extraActions = false
