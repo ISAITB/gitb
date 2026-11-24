@@ -108,14 +108,12 @@
                     <label class="col-3 col-form-label text-end" for="basicAuthPassword">* {{ 'testService.basicPasswordLabel' | t }}</label>
                     <div class="col-7">
                         @if (hasExistingBasicAuthentication) {
-                            <div class="row row-cols-auto align-items-center">
-                                <div class="col-auto">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="updateBasicAuthPassword" name="updateBasicAuthPassword" [(ngModel)]="updateBasicAuthPassword">
-                                        <label class="form-check-label" for="updateBasicAuthPassword">{{ 'common.button.update' | t }}</label>
-                                    </div>
+                            <div class="checkbox-field-group">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="updateBasicAuthPassword" name="updateBasicAuthPassword" [(ngModel)]="updateBasicAuthPassword">
+                                    <label class="form-check-label" for="updateBasicAuthPassword">{{ 'common.button.update' | t }}</label>
                                 </div>
-                                <div class="col-auto flex-grow-1">
+                                <div class="checkbox-field">
                                     @if (updateBasicAuthPassword) {
                                         <app-secret-input inputId="basicAuthPassword" inputName="basicAuthPassword" name="basicAuthPasswordSecret" [(ngModel)]="testService.service!.authBasicPassword"></app-secret-input>
                                     } @else {
@@ -140,14 +138,12 @@
                     <label class="col-3 col-form-label text-end" for="tokenAuthPassword">* {{ 'testService.tokenPasswordLabel' | t }}</label>
                     <div class="col-7">
                         @if (hasExistingTokenAuthentication) {
-                            <div class="row row-cols-auto align-items-center">
-                                <div class="col-auto">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="updateTokenAuthPassword" name="updateTokenAuthPassword" [(ngModel)]="updateTokenAuthPassword">
-                                        <label class="form-check-label" for="updateTokenAuthPassword">{{ 'common.button.update' | t }}</label>
-                                    </div>
+                            <div class="checkbox-field-group">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="updateTokenAuthPassword" name="updateTokenAuthPassword" [(ngModel)]="updateTokenAuthPassword">
+                                    <label class="form-check-label" for="updateTokenAuthPassword">{{ 'common.button.update' | t }}</label>
                                 </div>
-                                <div class="col-auto flex-grow-1">
+                                <div class="checkbox-field">
                                     @if (updateTokenAuthPassword) {
                                         <app-secret-input inputId="tokenAuthPassword" inputName="tokenAuthPassword" name="tokenAuthPasswordSecret" [(ngModel)]="testService.service!.authTokenPassword"></app-secret-input>
                                     } @else {
@@ -189,14 +185,12 @@
                     <label class="col-3 col-form-label text-end" for="httpHeaderAuthValue">* {{ 'testService.headerValueLabel' | t }}</label>
                     <div class="col-7">
                         @if (hasExistingHttpHeaderAuthentication) {
-                            <div class="row row-cols-auto align-items-center">
-                                <div class="col-auto">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="updateHeaderAuthValue" name="updateHeaderAuthValue" [(ngModel)]="updateHttpHeaderAuthValue">
-                                        <label class="form-check-label" for="updateHeaderAuthValue">{{ 'common.button.update' | t }}</label>
-                                    </div>
+                            <div class="checkbox-field-group">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="updateHeaderAuthValue" name="updateHeaderAuthValue" [(ngModel)]="updateHttpHeaderAuthValue">
+                                    <label class="form-check-label" for="updateHeaderAuthValue">{{ 'common.button.update' | t }}</label>
                                 </div>
-                                <div class="col-auto flex-grow-1">
+                                <div class="checkbox-field">
                                     @if (updateHttpHeaderAuthValue) {
                                         <app-secret-input inputId="headerAuthValue" inputName="headerAuthValue" name="headerAuthValueSecret" [(ngModel)]="testService.service!.authHttpHeaderValue"></app-secret-input>
                                     } @else {

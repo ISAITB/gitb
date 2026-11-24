@@ -535,6 +535,30 @@ div.import-item-root {
 	}
 }
 
+// A checkbox followed by a field (e.g. "Included" + a title, "Customise" + an expression): the field takes the remaining width
+// and drops below the checkbox when the container is too narrow, instead of being squeezed or overflowing.
+.checkbox-field-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 1rem;
+	row-gap: 0.25rem;
+	& > .form-check {
+		flex: 0 0 auto;
+		margin-bottom: 0;
+	}
+	& > .checkbox-field {
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+}
+
+// Reserves the width of the pending indicator that some rows show after their tooltip icon, so that the tooltip icons of
+// the rows below line up with it (see the language selection of the certificate dialogs).
+.tooltip-row-spacer {
+	min-width: 2.4rem;
+}
+
 .disable-select {
     user-select: none; /* supported by Chrome and Opera */
    -webkit-user-select: none; /* Safari */

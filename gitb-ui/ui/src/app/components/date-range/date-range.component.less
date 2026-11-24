@@ -80,7 +80,9 @@
     }
     .selection-custom-options-dates {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        // Two fields side by side only if each has room for its label, the date format and the calendar button
+        // (otherwise the "dd/mm/yyyy" placeholder is cut off); otherwise one below the other.
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
         gap: 0.5rem;
     }
     .selection-panel-section {

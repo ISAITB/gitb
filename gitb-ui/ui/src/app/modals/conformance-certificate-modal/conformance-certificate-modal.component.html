@@ -6,22 +6,21 @@
         <app-report-language-select [languages]="languages" [language]="reportLanguage" [pending]="languagePending" (languageChange)="languageChanged($event)"></app-report-language-select>
         @if (settings) {
             <div [class.disable-events]="languagePending">
-                <div class="row pb-3">
+                <div class="row flex-nowrap pb-3">
                     <label class="col-3 col-form-label text-end">{{ 'common.label.title' | t }}</label>
-                    <div class="col-7">
-                        <div class="row row-cols-auto align-items-center">
-                            <div class="col-auto">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="includeTitle" name="includeTitle" (change)="includeTitleChanged()" [(ngModel)]="settings.includeTitle">
-                                    <label class="form-check-label" for="includeTitle">{{ 'admin.reports.included' | t }}</label>
-                                </div>
+                    <div class="col-7 flex-shrink-1">
+                        <div class="checkbox-field-group">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="includeTitle" name="includeTitle" (change)="includeTitleChanged()" [(ngModel)]="settings.includeTitle">
+                                <label class="form-check-label" for="includeTitle">{{ 'admin.reports.included' | t }}</label>
                             </div>
-                            <div class="col-auto flex-grow-1">
+                            <div class="checkbox-field">
                                 <input id="title" name="title" [(ngModel)]="settings.title" [readonly]="!settings.includeTitle" class="form-control" type="text">
                             </div>
                         </div>
                     </div>
                     <div app-tooltip class="col-auto" [tbTooltip]="'certificate.titleTooltip' | t"></div>
+                    <div class="col-auto tooltip-row-spacer"></div>
                 </div>
                 <div class="row pt-1">
                     <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedSections' | t }}</legend>

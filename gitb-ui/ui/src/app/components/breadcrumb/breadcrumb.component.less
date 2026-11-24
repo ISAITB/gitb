@@ -45,5 +45,10 @@
         &:first-child {
             margin-left: 5px;
         }
+        // The first two crumbs ("Home" and the section) keep their full text: only the later, usually longer crumbs
+        // (names of organisations, statements, ...) are shortened when there is not enough space.
+        &:nth-child(-n+3) {
+            flex-shrink: 0;
+        }
     }
 }

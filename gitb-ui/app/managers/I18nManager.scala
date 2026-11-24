@@ -93,11 +93,23 @@ class I18nManager {
 
   private val loadedUiBundles: Map[String, Map[String, String]] = loadBundles("ui")
   // The pseudo-locale (for testing layouts) is generated from the English texts and only available in development mode.
-  private val uiBundles: Map[String, Map[String, String]] = {
-    if (Configurations.TESTBED_MODE == models.Constants.DevelopmentMode && loadedUiBundles.contains(DefaultLanguage)) {
-      loadedUiBundles + (PseudoLocale.Language -> PseudoLocale.convert(loadedUiBundles(DefaultLanguage)))
+  // The operation mode is determined at start-up (PostStartHook), after this manager has been created, so the bundles are
+  // resolved against the mode in force when they are used (and again once the mode becomes known): the callers that react
+  // to the start-up (reloading the overrides) clear the derived caches and refresh the supported languages.
+  @volatile private var resolvedUiBundles: (String, Map[String, Map[String, String]]) = (null, loadedUiBundles)
+  private def uiBundles: Map[String, Map[String, String]] = {
+    val mode = Configurations.TESTBED_MODE
+    val current = resolvedUiBundles
+    if (current._1 == mode) {
+      current._2
     } else {
-      loadedUiBundles
+      val bundles = if (mode == models.Constants.DevelopmentMode && loadedUiBundles.contains(DefaultLanguage)) {
+        loadedUiBundles + (PseudoLocale.Language -> PseudoLocale.convert(loadedUiBundles(DefaultLanguage)))
+      } else {
+        loadedUiBundles
+      }
+      resolvedUiBundles = (mode, bundles)
+      bundles
     }
   }
   private val internalBundles: Map[String, Map[String, String]] = loadBundles("internal")

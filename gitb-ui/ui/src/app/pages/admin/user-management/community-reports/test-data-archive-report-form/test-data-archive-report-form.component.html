@@ -3,14 +3,12 @@
         <div class="row">
             <label class="col-3 col-form-label text-end">* {{ 'admin.reports.archiveFileName' | t }}</label>
             <div class="col-8 col-md-6">
-                <div class="row row-cols-auto align-items-center gx-3">
-                    <div class="col-auto">
-                        <div class="form-check mb-0">
-                            <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
-                            <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
-                        </div>
+                <div class="checkbox-field-group">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
+                        <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
                     </div>
-                    <div class="col-auto flex-grow-1">
+                    <div class="checkbox-field">
                         <app-report-file-name-expression [reportType]="Constants.REPORT_TYPE.TEST_DATA_ARCHIVE" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
                     </div>
                 </div>
