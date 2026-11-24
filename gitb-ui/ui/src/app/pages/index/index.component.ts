@@ -208,6 +208,11 @@ export class IndexComponent implements OnInit, OnDestroy {
       // Presented as plain text (the language name is defined by administrators).
       setTimeout(() => this.popupService.infoWithSubtitle(notice, undefined, true))
     }
+    // The outcome of an operation that changed the language (the key is translated in the language now in use).
+    const pendingKey = this.languageService.takePendingNotification()
+    if (pendingKey != undefined) {
+      setTimeout(() => this.popupService.success(this.i18n.t(pendingKey)))
+    }
   }
 
   handlePostUserLoad(): void {

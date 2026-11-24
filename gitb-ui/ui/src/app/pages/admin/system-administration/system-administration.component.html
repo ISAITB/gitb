@@ -363,23 +363,11 @@
                         >
                             @if (languageSettingsDataLoaded) {
                             <form>
-                                @for (version of [languageControlsVersion]; track version) {
-                                    <div class="row">
-                                        <label class="col-3 col-form-label text-end" for="defaultLanguage">{{ 'admin.systemSettings.defaultLanguage' | t }}</label>
-                                        <div class="col-5">
-                                            <app-multi-select-filter [config]="languageDefaultSelectConfig" (apply)="defaultLanguageSelected($event)"></app-multi-select-filter>
-                                        </div>
-                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.defaultLanguageTooltip' | t"></div>
-                                    </div>
-                                    <div class="row pt-3">
-                                        <label class="col-3 col-form-label text-end">{{ 'admin.systemSettings.availableLanguages' | t }}</label>
-                                        <div class="col-5">
-                                            <app-multi-select-filter [config]="languageAvailableSelectConfig" [invalid]="languageValidation.get('availableLanguages')" (apply)="availableLanguagesSelected($event)"></app-multi-select-filter>
-                                        </div>
-                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.availableLanguagesTooltip' | t"></div>
-
-                                    </div>
-                                }
+                                <app-language-settings-selection
+                                    #languageSelection
+                                    [(defaultLanguage)]="languageSettings.defaultLanguage"
+                                    [(availableLanguages)]="languageSettings.availableLanguages"
+                                    [extraLanguages]="translationLanguages"></app-language-settings-selection>
                                 <div [ngbCollapse]="languageSettings.availableLanguages.length <= 1" [animation]="true">
                                     <div class="row pt-3">
                                         <div class="offset-3 col-auto">

@@ -15,6 +15,8 @@
 
 export interface StartupWizardOptions {
 
+  defaultLanguage?: string
+  availableLanguages?: string[]
   importSamples?: boolean
   enableRestApi?: boolean
   enableSoftwareChecks?: boolean

@@ -61,6 +61,8 @@ export interface AppConfigurationProperties {
   fixedCaseLanguages: string[]
   /** The default language that applies when the language settings are reset (as set by the environment). */
   environmentDefaultLanguage: string
+  /** The available languages that apply when the language settings are reset (as set by the environment). */
+  environmentAvailableLanguages: string[]
   supportDataTranslations: boolean
   highlightMissingTranslations: boolean
 

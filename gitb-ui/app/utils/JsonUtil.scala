@@ -3026,6 +3026,7 @@ object JsonUtil {
       "languageEndonyms" -> Configurations.LANGUAGE_ENDONYMS,
       "fixedCaseLanguages" -> Configurations.FIXED_CASE_LANGUAGES,
       "environmentDefaultLanguage" -> LanguageSettings.fromEnvironment().defaultLanguage,
+      "environmentAvailableLanguages" -> LanguageSettings.fromEnvironment().availableLanguages,
       "supportDataTranslations" -> Configurations.LANGUAGE_SETTINGS.supportDataTranslations,
       "highlightMissingTranslations" -> Configurations.LANGUAGE_SETTINGS.highlightMissingTranslations
     )

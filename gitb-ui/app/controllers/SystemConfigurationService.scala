@@ -329,7 +329,9 @@ class SystemConfigurationService @Inject()(authorizedAction: AuthorizedAction,
       val samples = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SAMPLES).toBoolean
       val updates = ParameterExtractor.requiredBodyParameter(request, ParameterNames.UPDATES).toBoolean
       val api = ParameterExtractor.requiredBodyParameter(request, ParameterNames.API).toBoolean
-      startupWizardManager.completeStartupWizard(samples, updates, api).map { _ =>
+      val defaultLanguage = ParameterExtractor.optionalBodyParameter(request, ParameterNames.DEFAULT_LANGUAGE).map(_.trim).filter(_.nonEmpty)
+      val availableLanguages = ParameterExtractor.optionalBodyParameter(request, ParameterNames.AVAILABLE_LANGUAGES).map(_.split(',').toList.map(_.trim).filter(_.nonEmpty))
+      startupWizardManager.completeStartupWizard(samples, updates, api, defaultLanguage, availableLanguages).map { _ =>
         serverEventManager.publishConfiguration()
         ResponseConstructor.constructEmptyResponse
       }

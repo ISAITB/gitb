@@ -216,6 +216,10 @@ export class SystemConfigurationService {
       api: options.enableRestApi === true,
       updates: options.enableSoftwareChecks === true
     }
+    if (options.defaultLanguage != undefined && options.availableLanguages != undefined) {
+      data.default_language = options.defaultLanguage
+      data.available_languages = options.availableLanguages.join(',')
+    }
     return this.restService.post<void>({
       path: ROUTES.controllers.SystemConfigurationService.completeStartupWizard().url,
       authenticate: true,

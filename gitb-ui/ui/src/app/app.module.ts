@@ -301,6 +301,7 @@ import {CreateEditTestServiceModalComponent} from './modals/create-edit-test-ser
 import {StatementOptionsButtonComponent} from './components/statement-options-button/statement-options-button.component';
 import {DataManagementComponent} from './pages/admin/data-management/data-management.component';
 import {StartupWizardModalComponent} from './modals/startup-wizard-modal/startup-wizard-modal.component';
+import {LanguageSettingsSelectionComponent} from './components/language-settings-selection/language-settings-selection.component';
 import {MergeOrganisationModalComponent} from './modals/merge-organisation-modal/merge-organisation-modal.component';
 import {RadioCardComponent} from './components/radio-card/radio-card.component';
 import {OptionGroupComponent} from './components/option-group/option-group.component';
@@ -554,6 +555,7 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     StatementOptionsButtonComponent,
     DataManagementComponent,
     StartupWizardModalComponent,
+    LanguageSettingsSelectionComponent,
     MergeOrganisationModalComponent,
     RadioCardComponent,
     OptionGroupComponent,

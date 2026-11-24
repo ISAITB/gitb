@@ -40,14 +40,16 @@ export class LanguageService {
   /** Session cookie, only present when a language was explicitly selected before login (removed after login). */
   static readonly FLOW_COOKIE_NAME = 'ITB-LANGUAGE-FLOW'
   private static readonly PRE_LOGIN_KEY = 'itb-language-pre-login'
+  private static readonly PENDING_NOTIFICATION_KEY = 'itb-language-pending-notification'
+  private static readonly UNSUPPORTED_NOTICE_KEY = 'itb-language-unsupported-notice'
+
+  private switchDeferred = false
 
   constructor(
     private readonly dataService: DataService,
     private readonly accountService: AccountService,
     private readonly authProviderService: AuthProviderService
   ) { }
-
-  private static readonly UNSUPPORTED_NOTICE_KEY = 'itb-language-unsupported-notice'
 
   /**
    * Record a notice (in the language the user had selected) that their language is not supported by their community.
@@ -74,6 +76,49 @@ export class LanguageService {
       // Storage not available.
     }
     return undefined
+  }
+
+  /**
+   * Record a notification (as an i18n key, so that it is presented in the language in use after the reload) to be shown
+   * once the application is reloaded following a change of language.
+   */
+  setPendingNotification(key: string) {
+    try {
+      sessionStorage.setItem(LanguageService.PENDING_NOTIFICATION_KEY, key)
+    } catch (e) {
+      // Storage not available: no notification.
+    }
+  }
+
+  /** Discard the recorded notification (e.g. the operation failed). */
+  clearPendingNotification() {
+    try {
+      sessionStorage.removeItem(LanguageService.PENDING_NOTIFICATION_KEY)
+    } catch (e) {
+      // Storage not available.
+    }
+  }
+
+  /** The key of the notification recorded (if any), which is removed so that it is only shown once. */
+  takePendingNotification(): string|undefined {
+    try {
+      const key = sessionStorage.getItem(LanguageService.PENDING_NOTIFICATION_KEY)
+      if (key != undefined) {
+        sessionStorage.removeItem(LanguageService.PENDING_NOTIFICATION_KEY)
+        return key
+      }
+    } catch (e) {
+      // Storage not available.
+    }
+    return undefined
+  }
+
+  /**
+   * Whether the given language would no longer be usable (and the application switch to the new default) once the
+   * languages of the Test Bed are replaced by the ones provided. The pseudo-locale used for testing is never switched away from.
+   */
+  willBeUnavailable(language: string, newAvailableLanguages: string[]): boolean {
+    return language != PSEUDO_LANGUAGE && !newAvailableLanguages.includes(language)
   }
 
   /** The languages available at Test Bed level. */
@@ -205,10 +250,35 @@ export class LanguageService {
   }
 
   /**
+   * Postpone any switch of language (see switchIfUnavailable) until resumeSwitch is called, e.g. to allow a modal to be
+   * hidden before the application is reloaded.
+   */
+  deferSwitch() {
+    this.switchDeferred = true
+  }
+
+  /** Discard a postponed switch (e.g. the operation requiring it failed). */
+  cancelDeferredSwitch() {
+    this.switchDeferred = false
+  }
+
+  /** Apply a postponed switch (if any). */
+  resumeSwitch(language: string) {
+    if (this.switchDeferred) {
+      this.switchDeferred = false
+      this.switchIfUnavailable(language)
+    }
+  }
+
+  /**
    * Switch to the default language if the language in use is no longer available (e.g. it was removed by an
    * administrator). The pseudo-locale used for testing is never switched away from.
    */
   switchIfUnavailable(language: string) {
+    if (this.switchDeferred) {
+      // To be applied by resumeSwitch.
+      return
+    }
     if (language != PSEUDO_LANGUAGE && !this.availableLanguages.includes(language) && this.availableLanguages.includes(this.defaultLanguage)) {
       this.selectLanguage(this.defaultLanguage)
     }

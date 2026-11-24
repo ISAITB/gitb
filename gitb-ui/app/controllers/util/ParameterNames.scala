@@ -45,6 +45,8 @@ object ParameterNames {
   val SAMPLES = "samples"
   val API = "api"
   val UPDATES = "updates"
+  val DEFAULT_LANGUAGE = "default_language"
+  val AVAILABLE_LANGUAGES = "available_languages"
 
   //Dashboard filter parameters
   val COMMUNITY_IDS = "community_ids"

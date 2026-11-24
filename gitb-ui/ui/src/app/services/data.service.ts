@@ -223,6 +223,7 @@ export class DataService {
       languageEndonyms: this.configuration?.languageEndonyms??{},
       fixedCaseLanguages: this.configuration?.fixedCaseLanguages??[],
       environmentDefaultLanguage: this.configuration?.environmentDefaultLanguage??'en',
+      environmentAvailableLanguages: this.configuration?.environmentAvailableLanguages??['en'],
       supportDataTranslations: this.configuration?.supportDataTranslations??true,
       highlightMissingTranslations: this.configuration?.highlightMissingTranslations??true
     }

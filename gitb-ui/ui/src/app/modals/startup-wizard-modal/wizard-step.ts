@@ -16,6 +16,7 @@
 export enum WizardStep {
 
   Introduction,
+  Languages,
   ImportSamples,
   EnableRestApi,
   CheckForUpdates,

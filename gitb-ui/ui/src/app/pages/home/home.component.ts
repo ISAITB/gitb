@@ -19,6 +19,8 @@ import {AccountService} from 'src/app/services/account.service';
 import {DataService} from 'src/app/services/data.service';
 import {StartupWizardModalComponent} from '../../modals/startup-wizard-modal/startup-wizard-modal.component';
 import {UsageTipService} from '../../services/usage-tip.service';
+import {LanguageService} from '../../services/language.service';
+import {I18nService} from '../../services/i18n.service';
 import {Constants} from '../../common/constants';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 
@@ -38,7 +40,9 @@ export class HomeComponent implements OnInit, AfterViewInit {
     private readonly accountService: AccountService,
     public readonly dataService: DataService,
     private readonly modalService: NgbModal,
-    private readonly usageTipService: UsageTipService
+    private readonly usageTipService: UsageTipService,
+    private readonly languageService: LanguageService,
+    private readonly i18n: I18nService
   ) { }
 
   ngOnInit(): void {
@@ -68,7 +72,10 @@ export class HomeComponent implements OnInit, AfterViewInit {
   ngAfterViewInit() {
     if (this.dataService.isSystemAdmin && this.dataService.configuration.startupWizardEnabled) {
       this.startupWizardActive = true
-      this.modalService.open(StartupWizardModalComponent, { size: 'lg', keyboard: false, backdrop: 'static' })
+      const modal = this.modalService.open(StartupWizardModalComponent, { size: 'lg', keyboard: false, backdrop: 'static' })
+      // A change of language required by the wizard (the language in use is no longer available) only takes place once
+      // the modal is fully hidden.
+      modal.hidden.subscribe(() => this.languageService.resumeSwitch(this.i18n.language))
     }
     this.viewInitialized = true
     this.showMessageForMissingLandingPage()

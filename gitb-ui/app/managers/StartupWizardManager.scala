@@ -16,7 +16,8 @@
 package managers
 
 import managers.`export`.ImportCompleteManager
-import models.Constants
+import config.Configurations
+import models.{Constants, LanguageSettings}
 import models.health.SoftwareVersionCheckSettings
 import org.apache.commons.io.FileUtils
 import play.api.db.slick.DatabaseConfigProvider
@@ -36,8 +37,17 @@ class StartupWizardManager @Inject() (systemConfigurationManager: SystemConfigur
 
   import dbConfig.profile.api._
 
-  def completeStartupWizard(samples: Boolean, updates: Boolean, api: Boolean): Future[Unit] = {
+  def completeStartupWizard(samples: Boolean, updates: Boolean, api: Boolean, defaultLanguage: Option[String] = None, availableLanguages: Option[List[String]] = None): Future[Unit] = {
+    // Only persist the language settings if they differ from those in effect (an unchanged, environment-derived configuration stays as is)
+    val languageSettingsToApply = defaultLanguage.map { language =>
+      val current = Configurations.LANGUAGE_SETTINGS
+      LanguageSettings.normalise(language, availableLanguages.getOrElse(List.empty), current.supportDataTranslations, current.highlightMissingTranslations)
+    }.filter(settings => settings.defaultLanguage != Configurations.LANGUAGE_SETTINGS.defaultLanguage || settings.availableLanguages != Configurations.LANGUAGE_SETTINGS.availableLanguages)
     val action =       for {
+      // Configure the languages
+      _ <- languageSettingsToApply.map { settings =>
+        systemConfigurationManager.updateSystemParameterInternal(Constants.LanguageSettings, Some(JsonUtil.jsLanguageSettings(settings).toString()), applySetting = true)
+      }.getOrElse(DBIO.successful(()))
       // Disable the startup wizard
       _ <- systemConfigurationManager.updateSystemParameterInternal(Constants.StartupWizard, Some("false"), applySetting = true)
       // Configure the REST API

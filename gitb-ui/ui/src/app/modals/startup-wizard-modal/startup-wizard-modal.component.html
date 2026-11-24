@@ -1,18 +1,21 @@
-<div class="modal-header">
+<div class="modal-header" #header>
     <div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
     <div class="modal-title">
         {{ 'startupWizard.title' | t }}
+        <span class="title-measure" #titleMeasure aria-hidden="true">{{ 'startupWizard.title' | t }}</span>
     </div>
-    <div class="wizard-status">
+    <div class="wizard-status" #status>
         <div class="step completed" [class.active]="step == 0"></div>
         <div class="step-spacer"></div>
-        <div class="step" [class.active]="step == 1" [class.completed]="options.importSamples != undefined"></div>
+        <div class="step" [class.active]="step == 1" [class.completed]="languagesCompleted"></div>
         <div class="step-spacer"></div>
-        <div class="step" [class.active]="step == 2" [class.completed]="options.enableRestApi != undefined"></div>
+        <div class="step" [class.active]="step == 2" [class.completed]="options.importSamples != undefined"></div>
         <div class="step-spacer"></div>
-        <div class="step" [class.active]="step == 3" [class.completed]="options.enableSoftwareChecks != undefined"></div>
+        <div class="step" [class.active]="step == 3" [class.completed]="options.enableRestApi != undefined"></div>
         <div class="step-spacer"></div>
-        <div class="step" [class.active]="step == 4" [class.completed]="visitedEnd"></div>
+        <div class="step" [class.active]="step == 4" [class.completed]="options.enableSoftwareChecks != undefined"></div>
+        <div class="step-spacer"></div>
+        <div class="step" [class.active]="step == 5" [class.completed]="visitedEnd"></div>
     </div>
 </div>
 <div class="modal-body">
@@ -25,6 +28,21 @@
                 {{ 'startupWizard.introDescription' | t }}
             </p>
             <p class="mb-0" [innerHTML]="'startupWizard.introNote.html' | t | sanitizeHtml"></p>
+        }
+        @case (WizardStep.Languages) {
+            <div class="alert alert-info d-flex align-items-center pt-0 pb-0">
+                <div class="me-3"><i class="fs-3 step-icon" [ngClass]="Constants.BUTTON_ICON.TRANSLATE"></i></div>
+                <div class="fw-bold text-nowrap">{{ 'startupWizard.step' | t:{step: step} }}</div>
+                <div class="border-start border-info-subtle ms-3 ps-3 pt-2 pb-2 mt-2 mb-2">{{ 'startupWizard.stepLanguages' | t }}</div>
+            </div>
+            <p>{{ 'startupWizard.languagesDescription' | t }}</p>
+            <app-language-settings-selection
+                #languageSelection
+                labelClass="col-4"
+                controlClass="col-6"
+                [(defaultLanguage)]="defaultLanguage"
+                [(availableLanguages)]="availableLanguages"
+                [extraLanguages]="translationLanguages"></app-language-settings-selection>
         }
         @case (WizardStep.ImportSamples) {
             <div class="alert alert-info d-flex align-items-center pt-0 pb-0">

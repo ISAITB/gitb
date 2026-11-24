@@ -520,7 +520,20 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
     } else {
       this.formWidth = minWidth;
     }
-    this.adjustHeight(300, onPositioned)
+    // A common maximum height applies to each of the selected and available items: 6 rows if both are listed, otherwise 8.
+    const bothListed = !this.config.singleSelection && this.selectedItems.length > 0 && this.availableItems.length > 0
+    this.adjustHeight(MultiSelectFilterComponent.heightForRows(bothListed ? 6 : 8), onPositioned)
+  }
+
+  // An item row is 37px: 2 x 8px padding + 21px line (14px text at a line height of 1.5, which is fixed in px so it is
+  // the same in all browsers). Maximum heights are whole rows (so that a row is never clipped) plus the 1px top border of
+  // the list and 3px of tolerance for the sub-pixel rounding of rows when zooming (i.e. 226px for 6 rows, 300px for 8).
+  private static readonly ITEM_ROW_HEIGHT = 37
+  private static readonly ITEMS_HEIGHT_EXTRA = 4
+  private static readonly MIN_ROWS = 2
+
+  private static heightForRows(rows: number): number {
+    return rows * MultiSelectFilterComponent.ITEM_ROW_HEIGHT + MultiSelectFilterComponent.ITEMS_HEIGHT_EXTRA
   }
 
   private adjustHeight(minHeight: number, onPositioned?: () => void) {
@@ -565,9 +578,11 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
           this.formPositioned = true
           onPositioned?.()
         } else {
-          if (minHeight > 80) {
-            this.availableItemsHeight = minHeight - 20
-            this.adjustHeight(minHeight - 20, onPositioned)
+          if (minHeight > MultiSelectFilterComponent.heightForRows(MultiSelectFilterComponent.MIN_ROWS)) {
+            // Shrink by a whole row.
+            const reducedHeight = minHeight - MultiSelectFilterComponent.ITEM_ROW_HEIGHT
+            this.availableItemsHeight = reducedHeight
+            this.adjustHeight(reducedHeight, onPositioned)
           } else {
             // Cannot shrink further; display below and allow the viewport to scroll
             this.formTop = controlHeight

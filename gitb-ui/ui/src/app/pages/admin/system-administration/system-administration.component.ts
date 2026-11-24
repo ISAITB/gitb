@@ -13,7 +13,9 @@
 * the specific language governing permissions and limitations under the Licence.
 */
 
-import {ChangeDetectionStrategy, Component, EventEmitter, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import {ChangeDetectionStrategy, Component, EventEmitter, inject, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import {LanguageService} from 'src/app/services/language.service';
+import {LanguageSettingsSelectionComponent} from 'src/app/components/language-settings-selection/language-settings-selection.component';
 import {ActivatedRoute, Router} from '@angular/router';
 import {CustomContentState} from 'src/app/types/custom-content-state';
 import {compareText} from 'src/app/services/i18n.service';
@@ -35,8 +37,6 @@ import {ConfigStatus} from './config-status';
 import {LanguageSettings} from 'src/app/types/language-settings';
 import {TranslationOverrideService} from 'src/app/services/translation-override.service';
 import {TranslationLanguageOverview} from 'src/app/types/translation-override';
-import {languageOption} from 'src/app/common/languages';
-import {LanguageItem} from 'src/app/types/language-item';
 import {finalize, forkJoin, map, mergeMap, Observable, of, Subscription, switchMap, tap} from 'rxjs';
 import {Theme} from 'src/app/types/theme';
 import {EmailSettings} from 'src/app/types/email-settings';
@@ -91,6 +91,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   @ViewChild("emailSettingsEntry") emailSettingsEntry?: ConfigurationEntryComponentApi
   @ViewChild("restApiEntry") restApiEntry?: ConfigurationEntryComponentApi
   @ViewChild("languageSettingsEntry") languageSettingsEntry?: ConfigurationEntryComponentApi
+  @ViewChild("languageSelection") languageSelection?: LanguageSettingsSelectionComponent
+  private readonly languageService = inject(LanguageService)
 
   /** The configuration entries, ordered by their translated title (see ngOnInit). */
   configEntries: {id: string, titleKey: string}[] = [
@@ -151,16 +153,9 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   appliedLanguageSettings: LanguageSettings = { defaultLanguage: 'en', availableLanguages: ['en'], supportDataTranslations: true, highlightMissingTranslations: true }
   // The status of the translations of the languages (loaded when the entry is expanded).
   translationOverview: TranslationLanguageOverview[] = []
-  languageItems: LanguageItem[] = []
   // The languages for which texts exist as reported by the translations management (these may be ahead of the configuration).
-  private translationLanguages: string[] = []
-  languageDefaultSelectConfig!: MultiSelectConfig<LanguageItem>
-  languageAvailableSelectConfig!: MultiSelectConfig<LanguageItem>
-  // Incremented whenever the selection controls are re-created.
-  languageControlsVersion = 0
+  translationLanguages: string[] = []
   languageResetPending = false
-  languageValidation = new ValidationState()
-  private languageValidationShown = false
 
   // Software version status check
   softwareVersionCheckStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false}
@@ -536,55 +531,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.languageSettingsStatus.fromDefault = settings.default
       this.languageSettingsStatus.fromEnv = settings.environment
     }
-    if (this.languageItems.length == 0) {
-      // The languages that can be offered are those for which translations exist, plus those already configured.
-      const codes = new Set<string>(this.dataService.configuration.supportedLanguages)
-      this.translationLanguages.forEach(code => codes.add(code))
-      this.languageSettings.availableLanguages.forEach(code => codes.add(code))
-      codes.add(this.languageSettings.defaultLanguage)
-      const currentLanguage = this.i18n.language
-      this.languageItems = [...codes].map(code => ({
-        id: 0,
-        code: code,
-        // Option text: the code and the name in the current language (matched when searching).
-        label: languageOption(code, currentLanguage).text,
-        // Option hint: the name in the language itself.
-        ownName: languageOption(code, currentLanguage).hint
-      })).sort((a, b) => a.label.localeCompare(b.label, currentLanguage)).map((item, index) => ({...item, id: index}))
-      this.languageControlsVersion += 1
-      this.languageDefaultSelectConfig = {
-        name: 'defaultLanguage',
-        textField: 'label',
-        textDecorator: (item) => item.ownName,
-        singleSelection: true,
-        singleSelectionPersistent: true,
-        showAsFormControl: true,
-        filterLabel: this.i18n.t('admin.systemSettings.selectDefaultLanguage'),
-        searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
-        noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
-        replaceSelectedItems: new EventEmitter(),
-        initialValues: this.selectedLanguageItems([this.languageSettings.defaultLanguage]),
-        loader: () => of(this.languageItems)
-      }
-      this.languageAvailableSelectConfig = {
-        name: 'availableLanguages',
-        textField: 'label',
-        textDecorator: (item) => item.ownName,
-        showAsFormControl: true,
-        filterLabel: this.i18n.t('admin.systemSettings.selectAvailableLanguages'),
-        searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
-        noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
-        countLabel: this.i18n.t('admin.systemSettings.languagesCountLabel'),
-        enableSelectAll: true,
-        replaceSelectedItems: new EventEmitter(),
-        initialValues: this.selectedLanguageItems(this.languageSettings.availableLanguages),
-        loader: () => of(this.languageItems)
-      }
-    } else {
-      // The selections are replaced as a whole, which is not supported by the controls (that only remove selected items).
-      this.languageItems = []
-      this.initialiseLanguageSettings(undefined)
-    }
   }
 
   /**
@@ -597,8 +543,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.translationService.getOverview().subscribe(overview => {
         this.translationOverview = overview
         this.translationLanguages = overview.map(item => item.language)
-        this.languageItems = []
-        this.initialiseLanguageSettings(undefined)
         this.languageSettingsDataLoaded = true
         this.languageSettingsEntry?.expand()
       })
@@ -610,53 +554,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
    */
   translationLanguagesChanged(languages: string[]) {
     this.translationLanguages = languages
-    this.languageItems = []
-    this.initialiseLanguageSettings(undefined)
-  }
-
-  private selectedLanguageItems(codes: string[]): LanguageItem[] {
-    return this.languageItems.filter(item => codes.includes(item.code))
-  }
-
-  defaultLanguageSelected(event: FilterUpdate<LanguageItem>) {
-    const selected = event.values.active[0]
-    if (selected) {
-      this.languageSettings.defaultLanguage = selected.code
-      if (!this.languageSettings.availableLanguages.includes(selected.code)) {
-        // The default language must always be available.
-        this.languageSettings.availableLanguages = [...this.languageSettings.availableLanguages, selected.code]
-        // Re-create the controls to reflect the added available language.
-        this.languageItems = []
-        this.initialiseLanguageSettings(undefined)
-      }
-      if (this.languageValidationShown) {
-        this.validateLanguageSettings()
-      }
-    }
-  }
-
-  availableLanguagesSelected(event: FilterUpdate<LanguageItem>) {
-    this.languageSettings.availableLanguages = event.values.active.map(item => item.code)
-    if (this.languageValidationShown) {
-      this.validateLanguageSettings()
-    }
-  }
-
-  /**
-   * The available languages must include the default language (which also means that there is at least one).
-   */
-  private validateLanguageSettings(): boolean {
-    this.languageValidation.clearErrors()
-    const valid = this.languageSettings.availableLanguages.includes(this.languageSettings.defaultLanguage)
-    if (!valid) {
-      this.languageValidationShown = true
-      this.languageValidation.invalid('availableLanguages', this.i18n.t('admin.systemSettings.availableLanguagesInvalid'))
-    }
-    return valid
   }
 
   saveLanguageSettings() {
-    if (this.validateLanguageSettings()) {
+    if (this.languageSelection?.validate() ?? true) {
       if (this.languageSettings.defaultLanguage != this.appliedLanguageSettings.defaultLanguage) {
         // Texts entered by users are stored in the default language and are not converted when it changes.
         this.confirmationDialogService.confirmed(
@@ -673,16 +574,46 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   private saveLanguageSettingsInternal() {
-    this.languageValidationShown = false
+    this.languageSelection?.resetValidation()
     this.languageSettingsStatus.pending = true
-    this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS, JSON.stringify(this.languageSettings))
-      .subscribe((appliedValue) => {
+    this.applyLanguageSettings(
+      this.languageSettings.availableLanguages,
+      'admin.systemSettings.languageSettingsUpdated',
+      this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS, JSON.stringify(this.languageSettings)),
+      () => { this.languageSettingsStatus.pending = false }
+    )
+  }
+
+  /**
+   * Update the language settings. If the language in use is no longer available the application switches language and
+   * reloads, in which case the success notification is recorded to be presented once the application is reloaded.
+   */
+  private applyLanguageSettings(newAvailableLanguages: string[], successKey: string, request: Observable<SystemConfiguration|undefined>, complete: () => void) {
+    const switching = this.languageService.willBeUnavailable(this.i18n.language, newAvailableLanguages)
+    if (switching) {
+      this.languageService.setPendingNotification(successKey)
+    }
+    request.subscribe({
+      next: (appliedValue) => {
         this.initialiseLanguageSettings(appliedValue)
         this.languageSettingsStatus.collapsed = true
-        this.popupService.success(this.i18n.t('admin.systemSettings.languageSettingsUpdated'))
-      }).add(() => {
-        this.languageSettingsStatus.pending = false
-      })
+        if (switching) {
+          if (appliedValue?.parameter != undefined) {
+            const applied: LanguageSettings = JSON.parse(appliedValue.parameter)
+            this.dataService.configuration.defaultLanguage = applied.defaultLanguage
+            this.dataService.configuration.availableLanguages = applied.availableLanguages
+          }
+          this.languageService.switchIfUnavailable(this.i18n.language)
+        } else {
+          this.popupService.success(this.i18n.t(successKey))
+        }
+      },
+      error: () => {
+        if (switching) {
+          this.languageService.clearPendingNotification()
+        }
+      }
+    }).add(complete)
   }
 
   resetLanguageSettings() {
@@ -702,14 +633,12 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
 
   private resetLanguageSettingsInternal() {
     this.languageResetPending = true
-    this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS)
-      .subscribe((appliedValue) => {
-        this.initialiseLanguageSettings(appliedValue)
-        this.languageSettingsStatus.collapsed = true
-        this.popupService.success(this.i18n.t('admin.systemSettings.languageSettingsReset'))
-      }).add(() => {
-        this.languageResetPending = false
-      })
+    this.applyLanguageSettings(
+      this.dataService.configuration.environmentAvailableLanguages,
+      'admin.systemSettings.languageSettingsReset',
+      this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.LANGUAGE_SETTINGS),
+      () => { this.languageResetPending = false }
+    )
   }
 
   private initialiseSoftwareVersionCheckSettings(settings: SystemConfiguration|undefined) {

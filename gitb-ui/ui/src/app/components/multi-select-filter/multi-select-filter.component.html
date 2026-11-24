@@ -26,7 +26,7 @@
                 </div>
             }
             @if (!config.singleSelection && selectedItems.length > 0) {
-                <div class="itemsContainer" tabIndex="-1">
+                <div class="itemsContainer selectedItems" [style.max-height.px]="availableItemsHeight" tabIndex="-1">
                     @for (item of selectedItems; track item.id) {
                         @if (item[config.textField] != '') {
                             <div class="itemContainer" [class]="'selected-item-'+$index" [class.focused]="$index == focusedSelectedItemIndex" (click)="selectedItemClicked(item)">
