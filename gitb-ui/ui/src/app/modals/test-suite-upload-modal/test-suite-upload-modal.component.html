@@ -11,6 +11,7 @@
 						<label class="col-3 col-form-label text-end" for="specification">{{ (availableSpecifications.length == 1)?'':'* ' }}{{ 'testSuite.targetSpecificationLabel' | t }}</label>
 						<div class="col-8">
 							@if (availableSpecifications.length == 1) {
+								<div tabindex="-1" class="modal-focus-anchor" ngbAutofocus></div>
 								<input class="form-control" id="specification" name="specification" [(ngModel)]="specifications[0].fname" readonly="readonly"/>
 							} @else if (availableSpecifications.length > 1) {
 								<app-multi-select-filter [config]="selectConfig" (apply)="specificationsChanged($event)"></app-multi-select-filter>

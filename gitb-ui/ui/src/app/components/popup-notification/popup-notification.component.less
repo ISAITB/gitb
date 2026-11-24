@@ -35,9 +35,13 @@
     .icon {
         font-size: large;
         margin-right: 16px;
-        // Center the icon in the notification and keep it from shifting (or shrinking) with the message height.
+        // Keep the icon at the top of the notification (never shifting or shrinking with the message height), at the
+        // position where it is centred in a single-line notification: (min-height 72px - 2 * 4px border -
+        // 2 * 12px padding - 36px icon) / 2 = 2px below the padding.
         display: flex;
         align-items: center;
+        align-self: flex-start;
+        margin-top: 2px;
         flex-shrink: 0;
         .foreground-icon {
             color: @white;

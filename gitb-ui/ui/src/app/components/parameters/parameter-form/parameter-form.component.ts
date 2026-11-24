@@ -50,6 +50,8 @@ export class ParameterFormComponent implements OnInit {
   dependsOnTargets: ParameterReference[] = []
   dependsOnTargetsMap: {[key: string]: ParameterReference} = {}
   draggingPreset = false
+  private pendingLastRowRemoval = false
+  private pendingFocusAfterExpand = false
 
   constructor(
     public readonly dataService: DataService
@@ -138,13 +140,56 @@ export class ParameterFormComponent implements OnInit {
     this.parameter.translations = { ...(this.parameter.translations ?? {}), description: translations }
   }
 
-  addPresetValue() {
+  addPresetValue(focus = true) {
     this.parameter.presetValues!.push({value: '', label:'', translations: {}})
-    this.dataService.focus('presetValue-'+(this.parameter.presetValues!.length - 1))
+    if (focus) {
+      this.dataService.focus('presetValue-'+(this.parameter.presetValues!.length - 1))
+    }
+  }
+
+  presetValuesShown() {
+    if (this.pendingFocusAfterExpand) {
+      this.pendingFocusAfterExpand = false
+      this.dataService.focus('presetValue-0')
+    }
+  }
+
+  presetValuesToggled(checked: boolean) {
+    if (checked) {
+      if (this.parameter.presetValues == undefined) {
+        this.parameter.presetValues = []
+      }
+      this.pendingLastRowRemoval = false
+      if (this.parameter.presetValues.length == 0) {
+        // Add the row first and expand once it is rendered.
+        this.addPresetValue(false)
+        this.pendingFocusAfterExpand = true
+        setTimeout(() => this.parameter.hasPresetValues = true)
+      } else {
+        this.parameter.hasPresetValues = true
+      }
+    } else {
+      this.parameter.hasPresetValues = false
+    }
   }
 
   removePresetValue(index: number) {
-    this.parameter.presetValues!.splice(index, 1)
+    if (this.parameter.presetValues!.length == 1 && this.parameter.kind != 'RADIO_BUTTON' && this.parameter.hasPresetValues) {
+      // Uncheck first and remove the row once the collapse has completed.
+      this.pendingLastRowRemoval = true
+      this.parameter.hasPresetValues = false
+    } else {
+      this.parameter.presetValues!.splice(index, 1)
+    }
+  }
+
+  presetValuesHidden() {
+    if (this.pendingLastRowRemoval) {
+      this.pendingLastRowRemoval = false
+      if (!this.parameter.hasPresetValues) {
+        this.parameter.presetValues = []
+      }
+    }
   }
 
   dependsOnChanged() {

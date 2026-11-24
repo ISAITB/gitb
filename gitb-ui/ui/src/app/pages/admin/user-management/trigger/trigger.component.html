@@ -170,8 +170,8 @@
                         }
                     </div>
                     <div class="row mt-3 pt-1">
-                        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.triggers.inputData' | t }}</legend>
-                        <div class="col-8 col-md-6">
+                        <legend class="col-3 col-form-label text-end pt-0 pb-0 input-data-legend">{{ 'admin.triggers.inputData' | t }}</legend>
+                        <div class="col-8 col-md-6 input-data-checks">
                             @if (triggerData.community.visible) {
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="checkbox" id="communityData" name="communityData" [(ngModel)]="triggerData.community.selected">
@@ -215,7 +215,7 @@
                                 </div>
                             }
                         </div>
-                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.triggers.inputDataTooltip' | t"></div>
+                        <div app-tooltip class="col-auto input-data-tooltip" [tbTooltip]="'admin.triggers.inputDataTooltip' | t"></div>
                     </div>
                     <div class="parameter-check-rows">
                         @if (triggerData.domainParameter.visible) {

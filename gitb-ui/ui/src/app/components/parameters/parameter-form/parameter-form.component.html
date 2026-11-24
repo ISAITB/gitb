@@ -175,15 +175,15 @@
             <div class="col-8">
                 <div [class.form-check]="parameter.kind != 'RADIO_BUTTON'">
                     @if (parameter.kind != 'RADIO_BUTTON') {
-                        <input class="form-check-input" id="hasPresetValues" name="hasPresetValues" type="checkbox" [(ngModel)]="parameter.hasPresetValues" [ngModelOptions]="{standalone: true}">
+                        <input class="form-check-input" id="hasPresetValues" name="hasPresetValues" type="checkbox" [ngModel]="parameter.hasPresetValues" (ngModelChange)="presetValuesToggled($event)" [ngModelOptions]="{standalone: true}">
                     }
                     <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="presetValuesTooltip()"></div>
                 </div>
             </div>
         </div>
     </div>
-    <div [ngbCollapse]="!parameter.hasPresetValues" [animation]="true">
-        <div class="row pt-3">
+    <div [ngbCollapse]="!parameter.hasPresetValues" [animation]="true" (hidden)="presetValuesHidden()" (shown)="presetValuesShown()">
+        <div class="row">
             <div class="col-8 offset-3">
                 @if (parameter.presetValues!.length > 0) {
                     <div class="form-table table-container rounded">

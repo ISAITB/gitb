@@ -596,7 +596,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     request.subscribe({
       next: (appliedValue) => {
         this.initialiseLanguageSettings(appliedValue)
-        this.languageSettingsStatus.collapsed = true
         if (switching) {
           if (appliedValue?.parameter != undefined) {
             const applied: LanguageSettings = JSON.parse(appliedValue.parameter)
@@ -953,7 +952,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     if (this.sessionTimeoutSettings.enabled) {
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SESSION_ALIVE_TIME, JSON.stringify(this.sessionTimeoutSettings))
       .subscribe(() => {
-        this.sessionTimeoutStatus.collapsed = true
         this.sessionTimeoutStatus.enabled = true
         this.popupService.success(this.i18n.t('admin.systemSettings.sessionTimeoutUpdated'))
       }).add(() => {
@@ -962,7 +960,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     } else {
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SESSION_ALIVE_TIME)
       .subscribe(() => {
-        this.sessionTimeoutStatus.collapsed = true
         this.sessionTimeoutStatus.enabled = false
         this.popupService.success(this.i18n.t('admin.systemSettings.sessionTimeoutDisabled'))
       }).add(() => {
@@ -978,7 +975,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.accountRetentionPeriodStatus.pending = true
         this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.ACCOUNT_RETENTION_PERIOD, this.accountRetentionPeriodValue!.toString())
         .subscribe(() => {
-          this.accountRetentionPeriodStatus.collapsed = true
           this.accountRetentionPeriodStatus.enabled = true
           this.popupService.success(this.i18n.t('admin.systemSettings.retentionPeriodUpdated'))
         }).add(() => {
@@ -989,7 +985,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.accountRetentionPeriodStatus.pending = true
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.ACCOUNT_RETENTION_PERIOD)
       .subscribe(() => {
-        this.accountRetentionPeriodStatus.collapsed = true
         this.accountRetentionPeriodStatus.enabled = false
         this.popupService.success(this.i18n.t('admin.systemSettings.retentionPeriodDisabled'))
       }).add(() => {
@@ -1003,7 +998,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     if (this.selfRegistrationEnabled) {
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SELF_REGISTRATION_ENABLED, "true")
       .subscribe(() => {
-        this.selfRegistrationStatus.collapsed = true
         this.selfRegistrationStatus.enabled = true
         this.dataService.configuration.registrationEnabled = true
         this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationEnabled'))
@@ -1013,7 +1007,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     } else {
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SELF_REGISTRATION_ENABLED, "false")
       .subscribe(() => {
-        this.selfRegistrationStatus.collapsed = true
         this.selfRegistrationStatus.enabled = false
         this.dataService.configuration.registrationEnabled = false
         this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationDisabled'))
@@ -1035,7 +1028,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       message = this.i18n.t('admin.systemSettings.startupWizardDisabled')
     }
     this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.STARTUP_WIZARD, valueToSave).subscribe(() => {
-      this.startupWizardStatus.collapsed = true
       this.startupWizardStatus.enabled = this.startupWizardEnabled
       this.startupWizardStatus.fromDefault = false
       this.startupWizardStatus.fromEnv = false
@@ -1055,7 +1047,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       message = this.i18n.t('admin.systemSettings.usageTipsDisabled')
     }
     this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.USAGE_TIPS, JSON.stringify(this.usageTipsValue)).subscribe(() => {
-      this.usageTipsStatus.collapsed = true
       this.usageTipsStatus.enabled = this.usageTipsValue?.enabled
       this.usageTipsStatus.fromDefault = false
       this.usageTipsStatus.fromEnv = false
@@ -1076,7 +1067,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         { name: Constants.SYSTEM_CONFIG.REST_API_ENABLED, value: this.restApiEnabled.toString() },
         { name: Constants.SYSTEM_CONFIG.REST_API_RATE_LIMITS, value: this.restApiLimitsToSave() },
       ]).subscribe(() => {
-        this.restApiStatus.collapsed = true
         this.restApiStatus.enabled = this.restApiEnabled
         this.dataService.configuration.automationApiEnabled = this.restApiEnabled
         this.popupService.success(this.i18n.t('admin.systemSettings.restApiUpdated'))
@@ -1145,7 +1135,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.demoAccountStatus.enabled = true
         this.demoAccountStatus.fromDefault = false
         this.demoAccountStatus.fromEnv = false
-        this.demoAccountStatus.collapsed = true
         this.dataService.configuration.demosEnabled = true
         this.dataService.configuration.demosAccount = this.demoAccount!.id!
         this.popupService.success(this.i18n.t('admin.systemSettings.demoAccountEnabled'))
@@ -1162,7 +1151,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         this.demoAccountStatus.enabled = false
         this.demoAccountStatus.fromDefault = false
         this.demoAccountStatus.fromEnv = false
-        this.demoAccountStatus.collapsed = true
         this.dataService.configuration.demosEnabled = false
         this.dataService.configuration.demosAccount = -1
         this.popupService.success(this.i18n.t('admin.systemSettings.demoAccountDisabled'))
@@ -1250,7 +1238,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         }
         this.popupService.success(this.i18n.t('admin.systemSettings.welcomePageReset'))
       }
-      this.welcomePageStatus.collapsed = true
     }).add(() => {
       this.welcomePageStatus.pending = false
     })
@@ -1359,7 +1346,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SOFTWARE_VERSION_CHECK, JSON.stringify(this.softwareVersionCheckSettings))
         .subscribe((appliedValue) => {
           this.initialiseSoftwareVersionCheckSettings(appliedValue)
-          this.softwareVersionCheckStatus.collapsed = true
           this.popupService.success(this.i18n.t('admin.systemSettings.softwareCheckUpdated'))
         }).add(() => {
         this.softwareVersionCheckStatus.pending = false
@@ -1372,7 +1358,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SOFTWARE_VERSION_CHECK)
       .subscribe((appliedValue) => {
         this.initialiseSoftwareVersionCheckSettings(appliedValue)
-        this.softwareVersionCheckStatus.collapsed = true
         this.popupService.success(this.i18n.t('admin.systemSettings.softwareCheckReset'))
       }).add(() => {
       this.softwareVersionCheckResetPending = false
@@ -1386,7 +1371,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.REPORT_SETTINGS, JSON.stringify(this.reportSettings))
         .subscribe((appliedValue) => {
           this.initialiseReportSettings(appliedValue)
-          this.reportSettingsStatus.collapsed = true
           this.popupService.success(this.i18n.t('admin.systemSettings.reportSettingsUpdated'))
           // Apply the date formats immediately for the Test Bed administrator making the change, rather than
           // waiting for the server to push the update back over the SSE channel (see DataService.updateConfiguration).
@@ -1406,7 +1390,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.TEST_SERVICE_CALLBACKS, JSON.stringify(this.testServiceCallbacksSettings))
         .subscribe((appliedValue) => {
           this.initialiseTestServiceCallbacksSettings(appliedValue)
-          this.testServiceCallbacksStatus.collapsed = true
           this.dataService.configuration.testServiceCallbacksApiKeysEnabled = this.testServiceCallbacksSettings.apiKeysEnabled
           this.popupService.success(this.i18n.t('admin.systemSettings.testServiceCallbacksUpdated'))
         }).add(() => {
@@ -1422,7 +1405,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     .subscribe((appliedValue) => {
       this.initialiseEmailSettings(appliedValue)
       this.applyEmailSettingsToCurrentConfiguration()
-      this.emailSettingsStatus.collapsed = true
       this.popupService.success(this.i18n.t('admin.systemSettings.emailSettingsUpdated'))
     }).add(() => {
       this.emailSettingsStatus.pending = false
@@ -1435,7 +1417,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     .subscribe((appliedValue) => {
       this.initialiseEmailSettings(appliedValue)
       this.applyEmailSettingsToCurrentConfiguration()
-      this.emailSettingsStatus.collapsed = true
       this.popupService.success(this.i18n.t('admin.systemSettings.emailSettingsReset'))
     }).add(() => {
       this.emailResetPending = false
