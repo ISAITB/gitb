@@ -24,7 +24,9 @@ import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.messaging.MessagingContext;
 import com.gitb.engine.messaging.handlers.layer.AbstractMessagingHandler;
 import com.gitb.engine.processing.ProcessingContext;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.ScriptletCache;
 import com.gitb.engine.utils.ScriptletInfo;
 import com.gitb.engine.utils.TestCaseUtils;
@@ -48,7 +50,6 @@ import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -727,7 +728,7 @@ public class TestCaseContext {
 	public String getDefaultNonSutActor(boolean skipLog) {
 		if (!skipLog && !hasMultipleNonSutActorsLogged && hasMultipleNonSutActors) {
 			hasMultipleNonSutActorsLogged = true;
-			logger.warn(MarkerFactory.getDetachedMarker(getSessionId()), "A missing actor reference was encountered that normally defaults to the test case's single, simulated (non-SUT) actor. The current test case however, defines multiple such actors resulting in the first one being arbitrarily used. Make sure you either remove the additional actor(s) from the test case, or reference the specific one that you expect.");
+			SessionLog.warn(logger, getSessionId(), "log.testCase.multipleSimulatedActors");
 		}
 		return nonSutActor.map(TestRole::getId).orElseThrow(() -> new IllegalStateException("Unable to determine default simulated actor."));
 	}
@@ -760,10 +761,12 @@ public class TestCaseContext {
 		if (logLevelIsExpression) {
 			com.gitb.core.LogLevel resolvedLevel;
 			String resolvedValue = (String) variableResolver.resolveVariable(testCase.getSteps().getLogLevel()).convertTo(DataType.STRING_DATA_TYPE).getValue();
-			String warningMessage = null;
+			String warningKey = null;
+			String warningValue = null;
 			if (resolvedValue == null || resolvedValue.isBlank()) {
 				resolvedLevel = LogLevel.INFO;
-				warningMessage = String.format("Unable to resolve test case log level using expression [%s]. Considering %s as default.", testCase.getSteps().getLogLevel(), resolvedLevel);
+				warningKey = "log.testCase.logLevelUnresolved";
+				warningValue = testCase.getSteps().getLogLevel();
 			} else {
 				try {
 					resolvedLevel = com.gitb.core.LogLevel.fromValue(resolvedValue);
@@ -772,12 +775,13 @@ public class TestCaseContext {
 					}
 				} catch (Exception e) {
 					resolvedLevel = LogLevel.INFO;
-					warningMessage = String.format("Invalid test case log level [%s]. Considering %s as default.", resolvedValue, resolvedLevel);
+					warningKey = "log.testCase.logLevelInvalid";
+					warningValue = resolvedValue;
 				}
 			}
-			if (warningMessage != null && !reportedInvalidLogLevel) {
+			if (warningKey != null && !reportedInvalidLogLevel) {
 				reportedInvalidLogLevel = true;
-				logger.warn(MarkerFactory.getDetachedMarker(getSessionId()), warningMessage);
+				SessionLog.warn(logger, getSessionId(), warningKey, String.valueOf(warningValue), new EngineTexts.Localised("log.level." + resolvedLevel.name()));
 			}
 			return resolvedLevel;
 		} else {

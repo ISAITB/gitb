@@ -28,6 +28,7 @@ import com.gitb.types.StringType;
 import com.gitb.utils.ConfigurationUtils;
 import org.apache.commons.fileupload.MultipartStream;
 import org.apache.commons.lang3.StringUtils;
+import com.gitb.engine.utils.SessionLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -170,7 +171,7 @@ public class HttpReceiver extends AbstractTransactionReceiver {
                     nextPart = multipartStream.readBoundary();
                 }
             } catch(Exception e) {
-                logger.warn(addMarker(), "Error while parsing multipart contents", e);
+                SessionLog.warn(logger, session.getTestSessionId(), e, "log.http.multipartError");
             }
             info.addItem("parts", parts);
             info.addItem("partsByName", partsByName);

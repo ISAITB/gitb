@@ -38,6 +38,7 @@ import com.gitb.tdl.MessagingStep;
 import com.gitb.utils.ActorUtils;
 import com.gitb.utils.ErrorUtils;
 import org.apache.commons.lang3.StringUtils;
+import com.gitb.engine.utils.SessionLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Marker;
@@ -377,7 +378,7 @@ public abstract class AbstractMessagingHandler extends AbstractHandler implement
     }
 
     protected MessagingReport onError(GITBEngineInternalError error, String sessionId) {
-        logger.error(addMarker(sessionId), "An error occurred", error);
+        SessionLog.error(logger, sessionId, error, "log.messaging.error");
         return generateErrorReport(error);
     }
 

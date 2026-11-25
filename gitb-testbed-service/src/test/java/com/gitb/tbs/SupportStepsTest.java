@@ -47,6 +47,7 @@ class SupportStepsTest extends BaseIntegrationTest {
                 "sup-interact-text-multiple",
                 "sup-interact-dependency-multiple",
                 "sup-interact-multiple-values",
+                "sup-interact-desc-reference",
                 "sup-interact-dependency-values",
                 "sup-interact-required-values",
                 "sup-interact-radio-checkbox",
@@ -195,6 +196,19 @@ class SupportStepsTest extends BaseIntegrationTest {
                 userInput(5, "rich", "<p>r1</p>"), userInput(5, "rich", "<p>r2</p>"),
                 userInput(6, "dependent", "d")
         )));
+    }
+
+    @Test
+    void interactRequestDescriptionReferenceIsResolvedInReport() throws Exception {
+        var result = runWithInteractions("sup-interact-desc-reference", request -> List.of(userInput(1, "text", "v")));
+        assertSuccess(result);
+        var names = result.allStatuses().stream()
+                .filter(status -> status.getReport() instanceof com.gitb.tr.TAR tar && tar.getContext() != null)
+                .flatMap(status -> ((com.gitb.tr.TAR) status.getReport()).getContext().getItem().stream())
+                .map(com.gitb.core.AnyContent::getName)
+                .toList();
+        org.junit.jupiter.api.Assertions.assertTrue(names.contains("Upload file"), names.toString());
+        org.junit.jupiter.api.Assertions.assertTrue(names.stream().noneMatch(name -> name != null && name.startsWith("$")), names.toString());
     }
 
     @Test

@@ -32,6 +32,7 @@ import com.gitb.engine.expr.PossibleDomainIdentifier;
 import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.testcase.TestCaseContext;
 import com.gitb.engine.testcase.TestCaseScope;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.exceptions.GITBEngineInternalError;
@@ -150,6 +151,10 @@ public abstract class AbstractTestStepActor<T> extends Actor {
 
 	protected void setExitScopeToReport(ExitScopeType exitScopeToReport) {
 		this.exitScopeToReport = exitScopeToReport;
+	}
+
+	protected String sessionId() {
+		return scope.getContext().getSessionId();
 	}
 
 	protected Marker addMarker() {
@@ -374,7 +379,7 @@ public abstract class AbstractTestStepActor<T> extends Actor {
 	protected void updateTestStepStatus(ActorContext context, StatusEvent statusEvent, TestStepReportType report, boolean reportTestStepStatus, boolean logError) {
 
 		if (logError && statusEvent instanceof ErrorStatusEvent) {
-			logger.error(addMarker(), String.format("Unexpected error - step [%s] - ID [%s]", TestCaseUtils.extractStepDescription(step, statusEvent.getScope()), stepId), ((ErrorStatusEvent) statusEvent).getException());
+			SessionLog.error(logger, sessionId(), ((ErrorStatusEvent) statusEvent).getException(), "log.step.unexpectedError", TestCaseUtils.extractStepDescription(step, statusEvent.getScope()), stepId);
 		}
 
 		StepStatus status = statusEvent.getStatus();

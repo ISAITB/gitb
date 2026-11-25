@@ -103,6 +103,10 @@ public class TdlTestHelper {
         String sessionId = TestbedService.initiate(testCaseId, null);
         TestbedServiceCallbackHandler.getInstance().registerForTest(sessionId, client);
         TestbedService.configure(sessionId, buildConfigurations(apiKey, locale), inputs);
+        if (locale != null) {
+            // As done by the real client: the session's language is only known once its configuration was applied.
+            client.configComplete().get(5, TimeUnit.SECONDS);
+        }
         TestbedService.start(sessionId);
         TestStepStatus status = client.sessionResult().get(30, TimeUnit.SECONDS);
         return new TestRunResult(status, client.logMessages(), client.allStatuses());

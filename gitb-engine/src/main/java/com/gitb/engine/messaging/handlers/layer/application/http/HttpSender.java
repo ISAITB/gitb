@@ -24,6 +24,7 @@ import com.gitb.engine.messaging.handlers.model.TransactionContext;
 import com.gitb.messaging.Message;
 import com.gitb.types.*;
 import com.gitb.utils.ConfigurationUtils;
+import com.gitb.engine.utils.SessionLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -183,7 +184,7 @@ public class HttpSender extends AbstractTransactionSender {
                 headers.put("Host", getHost() + ":" + getPort());
                 return multipart.body();
             } else {
-                logger.warn(addMarker(), "Input for " + HttpMessagingHandler.HTTP_PARTS_FIELD_NAME + " must contain map items");
+                SessionLog.warn(logger, session.getTestSessionId(), "log.http.partsNotMaps", HttpMessagingHandler.HTTP_PARTS_FIELD_NAME);
                 return null;
             }
         } else {

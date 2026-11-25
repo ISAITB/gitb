@@ -30,7 +30,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
@@ -264,11 +264,14 @@ public class HttpMessagingHandlerV2 extends AbstractNonWorkerMessagingHandler {
         // Status.
         getStatus(inputs.getFragments(), STATUS_ARGUMENT_NAME, () -> HttpStatus.OK);
         // Log expected endpoint call.
-        LOG.info(MarkerFactory.getDetachedMarker(sessionId), "Waiting to receive {} at [{}]{}",
-                method.map(HttpMethod::name).orElse("any call"),
-                getReceptionEndpoint(sessionId, API_PATH, inputs, URI_EXTENSION_ARGUMENT_NAME),
-                Optional.ofNullable(StringUtils.trimToNull(step.getDesc())).map(" for step [%s]"::formatted).orElse("")
-        );
+        var endpoint = getReceptionEndpoint(sessionId, API_PATH, inputs, URI_EXTENSION_ARGUMENT_NAME);
+        var stepDescription = StringUtils.trimToNull(step.getDesc());
+        var keyPrefix = method.isPresent() ? "log.receive.http" : "log.receive.httpAny";
+        if (stepDescription == null) {
+            SessionLog.info(LOG, sessionId, keyPrefix, method.map(HttpMethod::name).orElse(""), endpoint);
+        } else {
+            SessionLog.info(LOG, sessionId, keyPrefix + "ForStep", method.map(HttpMethod::name).orElse(""), endpoint, stepDescription);
+        }
         return new DeferredMessagingReport(new CallbackData(inputs, CallbackType.HTTP));
     }
 

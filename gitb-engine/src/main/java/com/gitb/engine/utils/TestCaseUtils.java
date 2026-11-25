@@ -41,7 +41,6 @@ import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 
 import com.gitb.utils.XMLUtils;
 import javax.xml.datatype.DatatypeConfigurationException;
@@ -530,9 +529,9 @@ public class TestCaseUtils {
             try {
                 errorLevel = ErrorLevel.valueOf(resolvedErrorLevel.getValue());
             } catch (NullPointerException e) {
-                LOG.warn(MarkerFactory.getDetachedMarker(sessionId), "Severity level for step could not be determined using expression [%s]. Using %s level instead.".formatted(stepLevel, ErrorLevel.ERROR));
+                SessionLog.warn(LOG, sessionId, "log.severity.unresolved", stepLevel, ErrorLevel.ERROR.toString());
             } catch (IllegalArgumentException e) {
-                LOG.warn(MarkerFactory.getDetachedMarker(sessionId), "Invalid severity level [%s] for step determined using expression [%s]. Using %s level instead.".formatted(errorLevel, stepLevel, ErrorLevel.ERROR));
+                SessionLog.warn(LOG, sessionId, "log.severity.invalid", resolvedErrorLevel.getValue(), stepLevel, ErrorLevel.ERROR.toString());
             }
         } else {
             errorLevel = ErrorLevel.valueOf(stepLevel);

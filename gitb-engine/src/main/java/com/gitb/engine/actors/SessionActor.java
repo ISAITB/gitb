@@ -28,6 +28,8 @@ import com.gitb.engine.actors.supervisors.SessionSupervisor;
 import com.gitb.engine.commands.interaction.*;
 import com.gitb.engine.events.model.TestStepStatusEvent;
 import com.gitb.engine.testcase.TestCaseContext;
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.tbs.SUTConfiguration;
@@ -186,7 +188,7 @@ public class SessionActor extends AbstractActor {
                 sendConfigurationResult(sutConfigurations);
             } catch (Exception e) {
                 logger.warn("Error while preparing configuration for test session [{}]", getSessionId(), e);
-                logger.error(MarkerFactory.getDetachedMarker(getSessionId()), "Error while preparing test session configuration", e);
+                SessionLog.error(logger, getSessionId(), e, "log.session.configurationError");
                 sendConfigurationFailure(e);
             }
         }, ctx, IDLE);
@@ -245,7 +247,7 @@ public class SessionActor extends AbstractActor {
 
     private void handleTestSessionFinishedCommand(Context<TestSessionFinishedCommand> ctx) {
         allowForStates(() -> {
-            logger.info(MarkerFactory.getDetachedMarker(getSessionId()), String.format("Session finished with result [%s]", ctx.message().getStatus()));
+            SessionLog.info(logger, getSessionId(), "log.session.finished", statusText(ctx.message().getStatus()));
             var endEvent = createSessionEndMessage(ctx.message().getStatus(), ctx.message().getResultReport(), false);
             var activeState = updateState(ctx.state().newWithSessionEndEvent(endEvent));
             if (activeState.noEventBeingProcessed()) {
@@ -382,9 +384,9 @@ public class SessionActor extends AbstractActor {
     private UpdateMessage prepareStatusUpdate(String sessionId, String stepId, StepStatus status, TestStepReportType report, boolean sendLogMessage, String stepDescription) {
         if (sendLogMessage) {
             if (stepId != null && stepDescription != null) {
-                logger.debug(MarkerFactory.getDetachedMarker(sessionId), String.format("Status update - step [%s] - ID [%s]: %s", stepDescription, stepId, status));
+                SessionLog.debug(logger, sessionId, "log.session.statusUpdateStep", stepDescription, stepId, statusText(status));
             } else {
-                logger.debug(MarkerFactory.getDetachedMarker(sessionId), String.format("Status update: %s", status));
+                SessionLog.debug(logger, sessionId, "log.session.statusUpdate", statusText(status));
             }
         } else {
             logger.debug("updateStatus ({}, {} , {}) ", sessionId, stepId, status);
@@ -416,11 +418,15 @@ public class SessionActor extends AbstractActor {
 
     private void ignoredStatusUpdate(TestStepStatusEvent message) {
         if (message.getStep() != null && message.getStepId() != null) {
-            logger.debug(MarkerFactory.getDetachedMarker(message.getSessionId()), String.format("Ignoring status update - step [%s]- ID [%s]", TestCaseUtils.extractStepDescription(message.getStep(), message.getScope()), message.getStepId()));
+            SessionLog.debug(logger, message.getSessionId(), "log.session.statusUpdateStepIgnored", TestCaseUtils.extractStepDescription(message.getStep(), message.getScope()), message.getStepId());
         } else {
             logger.debug(MarkerFactory.getDetachedMarker(message.getSessionId()), String.format("Ignoring status update [%s]", message));
         }
 	}
+
+    private static EngineTexts.Localised statusText(StepStatus status) {
+        return new EngineTexts.Localised("log.status." + (status == null ? "UNKNOWN" : status.name()));
+    }
 
 	private void unexpectedCommand(Object message, TestCaseContext context) {
         logger.error(MarkerFactory.getDetachedMarker(context.getSessionId()), "Invalid command [{}] in state [{}]", message.getClass().getName(), context.getCurrentState());

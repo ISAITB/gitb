@@ -383,8 +383,22 @@ class TranslationsTest extends BaseIntegrationTest {
     private static List<String> logs(TestRunResult result) {
         return result.logMessages().stream()
                 .map(message -> message.replaceFirst("^\\[[^\\]]*\\] \\w+\\s+- ", "").replaceAll("\\R$", ""))
-                .filter(message -> !message.equals("Starting session") && !message.startsWith("Session finished"))
+                .filter(message -> !isLifecycleMessage(message))
                 .toList();
+    }
+
+    /**
+     * The session start/finish messages of the engine, in any of the languages used by these tests.
+     */
+    private static boolean isLifecycleMessage(String message) {
+        for (var locale : List.of(java.util.Locale.ENGLISH, java.util.Locale.FRENCH)) {
+            var finished = com.gitb.engine.utils.EngineTexts.text(locale, "log.session.finished", "");
+            if (message.equals(com.gitb.engine.utils.EngineTexts.text(locale, "log.session.starting"))
+                    || message.startsWith(finished.substring(0, finished.indexOf('[')))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String testSuiteDefinition(String id, String bundlePath) {

@@ -18,7 +18,7 @@ package com.gitb.engine.messaging.handlers.server;
 import com.gitb.engine.messaging.handlers.server.exceptions.ExistingSessionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -47,7 +47,7 @@ public class NetworkingSessionManager {
 		if(sessions.containsKey(address)) {
 			throw new ExistingSessionException(address, messagingSessionId);
 		} else {
-            logger.info(MarkerFactory.getDetachedMarker(testSessionId), "Test session [{}] listening on port [{}] for connections from [{}]", testSessionId, port, address);
+            SessionLog.info(logger, testSessionId, "log.networking.listening", testSessionId, String.valueOf(port), String.valueOf(address));
 			sessions.put(address, new SessionInfo(messagingSessionId, testSessionId));
 			return messagingSessionId;
 		}

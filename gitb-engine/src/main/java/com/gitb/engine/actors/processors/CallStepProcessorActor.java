@@ -23,7 +23,9 @@ import com.gitb.engine.events.model.StatusEvent;
 import com.gitb.engine.expr.ExpressionHandler;
 import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.testcase.TestCaseScope;
+import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.ScriptletInfo;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.exceptions.GITBEngineInternalError;
@@ -38,7 +40,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.pekko.actor.ActorRef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 
 import java.util.*;
 
@@ -105,7 +106,7 @@ public class CallStepProcessorActor extends AbstractTestStepActor<CallStep> {
 			for (var output: step.getOutput()) {
 				if (StringUtils.isNotBlank(output.getName())) {
 					if (specificOutputsToReturn.contains(output.getName())) {
-						LOG.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "%s: Ignoring duplicate output [%s]".formatted(getScriptletErrorDescription(false), output.getName()));
+						SessionLog.warn(LOG, sessionId(), "log.call.outputDuplicate", scriptletWarningArgs(output.getName()));
 					} else {
 						specificOutputsToReturn.add(output.getName());
 					}
@@ -137,7 +138,7 @@ public class CallStepProcessorActor extends AbstractTestStepActor<CallStep> {
 			// Log a warning for any expected outputs that were not returned.
 			specificOutputsToReturn.removeAll(elements.keySet());
 			for (var unhandledOutput: specificOutputsToReturn) {
-				LOG.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "%s: Requested output [%s] not found in the scriptlet's outputs".formatted(getScriptletErrorDescription(false), unhandledOutput));
+				SessionLog.warn(LOG, sessionId(), "log.call.outputNotFound", scriptletWarningArgs(unhandledOutput));
 			}
 			if (step.getId() != null) {
 				setOutputMap(elements, step.getId());
@@ -261,6 +262,20 @@ public class CallStepProcessorActor extends AbstractTestStepActor<CallStep> {
 
 	private String getScriptletErrorDescription() {
 		return getScriptletErrorDescription(true);
+	}
+
+	/**
+	 * Arguments for the session log texts that start with the description of the call step: [0] the (optional) step ID
+	 * part, [1] the scriptlet ID, [2] the path, [3] the (optional) test suite part and [4] the provided detail.
+	 */
+	private Object[] scriptletWarningArgs(String detail) {
+		return new Object[] {
+				StringUtils.isNotBlank(step.getId()) ? new EngineTexts.Localised("log.call.withId", step.getId()) : "",
+				scriptlet.getId(),
+				step.getPath(),
+				StringUtils.isNotBlank(step.getFrom()) ? new EngineTexts.Localised("log.call.fromSuite", step.getFrom()) : "",
+				detail
+		};
 	}
 
 	private String getScriptletErrorDescription(boolean isError) {

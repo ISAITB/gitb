@@ -27,7 +27,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -87,7 +87,7 @@ public class ZipProcessor extends AbstractProcessingHandler  {
         String testSessionId = getAndConvert(input.getData(), HandlerUtils.SESSION_INPUT, DataType.STRING_DATA_TYPE, StringType.class).getValue();
         if (testSessionId.equals(processingSessionId)) {
             // If we have gone through the beginTransaction step, this identifier will always differ.
-            LOG.warn(MarkerFactory.getDetachedMarker(testSessionId), "When using the %s you should carry out processing operations within a transaction.".formatted(HANDLER_NAME));
+            SessionLog.warn(LOG, testSessionId, "log.zip.transactionRecommended", HANDLER_NAME);
         }
         if (operation == null) operation = OPERATION_EXTRACT;
         ProcessingData data = new ProcessingData();

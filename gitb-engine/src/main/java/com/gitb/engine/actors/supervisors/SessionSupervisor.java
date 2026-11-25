@@ -20,6 +20,7 @@ import com.gitb.engine.commands.interaction.*;
 import com.gitb.engine.commands.session.CreateCommand;
 import com.gitb.engine.commands.session.DestroyCommand;
 import com.gitb.engine.events.TestStepStatusEventBus;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.exceptions.GITBEngineInternalError;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.ActorSystem;
@@ -27,7 +28,6 @@ import org.apache.pekko.actor.PoisonPill;
 import org.apache.pekko.actor.Props;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 
 /**
  * Created by serbay on 9/4/14.
@@ -56,7 +56,7 @@ public class SessionSupervisor extends com.gitb.engine.actors.Actor {
 			SessionActor.create(getContext(), sessionId);
 			ActorRef createdActor =  getContext().findChild(sessionId).orElseThrow(() -> new IllegalStateException("Session [%s] actorRef not created".formatted(sessionId)));
 			TestStepStatusEventBus.getInstance().subscribe(createdActor, sessionId);
-			logger.debug(MarkerFactory.getDetachedMarker(sessionId), "Created new test session [{}]", sessionId);
+			SessionLog.debug(logger, sessionId, "log.session.created", sessionId);
 		} else if (message instanceof ConfigureCommand command) {
 			// Configure a session
 			String sessionId = command.getSessionId();

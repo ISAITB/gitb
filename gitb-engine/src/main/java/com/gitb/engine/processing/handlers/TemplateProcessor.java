@@ -34,7 +34,7 @@ import freemarker.template.Template;
 import freemarker.template.TemplateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -124,7 +124,7 @@ public class TemplateProcessor extends AbstractProcessingHandler {
             if (INPUT_SYNTAX_FREEMARKER.equals(syntaxInputValue)) {
                 syntax = Syntax.FREEMARKER;
             } else if (!INPUT_SYNTAX_GITB.equals(syntaxInputValue)) {
-                LOG.warn(MarkerFactory.getDetachedMarker(sessionId), "Unsupported template syntax type [{}]. Considering [" + INPUT_SYNTAX_GITB + "] instead.", syntaxInput.getValue());
+                SessionLog.warn(LOG, sessionId, "log.template.unsupportedSyntax", syntaxInput.getValue(), INPUT_SYNTAX_GITB);
             }
         }
         return syntax;

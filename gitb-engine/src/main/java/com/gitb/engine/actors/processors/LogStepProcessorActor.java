@@ -19,6 +19,8 @@ import com.gitb.core.LogLevel;
 import com.gitb.engine.expr.ExpressionHandler;
 import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.testcase.TestCaseScope;
+import com.gitb.engine.utils.EngineTexts;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.tdl.Log;
 import com.gitb.types.DataType;
@@ -59,7 +61,7 @@ public class LogStepProcessorActor extends AbstractTestStepActor<Log> {
                     level = LogLevel.fromValue(step.getLevel());
                 }
             } catch (Exception e) {
-                LOG.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), String.format("Invalid log level [%s]. Considering %s as default.", step.getLevel(), LogLevel.INFO));
+                SessionLog.warn(LOG, scope.getContext().getSessionId(), "log.logStep.invalidLevel", String.valueOf(step.getLevel()), new EngineTexts.Localised("log.level." + LogLevel.INFO.name()));
             }
             switch (level) {
                 case ERROR: LOG.error(marker, message); break;

@@ -29,6 +29,7 @@ import com.gitb.engine.messaging.handlers.utils.MessagingHandlerUtils;
 import com.gitb.engine.testcase.TestCaseScope;
 import com.gitb.engine.utils.EngineTexts;
 import com.gitb.engine.utils.HandlerUtils;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.engine.utils.TemplateUtils;
 import com.gitb.engine.utils.TestCaseUtils;
@@ -60,7 +61,6 @@ import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.dispatch.Futures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 import org.springframework.util.MimeType;
 import scala.concurrent.Future;
 import scala.concurrent.Promise;
@@ -105,13 +105,13 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                 if (notificationMessage.getError() != null) {
                     promise.tryFailure(notificationMessage.getError());
                 } else {
-                    logger.debug(addMarker(), "Received notification");
+                    SessionLog.debug(logger, sessionId(), "log.step.notificationReceived");
                     this.handleInputEvent(convertToInputEvent(notificationMessage.getReport()));
                 }
             }
         } else if (message instanceof TimeoutExpired) {
             if (!promise.isCompleted()) {
-                logger.debug(addMarker(), "Timeout expired while waiting to receive input");
+                SessionLog.debug(logger, sessionId(), "log.interaction.timeout");
                 var inputEvent = new InputEvent(scope.getContext().getSessionId(), step.getId(), Collections.emptyList(), step.isAdmin());
                 this.handleInputEvent(inputEvent);
             }
@@ -210,7 +210,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                 }
                 return null;
             } catch (Exception e) {
-                logger.error(addMarker(), "Error in interaction step", e);
+                SessionLog.error(logger, sessionId(), e, "log.interaction.error");
                 throw new GITBEngineInternalError(e);
             }
         }, context.dispatcher());
@@ -427,7 +427,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
         if (source.getDependsOn() != null) {
             var target = includedItemsByName.get(source.getDependsOn());
             if (target == null) {
-                logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "Ignoring dependency on interaction step element as the referenced request [{}] could not be resolved", source.getDependsOn());
+                SessionLog.warn(logger, sessionId(), "log.interaction.dependencyIgnored", source.getDependsOn());
             } else if (!(target.item() instanceof UserRequest targetRequest) || targetRequest.getInputType() != InputRequestInputType.UPLOAD) {
                 idSetter.accept(target.id());
                 valueSetter.accept(fixedValueOrVariable(source.getDependsOnValue(), expressionHandler.getVariableResolver(), null));
@@ -475,7 +475,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                 throw new IllegalStateException("Unsupported interaction type ["+instructionOrRequest+"]");
             }
         }
-        logger.debug(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), String.format("Triggering user interaction - step [%s] - ID [%s]", TestCaseUtils.extractStepDescription(step, scope), stepId));
+        SessionLog.debug(logger, sessionId(), "log.interaction.triggering", TestCaseUtils.extractStepDescription(step, scope), stepId);
         TestbedService.interactWithUsers(scope.getContext().getSessionId(), stepId, userInteractionRequest);
 
         if (hasInstructions && !hasRequests && isNonBlocking(expressionHandler.getVariableResolver())) {
@@ -544,7 +544,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
             try {
                 levelToSet = InstructionLevel.fromValue(level);
             } catch (Exception e) {
-                logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "Ignoring 'level' on interaction step instruction as it was invalid");
+                SessionLog.warn(logger, sessionId(), "log.interaction.levelIgnored");
             }
             if (levelToSet != null && levelToSet != InstructionLevel.NONE) {
                 result = levelToSet;
@@ -571,7 +571,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
             MimeType.valueOf(value);
             return true;
         } catch (Exception e) {
-            logger.warn(addMarker(), "Ignored invalid content type [{}]", value);
+            SessionLog.warn(logger, sessionId(), "log.interaction.contentTypeIgnored", value);
             return false;
         }
     }
@@ -691,12 +691,12 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                         try {
                             rowsToSet = Integer.parseInt(request.getSize());
                         } catch (NumberFormatException e) {
-                            logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "Ignoring 'size' on interaction step request as it was not a valid number");
+                            SessionLog.warn(logger, sessionId(), "log.interaction.sizeNotNumber");
                         }
                     }
                     if (rowsToSet != null && rowsToSet < 1) {
                         // Ignore if not at least 1.
-                        logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "Ignoring 'size' on interaction step request as it was not a positive integer");
+                        SessionLog.warn(logger, sessionId(), "log.interaction.sizeNotPositive");
                         rowsToSet = null;
                     }
                     if (rowsToSet != null) {
@@ -756,7 +756,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
             // This is not normal and should be logged and recorded as an error.
             promise.tryFailure(new GITBEngineInternalError(ErrorUtils.errorInfo(ErrorCode.INVALID_SESSION, String.format("User-provided inputs were expected to be received by an administrator - step [%s] - ID [%s]", TestCaseUtils.extractStepDescription(step, scope), stepId))));
         } else {
-            logger.debug(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), String.format("Handling user-provided inputs - step [%s] - ID [%s]", TestCaseUtils.extractStepDescription(step, scope), stepId));
+            SessionLog.debug(logger, sessionId(), "log.interaction.handlingInputs", TestCaseUtils.extractStepDescription(step, scope), stepId);
             List<UserInput> userInputs = event.getUserInputs();
             DataTypeFactory dataTypeFactory = DataTypeFactory.getInstance();
             // Create the Variable for Interaction Result if an id is given for the Interaction
@@ -950,7 +950,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                         }
                         if (targetRequest.isReport() && dependencySatisfied) {
                             // Construct the value to return for the step's report.
-                            report.getContext().getItem().add(getAnyContent(userInput, targetRequest));
+                            report.getContext().getItem().add(getAnyContent(userInput, targetRequest, variableResolver));
                         }
                     }
                     // Value for session context.
@@ -970,12 +970,12 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                             // Construct the value to return for the step's report.
                             if (inputsWithValues.size() == 1) {
                                 // Single item - add it without a list.
-                                report.getContext().getItem().add(getAnyContent(inputsWithValues.getFirst(), targetRequest));
+                                report.getContext().getItem().add(getAnyContent(inputsWithValues.getFirst(), targetRequest, variableResolver));
                             } else {
                                 // Add items as a list.
                                 AnyContent userInputs = new AnyContent();
                                 userInputs.setType("list");
-                                List<AnyContent> userInputItems = inputsWithValues.stream().map(userInput -> getAnyContent(userInput, targetRequest)).toList();
+                                List<AnyContent> userInputItems = inputsWithValues.stream().map(userInput -> getAnyContent(userInput, targetRequest, variableResolver)).toList();
                                 userInputs.setName(userInputItems.getFirst().getName());
                                 userInputItems.forEach(userInputItem -> {
                                     userInputItem.setName(null);
@@ -1047,16 +1047,17 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
         }
     }
 
-    private AnyContent getAnyContent(UserInput userInput, UserRequest requestInfo) {
+    private AnyContent getAnyContent(UserInput userInput, UserRequest requestInfo, VariableResolver variableResolver) {
         var reportItem = new AnyContent();
         if (requestInfo.getInputType() == InputRequestInputType.SECRET) {
             reportItem.setValue("**********");
         } else {
             reportItem.setValue(userInput.getValue());
         }
-        reportItem.setName(requestInfo.getDesc());
+        // The description may be a variable or translation reference (resolved in the same way as when the request was presented).
+        reportItem.setName(fixedValueOrVariable(requestInfo.getDesc(), variableResolver, null));
         if (reportItem.getName() == null) {
-            reportItem.setName(requestInfo.getName());
+            reportItem.setName(fixedValueOrVariable(requestInfo.getName(), variableResolver, null));
         }
         reportItem.setEmbeddingMethod(userInput.getEmbeddingMethod());
         if (requestInfo.getInputType() == InputRequestInputType.RICH_TEXT) {

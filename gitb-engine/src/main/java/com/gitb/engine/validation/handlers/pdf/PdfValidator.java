@@ -34,7 +34,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 import org.verapdf.core.VeraPDFException;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
 import org.verapdf.gf.model.impl.containers.StaticContainers;
@@ -114,8 +114,7 @@ public class PdfValidator extends AbstractValidator {
         List<Finding> findings = new ArrayList<>();
         boolean documentParsed = parseCore(content, strictMode, password, findings, locale);
         if (documentParsed && !rawProfiles.isEmpty()) {
-            List<PdfProfile> profiles = PdfProfile.parse(rawProfiles, invalidValue -> LOG.warn(MarkerFactory.getDetachedMarker(sessionId),
-                    "Ignoring unknown PDF conformance profile [{}] requested for the PdfValidator.", invalidValue));
+            List<PdfProfile> profiles = PdfProfile.parse(rawProfiles, invalidValue -> SessionLog.warn(LOG, sessionId, "log.pdf.unknownProfile", invalidValue));
             for (var profile: profiles) {
                 validateProfile(content, profile, password, maximumFindingsPerRule, findings, locale);
             }

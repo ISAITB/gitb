@@ -30,7 +30,7 @@ import com.gitb.types.*;
 import com.gitb.utils.DataTypeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 
 import java.util.Collections;
 import java.util.List;
@@ -83,7 +83,7 @@ public class DisplayProcessor extends AbstractProcessingHandler {
             try {
                 result = TestResultType.valueOf((String)(resultInput.convertTo(DataType.STRING_DATA_TYPE).getValue()));
             } catch (IllegalArgumentException | NullPointerException e) {
-                LOG.warn(MarkerFactory.getDetachedMarker(session), String.format("Invalid value for input '%s'. Considering '%s' by default.", INPUT_RESULT, TestResultType.SUCCESS));
+                SessionLog.warn(LOG, session, "log.input.invalidValue", INPUT_RESULT, TestResultType.SUCCESS.toString());
             }
         }
         var parameters = getInputForName(input, INPUT_PARAMETERS, MapType.class);

@@ -18,6 +18,7 @@ package com.gitb.engine;
 import com.gitb.core.LogLevel;
 import com.gitb.engine.commands.messaging.NotificationReceived;
 import com.gitb.engine.commands.messaging.ResultRequested;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.messaging.Message;
 import com.gitb.messaging.MessagingReport;
 import com.gitb.messaging.callback.CallbackType;
@@ -171,7 +172,7 @@ public class CallbackManager {
             return false;
         }
         if (LOG.isDebugEnabled()) {
-            LOG.debug(MarkerFactory.getDetachedMarker(data.sessionId()), "Matched an incoming call that had been held for [{}] ms while waiting for the corresponding receive step to be reached.", System.currentTimeMillis() - matched.createdAt());
+            SessionLog.debug(LOG, data.sessionId(), "log.callback.heldCallMatched", String.valueOf(System.currentTimeMillis() - matched.createdAt()));
         }
         // Completing this triggers the pending call's own whenComplete callback (deregisterPending), which
         // removes it from pendingForSystem - do this after we've stopped iterating over that same list.

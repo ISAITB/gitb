@@ -21,6 +21,7 @@ import com.gitb.engine.TestEngine;
 import com.gitb.engine.messaging.MessagingHandler;
 import com.gitb.engine.messaging.handlers.layer.AbstractNonWorkerMessagingHandler;
 import com.gitb.engine.utils.HandlerUtils;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.messaging.DeferredMessagingReport;
 import com.gitb.messaging.Message;
@@ -61,7 +62,7 @@ public class SimulatedMessagingHandler extends AbstractNonWorkerMessagingHandler
             try {
                 result = TestResultType.valueOf(((String) message.getFragments().get(INPUT_RESULT).convertTo(DataType.STRING_DATA_TYPE).getValue()));
             } catch (IllegalArgumentException | NullPointerException e) {
-                LOG.warn(addMarker(sessionId), String.format("Invalid value for input '%s'. Considering '%s' by default.", INPUT_RESULT, TestResultType.SUCCESS));
+                SessionLog.warn(LOG, sessionId, "log.input.invalidValue", INPUT_RESULT, TestResultType.SUCCESS.toString());
             }
         }
         var messageForReport = new Message();

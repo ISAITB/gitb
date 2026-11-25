@@ -29,7 +29,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -181,7 +181,7 @@ public class VariableResolver implements XPathVariableResolver{
                         if (StringUtils.isBlank(scope.getContext().getSessionId())) {
                             logger.warn("No variable could be located for expression [{}]", variableExpression);
                         } else {
-                            logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "No variable could be located in the session context for expression [{}]", variableExpression);
+                            SessionLog.warn(logger, scope.getContext().getSessionId(), "log.variable.notFound", variableExpression);
                         }
                     }
                 }
@@ -195,7 +195,7 @@ public class VariableResolver implements XPathVariableResolver{
             if (StringUtils.isBlank(scope.getContext().getSessionId())) {
                 logger.warn("An exception occurred when resolving variable [{}]", variableExpression, e);
             } else {
-                logger.warn(MarkerFactory.getDetachedMarker(scope.getContext().getSessionId()), "An exception occurred when resolving variable [{}]", variableExpression, e);
+                SessionLog.warn(logger, scope.getContext().getSessionId(), e, "log.variable.resolutionError", variableExpression);
             }
         }
         if (result.isEmpty() && !tolerateMissing) {

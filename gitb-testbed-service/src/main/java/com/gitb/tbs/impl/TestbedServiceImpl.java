@@ -21,6 +21,7 @@ import com.gitb.core.ErrorCode;
 import com.gitb.engine.CallbackAuthorizer;
 import com.gitb.engine.TestCaseManager;
 import com.gitb.engine.TestEngineConfiguration;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.tbs.*;
 import com.gitb.tbs.Error;
@@ -34,7 +35,6 @@ import jakarta.xml.ws.soap.Addressing;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -125,14 +125,14 @@ public class TestbedServiceImpl implements TestbedService {
             if (StringUtils.isBlank(sessionId)) {
                 logger.error("An error occurred", e);
             } else {
-                logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+                SessionLog.error(logger, sessionId, e, "log.messaging.error");
             }
             throw new Error(e.getMessage(), e.getErrorInfo());
         } catch (Exception e) {
             if (StringUtils.isBlank(sessionId)) {
                 logger.error("An error occurred", e);
             } else {
-                logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+                SessionLog.error(logger, sessionId, e, "log.messaging.error");
             }
             throw new Error("An error occurred.", ErrorUtils.errorInfo(ErrorCode.INTERNAL_ERROR), e);
         }
@@ -161,10 +161,10 @@ public class TestbedServiceImpl implements TestbedService {
             }
             return new Void();
         } catch (GITBEngineInternalError e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error(e.getMessage(), e.getErrorInfo());
         } catch (Exception e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error("An error occurred.", ErrorUtils.errorInfo(ErrorCode.INTERNAL_ERROR), e);
         }
     }
@@ -180,10 +180,10 @@ public class TestbedServiceImpl implements TestbedService {
             com.gitb.engine.TestbedService.provideInput(sessionId, interactionStepId, userInputs, parameters.isAdmin());
             return new Void();
         } catch (GITBEngineInternalError e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error(e.getMessage(), e.getErrorInfo());
         } catch (Exception e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error("An error occurred.", ErrorUtils.errorInfo(ErrorCode.INTERNAL_ERROR), e);
         }
     }
@@ -197,10 +197,10 @@ public class TestbedServiceImpl implements TestbedService {
             com.gitb.engine.TestbedService.initiatePreliminary(sessionId);
             return new Void();
         } catch (GITBEngineInternalError e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error(e.getMessage(), e.getErrorInfo());
         } catch (Exception e) {
-            logger.error(MarkerFactory.getDetachedMarker(sessionId), "An error occurred", e);
+            SessionLog.error(logger, sessionId, e, "log.messaging.error");
             throw new Error("An error occurred.", ErrorUtils.errorInfo(ErrorCode.INTERNAL_ERROR), e);
         }
     }

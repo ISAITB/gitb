@@ -9,9 +9,10 @@
             <pattern>%d{dd/MM/yyyy HH:mm:ss} %-5level %logger{36} - [%marker] %msg%n</pattern>
         </encoder>
     </appender>
+    <conversionRule conversionWord="sessionMsg" converterClass="com.gitb.tbs.logging.SessionMessageConverter"/>
     <appender name="TEST_SESSION" class="com.gitb.tbs.logging.TestSessionAppender">
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <pattern>[%d{yyyy-MM-dd HH:mm:ss}] %-5level - %msg%nopex%n</pattern>
+            <pattern>[%d{yyyy-MM-dd HH:mm:ss}] %-5level - %sessionMsg%nopex%n</pattern>
         </encoder>
     </appender>
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">

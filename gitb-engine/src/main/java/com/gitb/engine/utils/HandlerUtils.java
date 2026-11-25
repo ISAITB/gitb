@@ -32,7 +32,6 @@ import jakarta.xml.bind.JAXBElement;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.ObjectWriter;
@@ -239,7 +238,7 @@ public class HandlerUtils {
                             });
                         }
                     } else {
-                        LOG.warn(MarkerFactory.getDetachedMarker(session), "No validation report found for step ID [{}]", stepId);
+                        SessionLog.warn(LOG, session, "log.validation.reportNotFound", stepId);
                     }
                 });
             });

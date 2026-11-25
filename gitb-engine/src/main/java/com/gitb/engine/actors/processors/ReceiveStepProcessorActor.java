@@ -34,6 +34,7 @@ import com.gitb.engine.expr.resolvers.VariableResolver;
 import com.gitb.engine.messaging.MessagingContext;
 import com.gitb.engine.messaging.TransactionContext;
 import com.gitb.engine.testcase.TestCaseScope;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.StepContext;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.exceptions.GITBEngineInternalError;
@@ -236,7 +237,7 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
 							if (notificationMessage.getError() != null) {
 								promise.tryFailure(notificationMessage.getError());
 							} else {
-								logger.debug(addMarker(), "Received notification");
+								SessionLog.debug(logger, sessionId(), "log.step.notificationReceived");
 								resolveReceivedMessage(notificationMessage.getReport());
 							}
 						}
@@ -269,9 +270,9 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
 								}
 							}
 							if (errorIfTimeout) {
-								logger.error(addMarker(), "Timeout expired while waiting to receive message");
+								SessionLog.error(logger, sessionId(), "log.receive.timeout");
 							} else {
-								logger.debug(addMarker(), "Timeout expired while waiting to receive message");
+								SessionLog.debug(logger, sessionId(), "log.receive.timeout");
 							}
 							promise.trySuccess(handleMessagingResult(getMessagingReportForTimeout(flagName, errorIfTimeout)));
 						}
@@ -303,7 +304,7 @@ public class ReceiveStepProcessorActor extends AbstractMessagingStepProcessorAct
 				var result = deferredTask.executionHandler().apply(deferredTask.state());
 				if (result.report() != null) {
 					// Task completed - the report will be delivered as a callback via the CallbackManager.
-					logger.debug(addMarker(), "Task completed");
+					SessionLog.debug(logger, sessionId(), "log.receive.taskCompleted");
 				} else if (result.nextExecutionDelay() != null) {
 					if (result.nextState() == null) {
 						// Schedule new task execution with the same state (e.g. a retry).

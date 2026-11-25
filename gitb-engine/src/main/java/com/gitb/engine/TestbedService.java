@@ -23,6 +23,7 @@ import com.gitb.engine.commands.interaction.*;
 import com.gitb.engine.commands.session.CreateCommand;
 import com.gitb.engine.events.TestStepInputEventBus;
 import com.gitb.engine.events.model.InputEvent;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.repository.ITestCaseRepository;
 import com.gitb.tbs.*;
@@ -32,7 +33,6 @@ import org.apache.pekko.actor.ActorRef;
 import org.apache.tika.utils.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MarkerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -73,7 +73,7 @@ public class TestbedService {
 	 *
      */
 	public static void configure(String sessionId, List<ActorConfiguration> allConfigurations, List<AnyContent> inputs) {
-		logger.debug(MarkerFactory.getDetachedMarker(sessionId), String.format("Starting to configure session [%s]", sessionId));
+		SessionLog.debug(logger, sessionId, "log.session.configuring", sessionId);
 		SessionManager sessionManager = SessionManager.getInstance();
 		if (sessionManager.notExists(sessionId)) {
 			throw new GITBEngineInternalError(ErrorUtils.errorInfo(ErrorCode.INVALID_SESSION, "Could not find session [" + sessionId + "]..."));
@@ -119,7 +119,7 @@ public class TestbedService {
 	}
 
 	public static void initiatePreliminary(String sessionId) {
-		logger.debug(MarkerFactory.getDetachedMarker(sessionId), "Initiating preliminary exchange");
+		SessionLog.debug(logger, sessionId, "log.session.preliminaryInitiating");
 		TestEngine
 			.getInstance()
 			.getEngineActorSystem()
@@ -133,7 +133,7 @@ public class TestbedService {
      */
 	public static void start(String sessionId) {
 		logger.debug("Starting session {}", sessionId);
-		sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Starting session");
+		SessionLog.info(sessionLogger, sessionId, "log.session.starting");
 		TestEngine
 			.getInstance()
 			.getEngineActorSystem()
@@ -153,7 +153,7 @@ public class TestbedService {
 			} else {
 				// Regular stop
 				logger.debug("Stopping session {}", sessionId);
-				sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Stopping session");
+				SessionLog.info(sessionLogger, sessionId, "log.session.stopping");
 				msg = new StopCommand(sessionId, true);
 			}
 			TestEngine
@@ -171,7 +171,7 @@ public class TestbedService {
 	 */
 	public static String restart(String sessionId) {
 		logger.debug("Restarting session {}", sessionId);
-		sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Restarting session");
+		SessionLog.info(sessionLogger, sessionId, "log.session.restarting");
 		String newSessionId = SessionManager
 				.getInstance()
 				.duplicateSession(sessionId);
@@ -180,7 +180,7 @@ public class TestbedService {
 			.getEngineActorSystem()
 			.getSessionSupervisor()
 			.tell(new RestartCommand(sessionId, newSessionId), ActorRef.noSender());
-		logger.debug(MarkerFactory.getDetachedMarker(newSessionId), "Restarted session [{}] as new session [{}]", sessionId, newSessionId);
+		SessionLog.debug(logger, newSessionId, "log.session.restarted", sessionId, newSessionId);
 		return newSessionId;
 	}
 

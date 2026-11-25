@@ -24,6 +24,13 @@ public final class EngineTexts {
     }
 
     /**
+     * An argument of a text that is itself a key, resolved in the same locale as the text that contains it (e.g. a
+     * status word within a sentence).
+     */
+    public record Localised(String key, Object... args) {
+    }
+
+    /**
      * The locale of a test session, or English if the session has none (or is unknown).
      */
     public static Locale locale(String sessionId) {
@@ -57,11 +64,16 @@ public final class EngineTexts {
         } catch (MissingResourceException e) {
             return key;
         }
+        var effectiveLocale = locale == null ? Locale.ENGLISH : locale;
         if (args == null || args.length == 0) {
             // Still run through MessageFormat so that quote escaping behaves the same with and without arguments.
-            return new MessageFormat(pattern, locale == null ? Locale.ENGLISH : locale).format(new Object[0]);
+            return new MessageFormat(pattern, effectiveLocale).format(new Object[0]);
         }
-        return new MessageFormat(pattern, locale == null ? Locale.ENGLISH : locale).format(args);
+        var resolvedArgs = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            resolvedArgs[i] = args[i] instanceof Localised l ? text(effectiveLocale, l.key(), l.args()) : args[i];
+        }
+        return new MessageFormat(pattern, effectiveLocale).format(resolvedArgs);
     }
 
     /**

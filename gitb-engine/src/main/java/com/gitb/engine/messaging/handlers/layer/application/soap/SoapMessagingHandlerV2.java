@@ -32,6 +32,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MarkerFactory;
+import com.gitb.engine.utils.SessionLog;
 import org.springframework.http.HttpStatus;
 
 import java.net.URI;
@@ -205,10 +206,13 @@ public class SoapMessagingHandlerV2 extends AbstractNonWorkerMessagingHandler {
         // Validate envelope.
         getSoapEnvelope(inputs.getFragments(), ENVELOPE_ARGUMENT_NAME);
         // Log expected endpoint call.
-        LOG.info(MarkerFactory.getDetachedMarker(sessionId), "Waiting to receive SOAP message at [{}]{}",
-                getReceptionEndpoint(sessionId, API_PATH, inputs, URI_EXTENSION_ARGUMENT_NAME),
-                Optional.ofNullable(StringUtils.trimToNull(step.getDesc())).map(" for step [%s]"::formatted).orElse("")
-        );
+        var endpoint = getReceptionEndpoint(sessionId, API_PATH, inputs, URI_EXTENSION_ARGUMENT_NAME);
+        var stepDescription = StringUtils.trimToNull(step.getDesc());
+        if (stepDescription == null) {
+            SessionLog.info(LOG, sessionId, "log.receive.soap", endpoint);
+        } else {
+            SessionLog.info(LOG, sessionId, "log.receive.soapForStep", endpoint, stepDescription);
+        }
         return new DeferredMessagingReport(new CallbackData(inputs, CallbackType.SOAP));
     }
 

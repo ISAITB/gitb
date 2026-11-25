@@ -22,6 +22,7 @@ import com.gitb.engine.commands.interaction.*;
 import com.gitb.engine.events.model.StatusEvent;
 import com.gitb.engine.expr.ExpressionHandler;
 import com.gitb.engine.testcase.TestCaseContext;
+import com.gitb.engine.utils.SessionLog;
 import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.tdl.*;
@@ -102,7 +103,7 @@ public class TestCaseProcessorActor extends com.gitb.engine.actors.Actor {
             }
             // Prepare for stop command
             else if (message instanceof PrepareForStopCommand) {
-                logger.debug(MarkerFactory.getDetachedMarker(((PrepareForStopCommand) message).getSessionId()), "Preparing to stop");
+                SessionLog.debug(logger, ((PrepareForStopCommand) message).getSessionId(), "log.session.stopPreparing");
                 if (sequenceProcessorActor != null) {
                     sequenceProcessorActor.tell(message, getSelf());
                 }
@@ -129,7 +130,7 @@ public class TestCaseProcessorActor extends com.gitb.engine.actors.Actor {
             //Initiate the preliminary phase execution
             else if (message instanceof InitiatePreliminaryCommand) {
 	            if (preliminaryProcessorActor != null) {
-		            logger.debug(MarkerFactory.getDetachedMarker(sessionId), "Initiating preliminary phase");
+		            SessionLog.debug(logger, sessionId, "log.session.preliminaryPhase");
 		            //Start the processing of preliminary phase
 		            preliminaryProcessorActor.tell(new StartCommand(sessionId), self());
 	            }
@@ -153,7 +154,7 @@ public class TestCaseProcessorActor extends com.gitb.engine.actors.Actor {
             }
         } catch(Exception e) {
             try {
-                logger.error(MarkerFactory.getDetachedMarker(sessionId), "InternalServerError",e);
+                SessionLog.error(logger, sessionId, e, "log.session.internalError");
                 // Signal error via normal session channel.
                 getContext().getParent().tell(new UnexpectedErrorCommand(sessionId), self());
             } catch (Exception e2) {
@@ -200,7 +201,7 @@ public class TestCaseProcessorActor extends com.gitb.engine.actors.Actor {
                 });
             } catch (Exception e) {
                 // Error while calculating output message - report log and fail the test session.
-                logger.error(MarkerFactory.getDetachedMarker(sessionId), "Error calculating output message", e);
+                SessionLog.error(logger, sessionId, e, "log.session.outputMessageError");
                 report.setResult(TestResultType.FAILURE);
             } finally {
                 context.setCurrentState(previousState);
@@ -220,7 +221,7 @@ public class TestCaseProcessorActor extends com.gitb.engine.actors.Actor {
         try {
             condition = (boolean) expressionHandler.processExpression(outputCase.getCond(), DataType.BOOLEAN_DATA_TYPE).getValue();
         } catch (Exception e) {
-            logger.warn(MarkerFactory.getDetachedMarker(sessionId), "Skipping output message calculation due to expression error.", e);
+            SessionLog.warn(logger, sessionId, e, "log.session.outputMessageSkipped");
         }
         return condition;
     }
