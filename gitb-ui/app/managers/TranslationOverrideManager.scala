@@ -69,8 +69,6 @@ class TranslationOverrideManager @Inject() (dbConfigProvider: DatabaseConfigProv
 
   private def baselineToJson(baseline: Iterable[(String, String)]): String = TranslationOverrideManager.baselineToJson(baseline)
 
-  private def isOverridable(language: String): Boolean = language != utils.PseudoLocale.Language
-
   /**
    * Load the overrides from the DB and make them effective. This is to be called at startup and after any change.
    */
@@ -261,7 +259,7 @@ class TranslationOverrideManager @Inject() (dbConfigProvider: DatabaseConfigProv
       allNames <- dataTranslationManager.getAllOfType(DataTranslationManager.EntityLanguage)
     } yield {
       val rowsByLanguage = rows.map(row => row.language -> row).toMap
-      val languages = (i18nManager.availableUiLanguages() ++ rowsByLanguage.keys).distinct.filter(isOverridable).filter(language => onlyLanguages.forall(_.contains(language))).sorted
+      val languages = (i18nManager.availableUiLanguages() ++ rowsByLanguage.keys).distinct.filter(language => onlyLanguages.forall(_.contains(language))).sorted
       languages.map { language =>
         val row = rowsByLanguage.get(language)
         val (entries, validation) = check(language, row)

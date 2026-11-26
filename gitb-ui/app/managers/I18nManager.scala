@@ -19,7 +19,6 @@ import config.Configurations
 import models.I18nMessage
 import org.slf4j.{Logger, LoggerFactory}
 import play.api.mvc.RequestHeader
-import utils.PseudoLocale
 
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
@@ -91,27 +90,7 @@ class I18nManager {
 
   private final val logger: Logger = LoggerFactory.getLogger(classOf[I18nManager])
 
-  private val loadedUiBundles: Map[String, Map[String, String]] = loadBundles("ui")
-  // The pseudo-locale (for testing layouts) is generated from the English texts and only available in development mode.
-  // The operation mode is determined at start-up (PostStartHook), after this manager has been created, so the bundles are
-  // resolved against the mode in force when they are used (and again once the mode becomes known): the callers that react
-  // to the start-up (reloading the overrides) clear the derived caches and refresh the supported languages.
-  @volatile private var resolvedUiBundles: (String, Map[String, Map[String, String]]) = (null, loadedUiBundles)
-  private def uiBundles: Map[String, Map[String, String]] = {
-    val mode = Configurations.TESTBED_MODE
-    val current = resolvedUiBundles
-    if (current._1 == mode) {
-      current._2
-    } else {
-      val bundles = if (mode == models.Constants.DevelopmentMode && loadedUiBundles.contains(DefaultLanguage)) {
-        loadedUiBundles + (PseudoLocale.Language -> PseudoLocale.convert(loadedUiBundles(DefaultLanguage)))
-      } else {
-        loadedUiBundles
-      }
-      resolvedUiBundles = (mode, bundles)
-      bundles
-    }
-  }
+  private val uiBundles: Map[String, Map[String, String]] = loadBundles("ui")
   private val internalBundles: Map[String, Map[String, String]] = loadBundles("internal")
   // The texts that administrators have set to override the built-in ones, per language (these are node-local copies of
   // the persisted overrides and are replaced as a whole).
@@ -307,7 +286,7 @@ class I18nManager {
    */
   def builtInUiFile(language: String): Option[String] = {
     val lang = normaliseLanguage(language)
-    if (loadedUiBundles.contains(lang)) {
+    if (uiBundles.contains(lang)) {
       Option(Thread.currentThread().getContextClassLoader.getResourceAsStream("i18n/ui_%s.properties".formatted(lang))).map { stream =>
         try {
           new String(stream.readAllBytes(), StandardCharsets.UTF_8)

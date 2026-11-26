@@ -81,7 +81,7 @@
                 <div class="card-header clickable" (click)="systemPropertiesCollapsed = !systemPropertiesCollapsed; toggleSystemPropertiesCollapsed(false)" [class.collapsed]="systemPropertiesCollapseFinished">
                     <div class="table-title"><app-collapsing-icon [isCollapsed]="systemPropertiesCollapsed"></app-collapsing-icon>{{ 'admin.properties.systemLevel' | t }}</div>
                     <div class="btn-toolbar">
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" class="btn btn-secondary" (click)="previewSystemParameters();$event.stopPropagation()">{{ 'common.button.preview' | t }}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" class="btn btn-secondary" [pending]="previewSystemParametersPending" (click)="previewSystemParameters();$event.stopPropagation()">{{ 'common.button.preview' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageSystemDocumentation();$event.stopPropagation()">{{ 'admin.properties.manageDocumentation' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderSystemParametersDisabled" [pending]="orderSystemParametersPending" (click)="orderSystemParameters();$event.stopPropagation()">{{ 'admin.properties.saveOrder' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addSystemParameter();$event.stopPropagation()">{{ 'admin.properties.create' | t }}</button>

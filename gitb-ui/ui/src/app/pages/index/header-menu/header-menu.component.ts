@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, Input, ChangeDetectionStrategy, ElementRef, HostListener, ViewChild} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Constants} from 'src/app/common/constants';
 import {AuthProviderService} from 'src/app/services/auth-provider.service';
@@ -40,16 +40,26 @@ export class HeaderMenuComponent {
   private allowedToHide = false
 
   languageExpanded = false
+  /** Whether a language was selected and the application is being reloaded to apply it. */
+  languagePending = false
+  @ViewChild('languageIndicator') languageIndicator?: ElementRef<HTMLElement>
+  @ViewChild('languagePopup') languagePopup?: ElementRef<HTMLElement>
+  @ViewChild('userIndicator') userIndicator?: ElementRef<HTMLElement>
+  // Whether the user popup was opened (or kept open) by a click or the keyboard, in which case it is not closed when the pointer leaves.
+  private userPinned = false
   private isOverLanguagePopup = false
   private isOverLanguageHeader = false
   private languageAllowedToHide = false
+  // Whether the popup was opened (or kept open) by a click or the keyboard, in which case it is not closed when the pointer leaves.
+  private languagePinned = false
 
   constructor(
     public readonly dataService: DataService,
     private readonly authProviderService: AuthProviderService,
     public readonly routingService: RoutingService,
     public readonly languageService: LanguageService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly eRef: ElementRef
   ) {
     // The language in use may be removed from the available languages (switch to the default one in this case).
     this.dataService.onLanguageSettingsChange$.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -65,9 +75,11 @@ export class HeaderMenuComponent {
     return languageName(this.i18n.language)
   }
 
-  /** The other languages, ordered by their name in their own language. */
+  /** The other languages, ordered by their code (names are in different alphabets, so their order is not evident). */
   get otherLanguages(): {code: string, name: string}[] {
-    return this.languageService.options.filter(option => option.code != this.i18n.language)
+    return this.languageService.options
+      .filter(option => option.code != this.i18n.language)
+      .sort((a, b) => a.code.localeCompare(b.code))
   }
 
   sessionLanguageName(code: string): string {
@@ -75,10 +87,79 @@ export class HeaderMenuComponent {
   }
 
   selectLanguage(code: string) {
+    this.closeLanguagePopup()
     if (code != this.i18n.language) {
-      this.languageService.selectLanguage(code)
+      // The application is reloaded to apply the language: until then the selector is disabled and shows the pending state.
+      this.languagePending = true
+      this.languageService.selectLanguage(code, () => this.languagePending = false)
     }
+  }
+
+  /** Click (or Enter/Space) on the indicator: opens the popup and keeps it open, or closes it. */
+  toggleLanguagePopup(event?: Event) {
+    event?.preventDefault()
+    if (this.languageExpanded && this.languagePinned) {
+      this.closeLanguagePopup()
+    } else {
+      this.languagePinned = true
+      this.expandLanguagePopup()
+    }
+  }
+
+  openLanguagePopupWithKeyboard(event: Event) {
+    event.preventDefault()
+    this.languagePinned = true
+    this.expandLanguagePopup()
+    this.focusLanguageEntry(0)
+  }
+
+  closeLanguagePopup(restoreFocus = false) {
     this.languageExpanded = false
+    this.languagePinned = false
+    this.isOverLanguagePopup = false
+    this.isOverLanguageHeader = false
+    if (restoreFocus) {
+      this.languageIndicator?.nativeElement.focus()
+    }
+  }
+
+  /** Keyboard navigation of the entries of the popup (menu). */
+  languageEntryKeyDown(event: KeyboardEvent, index: number, code?: string) {
+    const count = this.languageEntries().length
+    switch (event.key) {
+      case 'ArrowDown': event.preventDefault(); this.focusLanguageEntry((index + 1) % count); break
+      case 'ArrowUp': event.preventDefault(); this.focusLanguageEntry((index - 1 + count) % count); break
+      case 'Home': event.preventDefault(); this.focusLanguageEntry(0); break
+      case 'End': event.preventDefault(); this.focusLanguageEntry(count - 1); break
+      case 'Escape': event.preventDefault(); this.closeLanguagePopup(true); break
+      case 'Tab': this.closeLanguagePopup(); break
+      case 'Enter':
+      case ' ':
+        event.preventDefault()
+        if (code) this.selectLanguage(code); else this.closeLanguagePopup(true)
+        break
+    }
+  }
+
+  private languageEntries(): HTMLElement[] {
+    return Array.from(this.languagePopup?.nativeElement.querySelectorAll<HTMLElement>('.language-entry') ?? [])
+  }
+
+  private focusLanguageEntry(index: number) {
+    // The popup is rendered after the change detection that follows the event.
+    setTimeout(() => this.languageEntries()[index]?.focus())
+  }
+
+  @HostListener('document:click', ['$event'])
+  documentClicked(event: Event) {
+    const target = event.target as Node
+    const root: HTMLElement = this.eRef.nativeElement
+    if (this.languageExpanded && !root.querySelector('.language-selector')?.contains(target)) {
+      this.closeLanguagePopup()
+    }
+    if (this.expanded && !root.querySelector('.header-profile-user')?.contains(target) && !root.querySelector('.header-popup')?.contains(target)) {
+      this.closeUserPopup()
+    }
   }
 
   overLanguageHeader() {
@@ -102,12 +183,16 @@ export class HeaderMenuComponent {
   }
 
   private checkToHideLanguagePopup() {
-    if (!this.isOverLanguageHeader && !this.isOverLanguagePopup && this.languageAllowedToHide) {
+    if (!this.isOverLanguageHeader && !this.isOverLanguagePopup && this.languageAllowedToHide && !this.languagePinned) {
       this.languageExpanded = false
     }
   }
 
   private expandLanguagePopup() {
+    // Only one of the popups is displayed at a time.
+    if (this.expanded) {
+      this.closeUserPopup()
+    }
     if (!this.languageExpanded) {
       this.languageExpanded = true
       setTimeout(() => {
@@ -132,7 +217,7 @@ export class HeaderMenuComponent {
 	logout() {
     this.dataService.clearAllDisplayStates()
     this.authProviderService.signalLogout({full: true})
-    this.expanded = false
+    this.closeUserPopup()
   }
 
   /**
@@ -146,7 +231,7 @@ export class HeaderMenuComponent {
     if (Utils.isPlainNavigationClick(event)) {
       this.dataService.clearAllDisplayStates()
     }
-    this.expanded = false
+    this.closeUserPopup()
   }
 
 	switchAccount() {
@@ -154,7 +239,7 @@ export class HeaderMenuComponent {
     this.dataService.recordLoginOption(Constants.LOGIN_OPTION.FORCE_CHOICE)
     this.dataService.removeLocationData()
     this.authProviderService.signalLogout({full: false, keepLoginOption: true})
-    this.expanded = false
+    this.closeUserPopup()
   }
 
   overHeader() {
@@ -182,12 +267,37 @@ export class HeaderMenuComponent {
   }
 
   private checkToHide() {
-    if (!this.isOverHeader && !this.isOverPopup && this.allowedToHide) {
+    if (!this.isOverHeader && !this.isOverPopup && this.allowedToHide && !this.userPinned) {
       this.expanded = false
     }
   }
 
+  /** Click (or Enter/Space) on the user indicator: opens the popup and keeps it open, or closes it. */
+  toggleUserPopup(event?: Event) {
+    event?.preventDefault()
+    if (this.expanded && this.userPinned) {
+      this.closeUserPopup()
+    } else {
+      this.userPinned = true
+      this.expandPopup()
+    }
+  }
+
+  closeUserPopup(restoreFocus = false) {
+    this.expanded = false
+    this.userPinned = false
+    this.isOverPopup = false
+    this.isOverHeader = false
+    if (restoreFocus) {
+      this.userIndicator?.nativeElement.focus()
+    }
+  }
+
   private expandPopup() {
+    // Only one of the popups is displayed at a time.
+    if (this.languageExpanded) {
+      this.closeLanguagePopup()
+    }
     if (!this.expanded) {
       this.expanded = true
       setTimeout(() => {

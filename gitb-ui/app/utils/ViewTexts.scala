@@ -28,12 +28,12 @@ class ViewTexts(i18nManager: I18nManager, val language: String) {
 
   /**
    * The languages to select from (code, name in the language itself, name in the language of the page), ordered by their
-   * own name. This is empty if the user cannot choose.
+   * code (names are in different alphabets, so their order is not evident). This is empty if the user cannot choose.
    */
   def selectableLanguages: List[(String, String, String)] = {
     val available = i18nManager.availableLanguages()
     if (available.size > 1) {
-      available.map(code => (code, i18nManager.languageName(code), i18nManager.languageNameIn(code, language))).sortBy(_._2)
+      available.map(code => (code, i18nManager.languageName(code), i18nManager.languageNameIn(code, language))).sortBy(_._1)
     } else {
       List.empty
     }

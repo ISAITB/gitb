@@ -23,14 +23,17 @@
             </div>
             <div app-tooltip class="col-auto" [tbTooltip]="'parameters.previewModeTooltip' | t"></div>
         </div>
+        <app-report-language-select [languages]="languages" [language]="previewLanguage" [pending]="languagePending" labelKey="parameters.previewLanguage" tooltipKey="parameters.previewLanguageTooltip" controlClass="col-8 col-md-6" (languageChange)="languageChanged($event)"></app-report-language-select>
         <app-form-section [sectionTitle]="'parameters.previewFormTitle' | t">
-            @if (mode == 'user') {
+            @if (languagePending) {
+                <app-pending-block [pending]="true"></app-pending-block>
+            } @else if (mode == 'user') {
                 <app-custom-property-form
                     [tbProperties]="parameters"
                     [tbPropertyType]="parameterType"
                     [tbShowFormHeader]="false"
                     [tbSetDefaults]="true"
-                    [tbDocumentation]="documentation"
+                    [tbDocumentation]="documentationToShow"
                     [tbAdmin]="false"></app-custom-property-form>
             } @else if (mode == 'admin') {
                 <app-custom-property-form
@@ -38,7 +41,7 @@
                     [tbPropertyType]="parameterType"
                     [tbShowFormHeader]="false"
                     [tbSetDefaults]="true"
-                    [tbDocumentation]="documentation"
+                    [tbDocumentation]="documentationToShow"
                     [tbAdmin]="true"></app-custom-property-form>
             } @else if (hasRegistrationCase && mode == 'registration') {
                 <app-custom-property-form
@@ -50,7 +53,7 @@
                     [tbShowRequiredAsterisks]="propertiesRequiredInRegistration"
                     [tbAdmin]="false"></app-custom-property-form>
             }
-            @if (!hasVisibleProperties()) {
+            @if (!languagePending && !hasVisibleProperties()) {
                 <div>
                     <div class="row mt-3">
                         <div class="col-12">

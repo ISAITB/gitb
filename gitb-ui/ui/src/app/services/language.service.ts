@@ -17,7 +17,7 @@ import {Injectable} from '@angular/core';
 import {DataService} from './data.service';
 import {AccountService} from './account.service';
 import {AuthProviderService} from './auth-provider.service';
-import {languageOptions, PSEUDO_LANGUAGE} from '../common/languages';
+import {languageOptions} from '../common/languages';
 
 /**
  * Determines the language of the user and allows changing it.
@@ -115,10 +115,10 @@ export class LanguageService {
 
   /**
    * Whether the given language would no longer be usable (and the application switch to the new default) once the
-   * languages of the Test Bed are replaced by the ones provided. The pseudo-locale used for testing is never switched away from.
+   * languages of the Test Bed are replaced by the ones provided.
    */
   willBeUnavailable(language: string, newAvailableLanguages: string[]): boolean {
-    return language != PSEUDO_LANGUAGE && !newAvailableLanguages.includes(language)
+    return !newAvailableLanguages.includes(language)
   }
 
   /** The languages available at Test Bed level. */
@@ -236,12 +236,14 @@ export class LanguageService {
 
   /**
    * Select a language: it is saved (in the preferences when logged in) and the application is reloaded to apply it.
+   * The optional function is called if the language could not be saved (and the application is not reloaded).
    */
-  selectLanguage(language: string) {
+  selectLanguage(language: string, onFailure?: () => void) {
     this.rememberLanguage(language)
     if (this.authProviderService.isAuthenticated()) {
-      this.accountService.updatePreferenceForLanguage(language).subscribe(() => {
-        window.location.reload()
+      this.accountService.updatePreferenceForLanguage(language).subscribe({
+        next: () => window.location.reload(),
+        error: () => onFailure?.()
       })
     } else {
       document.cookie = `${LanguageService.FLOW_COOKIE_NAME}=selected; path=/; SameSite=Lax`
@@ -272,14 +274,14 @@ export class LanguageService {
 
   /**
    * Switch to the default language if the language in use is no longer available (e.g. it was removed by an
-   * administrator). The pseudo-locale used for testing is never switched away from.
+   * administrator).
    */
   switchIfUnavailable(language: string) {
     if (this.switchDeferred) {
       // To be applied by resumeSwitch.
       return
     }
-    if (language != PSEUDO_LANGUAGE && !this.availableLanguages.includes(language) && this.availableLanguages.includes(this.defaultLanguage)) {
+    if (!this.availableLanguages.includes(language) && this.availableLanguages.includes(this.defaultLanguage)) {
       this.selectLanguage(this.defaultLanguage)
     }
   }

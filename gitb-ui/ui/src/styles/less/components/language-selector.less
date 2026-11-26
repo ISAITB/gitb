@@ -14,8 +14,8 @@
  */
 
 /*
- * The language selector of the page banner: a globe indicator (styled like the user indicator) that opens a popup listing
- * the current language and the other available ones. Used by the application's header menu and the server-rendered
+ * The language selector of the page banner: an indicator with a globe and the code of the current language (styled like
+ * the user indicator) that opens a popup listing the current language and the other available ones, by code. Used by the application's header menu and the server-rendered
  * welcome page.
  */
 @import "../_common.less";
@@ -41,8 +41,16 @@
             background: @gray-light;
             cursor: pointer;
         }
+        &:focus-visible {
+            outline: 2px solid @gray;
+            outline-offset: -2px;
+        }
         .language-icon {
-            margin-right: 5px;
+            // The same spacing as between the icon and the name of the user indicator.
+            margin-right: 10px;
+        }
+        .language-code {
+            font-weight: bold;
         }
         .language-expand {
             margin-left: 5px;
@@ -74,11 +82,31 @@
             border-bottom-right-radius: 5px;
         }
         .language-list {
-            padding: 20px;
+            // The horizontal spacing is set by the children: the separator extends beyond the entries and the list of
+            // the other languages scrolls under it, so that its scrollbar appears under the separator.
+            padding: 20px 0;
             white-space: nowrap;
             display: flex;
             flex-direction: column;
             gap: 5px;
+            > .language-entry.current {
+                margin: 0 20px;
+            }
+            .language-scroll {
+                margin: 0 10px;
+                // Aligns the entries with the current language (20px from the popup's edge).
+                padding-left: 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                // Scrolls (instead of growing beyond the window) when there are many languages.
+                max-height: max(160px, calc(100vh - 230px));
+                overflow-y: auto;
+                // The scrollbar's space is always reserved, so that the entries are laid out the same with or without it.
+                scrollbar-gutter: stable;
+                scrollbar-width: thin;
+                scrollbar-color: fade(@gray, 45%) transparent;
+            }
         }
         .language-entry {
             display: flex;
@@ -105,10 +133,16 @@
                 cursor: pointer;
                 background: @gray-light;
             }
+            &:focus-visible {
+                outline: 2px solid @gray;
+                outline-offset: -2px;
+                background: @gray-light;
+            }
         }
         .language-separator {
             border-top: 1px solid @gray-light;
-            margin: 10px 0;
+            // Extends equally beyond the entries on both sides.
+            margin: 10px 10px;
         }
     }
 }

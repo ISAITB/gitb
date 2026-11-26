@@ -133,13 +133,71 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     }
   }
 
+  /**
+   * Completes the actors of a test case presentation that the test case itself does not name (or order) from the actors
+   * of the specification, presented in the given language, and names the built-in engine and administrator roles when the
+   * test case does not. This is done when a session is recorded so that the diagram of a session keeps showing the
+   * names it was executed with, regardless of later changes of the language in use or of the actors' names.
+   * The presentation is modified.
+   */
+  def completePresentationActorsAction(testCase: com.gitb.tpl.TestCase, specificationId: Long, language: String): DBIO[Unit] = {
+    val roles = testCase.getActors
+    if (roles == null) {
+      DBIO.successful(())
+    } else {
+      import scala.jdk.CollectionConverters._
+      val incompleteRoles = roles.getActor.asScala.exists(role => role.getName == null || role.getDisplayOrder == null)
+      for {
+        domainActors <- {
+          if (incompleteRoles) {
+            PersistenceSchema.actors
+              .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
+              .filter(_._2.specId === specificationId)
+              .map(x => (x._1.id, x._1.actorId, x._1.name, x._1.displayOrder))
+              .result
+          } else {
+            DBIO.successful(Seq.empty[(Long, String, String, Option[Short])])
+          }
+        }
+        translatedTexts <- {
+          if (domainActors.nonEmpty) {
+            dataTranslationManager.actorTextsAction(domainActors.map(_._1), None, Some(language))
+          } else {
+            DBIO.successful(Map.empty[Long, DataTranslationManager.ActorTexts])
+          }
+        }
+      } yield {
+        roles.getActor.asScala.foreach { role =>
+          domainActors.find(_._2 == role.getId).foreach { domainActor =>
+            if (role.getName == null) {
+              role.setName(translatedTexts.get(domainActor._1).flatMap(_.name).getOrElse(domainActor._3))
+            }
+            if (role.getDisplayOrder == null) {
+              domainActor._4.foreach(order => role.setDisplayOrder(order))
+            }
+          }
+        }
+        if (roles.getEngineName == null) {
+          roles.setEngineName(i18nManager.text(language, "diagram.actor.testEngine"))
+        }
+        if (roles.getAdminName == null) {
+          roles.setAdminName(i18nManager.text(language, "diagram.actor.administrator"))
+        }
+      }
+    }
+  }
+
+  /**
+   * The same as completePresentationActorsAction, for a presentation that is not recorded.
+   */
+  def completePresentationActors(testCase: com.gitb.tpl.TestCase, specificationId: Long, language: String): Future[Unit] = {
+    DB.run(completePresentationActorsAction(testCase, specificationId, language))
+  }
+
   def createTestReport(sessionId: String, systemId: Long, testId: String, actorId: Long, testCasePresentation: com.gitb.tpl.TestCase, locale: String): Future[Unit] = {
     val initialStatus = TestResultType.UNDEFINED.value()
     val startTime = TimeUtil.getCurrentTimestamp()
     val testCaseId = testId.toLong
-    // Remove the step documentation because it can greatly increase the size without any use (documentation links are not displayed for non-active test sessions)
-    removeStepDocumentation(testCasePresentation)
-    val presentation = XMLUtils.marshalToString(gitbTplObjectFactory.createTestcase(testCasePresentation))
     DB.run(
       (for {
         // Load required data.
@@ -150,6 +208,12 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         testSuite <- testSuiteManager.getTestSuiteOfTestCaseInternal(testCaseId)
         actorName <- PersistenceSchema.actors.filter(_.id === actorId).map(_.name).result.head
         specification <- specificationManager.getSpecificationOfActorInternal(actorId)
+        // Fix the names of the actors in the presentation, in the language of the session.
+        presentation <- completePresentationActorsAction(testCasePresentation, specification.id, Option(locale).getOrElse(i18nManager.defaultLanguage())).map { _ =>
+          // Remove the step documentation because it can greatly increase the size without any use (documentation links are not displayed for non-active test sessions)
+          removeStepDocumentation(testCasePresentation)
+          XMLUtils.marshalToString(gitbTplObjectFactory.createTestcase(testCasePresentation))
+        }
         specificationGroupName <- {
           if (specification.group.isDefined) {
             PersistenceSchema.specificationGroups.filter(_.id === specification.group.get).map(_.shortname).result.headOption

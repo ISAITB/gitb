@@ -29,7 +29,7 @@ import org.apache.pekko.actor.{ActorSystem, Cancellable}
 import org.slf4j.LoggerFactory
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
-import utils.{EmailUtil, JacksonUtil, RepositoryUtils, TimeUtil}
+import utils.{EmailUtil, RepositoryUtils, TimeUtil}
 
 import java.io.{File, StringReader}
 import java.nio.file.{Files, Paths, StandardOpenOption}
@@ -849,11 +849,10 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     }
   }
 
-  def getTestResultOfSession(sessionId: String): Future[(TestResult, String)] = {
+  def getTestResultOfSession(sessionId: String): Future[(TestResult, TestCase)] = {
     getTestResultForSessionWrapper(sessionId).map { result =>
       val testcase = XMLUtils.unmarshal(classOf[TestCase], new StreamSource(new StringReader(result.get._2)))
-      val json = JacksonUtil.serializeTestCasePresentation(testcase)
-      (result.get._1, json)
+      (result.get._1, testcase)
     }
   }
 

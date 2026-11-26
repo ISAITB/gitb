@@ -19,7 +19,7 @@ import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, R
 import managers.{AuthorizationManager, CommunityManager, I18nManager, ReportManager, TestResultManager}
 import models.Constants
 import play.api.mvc._
-import utils.JsonUtil
+import utils.{JacksonUtil, JsonUtil}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
@@ -198,9 +198,16 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
 
   def getTestResultOfSession(sessionId: String): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewTestResultForSession(request, sessionId).flatMap { _ =>
-      testResultManager.getTestResultOfSession(sessionId).map { response =>
-        val json = JsonUtil.jsTestResult(response._1, Some(response._2), withOutputMessage = true).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      testResultManager.getTestResultOfSession(sessionId).flatMap { response =>
+        // Sessions recorded before the names of actors were fixed with the session get them in the session's language.
+        val completion = response._1.specificationId match {
+          case Some(specificationId) => reportManager.completePresentationActors(response._2, specificationId, response._1.locale.getOrElse(i18nManager.defaultLanguage()))
+          case None => Future.successful(())
+        }
+        completion.map { _ =>
+          val json = JsonUtil.jsTestResult(response._1, Some(JacksonUtil.serializeTestCasePresentation(response._2)), withOutputMessage = true).toString()
+          ResponseConstructor.constructJsonResponse(json)
+        }
       }
     }
   }

@@ -304,7 +304,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   }
 
   private textFieldVisible(): boolean {
-    return this.typeahead && this.availableItems.length > 0 && this.filterTextElement != undefined
+    return this.searchPossible && this.filterTextElement != undefined
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -344,7 +344,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
               this.selectAvailableItem(this.visibleAvailableItems[0])
             }
           } else {
-            if (this.visibleAvailableItems.length == 1 && this.selectedItems.length == 0) {
+            if (this.visibleAvailableItems.length == 1 && this.visibleSelectedItems.length == 0) {
               this.selectAvailableItem(this.visibleAvailableItems[0])
             }
             this.applyItems()
@@ -356,12 +356,12 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
         }
         case 'ArrowDown': {
           event.preventDefault()
-          if (this.selectedItems.length > 0 || this.visibleAvailableItems.length > 0) {
+          if (this.visibleSelectedItems.length > 0 || this.visibleAvailableItems.length > 0) {
             if (this.textFieldVisible()) {
               this.filterTextElement!.nativeElement.blur()
             }
             if (this.focusedSelectedItemIndex != undefined) {
-              if (this.focusedSelectedItemIndex + 1 < this.selectedItems.length) {
+              if (this.focusedSelectedItemIndex + 1 < this.visibleSelectedItems.length) {
                 this.focusedSelectedItemIndex += 1
               } else if (this.visibleAvailableItems.length > 0) {
                 this.focusedSelectedItemIndex = undefined
@@ -371,7 +371,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
               if (this.focusedAvailableItemIndex + 1 < this.visibleAvailableItems.length) {
                 this.focusedAvailableItemIndex += 1
               }
-            } else if (!this.config.singleSelection && this.selectedItems.length > 0) {
+            } else if (!this.config.singleSelection && this.visibleSelectedItems.length > 0) {
               this.focusedSelectedItemIndex = 0
             } else if (this.visibleAvailableItems.length > 0) {
               this.focusedAvailableItemIndex = 0
@@ -394,8 +394,8 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
           } else if (this.focusedAvailableItemIndex != undefined) {
             if (this.focusedAvailableItemIndex > 0) {
               this.focusedAvailableItemIndex -= 1
-            } else if (!this.config.singleSelection && this.selectedItems.length > 0) {
-              this.focusedSelectedItemIndex = this.selectedItems.length - 1
+            } else if (!this.config.singleSelection && this.visibleSelectedItems.length > 0) {
+              this.focusedSelectedItemIndex = this.visibleSelectedItems.length - 1
               this.focusedAvailableItemIndex = undefined
             } else {
               this.focusedAvailableItemIndex = undefined
@@ -410,7 +410,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
         case ' ': {
           if (this.focusedSelectedItemIndex != undefined) {
             event.preventDefault()
-            this.selectSelectedItem(this.selectedItems[this.focusedSelectedItemIndex])
+            this.selectSelectedItem(this.visibleSelectedItems[this.focusedSelectedItemIndex])
           } else if (this.focusedAvailableItemIndex != undefined) {
             event.preventDefault()
             this.selectAvailableItem(this.visibleAvailableItems[this.focusedAvailableItemIndex])
@@ -435,6 +435,12 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
         }
       } else if (this.config.selectionLabel != undefined) {
         this.filterLabel = this.config.selectionLabel(this.selectedItemIds.length)
+      } else if (this.config.multipleSelectionLabel != undefined) {
+        if (this.selectedItems.length == 1) {
+          this.filterLabel = this.selectedItems[0][this.config.textField]
+        } else {
+          this.filterLabel = this.config.multipleSelectionLabel(this.selectedItemIds.length)
+        }
       } else if (this.config.countLabel != undefined && this.selectedItems.length == 1) {
         this.filterLabel = this.selectedItems[0][this.config.textField]
       } else if (this.config.countLabel != undefined) {
@@ -753,12 +759,31 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
       this.visibleAvailableItems = this.availableItems
     } else {
       const textForSearch = this.textValue.trim().toLowerCase()
-      // The search matches anywhere in the option's text, including its decoration (hint) if any.
-      this.visibleAvailableItems = this.availableItems.filter((item) => {
-        const text = (<string>item[this.config.textField]) + ' ' + (this.config.textDecorator ? this.config.textDecorator(item) : '')
-        return text.toLowerCase().indexOf(textForSearch) >= 0
-      })
+      this.visibleAvailableItems = this.availableItems.filter((item) => this.matchesSearch(item, textForSearch))
     }
+  }
+
+  /**
+   * The selected items shown. The search also applies to these (e.g. to find an item in a long list to deselect it). Hidden
+   * selected items keep their state and are considered when the selection is applied.
+   */
+  get visibleSelectedItems(): T[] {
+    if (this.textValue.length == 0) {
+      return this.selectedItems
+    }
+    const textForSearch = this.textValue.trim().toLowerCase()
+    return this.selectedItems.filter((item) => this.matchesSearch(item, textForSearch))
+  }
+
+  /** The search matches anywhere in the option's text, including its decoration (hint) if any. */
+  private matchesSearch(item: T, textForSearch: string): boolean {
+    const text = (<string>item[this.config.textField]) + ' ' + (this.config.textDecorator ? this.config.textDecorator(item) : '')
+    return text.toLowerCase().indexOf(textForSearch) >= 0
+  }
+
+  /** Whether there are items to search in: the available ones and, for multiple selection, the selected ones. */
+  get searchPossible(): boolean {
+    return this.typeahead && (this.availableItems.length > 0 || (!this.config.singleSelection && this.selectedItems.length > 0))
   }
 
   availableItemClicked(item: T) {

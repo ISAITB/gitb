@@ -104,7 +104,6 @@ object TranslationValidator {
   val LabelParams: Set[String] = LabelTypes.flatMap(t => List(t, t + "Lower", t + "s", t + "sLower")).toSet
 
   private val LanguagePattern = "^[a-z]{2,3}$".r
-  private val PseudoLanguage = "qps"
 
   /** The key prefix of the texts with the name of a language (followed by the language code). */
   val LanguageNameKeyPrefix = "language.name."
@@ -151,9 +150,9 @@ object TranslationValidator {
   private val TagPattern = "<(/?)([A-Za-z][A-Za-z0-9-]*)((?:\\s[^<>]*?)?)\\s*(/?)>".r
   private val AttributePattern = "\\s*([A-Za-z][A-Za-z0-9-]*)\\s*=\\s*\"([^\"<>]*)\"\\s*".r
 
-  /** Whether the code can be used for a language (a pseudo-locale is never allowed). */
+  /** Whether the code can be used for a language. */
   def isValidLanguage(language: String): Boolean = {
-    language != null && language != PseudoLanguage && LanguagePattern.matches(language)
+    language != null && LanguagePattern.matches(language)
   }
 
   // ---------------------------------------------------------------------------------------------------------------

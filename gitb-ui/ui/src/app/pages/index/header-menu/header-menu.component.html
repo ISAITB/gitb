@@ -1,19 +1,21 @@
 <div class="root-container">
     @if (languageService.selectionPossible) {
-      <div class="language-selector">
-        <div class="language-indicator" [class.expanded]="languageExpanded" [attr.aria-label]="'header.menu.languageLabel' | t" (mouseenter)="overLanguageHeader()" (mouseleave)="leftLanguageHeader()">
-          <span class="language-icon"><i [class]="Constants.BUTTON_ICON.LANGUAGE"></i></span><span class="language-expand"><i class="fa-solid" [ngClass]="{'fa-angle-right': !languageExpanded, 'fa-angle-down': languageExpanded}"></i></span>
+      <div class="language-selector" [class.disable-events]="languagePending">
+        <div #languageIndicator class="language-indicator" role="button" tabindex="0" aria-haspopup="menu" aria-controls="language-popup" [attr.aria-expanded]="languageExpanded" [class.expanded]="languageExpanded" [attr.aria-label]="'header.menu.languageLabel' | t" (mouseenter)="overLanguageHeader()" (mouseleave)="leftLanguageHeader()" (click)="toggleLanguagePopup()" (keydown.enter)="toggleLanguagePopup($event)" (keydown.space)="toggleLanguagePopup($event)" (keydown.arrowdown)="openLanguagePopupWithKeyboard($event)" (keydown.escape)="closeLanguagePopup()">
+          <span class="language-icon"><i aria-hidden="true" [class]="languagePending ? Constants.BUTTON_ICON.PENDING_SMALL : Constants.BUTTON_ICON.LANGUAGE"></i></span><span class="language-code">{{ i18n.language }}</span><span class="language-expand"><i aria-hidden="true" class="fa-solid" [ngClass]="{'fa-angle-right': !languageExpanded, 'fa-angle-down': languageExpanded}"></i></span>
         </div>
         @if (languageExpanded) {
-          <div class="language-popup" (mouseenter)="overLanguagePopup()" (mouseleave)="leftLanguagePopup()">
+          <div #languagePopup id="language-popup" class="language-popup" role="menu" (mouseenter)="overLanguagePopup()" (mouseleave)="leftLanguagePopup()">
             <div class="language-popup-spacing">
               <div class="language-popup-inner">
                 <div class="language-list">
-                  <div class="language-entry current"><span class="language-check"><i class="fa-solid fa-check"></i></span><span class="language-own-name">{{ currentLanguageName }}</span></div>
-                  <div class="language-separator"></div>
+                  <div class="language-entry current" role="menuitemradio" aria-checked="true" tabindex="-1" (keydown)="languageEntryKeyDown($event, 0)"><span class="language-check"><i aria-hidden="true" class="fa-solid fa-check"></i></span><span class="language-own-name" [attr.lang]="i18n.language"><span class="language-code">{{ i18n.language }}</span> - {{ currentLanguageName }}</span></div>
+                  <div class="language-separator" role="separator"></div>
+                  <div class="language-scroll">
                   @for (entry of otherLanguages; track entry.code) {
-                    <div class="language-entry selectable" (click)="selectLanguage(entry.code)"><span class="language-check"></span><span class="language-own-name">{{ entry.name }}</span><span class="language-session-name">{{ sessionLanguageName(entry.code) }}</span></div>
+                    <div class="language-entry selectable" role="menuitemradio" aria-checked="false" tabindex="-1" (click)="selectLanguage(entry.code)" (keydown)="languageEntryKeyDown($event, $index + 1, entry.code)"><span class="language-check"></span><span class="language-own-name" [attr.lang]="entry.code"><span class="language-code">{{ entry.code }}</span> - {{ entry.name }}</span><span class="language-session-name">{{ sessionLanguageName(entry.code) }}</span></div>
                   }
+                  </div>
                 </div>
               </div>
             </div>
@@ -22,12 +24,12 @@
       </div>
     }
     @if (userLoaded()) {
-      <div class="header-profile-user" [class.expanded]="expanded" (mouseenter)="overHeader()" (mouseleave)="leftHeader()">
+      <div #userIndicator class="header-profile-user" role="button" tabindex="0" aria-haspopup="true" aria-controls="user-popup" [attr.aria-expanded]="expanded" [class.expanded]="expanded" (mouseenter)="overHeader()" (mouseleave)="leftHeader()" (click)="toggleUserPopup()" (keydown.enter)="toggleUserPopup($event)" (keydown.space)="toggleUserPopup($event)" (keydown.escape)="closeUserPopup()">
         <span class="user-icon"><i [class]="Constants.BUTTON_ICON.USER"></i></span><span class="header-user-name"> {{dataService.user?.name}}</span><span class="user-icon-expand"><i class="fa-solid" [ngClass]="{'fa-angle-right': !expanded, 'fa-angle-down': expanded}"></i></span>
       </div>
     }
     @if (expanded) {
-      <div class="header-popup" (mouseenter)="overPopup()" (mouseleave)="leftPopup()">
+      <div id="user-popup" class="header-popup" (mouseenter)="overPopup()" (mouseleave)="leftPopup()" (keydown.escape)="closeUserPopup(true)">
           <div class="header-popup-spacing">
               <div class="header-popup-spacing-inner">
                   <div class="header-popup-user">

@@ -13,16 +13,12 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {ChangeDetectionStrategy, Component, EventEmitter, inject, Input, OnInit, Output} from '@angular/core';
 import {of} from 'rxjs';
 import {MultiSelectConfig} from '../multi-select-filter/multi-select-config';
-import {languageOptions} from '../../common/languages';
-
-interface ReportLanguageItem {
-  id: number
-  code: string
-  name: string
-}
+import {languageSelectItems} from '../../common/languages';
+import {I18nService} from '../../services/i18n.service';
+import {LanguageItem} from '../../types/language-item';
 
 /**
  * Form row to select the language in which a report is to be generated (single selection). The row should be displayed
@@ -44,24 +40,33 @@ export class ReportLanguageSelectComponent implements OnInit {
   @Output() languageChange = new EventEmitter<string>()
   /** Whether the effect of a language change is being processed. */
   @Input() pending = false
+  /** The keys of the label and of the tooltip of the row (by default those for the language of a certificate). */
+  @Input() labelKey = 'certificate.language'
+  @Input() tooltipKey = 'certificate.languageTooltip'
+  /** The column classes of the control (by default 7 of 12 columns). */
+  @Input() controlClass = 'col-7'
 
-  items: ReportLanguageItem[] = []
-  selected?: ReportLanguageItem
-  config!: MultiSelectConfig<ReportLanguageItem>
+  private readonly i18n = inject(I18nService)
+
+  items: LanguageItem[] = []
+  selected?: LanguageItem
+  config!: MultiSelectConfig<LanguageItem>
 
   get visible(): boolean {
     return this.items.length > 1
   }
 
   ngOnInit(): void {
-    this.items = languageOptions(this.languages).map((option, index) => ({id: index, code: option.code, name: option.name}))
+    // The users select a language other than their own: options present the code and the name in the language in use, and the language's own name as a hint.
+    this.items = languageSelectItems(this.languages, this.i18n.language)
     this.selected = this.items.find(item => item.code == this.language) ?? this.items[0]
     this.config = {
       name: 'reportLanguage',
       singleSelection: true,
       singleSelectionPersistent: true,
       showAsFormControl: true,
-      textField: 'name',
+      textField: 'label',
+      textDecorator: (item) => item.ownName,
       loader: () => of(this.items)
     }
   }

@@ -14,6 +14,7 @@
  */
 
 import {currentLanguage, setTranslation, translationIfPresent} from '../services/i18n.service';
+import {LanguageItem} from '../types/language-item';
 
 let endonymProvider: (() => Record<string, string>)|undefined
 
@@ -54,11 +55,6 @@ export function upperCase(text: string, language: string): string {
 }
 
 /**
- * The pseudo-locale used in development to test layouts (accented, lengthened texts).
- */
-export const PSEUDO_LANGUAGE = 'qps'
-
-/**
  * Make the name of a language added by an administrator in the language in use (from its names in the languages they
  * are provided in) part of the texts in use, so that changes are reflected without reloading.
  */
@@ -71,9 +67,6 @@ export function applyLanguageNames(code: string, names?: Record<string, string>)
  * Languages are always presented this way so that users can recognise their language regardless of the current one.
  */
 export function languageName(code: string): string {
-  if (code == PSEUDO_LANGUAGE) {
-    return code
-  }
   return endonymProvider?.()[code] ?? displayName(code, code) ?? code
 }
 
@@ -82,9 +75,6 @@ export function languageName(code: string): string {
  * is not known (e.g. for a language added by an administrator) this is undefined.
  */
 export function languageNameInIfKnown(code: string, inLanguage: string): string|undefined {
-  if (code == PSEUDO_LANGUAGE) {
-    return code
-  }
   if (inLanguage == currentLanguage()) {
     // The names of languages are part of the texts in use (including those set for languages added by administrators).
     const known = translationIfPresent('language.name.' + code)
@@ -142,7 +132,19 @@ export function languageOption(code: string, inLanguage: string): {text: string,
   if (localName == undefined) {
     return {text: ownName != code ? `${code} - ${ownName}` : code, hint: ''}
   }
-  return {text: `${code} - ${localName}`, hint: ownName}
+  return {text: `${code} - ${localName}`, hint: ownName != localName ? ownName : ''}
+}
+
+/**
+ * The items to select languages from in a control for users working in the given language (e.g. the language of a
+ * report): the label is the code and the name in that language ("fr - French") and the own name (e.g. "Français") is
+ * provided as a hint. The items are sorted by code, as names in different alphabets have no evident order.
+ */
+export function languageSelectItems(codes: string[], inLanguage: string): LanguageItem[] {
+  return codes.map(code => {
+    const option = languageOption(code, inLanguage)
+    return { id: 0, code: code, label: option.text, ownName: option.hint }
+  }).sort((a, b) => a.code.localeCompare(b.code)).map((item, index) => ({ ...item, id: index }))
 }
 
 /**

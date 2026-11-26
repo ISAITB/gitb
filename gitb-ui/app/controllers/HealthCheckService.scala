@@ -472,7 +472,7 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
    * (which are not used), replaced texts for which the default text changed, texts for unknown keys and missing texts.
    */
   private def checkTranslationsInternal(language: String): Future[ServiceHealthInfo] = {
-    val activeLanguages = (i18nManager.defaultLanguage() :: i18nManager.availableLanguages()).distinct.filter(_ != utils.PseudoLocale.Language).toSet
+    val activeLanguages = (i18nManager.defaultLanguage() :: i18nManager.availableLanguages()).distinct.toSet
     translationOverrideManager.getOverview(Some(activeLanguages)).map { overview =>
       val affected = overview.filter(x => x.invalid + x.changed + x.orphans + x.missing > 0)
       if (affected.isEmpty) {

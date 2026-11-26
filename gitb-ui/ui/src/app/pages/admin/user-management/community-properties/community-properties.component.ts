@@ -36,6 +36,9 @@ import {CdkDragDrop} from '@angular/cdk/drag-drop';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {Utils} from 'src/app/common/utils';
 import {ConfigurationDocumentationModalComponent} from 'src/app/modals/configuration-documentation-modal/configuration-documentation-modal.component';
+import {LanguageService} from 'src/app/services/language.service';
+import {Community} from 'src/app/types/community';
+import {Observable, of, tap} from 'rxjs';
 
 @Component({
     selector: 'app-community-properties',
@@ -66,7 +69,9 @@ export class CommunityPropertiesComponent implements OnInit {
   systemPropertiesCollapsed = false
   systemPropertiesCollapseFinished = false
   previewOrganisationParametersPending = false
+  previewSystemParametersPending = false
   propertiesRequiredInRegistration: boolean|undefined = undefined
+  private previewCommunity?: Community
   organisationPropertyDocumentation?: string
   systemPropertyDocumentation?: string
   organisationPropertyDocumentationTranslations: Record<string, string> = {}
@@ -94,7 +99,8 @@ export class CommunityPropertiesComponent implements OnInit {
     private readonly route: ActivatedRoute,
     private readonly communityService: CommunityService,
     private readonly modalService: NgbModal,
-    private readonly popupService: PopupService
+    private readonly popupService: PopupService,
+    private readonly languageService: LanguageService
   ) { }
 
   ngOnInit(): void {
@@ -190,7 +196,7 @@ export class CommunityPropertiesComponent implements OnInit {
     return references
   }
 
-  previewParameters<T extends CustomProperty>(title: string, parameters: T[], hasRegistrationCase: boolean, parameterType: 'organisation'|'system', documentation?: string) {
+  previewParameters<T extends CustomProperty>(title: string, parameters: T[], hasRegistrationCase: boolean, parameterType: 'organisation'|'system', documentation: string|undefined, documentationTranslations: Record<string, string>) {
     const modal = this.modalService.open(PreviewParametersModalComponent, { size: 'xl' })
     const modalInstance = modal.componentInstance as PreviewParametersModalComponent
     modalInstance.modalTitle = title
@@ -199,24 +205,42 @@ export class CommunityPropertiesComponent implements OnInit {
     modalInstance.parameterType = parameterType
     modalInstance.propertiesRequiredInRegistration = this.propertiesRequiredInRegistration === true
     modalInstance.documentation = documentation
+    modalInstance.documentationTranslations = documentationTranslations
+    modalInstance.communityId = this.communityId
+    // The texts of the properties can be previewed in the languages of the community (by default in the language of the application).
+    const languages = this.dataService.dataTranslationsSupported ? this.languageService.languagesForCommunity(this.previewCommunity) : []
+    modalInstance.languages = languages
+    modalInstance.language = languages.includes(this.i18n.language) ? this.i18n.language : this.languageService.defaultLanguage
+  }
+
+  private loadPreviewCommunity(): Observable<Community> {
+    if (this.previewCommunity) {
+      return of(this.previewCommunity)
+    }
+    return this.communityService.getCommunityById(this.communityId, false, false).pipe(
+      tap((data) => {
+        this.previewCommunity = data
+        this.propertiesRequiredInRegistration = data.selfRegForceRequiredProperties
+      })
+    )
   }
 
   previewOrganisationParameters() {
-    if (this.propertiesRequiredInRegistration == undefined) {
-      this.previewOrganisationParametersPending = true
-      this.communityService.getCommunityById(this.communityId, false, false).subscribe((data) => {
-        this.propertiesRequiredInRegistration = data.selfRegForceRequiredProperties
-        this.previewParameters(this.i18n.t('admin.properties.organisationPreviewTitle'), this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
-      }).add(() => {
-        this.previewOrganisationParametersPending = false
-      })
-    } else {
-      this.previewParameters(this.i18n.t('admin.properties.organisationPreviewTitle'), this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation)
-    }
+    this.previewOrganisationParametersPending = true
+    this.loadPreviewCommunity().subscribe(() => {
+      this.previewParameters(this.i18n.t('admin.properties.organisationPreviewTitle'), this.organisationParameters, true, 'organisation', this.organisationPropertyDocumentation, this.organisationPropertyDocumentationTranslations)
+    }).add(() => {
+      this.previewOrganisationParametersPending = false
+    })
   }
 
   previewSystemParameters() {
-    this.previewParameters(this.i18n.t('admin.properties.systemPreviewTitle'), this.systemParameters, false, 'system', this.systemPropertyDocumentation)
+    this.previewSystemParametersPending = true
+    this.loadPreviewCommunity().subscribe(() => {
+      this.previewParameters(this.i18n.t('admin.properties.systemPreviewTitle'), this.systemParameters, false, 'system', this.systemPropertyDocumentation, this.systemPropertyDocumentationTranslations)
+    }).add(() => {
+      this.previewSystemParametersPending = false
+    })
   }
 
   orderOrganisationParameters() {

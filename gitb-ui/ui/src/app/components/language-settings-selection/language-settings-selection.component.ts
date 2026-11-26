@@ -18,7 +18,7 @@ import {of} from 'rxjs';
 import {DataService} from '../../services/data.service';
 import {I18nService} from '../../services/i18n.service';
 import {LanguageItem} from '../../types/language-item';
-import {languageOption} from '../../common/languages';
+import {languageSelectItems} from '../../common/languages';
 import {MultiSelectConfig} from '../multi-select-filter/multi-select-config';
 import {FilterUpdate} from '../test-filter/filter-update';
 import {ValidationState} from '../../types/validation-state';
@@ -88,14 +88,8 @@ export class LanguageSettingsSelectionComponent implements OnInit, OnChanges {
     this.availableLanguages.forEach(code => codes.add(code))
     codes.add(this.defaultLanguage)
     const currentLanguage = this.i18n.language
-    this.languageItems = [...codes].map(code => ({
-      id: 0,
-      code: code,
-      // Option text: the code and the name in the current language (matched when searching).
-      label: languageOption(code, currentLanguage).text,
-      // Option hint: the name in the language itself.
-      ownName: languageOption(code, currentLanguage).hint
-    })).sort((a, b) => a.label.localeCompare(b.label, currentLanguage)).map((item, index) => ({...item, id: index}))
+    // Option text: the code and the name in the current language (matched when searching); hint: the name in the language itself.
+    this.languageItems = languageSelectItems([...codes], currentLanguage)
     this.controlsVersion += 1
     this.defaultSelectConfig = {
       name: 'defaultLanguage',
@@ -119,7 +113,7 @@ export class LanguageSettingsSelectionComponent implements OnInit, OnChanges {
       filterLabel: this.i18n.t('admin.systemSettings.selectAvailableLanguages'),
       searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
       noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
-      countLabel: this.i18n.t('admin.systemSettings.languagesCountLabel'),
+      multipleSelectionLabel: (count) => this.i18n.t('common.languagesCount', {count: count}),
       enableSelectAll: true,
       replaceSelectedItems: new EventEmitter(),
       initialValues: this.selectedItems(this.availableLanguages),

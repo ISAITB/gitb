@@ -13,37 +13,103 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-// Language selection of the server-rendered pages: the popup opens when hovering the indicator (as for the application's
-// header) and the choice is recorded in the cookie also used by the application.
+// Language selection of the server-rendered pages (as in the application's header): the popup opens when hovering the
+// indicator or when clicking it (or with the keyboard), in which case it stays open until closed. The choice is recorded
+// in the cookie also used by the application.
 document.addEventListener('DOMContentLoaded', function () {
+    const selector = document.getElementById('languageSelector')
     const indicator = document.getElementById('languageIndicator')
     const popup = document.getElementById('languagePopup')
-    if (indicator && popup) {
+    if (selector && indicator && popup) {
         let overIndicator = false
         let overPopup = false
+        // Whether the popup was opened (or kept open) by a click or the keyboard.
+        let pinned = false
         const chevron = indicator.querySelector('.language-expand i')
+        const entries = Array.from(popup.querySelectorAll('.language-entry'))
+        const isExpanded = function () { return popup.style.display === 'block' }
         const setExpanded = function (expanded) {
             popup.style.display = expanded ? 'block' : 'none'
             indicator.classList.toggle('expanded', expanded)
+            indicator.setAttribute('aria-expanded', expanded ? 'true' : 'false')
             chevron.className = expanded ? 'fa-solid fa-angle-down' : 'fa-solid fa-angle-right'
+        }
+        const close = function (restoreFocus) {
+            pinned = false
+            overIndicator = false
+            overPopup = false
+            setExpanded(false)
+            if (restoreFocus) indicator.focus()
         }
         const checkToHide = function () {
             setTimeout(function () {
-                if (!overIndicator && !overPopup) {
+                if (!overIndicator && !overPopup && !pinned) {
                     setExpanded(false)
                 }
             }, 5)
         }
+        const toggle = function () {
+            if (isExpanded() && pinned) {
+                close(false)
+            } else {
+                pinned = true
+                setExpanded(true)
+            }
+        }
+        const select = function (entry) {
+            const code = entry.getAttribute('data-language')
+            if (!code) {
+                close(true)
+                return
+            }
+            // The page is reloaded to apply the language: the selector is disabled and shows the pending state until then.
+            close(false)
+            selector.classList.add('disable-events')
+            indicator.querySelector('.language-icon i').className = 'fa-solid fa-spinner fa-spin-override'
+            document.cookie = 'ITB-LANGUAGE=' + encodeURIComponent(code) + '; path=/; max-age=31536000; SameSite=Lax'
+            document.cookie = 'ITB-LANGUAGE-FLOW=selected; path=/; SameSite=Lax'
+            window.location.reload()
+        }
+        const focusEntry = function (index) { if (entries[index]) entries[index].focus() }
         indicator.addEventListener('mouseenter', function () { overIndicator = true; setExpanded(true) })
         indicator.addEventListener('mouseleave', function () { overIndicator = false; checkToHide() })
         popup.addEventListener('mouseenter', function () { overPopup = true; setExpanded(true) })
         popup.addEventListener('mouseleave', function () { overPopup = false; checkToHide() })
-        popup.querySelectorAll('.language-entry.selectable').forEach(function (entry) {
-            entry.addEventListener('click', function () {
-                document.cookie = 'ITB-LANGUAGE=' + encodeURIComponent(entry.getAttribute('data-language')) + '; path=/; max-age=31536000; SameSite=Lax'
-                document.cookie = 'ITB-LANGUAGE-FLOW=selected; path=/; SameSite=Lax'
-                window.location.reload()
+        indicator.addEventListener('click', toggle)
+        indicator.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                toggle()
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                pinned = true
+                setExpanded(true)
+                focusEntry(0)
+            } else if (event.key === 'Escape') {
+                close(false)
+            }
+        })
+        entries.forEach(function (entry, index) {
+            entry.addEventListener('keydown', function (event) {
+                switch (event.key) {
+                    case 'ArrowDown': event.preventDefault(); focusEntry((index + 1) % entries.length); break
+                    case 'ArrowUp': event.preventDefault(); focusEntry((index - 1 + entries.length) % entries.length); break
+                    case 'Home': event.preventDefault(); focusEntry(0); break
+                    case 'End': event.preventDefault(); focusEntry(entries.length - 1); break
+                    case 'Escape': event.preventDefault(); close(true); break
+                    case 'Tab': close(false); break
+                    case 'Enter':
+                    case ' ': event.preventDefault(); select(entry); break
+                }
             })
+            if (entry.classList.contains('selectable')) {
+                entry.addEventListener('click', function () { select(entry) })
+            }
+        })
+        document.addEventListener('click', function (event) {
+            if (isExpanded() && !selector.contains(event.target)) {
+                close(false)
+            }
         })
     }
 })

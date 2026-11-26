@@ -139,7 +139,7 @@ export class CommunityService {
     })
   }
 
-  getOrganisationParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean) {
+  getOrganisationParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean, translateTo?: string) {
     let params: any = {}
     if (forFiltering !== undefined) {
       params.filtering = forFiltering
@@ -149,6 +149,11 @@ export class CommunityService {
     }
     if (forEditing) {
       params.edit = true
+    }
+    if (translateTo) {
+      // The definitions presented in the given language (e.g. to preview the form).
+      params.translate = true
+      params.locale = translateTo
     }
     return this.restService.get<OrganisationParameter[]>({
       path: ROUTES.controllers.CommunityService.getOrganisationParameters(communityId).url,
@@ -164,7 +169,7 @@ export class CommunityService {
     })
   }
 
-  getSystemParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean) {
+  getSystemParameters(communityId: number, forFiltering?: boolean, onlyPublic?: boolean, forEditing?: boolean, translateTo?: string) {
     let params: any = {}
     if (forFiltering !== undefined) {
       params.filtering = forFiltering
@@ -174,6 +179,11 @@ export class CommunityService {
     }
     if (forEditing) {
       params.edit = true
+    }
+    if (translateTo) {
+      // The definitions presented in the given language (e.g. to preview the form).
+      params.translate = true
+      params.locale = translateTo
     }
     return this.restService.get<SystemParameter[]>({
       path: ROUTES.controllers.CommunityService.getSystemParameters(communityId).url,

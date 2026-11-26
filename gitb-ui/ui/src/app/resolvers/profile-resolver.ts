@@ -29,7 +29,7 @@ import {AuthService} from '../services/auth.service';
 import {Constants} from '../common/constants';
 import {AuthenticationStatus} from '../types/authentication-status';
 import {IntlMessageFormat} from 'intl-messageformat';
-import {languageName, PSEUDO_LANGUAGE} from '../common/languages';
+import {languageName} from '../common/languages';
 
 @Injectable({
   providedIn: 'root'
@@ -82,7 +82,7 @@ export class ProfileResolver {
       return of(void 0)
     }
     const unsupported = this.i18nService.language
-    if (unsupported == PSEUDO_LANGUAGE || this.languageService.availableLanguages.includes(unsupported)) {
+    if (this.languageService.availableLanguages.includes(unsupported)) {
       return of(void 0)
     }
     const defaultLanguage = this.languageService.defaultLanguage

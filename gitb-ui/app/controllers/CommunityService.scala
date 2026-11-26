@@ -683,6 +683,11 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
           communityManager.getOrganisationParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveLanguage(request)).map { parameters =>
             ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
           }
+        } else if (ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.TRANSLATE).getOrElse(false)) {
+          // All definitions presented in the requested language (e.g. to preview the form).
+          communityManager.getOrganisationParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
+          }
         } else {
           communityManager.getOrganisationParameters(communityId, forFiltering, onlyPublic).map { parameters =>
             ResponseConstructor.constructJsonResponse(JsonUtil.jsOrganisationParameters(parameters).toString)
@@ -711,6 +716,11 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
           }
         } else if (onlyPublic) {
           communityManager.getSystemParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveLanguage(request)).map { parameters =>
+            ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters).toString)
+          }
+        } else if (ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.TRANSLATE).getOrElse(false)) {
+          // All definitions presented in the requested language (e.g. to preview the form).
+          communityManager.getSystemParametersTranslated(communityId, forFiltering, onlyPublic, i18nManager.resolveReportLanguage(ParameterExtractor.optionalQueryParameter(request, ParameterNames.LOCALE))).map { parameters =>
             ResponseConstructor.constructJsonResponse(JsonUtil.jsSystemParameters(parameters).toString)
           }
         } else {

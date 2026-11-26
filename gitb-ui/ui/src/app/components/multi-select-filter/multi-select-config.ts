@@ -54,6 +54,9 @@ export interface MultiSelectConfig<T extends EntityWithId> {
   /** Multi-selection only. When set, it provides the full label to display for the current (non-empty) selection, given the
    *  number of selected items (e.g. "Available: 2"). It takes precedence over countLabel. */
   selectionLabel?: (count: number) => string
+  /** Multi-selection only. When set, a single selected item shows its own text and more than one show the label provided
+   *  for the number of selected items (e.g. "10 languages"). It takes precedence over countLabel. */
+  multipleSelectionLabel?: (count: number) => string
   /** Multi-selection only. Ids of items that are always selected: they are displayed as checked and disabled, and cannot be
    *  removed by the user (not even by clearing the selection). They need to be part of the initial or replaced selection. */
   lockedItemIds?: number[]

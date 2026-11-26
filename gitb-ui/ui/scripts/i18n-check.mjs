@@ -133,7 +133,7 @@ function icuChoices(message) {
 
 /** Plural messages must provide the plural categories of their language; select is not allowed (use separate messages). */
 function checkChoices(prefix, language, key, value) {
-  const required = language === 'qps' ? ['one', 'other'] : new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+  const required = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
   for (const choice of icuChoices(value)) {
     if (choice.type === 'select') {
       error(`${prefix}_${language}: [${key}] uses a select; write separate messages instead`);

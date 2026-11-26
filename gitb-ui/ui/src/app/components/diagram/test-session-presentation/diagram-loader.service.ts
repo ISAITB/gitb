@@ -138,7 +138,8 @@ export class DiagramLoaderService {
     .pipe(
       mergeMap((result) => {
         let testcase = JSON.parse(result.tpl!) as TestCaseDefinition
-        return this.testService.prepareTestCaseDisplayActors(testcase, result.specificationId).pipe(
+        // The names of the actors are those fixed with the session (in its language): they are not completed from the live actors.
+        return this.testService.prepareTestCaseDisplayActors(testcase, undefined).pipe(
           mergeMap((actorDataToUse) => {
             let actorInfoOfTests: {[key: string]: TestCaseDefinitionActors} = {}
             let stepsOfTests: {[key: string]: StepData[]} = {}

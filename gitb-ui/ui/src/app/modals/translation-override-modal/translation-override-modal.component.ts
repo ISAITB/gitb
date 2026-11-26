@@ -18,7 +18,7 @@ import {NgbActiveModal, NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {TranslationNamesModalComponent} from 'src/app/modals/translation-names-modal/translation-names-modal.component';
 import {saveAs} from 'file-saver';
 import {Constants} from 'src/app/common/constants';
-import {applyLanguageNames, languageLabel, PSEUDO_LANGUAGE} from 'src/app/common/languages';
+import {applyLanguageNames, languageLabel} from 'src/app/common/languages';
 import {TableColumns} from 'src/app/common/table-columns';
 import {AssertionReport} from 'src/app/components/diagram/assertion-report';
 import {PagingEvent} from 'src/app/components/paging-controls/paging-event';
@@ -326,7 +326,7 @@ export class TranslationOverrideModalComponent extends BaseComponent implements 
   }
 
   private get codeFormatValid(): boolean {
-    return TranslationOverrideModalComponent.LANGUAGE_PATTERN.test(this.normalisedCode) && this.normalisedCode != PSEUDO_LANGUAGE
+    return TranslationOverrideModalComponent.LANGUAGE_PATTERN.test(this.normalisedCode)
   }
 
   /** Whether a language being added can be added with the information provided so far. */

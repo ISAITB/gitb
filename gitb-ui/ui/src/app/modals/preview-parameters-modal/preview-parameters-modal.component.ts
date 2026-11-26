@@ -15,9 +15,12 @@
 
 import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {DataService} from 'src/app/services/data.service';
+import {CommunityService} from 'src/app/services/community.service';
+import {LanguageService} from 'src/app/services/language.service';
 import {CustomProperty} from 'src/app/types/custom-property.type';
 import {Constants} from '../../common/constants';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
+import {Observable} from 'rxjs';
 
 @Component({
     selector: 'app-preview-parameters-modal',
@@ -33,24 +36,83 @@ export class PreviewParametersModalComponent implements OnInit {
   @Input() modalTitle!: string
   @Input() hasRegistrationCase!: boolean
   @Input() propertiesRequiredInRegistration = false
+  /** The documentation as recorded (in the default language). */
   @Input() documentation?: string
+  /** The translations of the documentation (by language). */
+  @Input() documentationTranslations: Record<string, string> = {}
+  @Input() communityId!: number
+  /** The codes of the languages the texts of the properties can be previewed in (none if there is no choice). */
+  @Input() languages: string[] = []
+  /** The code of the language selected initially. */
+  @Input() language?: string
   mode = 'user'
   parametersForRegistration: CustomProperty[] = []
+  previewLanguage!: string
+  languagePending = false
+  documentationToShow?: string
+  private recordedParameters!: CustomProperty[]
 
   constructor(
     public readonly dataService: DataService,
-    private readonly modalRef: NgbActiveModal
+    private readonly modalRef: NgbActiveModal,
+    private readonly communityService: CommunityService,
+    private readonly languageService: LanguageService
   ) { }
 
   ngOnInit(): void {
+    this.recordedParameters = this.parameters
+    this.documentationToShow = this.documentation
 		if (!this.dataService.configuration.registrationEnabled) {
 			this.hasRegistrationCase = false
-    } else {
-			for (let param of this.parameters) {
-				if (param.inSelfRegistration) {
-					this.parametersForRegistration.push(param)
+    }
+    this.updateParametersForRegistration()
+    this.previewLanguage = this.language ?? this.languageService.defaultLanguage
+    if (this.previewLanguage != this.languageService.defaultLanguage) {
+      this.languageChanged(this.previewLanguage)
+    }
+  }
+
+  private updateParametersForRegistration() {
+    this.parametersForRegistration = []
+    if (this.hasRegistrationCase) {
+      for (let param of this.parameters) {
+        if (param.inSelfRegistration) {
+          this.parametersForRegistration.push(param)
         }
       }
+    }
+  }
+
+  /**
+   * The names, descriptions, allowed values and documentation of the properties are shown in the selected language. The
+   * texts that are part of the form itself remain in the language of the application.
+   */
+  languageChanged(language: string) {
+    this.previewLanguage = language
+    if (language == this.languageService.defaultLanguage) {
+      this.languagePending = false
+      this.parameters = this.recordedParameters
+      this.documentationToShow = this.documentation
+      this.updateParametersForRegistration()
+    } else {
+      this.languagePending = true
+      let loader: Observable<CustomProperty[]>
+      if (this.parameterType == 'organisation') {
+        loader = this.communityService.getOrganisationParameters(this.communityId, undefined, undefined, undefined, language)
+      } else {
+        loader = this.communityService.getSystemParameters(this.communityId, undefined, undefined, undefined, language)
+      }
+      loader.subscribe((data) => {
+        if (this.previewLanguage == language) {
+          this.parameters = data
+          this.documentationToShow = this.documentationTranslations[language] ?? this.documentation
+          this.updateParametersForRegistration()
+        }
+      }).add(() => {
+        if (this.previewLanguage == language) {
+          this.languagePending = false
+        }
+      })
     }
   }
 

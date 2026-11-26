@@ -25,18 +25,20 @@
 						@if(texts.selectableLanguages.nonEmpty) {
 						<div class="header-language-container" style="display: flex; margin-left: auto; align-self: center;">
 							<div class="language-selector" id="languageSelector">
-								<div class="language-indicator" id="languageIndicator" aria-label="@texts("header.menu.languageLabel")">
-									<span class="language-icon"><i class="fa-solid fa-globe"></i></span><span class="language-expand"><i class="fa-solid fa-angle-right"></i></span>
+								<div class="language-indicator" id="languageIndicator" role="button" tabindex="0" aria-haspopup="menu" aria-controls="languagePopup" aria-expanded="false" aria-label="@texts("header.menu.languageLabel")">
+									<span class="language-icon"><i aria-hidden="true" class="fa-solid fa-globe"></i></span><span class="language-code">@texts.language</span><span class="language-expand"><i aria-hidden="true" class="fa-solid fa-angle-right"></i></span>
 								</div>
-								<div class="language-popup" id="languagePopup" style="display: none;">
+								<div class="language-popup" id="languagePopup" role="menu" style="display: none;">
 									<div class="language-popup-spacing">
 										<div class="language-popup-inner">
 											<div class="language-list">
-												<div class="language-entry current"><span class="language-check"><i class="fa-solid fa-check"></i></span><span class="language-own-name">@texts.languageName</span></div>
-												<div class="language-separator"></div>
+												<div class="language-entry current" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="language-check"><i aria-hidden="true" class="fa-solid fa-check"></i></span><span class="language-own-name" lang="@texts.language"><span class="language-code">@texts.language</span> - @texts.languageName</span></div>
+												<div class="language-separator" role="separator"></div>
+												<div class="language-scroll">
 												@for(language <- texts.selectableLanguages.filter(_._1 != texts.language)) {
-												<div class="language-entry selectable" data-language="@language._1"><span class="language-check"></span><span class="language-own-name">@language._2</span><span class="language-session-name">@language._3</span></div>
+												<div class="language-entry selectable" role="menuitemradio" aria-checked="false" tabindex="-1" data-language="@language._1"><span class="language-check"></span><span class="language-own-name" lang="@language._1"><span class="language-code">@language._1</span> - @language._2</span><span class="language-session-name">@language._3</span></div>
 												}
+												</div>
 											</div>
 										</div>
 									</div>

@@ -31,7 +31,7 @@ import {SessionColumnCase} from 'src/app/services/session-columns.service';
 import {NavigationTarget} from 'src/app/types/navigation-target';
 import {Utils} from 'src/app/common/utils';
 import {LanguageItem} from 'src/app/types/language-item';
-import {languageOption} from 'src/app/common/languages';
+import {languageSelectItems} from 'src/app/common/languages';
 
 @Component({
     selector: 'app-community-form',
@@ -139,10 +139,7 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
     }
     if (this.languageSelectionPossible) {
       const currentLanguage = this.i18n.language
-      const items: LanguageItem[] = [...new Set([defaultLanguage, ...instanceLanguages])].map(code => {
-        const option = languageOption(code, currentLanguage)
-        return { id: 0, code: code, label: option.text, ownName: option.hint }
-      }).sort((a, b) => a.label.localeCompare(b.label, currentLanguage)).map((item, index) => ({ ...item, id: index }))
+      const items: LanguageItem[] = languageSelectItems([...new Set([defaultLanguage, ...instanceLanguages])], currentLanguage)
       const defaultItem = items.find(item => item.code == defaultLanguage)!
       this.languageSelectConfig = {
         name: 'communityLanguages',
@@ -150,8 +147,7 @@ export class CommunityFormComponent extends BaseComponent implements OnInit {
         // The language's own name and, for the default language, a note that it is the Test Bed default.
         textDecorator: (item) => item.code == defaultLanguage ? [item.ownName, this.i18n.t('admin.community.languagesDefaultHint')].filter(x => x.length > 0).join(' ') : item.ownName,
         showAsFormControl: true,
-        filterLabel: this.i18n.t('admin.community.languagesSummary', { count: 1 }),
-        selectionLabel: (count) => this.i18n.t('admin.community.languagesSummary', { count: count }),
+        multipleSelectionLabel: (count) => this.i18n.t('common.languagesCount', { count: count }),
         searchPlaceholder: this.i18n.t('admin.systemSettings.searchLanguages'),
         noItemsMessage: this.i18n.t('admin.systemSettings.noLanguagesAvailableMessage'),
         lockedItemIds: [defaultItem.id],

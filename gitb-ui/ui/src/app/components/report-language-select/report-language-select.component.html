@@ -1,10 +1,10 @@
 @if (visible) {
     <div class="row flex-nowrap pb-3">
-        <label class="col-3 col-form-label text-end">{{ 'certificate.language' | t }}</label>
-        <div class="col-7 flex-shrink-1">
+        <label class="col-3 col-form-label text-end">{{ labelKey | t }}</label>
+        <div [class]="controlClass + ' flex-shrink-1'">
             <app-multi-select-filter [(ngModel)]="selected" [ngModelOptions]="{standalone: true}" [config]="config" [disable]="pending" (apply)="selectionApplied()"></app-multi-select-filter>
         </div>
-        <div app-tooltip class="col-auto" [tbTooltip]="'certificate.languageTooltip' | t"></div>
+        <div app-tooltip class="col-auto" [tbTooltip]="tooltipKey | t"></div>
         <!-- The column is always present (but empty when not pending) so that the layout does not move. -->
         <div class="col-auto pending-column d-flex align-items-center">
             <app-pending-block [pending]="pending" [icon]="true"></app-pending-block>
