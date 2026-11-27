@@ -17,6 +17,7 @@ package controllers.util
 
 object ParameterNames {
 
+  // Not used to identify users (see RequestAttributes.UserId). Any such header received from clients is removed.
   val USER_ID = "GITB-USER-ID"
   val ID      = "id"
   val ADMIN   = "admin"

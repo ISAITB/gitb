@@ -360,16 +360,11 @@ object ParameterExtractor {
   }
 
   def extractOptionalUserId(request:RequestHeader):Option[Long] = {
-    val userId = request.headers.get(ParameterNames.USER_ID)
-    if (userId.isDefined) {
-      Some(userId.get.toLong)
-    } else {
-      None
-    }
+    request.attrs.get(RequestAttributes.UserId)
   }
 
   def extractUserId(request:RequestHeader):Long = {
-    request.headers.get(ParameterNames.USER_ID).get.toLong
+    request.attrs(RequestAttributes.UserId)
   }
 
   def extractOrganizationInfo(paramMap: Option[Map[String, Seq[String]]]): Organizations = {
