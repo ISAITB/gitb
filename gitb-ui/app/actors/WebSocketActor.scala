@@ -16,6 +16,7 @@
 package actors
 
 import org.apache.pekko.actor.{Actor, ActorRef, ActorSystem, Props}
+import org.apache.pekko.pattern.pipe
 import org.slf4j.{Logger, LoggerFactory}
 import play.api.libs.json._
 
@@ -126,20 +127,35 @@ class WebSocketActor @Inject() (actorSystem: ActorSystem,
     }
   }
 
-  def props(out: ActorRef): Props = Props(new WebSocketActorHandler(out, this)).withDispatcher("blocking-processor-dispatcher")
+  def props(out: ActorRef, authorizeRegistration: String => Future[Boolean]): Props = Props(new WebSocketActorHandler(out, this, authorizeRegistration)).withDispatcher("blocking-processor-dispatcher")
 }
 
-class WebSocketActorHandler (out: ActorRef, webSocketActor: WebSocketActor) extends Actor {
+class WebSocketActorHandler (out: ActorRef, webSocketActor: WebSocketActor, authorizeRegistration: String => Future[Boolean]) extends Actor {
+
+  import context.dispatcher
 
   private final val logger: Logger = LoggerFactory.getLogger(classOf[WebSocketActor])
 
   private final val REGISTER = "register"
-  private final val NOTIFY   = "notify"
   private final val PING   = "ping"
 
+  private case class RegistrationResult(sessionId: String, allowed: Boolean)
+
   var sessionId:String = _
+  private var registrationRequested = false
 
   def receive: Receive = {
+
+    case RegistrationResult(requestedSessionId, allowed) =>
+      if (allowed) {
+        sessionId = requestedSessionId
+        WebSocketActor.webSockets += (sessionId -> out)
+        webSocketActor.registerActiveTestSession(sessionId)
+      } else {
+        logger.warn("Rejected web socket registration for session [{}]", requestedSessionId)
+        // This closes the web socket.
+        context.stop(self)
+      }
 
     case msg: JsValue => //initially each browser client sends its session and actor information
       val jsCommand   = msg \ "command"
@@ -153,17 +169,15 @@ class WebSocketActorHandler (out: ActorRef, webSocketActor: WebSocketActor) exte
             val jsSessionId = msg \ "sessionId"
 
             // This check is necessary since browser might send other stuff
-            if (!jsSessionId.isInstanceOf[JsUndefined]){
-              sessionId = jsSessionId.as[String]
-              WebSocketActor.webSockets += (sessionId -> out)
-              webSocketActor.registerActiveTestSession(sessionId)
+            if (!jsSessionId.isInstanceOf[JsUndefined] && !registrationRequested){
+              // A connection is registered only once, and only for a session the user is allowed to execute.
+              registrationRequested = true
+              val requestedSessionId = jsSessionId.as[String]
+              authorizeRegistration(requestedSessionId)
+                .recover { case _ => false }
+                .map(allowed => RegistrationResult(requestedSessionId, allowed))
+                .pipeTo(self)
             }
-          case NOTIFY =>
-            val message = msg.as[JsObject] - "command" //remove command field from msg
-            val sessionId = (msg \ "sessionId").as[String]
-
-            //send message to all actors
-            webSocketActor.broadcast(sessionId, Json.obj("notify" -> message).toString())
 
           case PING =>
             // Do nothing. This is sent to keep alive the web socket connection.
@@ -184,8 +198,8 @@ class WebSocketActorHandler (out: ActorRef, webSocketActor: WebSocketActor) exte
    */
   override def postStop(): Unit = {
     WebSocketActor.webSockets.synchronized {
-      // Remove the actor
-      if (WebSocketActor.webSockets.contains(sessionId)) {
+      // Remove the actor (the session ID is not set if the connection was never registered)
+      if (sessionId != null && WebSocketActor.webSockets.contains(sessionId)) {
         WebSocketActor.webSockets -= sessionId
         // Ping the test engine - this is needed for cleanup in case a test session has not started yet.
         webSocketActor.pingTestEngineForClosedConnection(sessionId)

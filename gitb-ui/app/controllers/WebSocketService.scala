@@ -16,26 +16,48 @@
 package controllers
 
 import actors.WebSocketActor
+import controllers.util.{RequestAttributes, RequestWithAttributes}
+import managers.AuthorizationManager
+import models.Constants
 import org.apache.pekko.actor.ActorSystem
+import persistence.cache.TokenCache
 import play.api.libs.json.JsValue
 import play.api.libs.streams.ActorFlow
 import play.api.mvc._
 
 import javax.inject.Inject
+import scala.concurrent.{ExecutionContext, Future}
 
 /**
  * Handles the communication with browsers
  */
 class WebSocketService @Inject() (cc: ControllerComponents,
-                                  webSocketActor: WebSocketActor)
-                                 (implicit system: ActorSystem) extends AbstractController(cc) {
+                                  webSocketActor: WebSocketActor,
+                                  authorizationManager: AuthorizationManager)
+                                 (implicit system: ActorSystem, ec: ExecutionContext) extends AbstractController(cc) {
 
   /**
    * Creates a WebSocket for the client
    */
-  def socket: WebSocket = WebSocket.accept[JsValue, JsValue] { _ =>
-    //create a handler actor for communication handling
-    ActorFlow.actorRef(out => webSocketActor.props(out), 16000)
+  def socket: WebSocket = WebSocket.acceptOrResult[JsValue, JsValue] { requestHeader =>
+    /*
+     * HTTP filters are not applied to web sockets, meaning that authentication must take place here. Browsers cannot
+     * set an Authorization header for web sockets, so the access token is taken from the session cookie.
+     */
+    Future {
+      requestHeader.session.get(Constants.AccessTokenKey).flatMap(TokenCache.checkAccessToken)
+    }.map {
+      case Some(userId) =>
+        //create a handler actor for communication handling
+        Right(ActorFlow.actorRef(out => webSocketActor.props(out, canRegisterForSession(requestHeader, userId)), 16000))
+      case None =>
+        Left(Forbidden)
+    }
+  }
+
+  private def canRegisterForSession(requestHeader: RequestHeader, userId: Long)(sessionId: String): Future[Boolean] = {
+    val request = RequestWithAttributes(requestHeader.addAttr(RequestAttributes.UserId, userId).withBody(AnyContentAsEmpty))
+    authorizationManager.canExecuteTestSession(request, sessionId)
   }
 
 }
