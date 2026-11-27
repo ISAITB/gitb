@@ -34,6 +34,8 @@ import { ValidationState } from 'src/app/types/validation-state';
 import { ErrorDescription } from 'src/app/types/error-description';
 import {MultiSelectConfig} from '../../../components/multi-select-filter/multi-select-config';
 import {FilterUpdate} from '../../../components/test-filter/filter-update';
+import {languageNameIn} from '../../../common/languages';
+import {currentLanguage} from '../../../services/i18n.service';
 
 @Component({
     selector: 'app-import',
@@ -61,6 +63,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
   importStep2 = false
   settings: ImportSettings = {}
   importItemGroups?: ImportItemStateGroup[]
+  languageWarning?: string
   archiveData?: FileData
   importItemActionLabels: {[key: number]: string} = {}
   importItemTypeLabels: {[key: number]: string} = {}
@@ -152,6 +155,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
     this.archiveData = undefined
     this.pendingImportId = undefined
     this.importItemGroups = undefined
+    this.languageWarning = undefined
     this.settings = {}
     this.settings.encryptionKey = undefined
     this.settings.createNewData = true
@@ -345,6 +349,12 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
           }
         }
         this.importItemGroups = importItemStates
+        if (data.languageMismatch) {
+          this.languageWarning = this.i18n.t('admin.import.languageMismatch', {
+            archiveLanguage: languageNameIn(data.languageMismatch.archiveLanguage, currentLanguage()),
+            targetLanguage: languageNameIn(data.languageMismatch.targetLanguage, currentLanguage())
+          })
+        }
         this.archiveData = undefined
         this.importStep1 = false
         this.importStep2 = true

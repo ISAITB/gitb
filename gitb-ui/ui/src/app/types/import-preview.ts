@@ -19,5 +19,10 @@ export interface ImportPreview {
 
     pendingImportId: string
     importItems: ImportItem[]
+    /** Defined if the archive has no texts in this Test Bed's default language. */
+    languageMismatch?: {
+        archiveLanguage: string
+        targetLanguage: string
+    }
 
 }

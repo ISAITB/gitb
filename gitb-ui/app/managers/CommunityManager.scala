@@ -618,7 +618,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         .update(supportEmail, domainId, description, allowCertificateDownload, allowStatementManagement, allowSystemManagement,
           allowPostTestOrganisationUpdates, allowPostTestSystemUpdates, allowPostTestStatementUpdates, allowCommunityView,
           allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion, allowAdminSenderNames, allowOrganisationSenderNames, interactionNotification, tags,
-          CommunityLanguages.serialise(CommunityLanguages.parse(languages))
+          languages // Stored as provided: callers filter user input, but languages recorded by an import are kept.
         )
       // Update user preferences.
       _ <- {

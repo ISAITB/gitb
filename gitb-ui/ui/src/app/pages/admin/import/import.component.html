@@ -173,6 +173,11 @@
                     </div>
                 } @else if (importStep2) {
                     <div>
+                        @if (languageWarning) {
+                            <div class="alert alert-warning mt-2 rounded mb-0">
+                                <span>{{ languageWarning }}</span>
+                            </div>
+                        }
                         @if (importItemGroups == undefined || importItemGroups.length == 0) {
                             <div class="alert alert-info mt-2 rounded mb-0">
                                 <span>{{ 'admin.import.noActions' | t }}</span>

@@ -110,16 +110,25 @@ function displayName(code: string, inLanguage: string): string|undefined {
 }
 
 /**
- * The name of a language in another language, its code and (if different) its own name, e.g. "French (fr) - Français".
- * If the name in the other language is not known, this is the code and the language's own name, e.g. "xx - Xxish".
+ * A language code as displayed (in capitals). Only for display: codes are otherwise used as they are. Codes are plain
+ * identifiers, not texts, so upperCase() is not needed.
+ */
+export function displayLanguageCode(code: string): string {
+  return code.toUpperCase()
+}
+
+/**
+ * The name of a language in another language, its code and (if different) its own name, e.g. "French (FR) - Français".
+ * If the name in the other language is not known, this is the code and the language's own name, e.g. "XX - Xxish".
  */
 export function languageLabel(code: string, inLanguage: string): string {
   const localName = languageNameInIfKnown(code, inLanguage)
   const ownName = languageName(code)
+  const displayCode = displayLanguageCode(code)
   if (localName == undefined) {
-    return ownName != code ? `${code} - ${ownName}` : code
+    return ownName != code ? `${displayCode} - ${ownName}` : displayCode
   }
-  return `${localName} (${code})` + (ownName != localName ? ` - ${ownName}` : '')
+  return `${localName} (${displayCode})` + (ownName != localName ? ` - ${ownName}` : '')
 }
 
 /**
@@ -129,15 +138,16 @@ export function languageLabel(code: string, inLanguage: string): string {
 export function languageOption(code: string, inLanguage: string): {text: string, hint: string} {
   const localName = languageNameInIfKnown(code, inLanguage)
   const ownName = languageName(code)
+  const displayCode = displayLanguageCode(code)
   if (localName == undefined) {
-    return {text: ownName != code ? `${code} - ${ownName}` : code, hint: ''}
+    return {text: ownName != code ? `${displayCode} - ${ownName}` : displayCode, hint: ''}
   }
-  return {text: `${code} - ${localName}`, hint: ownName != localName ? ownName : ''}
+  return {text: `${displayCode} - ${localName}`, hint: ownName != localName ? ownName : ''}
 }
 
 /**
  * The items to select languages from in a control for users working in the given language (e.g. the language of a
- * report): the label is the code and the name in that language ("fr - French") and the own name (e.g. "Français") is
+ * report): the label is the code and the name in that language ("FR - French") and the own name (e.g. "Français") is
  * provided as a hint. The items are sorted by code, as names in different alphabets have no evident order.
  */
 export function languageSelectItems(codes: string[], inLanguage: string): LanguageItem[] {

@@ -8,14 +8,15 @@
           <div #languagePopup id="language-popup" class="language-popup" role="menu" (mouseenter)="overLanguagePopup()" (mouseleave)="leftLanguagePopup()">
             <div class="language-popup-spacing">
               <div class="language-popup-inner">
-                <div class="language-list">
-                  <div class="language-entry current" role="menuitemradio" aria-checked="true" tabindex="-1" (keydown)="languageEntryKeyDown($event, 0)"><span class="language-check"><i aria-hidden="true" class="fa-solid fa-check"></i></span><span class="language-own-name" [attr.lang]="i18n.language"><span class="language-code">{{ i18n.language }}</span> - {{ currentLanguageName }}</span></div>
-                  <div class="language-separator" role="separator"></div>
-                  <div class="language-scroll">
-                  @for (entry of otherLanguages; track entry.code) {
-                    <div class="language-entry selectable" role="menuitemradio" aria-checked="false" tabindex="-1" (click)="selectLanguage(entry.code)" (keydown)="languageEntryKeyDown($event, $index + 1, entry.code)"><span class="language-check"></span><span class="language-own-name" [attr.lang]="entry.code"><span class="language-code">{{ entry.code }}</span> - {{ entry.name }}</span><span class="language-session-name">{{ sessionLanguageName(entry.code) }}</span></div>
+                @let entries = languages;
+                <div class="language-list" [style.--language-rows]="languageRows(entries.length)">
+                  @for (entry of entries; track entry.code) {
+                    @if (entry.code == i18n.language) {
+                      <div class="language-entry current" role="menuitemradio" aria-checked="true" tabindex="-1" (click)="selectLanguage(entry.code)" (keydown)="languageEntryKeyDown($event, $index, entry.code)"><span class="language-code">{{ entry.code }}</span><span class="language-own-name" [attr.lang]="entry.code">{{ entry.name }}</span></div>
+                    } @else {
+                      <div class="language-entry selectable" role="menuitemradio" aria-checked="false" tabindex="-1" (click)="selectLanguage(entry.code)" (keydown)="languageEntryKeyDown($event, $index, entry.code)"><span class="language-code">{{ entry.code }}</span><span class="language-own-name" [attr.lang]="entry.code">{{ entry.name }}</span><span class="language-session-name">{{ sessionLanguageName(entry.code) }}</span></div>
+                    }
                   }
-                  </div>
                 </div>
               </div>
             </div>

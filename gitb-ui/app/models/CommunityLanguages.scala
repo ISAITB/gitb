@@ -16,17 +16,20 @@
 package models
 
 import config.Configurations
+import managers.translations.TranslationValidator
 import org.apache.commons.lang3.StringUtils
 
 /**
- * The languages enabled for a community. Only the additional (non-default) languages are recorded (as a comma-separated
- * list in `communities.languages`): the Test Bed default language always applies and always matches the current Test Bed
- * default. Whatever is read is filtered against the current language settings, so that languages removed from the Test Bed
- * (or becoming its default) are ignored even before they are cleaned up.
+ * The languages enabled for a community. Only the additional (non-default) languages are meaningful (recorded as a
+ * comma-separated list in `communities.languages`): the Test Bed default language always applies and always matches the
+ * current Test Bed default. Whatever is read to be used is filtered against the current language settings, so that
+ * languages not (or no longer) available, or being the default, are ignored. Values set by users are filtered before
+ * being recorded, but those of imported data are all recorded, so that they apply if such a language becomes available.
  */
 object CommunityLanguages {
 
   private val Separator = ","
+  private val MaximumLength = 255
 
   /** The codes (lower-cased, distinct) from the given values that are available at Test Bed level and are not its default. */
   def normalise(codes: Iterable[String]): List[String] = {
@@ -57,6 +60,25 @@ object CommunityLanguages {
   def serialise(codes: Iterable[String]): Option[String] = {
     val normalised = normalise(codes)
     if (normalised.isEmpty) None else Some(normalised.mkString(Separator))
+  }
+
+  /** The value to store for imported languages: all well-formed codes, whether or not they are currently available. */
+  def serialiseAll(codes: Iterable[String]): Option[String] = {
+    val valid = codes.iterator
+      .map(_.trim.toLowerCase)
+      .filter(TranslationValidator.isValidLanguage)
+      .toList
+      .distinct
+    val value = valid.foldLeft("") { (result, code) =>
+      val next = if (result.isEmpty) code else result + Separator + code
+      if (next.length > MaximumLength) result else next
+    }
+    Option(value).filter(_.nonEmpty)
+  }
+
+  /** All recorded additional languages (also those currently not available), without the default language. */
+  def recorded(stored: Option[String]): List[String] = {
+    split(stored).filter(_ != Configurations.LANGUAGE_SETTINGS.defaultLanguage)
   }
 
   /** Split a request value (comma-separated list) into codes. */

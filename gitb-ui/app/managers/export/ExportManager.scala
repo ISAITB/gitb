@@ -1542,7 +1542,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         communityData.setAllowOrganisationSenderNames(community.get.allowOrganisationSenderNames)
         communityData.setInteractionNotification(community.get.interactionNotification)
         // Additional languages enabled for the community (only recorded if there are any).
-        CommunityLanguages.parse(community.get.languages).foreach(language => communityData.getLanguages.add(language))
+        // Also those currently not available are exported, as for data translations.
+        CommunityLanguages.recorded(community.get.languages).foreach(language => communityData.getLanguages.add(language))
         // User preference defaults.
         communityData.setDefaultUserPreferences(new com.gitb.xml.export.UserPreferences)
         communityData.getDefaultUserPreferences.setMenuCollapsed(data.userPreferences.menuCollapsed)

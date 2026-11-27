@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="i18n-param-default" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Translation references as default values of scriptlet parameters</name>
+        <version>1.0</version>
+    </metadata>
+    <translations>
+        <bundle name="TXT">i18n/tc.properties</bundle>
+    </translations>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <scriptlets>
+        <scriptlet id="withDefault">
+            <translations>
+                <bundle name="TXT">i18n/sc.properties</bundle>
+            </translations>
+            <params>
+                <var name="description" type="string"><value>$TXT{greeting}</value></var>
+                <var name="plain" type="string"><value>Plain: $TXT{greeting}</value></var>
+            </params>
+            <steps>
+                <log>$description</log>
+                <log>$plain</log>
+                <verify handler="ExpressionValidator" desc="$description">
+                    <input name="expression">true()</input>
+                </verify>
+            </steps>
+        </scriptlet>
+    </scriptlets>
+    <steps stopOnError="true">
+        <!-- The default values apply. -->
+        <call path="withDefault"/>
+        <!-- A provided value is resolved in the caller's scope. -->
+        <call path="withDefault">
+            <input name="description">$TXT{greeting}</input>
+        </call>
+    </steps>
+</testcase>

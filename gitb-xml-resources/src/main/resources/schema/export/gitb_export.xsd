@@ -26,6 +26,8 @@
         </xsd:sequence>
         <xsd:attribute name="version" type="xsd:string" use="required"/>
         <xsd:attribute name="timestamp" type="xsd:dateTime" use="required"/>
+        <!-- The default language of the exporting instance: the language of the texts recorded in the entities (translations in other languages are in "dataTranslations" elements). If absent, English. -->
+        <xsd:attribute name="defaultLanguage" type="xsd:string"/>
     </xsd:complexType>
     <xsd:complexType name="ExportType" abstract="true">
         <xsd:attribute name="id" use="required" type="xsd:ID"/>

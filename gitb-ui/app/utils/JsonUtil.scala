@@ -26,7 +26,7 @@ import exceptions.{AutomationApiException, ErrorCodes, JsonValidationException}
 import jakarta.xml.bind.JAXBElement
 import managers.{DataTranslationManager, DataTranslationRegistry}
 import managers.breadcrumb.BreadcrumbLabelResponse
-import managers.export.{ExportSettings, ImportItem, ImportSettings}
+import managers.export.{ExportSettings, ImportItem, ImportLanguageMismatch, ImportSettings}
 import managers.translations.{AllowedValueTranslations, TranslationValidationResult}
 import models.Enums.TestSuiteReplacementChoice.TestSuiteReplacementChoice
 import models.Enums._
@@ -271,11 +271,17 @@ object JsonUtil {
     json
   }
 
-  def jsImportPreviewResult(pendingImportId: String, importItems: Iterable[ImportItem]): JsObject = {
-    val json = Json.obj(
+  def jsImportPreviewResult(pendingImportId: String, importItems: Iterable[ImportItem], languageMismatch: Option[ImportLanguageMismatch]): JsObject = {
+    var json = Json.obj(
       "pendingImportId" -> pendingImportId,
       "importItems" -> jsImportItems(importItems)
     )
+    languageMismatch.foreach { mismatch =>
+      json = json.+("languageMismatch", Json.obj(
+        "archiveLanguage" -> mismatch.archiveLanguage,
+        "targetLanguage" -> mismatch.targetLanguage
+      ))
+    }
     json
   }
 

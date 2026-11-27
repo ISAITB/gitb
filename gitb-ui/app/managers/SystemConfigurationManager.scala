@@ -626,16 +626,10 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
           case Constants.LanguageSettings =>
             val settings = value.map(JsonUtil.parseJsLanguageSettings).getOrElse(LanguageSettings.fromEnvironment())
             Configurations.LANGUAGE_SETTINGS = settings
-            for {
-              // Remove from the communities' additional languages those no longer available (or that became the default).
-              communityLanguages <- PersistenceSchema.communities.filter(_.languages.isDefined).map(x => (x.id, x.languages)).result
-              _ <- DBIO.seq(communityLanguages.flatMap { case (communityId, stored) =>
-                val cleaned = CommunityLanguages.serialise(CommunityLanguages.parse(stored))
-                if (cleaned != stored) Some(PersistenceSchema.communities.filter(_.id === communityId).map(_.languages).update(cleaned)) else None
-              }: _*)
-            } yield Some(
+            // The communities' recorded languages are not modified: those not available are ignored when read.
+            DBIO.successful(Some(
               SystemConfigurationsWithEnvironment(SystemConfigurations(Constants.LanguageSettings, Some(JsonUtil.jsLanguageSettings(settings).toString()), None), defaultSetting = value.isEmpty, environmentSetting = value.isEmpty && (sys.env.contains("DEFAULT_LANGUAGE") || sys.env.contains("AVAILABLE_LANGUAGES")))
-            )
+            ))
           case _ => DBIO.successful(None)
         }
       } else {

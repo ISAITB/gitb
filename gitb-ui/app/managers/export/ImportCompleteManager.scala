@@ -2635,7 +2635,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, data.isAllowAutomationApi, data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames,
-                    apiKey, None, Option(data.getTags), domainId, CommunityLanguages.serialise(data.getLanguages.asScala)
+                    apiKey, None, Option(data.getTags), domainId, CommunityLanguages.serialiseAll(data.getLanguages.asScala)
                   ), checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, 0L))
                 },
                 (data: com.gitb.xml.export.Community, _: String, _: ImportItem) => {
@@ -2649,7 +2649,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, Some(data.isAllowAutomationApi), data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames,
-                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), CommunityLanguages.serialise(data.getLanguages.asScala), ctx.onSuccessCalls
+                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), CommunityLanguages.serialiseAll(data.getLanguages.asScala), ctx.onSuccessCalls
                   )
                 },
                 None,
@@ -3606,7 +3606,10 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           val importSettings = new ImportSettings()
           importSettings.encryptionKey = Some(archiveKey)
           importSettings.sandboxImport = true
-          importPreviewManager.prepareImportPreview(archive, importSettings, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = false).flatMap { preparationResult =>
+          importPreviewManager.prepareImportPreview(archive, importSettings, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = false, importsLanguageSettings = true).flatMap { preparationResult =>
+            preparationResult._5.foreach { mismatch =>
+              logger.warn("The texts of data archive [{}] are in language [{}] and none are in the default language [{}] of this instance. They are imported as texts of the default language, replacing those of matched entries.", archive.getName, mismatch.archiveLanguage, mismatch.targetLanguage)
+            }
             val task = if (preparationResult._1.isDefined) {
               logger.warn("Unable to process data archive ["+archive.getName+"]: " + preparationResult._1.get._2.text)
               Future.successful {

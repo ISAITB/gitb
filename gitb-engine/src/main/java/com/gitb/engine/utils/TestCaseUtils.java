@@ -403,6 +403,25 @@ public class TestCaseUtils {
         return description;
     }
 
+    /**
+     * The default value of a scriptlet parameter. A (full-value) reference to a translation bundle text, e.g.
+     * "$TXT{key}", is looked up in the bundles that apply to the scriptlet. Any other default value is used as it is.
+     *
+     * @param parameter The parameter's definition.
+     * @param scriptletScope The scope of the scriptlet, with its translations registered.
+     * @return The value.
+     */
+    public static DataType parameterDefaultValue(Variable parameter, TestCaseScope scriptletScope) {
+        if (parameter.getValue().size() == 1) {
+            String value = parameter.getValue().getFirst().getValue();
+            String referencedVariable = value != null && value.startsWith("$") ? VariableResolver.containerName(value) : null;
+            if (referencedVariable != null && scriptletScope.getSymbolValue(referencedVariable) instanceof TranslationMapType) {
+                return new VariableResolver(scriptletScope).resolveVariable(value).convertTo(parameter.getType());
+            }
+        }
+        return DataTypeFactory.getInstance().create(parameter);
+    }
+
     public static <T> T fixedOrVariableValue(String originalValue, Class<T> variableClass, LinkedList<Pair<CallStep, Scriptlet>> scriptletStepStack, StaticExpressionHandler expressionHandler) {
         if (originalValue != null) {
             String dataType;

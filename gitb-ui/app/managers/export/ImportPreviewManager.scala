@@ -1785,9 +1785,24 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     Thread.currentThread().getContextClassLoader.getResourceAsStream(xsdPath)
   }
 
-  def prepareImportPreview(tempArchiveFile: File, importSettings: ImportSettings, requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean): Future[(Option[(Int, I18nMessage)], Option[Export], Option[String], Option[Path])] = {
+  /**
+   * Read the data of an export XML file, adapting its texts to the default language of this instance.
+   *
+   * @param importsLanguageSettings Whether language settings included in the data are to be applied by the import.
+   * @return The data and, if its texts are in none of them in this instance's default language, the mismatch to warn about.
+   */
+  def readExportData(xmlFile: Path, importsLanguageSettings: Boolean): (Export, Option[ImportLanguageMismatch]) = {
+    val data = Using.resource(Files.newInputStream(xmlFile)) { stream =>
+      XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(stream))
+    }
+    val mismatch = ExportLanguageRebase(data, Configurations.LANGUAGE_SETTINGS.defaultLanguage, importsLanguageSettings)
+    (data, mismatch)
+  }
+
+  def prepareImportPreview(tempArchiveFile: File, importSettings: ImportSettings, requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean, importsLanguageSettings: Boolean): Future[(Option[(Int, I18nMessage)], Option[Export], Option[String], Option[Path], Option[ImportLanguageMismatch])] = {
     var errorInformation: Option[(Int, I18nMessage)] = None
     var exportData: Option[Export] = None
+    var languageMismatch: Option[ImportLanguageMismatch] = None
     var pendingImportId: Option[String] = None
     var tempFolder: Option[Path] = None
     if (importSettings.encryptionKey.isEmpty) {
@@ -1858,7 +1873,9 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                     errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.migrationFailed", "dataVersion" -> dataVersion.toString, "version" -> Constants.VersionNumber))
                 }
                 if (errorInformation.isEmpty) {
-                  exportData = Some(XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(Files.newInputStream(xmlFile))))
+                  val readData = readExportData(xmlFile, importsLanguageSettings)
+                  exportData = Some(readData._1)
+                  languageMismatch = readData._2
                   if (requireDomain) {
                     if (exportData.get.getDomains != null && !exportData.get.getDomains.getDomain.isEmpty) {
                       if (exportData.get.getDomains.getDomain.size() > 1) {
@@ -1910,7 +1927,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       }
     }
     Future.successful {
-      (errorInformation, exportData, pendingImportId, tempFolder)
+      (errorInformation, exportData, pendingImportId, tempFolder, languageMismatch)
     }
   }
 

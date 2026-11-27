@@ -22,7 +22,7 @@ import {RoutingService} from 'src/app/services/routing.service';
 import {Utils} from 'src/app/common/utils';
 import {LanguageService} from 'src/app/services/language.service';
 import {I18nService} from 'src/app/services/i18n.service';
-import {languageName, languageNameIn} from 'src/app/common/languages';
+import {languageNameIn} from 'src/app/common/languages';
 
 @Component({
     selector: 'app-header-menu',
@@ -32,6 +32,9 @@ import {languageName, languageNameIn} from 'src/app/common/languages';
     standalone: false
 })
 export class HeaderMenuComponent {
+
+  /** The number of languages from which they are listed in two columns (also in gitb-language.js). */
+  private static readonly TWO_COLUMNS_FROM = 11
 
   @Input() logoutInProgress!: boolean
   expanded = false
@@ -43,7 +46,11 @@ export class HeaderMenuComponent {
   /** Whether a language was selected and the application is being reloaded to apply it. */
   languagePending = false
   @ViewChild('languageIndicator') languageIndicator?: ElementRef<HTMLElement>
-  @ViewChild('languagePopup') languagePopup?: ElementRef<HTMLElement>
+  private languagePopupElement?: ElementRef<HTMLElement>
+  @ViewChild('languagePopup') set languagePopup(popup: ElementRef<HTMLElement>|undefined) {
+    this.languagePopupElement = popup
+    this.fitLanguagePopup()
+  }
   @ViewChild('userIndicator') userIndicator?: ElementRef<HTMLElement>
   // Whether the user popup was opened (or kept open) by a click or the keyboard, in which case it is not closed when the pointer leaves.
   private userPinned = false
@@ -71,15 +78,38 @@ export class HeaderMenuComponent {
     return this.i18n.language
   }
 
-  get currentLanguageName(): string {
-    return languageName(this.i18n.language)
+  /** The available languages, ordered by their code (names are in different alphabets, so their order is not evident). */
+  get languages(): {code: string, name: string}[] {
+    return [...this.languageService.options].sort((a, b) => a.code.localeCompare(b.code))
   }
 
-  /** The other languages, ordered by their code (names are in different alphabets, so their order is not evident). */
-  get otherLanguages(): {code: string, name: string}[] {
-    return this.languageService.options
-      .filter(option => option.code != this.i18n.language)
-      .sort((a, b) => a.code.localeCompare(b.code))
+  /** The rows of the popup when its languages are displayed in two columns. */
+  languageRows(count: number): number {
+    return Math.ceil(count / 2)
+  }
+
+  /**
+   * Displays the popup in two columns if there are enough languages and these fit in the window, otherwise in one. It is
+   * aligned to the right of the selector, and moved further to the right if it would otherwise exceed the window. This is
+   * measured as the position of the selector depends on the width of what follows it (the user's name).
+   */
+  @HostListener('window:resize')
+  fitLanguagePopup() {
+    const popup = this.languagePopupElement?.nativeElement
+    if (popup) {
+      const margin = 8
+      popup.style.right = ''
+      popup.classList.remove('shifted')
+      popup.classList.toggle('two-columns', this.languageEntries().length >= HeaderMenuComponent.TWO_COLUMNS_FROM)
+      if (popup.offsetWidth > document.documentElement.clientWidth - 2 * margin) {
+        popup.classList.remove('two-columns')
+      }
+      const left = popup.getBoundingClientRect().left
+      if (left < margin) {
+        popup.style.right = `${left - margin}px`
+        popup.classList.add('shifted')
+      }
+    }
   }
 
   sessionLanguageName(code: string): string {
@@ -131,6 +161,16 @@ export class HeaderMenuComponent {
       case 'ArrowUp': event.preventDefault(); this.focusLanguageEntry((index - 1 + count) % count); break
       case 'Home': event.preventDefault(); this.focusLanguageEntry(0); break
       case 'End': event.preventDefault(); this.focusLanguageEntry(count - 1); break
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        event.preventDefault()
+        // The entry next to this one in the other column (if the popup has two).
+        const target = index + (event.key == 'ArrowRight' ? 1 : -1) * this.languageRows(count)
+        if (this.languagePopupElement?.nativeElement.classList.contains('two-columns') && target >= 0 && target < count) {
+          this.focusLanguageEntry(target)
+        }
+        break
+      }
       case 'Escape': event.preventDefault(); this.closeLanguagePopup(true); break
       case 'Tab': this.closeLanguagePopup(); break
       case 'Enter':
@@ -142,7 +182,7 @@ export class HeaderMenuComponent {
   }
 
   private languageEntries(): HTMLElement[] {
-    return Array.from(this.languagePopup?.nativeElement.querySelectorAll<HTMLElement>('.language-entry') ?? [])
+    return Array.from(this.languagePopupElement?.nativeElement.querySelectorAll<HTMLElement>('.language-entry') ?? [])
   }
 
   private focusLanguageEntry(index: number) {

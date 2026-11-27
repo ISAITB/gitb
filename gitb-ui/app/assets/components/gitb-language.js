@@ -28,8 +28,27 @@ document.addEventListener('DOMContentLoaded', function () {
         const chevron = indicator.querySelector('.language-expand i')
         const entries = Array.from(popup.querySelectorAll('.language-entry'))
         const isExpanded = function () { return popup.style.display === 'block' }
+        // The number of languages from which they are listed in two columns (also in the application's header menu).
+        const twoColumnsFrom = 11
+        // Displays the popup in two columns if there are enough languages and these fit in the window, otherwise in one. It
+        // is aligned to the right of the selector, and moved further to the right if it would otherwise exceed the window.
+        const fit = function () {
+            const margin = 8
+            popup.style.right = ''
+            popup.classList.remove('shifted')
+            popup.classList.toggle('two-columns', entries.length >= twoColumnsFrom)
+            if (popup.offsetWidth > document.documentElement.clientWidth - 2 * margin) {
+                popup.classList.remove('two-columns')
+            }
+            const left = popup.getBoundingClientRect().left
+            if (left < margin) {
+                popup.style.right = (left - margin) + 'px'
+                popup.classList.add('shifted')
+            }
+        }
         const setExpanded = function (expanded) {
             popup.style.display = expanded ? 'block' : 'none'
+            if (expanded) fit()
             indicator.classList.toggle('expanded', expanded)
             indicator.setAttribute('aria-expanded', expanded ? 'true' : 'false')
             chevron.className = expanded ? 'fa-solid fa-angle-down' : 'fa-solid fa-angle-right'
@@ -96,15 +115,24 @@ document.addEventListener('DOMContentLoaded', function () {
                     case 'ArrowUp': event.preventDefault(); focusEntry((index - 1 + entries.length) % entries.length); break
                     case 'Home': event.preventDefault(); focusEntry(0); break
                     case 'End': event.preventDefault(); focusEntry(entries.length - 1); break
+                    case 'ArrowLeft':
+                    case 'ArrowRight':
+                        event.preventDefault()
+                        // The entry next to this one in the other column (if the popup has two).
+                        if (popup.classList.contains('two-columns')) {
+                            focusEntry(index + (event.key === 'ArrowRight' ? 1 : -1) * Math.ceil(entries.length / 2))
+                        }
+                        break
                     case 'Escape': event.preventDefault(); close(true); break
                     case 'Tab': close(false); break
                     case 'Enter':
                     case ' ': event.preventDefault(); select(entry); break
                 }
             })
-            if (entry.classList.contains('selectable')) {
-                entry.addEventListener('click', function () { select(entry) })
-            }
+            entry.addEventListener('click', function () { select(entry) })
+        })
+        window.addEventListener('resize', function () {
+            if (isExpanded()) fit()
         })
         document.addEventListener('click', function (event) {
             if (isExpanded() && !selector.contains(event.target)) {

@@ -1076,15 +1076,16 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	private def updateTestSuiteInDbWithoutMetadata(testSuiteId: Long, newData: TestSuites): DBIO[_] = {
-		val q1 = for {t <- PersistenceSchema.testSuites if t.id === testSuiteId} yield (t.filename, t.hidden)
-		q1.update(newData.filename, newData.hidden)
+		// The definition path changes with the files (e.g. if the test suite definition file was renamed).
+		val q1 = for {t <- PersistenceSchema.testSuites if t.id === testSuiteId} yield (t.filename, t.definitionPath, t.hidden)
+		q1.update(newData.filename, newData.definitionPath, newData.hidden)
 	}
 
 	private def updateTestSuiteInDb(testSuiteId: Long, newData: TestSuites): DBIO[_] = {
 		for {
 			_ <- {
-				val q1 = for {t <- PersistenceSchema.testSuites if t.id === testSuiteId} yield (t.identifier, t.shortname, t.fullname, t.version, t.order, t.authors, t.keywords, t.modificationDate, t.description, t.filename, t.hasDocumentation, t.documentation, t.hidden, t.specReference, t.specDescription, t.specLink)
-				q1.update(newData.identifier, newData.shortname, newData.fullname, newData.version, newData.order, newData.authors, newData.keywords, newData.modificationDate, newData.description, newData.filename, newData.hasDocumentation, newData.documentation, newData.hidden, newData.specReference, newData.specDescription, newData.specLink)
+				val q1 = for {t <- PersistenceSchema.testSuites if t.id === testSuiteId} yield (t.identifier, t.shortname, t.fullname, t.version, t.order, t.authors, t.keywords, t.modificationDate, t.description, t.filename, t.definitionPath, t.hasDocumentation, t.documentation, t.hidden, t.specReference, t.specDescription, t.specLink)
+				q1.update(newData.identifier, newData.shortname, newData.fullname, newData.version, newData.order, newData.authors, newData.keywords, newData.modificationDate, newData.description, newData.filename, newData.definitionPath, newData.hasDocumentation, newData.documentation, newData.hidden, newData.specReference, newData.specDescription, newData.specLink)
 			}
 			_ <- testResultManager.updateForUpdatedTestSuite(testSuiteId, newData.shortname)
 		} yield ()
@@ -1918,11 +1919,14 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	def prepareSharedTestSuiteLink(testSuiteId: Long, specificationIds: List[Long]): Future[TestSuiteUploadResult] = {
+		// Parse shared test suite.
+		loadTestSuiteAndActorsFromDefinition(testSuiteId).flatMap(prepareSharedTestSuiteLink(_, testSuiteId, specificationIds))
+	}
+
+	private def prepareSharedTestSuiteLink(testSuiteWithActors: TestSuite, testSuiteId: Long, specificationIds: List[Long]): Future[TestSuiteUploadResult] = {
 		val onSuccessCalls = mutable.ListBuffer[() => _]()
 		val onFailureCalls = mutable.ListBuffer[() => _]()
 		val dbAction = for {
-			// Parse shared test suite.
-			testSuiteWithActors <- loadTestSuiteAndActorsFromDefinition(testSuiteId)
 			// See if we have any specifications with existing actor information matching that of the test suite.
 			specificationsWithMatchingActors <- PersistenceSchema.actors
 				.join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
@@ -1946,7 +1950,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					val actions = specificationIds.map { specId =>
 						new TestSuiteDeploymentAction(Some(specId), TestSuiteReplacementChoice.PROCEED, updateTestSuite = false, updateActors = Some(false), sharedTestSuite = false, None)
 					}
-					linkSharedTestSuite(Some(testSuiteWithActors), testSuiteId, actions, onSuccessCalls, onFailureCalls).map { linkResults =>
+					linkSharedTestSuite(testSuiteWithActors, actions, onSuccessCalls, onFailureCalls).map { linkResults =>
 						TestSuiteUploadResult.success(linkResults)
 					}
 				} else {
@@ -1964,18 +1968,20 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		DB.run(dbActionFinalisation(Some(onSuccessCalls), Some(onFailureCalls), dbAction).transactionally)
 	}
 
-	private def loadTestSuiteAndActorsFromDefinition(testSuiteId: Long): DBIO[TestSuite] = {
-		for {
-			loadedTestSuite <- getTestSuiteWithTestCasesInternal(testSuiteId)
-			loadedTestSuiteWithActors <- {
-				if (loadedTestSuite.definitionPath.isEmpty) {
-					throw new IllegalStateException("The definition path must be defined for shared test suite")
-				}
-				val testSuiteDefinition = repositoryUtils.getTestSuite(repositoryUtils.getTestSuiteDefinitionFile(loadedTestSuite.domain, loadedTestSuite.filename, loadedTestSuite.definitionPath.get))
-				loadedTestSuite.actors = Some(repositoryUtils.testSuiteActorInfo(testSuiteDefinition))
-				DBIO.successful(loadedTestSuite)
+	/**
+	 * Load a deployed shared test suite, with its actors (and their texts managed by the TDL) as read from its definition.
+	 */
+	private def loadTestSuiteAndActorsFromDefinition(testSuiteId: Long): Future[TestSuite] = {
+		DB.run(getTestSuiteWithTestCasesInternal(testSuiteId)).flatMap { loadedTestSuite =>
+			if (loadedTestSuite.definitionPath.isEmpty) {
+				throw new IllegalStateException("The definition path must be defined for shared test suite")
 			}
-		} yield loadedTestSuiteWithActors
+			repositoryUtils.getDeployedTestSuiteActors(loadedTestSuite.domain, loadedTestSuite.filename, loadedTestSuite.definitionPath.get).map { case (actors, tdlTexts) =>
+				loadedTestSuite.actors = Some(actors)
+				loadedTestSuite.tdlTexts = Some(tdlTexts)
+				loadedTestSuite
+			}
+		}
 	}
 
 	private def getSpecificationIdsFromApiKeys(domainId: Long, apiKeys: List[String]): DBIO[Map[Long, String]] = {
@@ -1988,6 +1994,10 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	def linkSharedTestSuiteFromApi(testSuiteId: Long, domainId: Long, input: TestSuiteLinkRequest): Future[List[TestSuiteLinkResponseSpecification]] = {
+		loadTestSuiteAndActorsFromDefinition(testSuiteId).flatMap(linkSharedTestSuiteFromApi(_, testSuiteId, domainId, input))
+	}
+
+	private def linkSharedTestSuiteFromApi(testSuiteWithActors: TestSuite, testSuiteId: Long, domainId: Long, input: TestSuiteLinkRequest): Future[List[TestSuiteLinkResponseSpecification]] = {
 		// Problem cases:
 		// 1. Specification linked to different test suite with same identifier
 		// 2. Specification already linked to test suite.
@@ -2030,7 +2040,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					}
 					new TestSuiteDeploymentAction(Some(specId), TestSuiteReplacementChoice.PROCEED, updateTestSuite = false, Some(updateMetadata), sharedTestSuite = false, None)
 				}
-				linkSharedTestSuite(None, testSuiteId, specActions.toList, onSuccessCalls, onFailureCalls)
+				linkSharedTestSuite(testSuiteWithActors, specActions.toList, onSuccessCalls, onFailureCalls)
 			}
 			// Record the results.
 			result <- {
@@ -2097,21 +2107,18 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	def linkSharedTestSuiteWrapper(testSuiteId: Long, specActions: List[TestSuiteDeploymentAction]): Future[TestSuiteUploadResult] = {
-		val onSuccessCalls = mutable.ListBuffer[() => _]()
-		val onFailureCalls = mutable.ListBuffer[() => _]()
-		val dbAction = linkSharedTestSuite(None, testSuiteId, specActions, onSuccessCalls, onFailureCalls)
-		DB.run(dbActionFinalisation(Some(onSuccessCalls), Some(onFailureCalls), dbAction).transactionally).map { resultItems =>
-			TestSuiteUploadResult.success(resultItems)
+		loadTestSuiteAndActorsFromDefinition(testSuiteId).flatMap { testSuiteWithActors =>
+			val onSuccessCalls = mutable.ListBuffer[() => _]()
+			val onFailureCalls = mutable.ListBuffer[() => _]()
+			val dbAction = linkSharedTestSuite(testSuiteWithActors, specActions, onSuccessCalls, onFailureCalls)
+			DB.run(dbActionFinalisation(Some(onSuccessCalls), Some(onFailureCalls), dbAction).transactionally).map { resultItems =>
+				TestSuiteUploadResult.success(resultItems)
+			}
 		}
 	}
 
-	def linkSharedTestSuite(testSuiteWithActors: Option[TestSuite], testSuiteId: Long, specActions: List[TestSuiteDeploymentAction], onSuccessCalls: mutable.ListBuffer[() => _], onFailureCalls: mutable.ListBuffer[() => _]): DBIO[List[TestSuiteUploadItemResult]] = {
+	private def linkSharedTestSuite(testSuiteToUse: TestSuite, specActions: List[TestSuiteDeploymentAction], onSuccessCalls: mutable.ListBuffer[() => _], onFailureCalls: mutable.ListBuffer[() => _]): DBIO[List[TestSuiteUploadItemResult]] = {
 		for {
-			testSuiteToUse <- if (testSuiteWithActors.isDefined) {
-				DBIO.successful(testSuiteWithActors.get)
-			} else {
-				loadTestSuiteAndActorsFromDefinition(testSuiteId)
-			}
 			results <- {
 				// Prepare test case path information.
 				val testCaseUpdates = new mutable.HashMap[String, (Long, Boolean)]()

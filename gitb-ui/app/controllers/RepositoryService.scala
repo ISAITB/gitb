@@ -27,7 +27,7 @@ import jakarta.xml.bind.JAXBElement
 import managers._
 import managers.export._
 import models.Enums.ReportType.ReportType
-import models.Enums.{OverviewLevelType, ReportType}
+import models.Enums.{ImportItemChoice, ImportItemType, OverviewLevelType, ReportType}
 import models._
 import org.apache.commons.codec.net.URLCodec
 import org.apache.commons.io.FileUtils
@@ -1364,6 +1364,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     fnExportData.apply(exportSettings).map { exportData =>
       exportData.setVersion(Configurations.mainVersionNumber())
       exportData.setTimestamp(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
+      exportData.setDefaultLanguage(Configurations.LANGUAGE_SETTINGS.defaultLanguage)
       // Define temp file paths.
       val exportPathXml = getReportTempFile(".xml")
       val exportPathZip = getReportTempFile(".zip")
@@ -1392,13 +1393,14 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
-  private def processImport(request: Request[AnyContent], requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean, fnImportData: (Export, ImportSettings) => Future[List[ImportItem]]): Future[Result] = {
+  private def processImport(request: Request[AnyContent], requireDomain: Boolean, requireCommunity: Boolean, requireSettings: Boolean, requireDeletions: Boolean, canImportSettings: Boolean, fnImportData: (Export, ImportSettings) => Future[List[ImportItem]]): Future[Result] = {
     // Get import settings.
     val paramMap = ParameterExtractor.paramMap(request)
     val files = ParameterExtractor.extractFiles(request)
     val importSettings = JsonUtil.parseJsImportSettings(ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SETTINGS))
     if (files.contains(ParameterNames.FILE)) {
-      importPreviewManager.prepareImportPreview(files(ParameterNames.FILE).file, importSettings, requireDomain, requireCommunity, requireSettings, requireDeletions).flatMap { result =>
+      // Language settings in the data are assumed to be imported if they can be (the user may still skip them).
+      importPreviewManager.prepareImportPreview(files(ParameterNames.FILE).file, importSettings, requireDomain, requireCommunity, requireSettings, requireDeletions, importsLanguageSettings = canImportSettings).flatMap { result =>
         if (result._1.isDefined) {
           // We have an error.
           Future.successful {
@@ -1407,7 +1409,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
         } else {
           // All ok.
           fnImportData.apply(result._2.get, importSettings).map { importItems =>
-            val json = JsonUtil.jsImportPreviewResult(result._3.get, importItems).toString()
+            val json = JsonUtil.jsImportPreviewResult(result._3.get, importItems, result._5).toString()
             ResponseConstructor.constructJsonResponse(json)
           }.recover {
             case e:Exception =>
@@ -1429,7 +1431,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def uploadSystemSettingsExport(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageSystemSettings(request).flatMap { _ =>
-      processImport(request, requireDomain = false, requireCommunity = false, requireSettings = true, requireDeletions = false, (exportData: Export, _: ImportSettings) => {
+      processImport(request, requireDomain = false, requireCommunity = false, requireSettings = true, requireDeletions = false, canImportSettings = true, (exportData: Export, _: ImportSettings) => {
         importPreviewManager.previewSystemSettingsImport(exportData.getSettings).map { result =>
           List(result._1)
         }
@@ -1441,7 +1443,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def uploadDeletionsExport(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteAnyDomain(request).flatMap { _ =>
-      processImport(request, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = true, (exportData: Export, _: ImportSettings) => {
+      processImport(request, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = true, canImportSettings = false, (exportData: Export, _: ImportSettings) => {
         importPreviewManager.previewDeletionsImport(exportData.getDeletions)
       })
     }.andThen { _ =>
@@ -1470,7 +1472,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   private def uploadCommunityExportInternal(request: Request[AnyContent], communityId: Long, canDoAdminOperations: Boolean): Future[Result] = {
-    processImport(request, requireDomain = false, requireCommunity = true, requireSettings = false, requireDeletions = false, (exportData: Export, settings: ImportSettings) => {
+    processImport(request, requireDomain = false, requireCommunity = true, requireSettings = false, requireDeletions = false, canImportSettings = canDoAdminOperations, (exportData: Export, settings: ImportSettings) => {
       importPreviewManager.previewCommunityImport(exportData, emptyForNegativeId(communityId), canDoAdminOperations, settings).map { result =>
         val items = new ListBuffer[ImportItem]()
         // First add domain.
@@ -1503,7 +1505,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   private def uploadDomainExportInternal(request: Request[AnyContent], domainId: Long, canDoAdminOperations: Boolean): Future[Result] = {
-    processImport(request, requireDomain = true, requireCommunity = false, requireSettings = false, requireDeletions = false, (exportData: Export, settings: ImportSettings) => {
+    processImport(request, requireDomain = true, requireCommunity = false, requireSettings = false, requireDeletions = false, canImportSettings = false, (exportData: Export, settings: ImportSettings) => {
       importPreviewManager.previewDomainImport(exportData.getDomains.getDomain.get(0), emptyForNegativeId(domainId), canDoAdminOperations, settings).map { result =>
         List(result)
       }
@@ -1540,6 +1542,15 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  private def importsLanguageSettings(items: List[ImportItem]): Boolean = {
+    items.exists { item =>
+      item.itemChoice.contains(ImportItemChoice.Proceed) && (
+        (item.itemType == ImportItemType.SystemConfiguration && item.sourceKey.contains(models.Constants.LanguageSettings)) ||
+          importsLanguageSettings(item.childrenItems.toList)
+      )
+    }
+  }
+
   private def confirmImportInternal(request: Request[AnyContent], fnImportData: (Export, ImportSettings, List[ImportItem]) => Future[Unit]): Future[Result] = {
     val pendingImportId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PENDING_ID)
     val pendingFolder = Paths.get(importPreviewManager.getPendingFolder().getAbsolutePath, pendingImportId)
@@ -1548,10 +1559,11 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
       val xmlFile = importPreviewManager.getPendingImportFile(pendingFolder, pendingImportId)
       if (xmlFile.isDefined) {
         // We can skip XSD validation this time as the time was checked previously (at initial upload).
-        val exportData: Export = XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(Files.newInputStream(xmlFile.get.toPath)))
         val importSettings = JsonUtil.parseJsImportSettings(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SETTINGS))
         importSettings.dataFilePath = Some(xmlFile.get.toPath)
         val importItems = JsonUtil.parseJsImportItems(ParameterExtractor.requiredBodyParameter(request, ParameterNames.ITEMS))
+        // The data's texts are adapted to the default language of this instance unless its language settings are to be imported.
+        val exportData: Export = importPreviewManager.readExportData(xmlFile.get.toPath, importsLanguageSettings = importsLanguageSettings(importItems))._1
         fnImportData.apply(exportData, importSettings, importItems).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }

@@ -57,6 +57,10 @@
             width: 10px;
         }
     }
+    // Language codes are displayed in capitals (they are plain identifiers, not translated texts).
+    .language-code {
+        text-transform: uppercase;
+    }
     .language-popup {
         border-top-left-radius: 5px;
         border-bottom-left-radius: 5px;
@@ -64,6 +68,8 @@
         position: absolute;
         top: 40px;
         right: 0;
+        // The width of the contents (not limited by that of the selector), so that the columns get the same width.
+        width: max-content;
         min-width: 300px;
         z-index: 400;
         background: @white;
@@ -76,46 +82,49 @@
             border-top-left-radius: 5px;
             padding-top: 8px;
         }
+        // Set by script when moved to the right, past the indicator: the top right corner is then also rounded.
+        &.shifted, &.shifted .language-popup-spacing {
+            border-top-right-radius: 5px;
+        }
         .language-popup-inner {
             background: @white;
             border-bottom-left-radius: 5px;
             border-bottom-right-radius: 5px;
         }
         .language-list {
-            // The horizontal spacing is set by the children: the separator extends beyond the entries and the list of
-            // the other languages scrolls under it, so that its scrollbar appears under the separator.
-            padding: 20px 0;
+            padding: 20px 10px;
             white-space: nowrap;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            > .language-entry.current {
-                margin: 0 20px;
-            }
-            .language-scroll {
-                margin: 0 10px;
-                // Aligns the entries with the current language (20px from the popup's edge).
-                padding-left: 10px;
-                display: flex;
-                flex-direction: column;
-                gap: 5px;
-                // Scrolls (instead of growing beyond the window) when there are many languages.
-                max-height: max(160px, calc(100vh - 230px));
-                overflow-y: auto;
-                // The scrollbar's space is always reserved, so that the entries are laid out the same with or without it.
-                scrollbar-gutter: stable;
-                scrollbar-width: thin;
-                scrollbar-color: fade(@gray, 45%) transparent;
+            display: grid;
+            gap: 5px 20px;
+        }
+        // Set by script when there are enough languages and two columns fit in the window.
+        &.two-columns .language-list {
+            // Two columns of the same width, ordered downwards and then across.
+            grid-auto-flow: column;
+            grid-template-rows: repeat(var(--language-rows), auto);
+            grid-auto-columns: 1fr;
+            position: relative;
+            // A line separating the columns, in the middle of the gap between them (as these have the same width).
+            &::after {
+                content: '';
+                position: absolute;
+                top: 20px;
+                bottom: 20px;
+                left: calc(50% - 0.5px);
+                border-left: 1px solid @gray-light;
             }
         }
         .language-entry {
             display: flex;
             align-items: baseline;
-            padding: 3px 30px 3px 10px;
+            padding: 3px 20px;
             border-radius: @border-radius;
-            .language-check {
-                width: 20px;
-                flex: none;
+            // As for the highlight of the left menu's items.
+            transition: background-color 0.2s ease;
+            .language-code {
+                // At least the width of the widest codes, so that the names are aligned.
+                min-width: 1.6em;
+                margin-right: 20px;
             }
             .language-own-name {
                 flex: 1 1 auto;
@@ -124,10 +133,10 @@
                 margin-left: 30px;
                 color: @gray;
                 opacity: 0.5;
-                font-size: 0.9em;
             }
             &.current {
                 font-weight: bold;
+                background: @gray-light;
             }
             &.selectable:hover {
                 cursor: pointer;
@@ -138,11 +147,6 @@
                 outline-offset: -2px;
                 background: @gray-light;
             }
-        }
-        .language-separator {
-            border-top: 1px solid @gray-light;
-            // Extends equally beyond the entries on both sides.
-            margin: 10px 10px;
         }
     }
 }

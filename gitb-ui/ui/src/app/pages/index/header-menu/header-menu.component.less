@@ -87,7 +87,8 @@
         }
 
         .header-popup-user {
-            padding: 30px;
+            // The same vertical spacing as in the language selector's popup.
+            padding: 20px 30px;
             align-self: center;
             .user-name, .user-description {
                 max-width: 700px;
@@ -102,11 +103,11 @@
                 padding-top: 10px;
                 color: @gray;
                 opacity: 0.50;
-                font-size: 0.9em;
             }
         }
         .header-popup-options {
-            padding: 30px;
+            // Spaced as the language selector's popup (including the options), except for the separation from the user.
+            padding: 20px 10px 20px 30px;
             gap: 5px;
             margin-left: auto;
             white-space: nowrap;
@@ -115,9 +116,11 @@
             justify-content: center;
             align-items: flex-start;
             .profile-option {
-                padding: 3px 10px;
+                padding: 3px 20px;
                 border-radius: @border-radius;
                 width: 100%;
+                // As for the highlight of the left menu's items.
+                transition: background-color 0.2s ease;
                 .icon {
                     padding-right: 10px;
                 }

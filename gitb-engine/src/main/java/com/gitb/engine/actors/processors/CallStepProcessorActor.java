@@ -235,7 +235,7 @@ public class CallStepProcessorActor extends AbstractTestStepActor<CallStep> {
 							setContextVariable(childScope, DataTypeFactory.getInstance().create(parameter.getType()), parameter.getName());
 							parameters.remove(parameter.getName());
 						} else if (!parameter.getValue().isEmpty()) {
-							setContextVariable(childScope, DataTypeFactory.getInstance().create(parameter), parameter.getName());
+							setContextVariable(childScope, TestCaseUtils.parameterDefaultValue(parameter, childScope), parameter.getName());
 							parameters.remove(parameter.getName());
 						}
 					}

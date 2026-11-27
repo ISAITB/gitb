@@ -70,13 +70,14 @@ class TranslationsTest extends BaseIntegrationTest {
         stubResource("i18n-artifact", TranslationBundles.RESERVED_LOCALISED + "fr/docs/fixed.txt", "Fixed fr (must not be used)");
         stubTdl("i18n-receive-desc", "tdl/i18n/i18n-receive-desc.xml");
         stubTdl("i18n-actors", "tdl/i18n/i18n-actors.xml");
+        stubTdl("i18n-param-default", "tdl/i18n/i18n-param-default.xml");
         // The repository tells whether the test suite has suite-level bundles (these use the same definition as "i18n-layers").
         stubTdl("i18n-flag-false", "tdl/i18n/i18n-layers.xml", false);
         stubTdl("i18n-flag-true", "tdl/i18n/i18n-layers.xml", true);
         stubTdl("i18n-flag-false-presentation", "tdl/i18n/i18n-presentation.xml", false);
         // A test case without any translations (and a suite without bundles) that calls scriptlets declaring their own.
         stubTdl("i18n-scriptlet-only", "tdl/i18n/i18n-scriptlet-only.xml", false);
-        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-receive-desc", "i18n-actors", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
+        for (String testCaseId : List.of("i18n-layers", "i18n-scriptlets", "i18n-presentation", "i18n-nested", "i18n-template", "i18n-receive-desc", "i18n-actors", "i18n-param-default", "i18n-flag-false", "i18n-flag-true", "i18n-flag-false-presentation", "i18n-scriptlet-only")) {
             // The test suite of the test case (declaring a suite-level bundle).
             stubResource(testCaseId, TranslationBundles.RESERVED_TEST_SUITE, testSuiteDefinition("main-suite", SUITE_BUNDLE));
             stubBundle(testCaseId, SUITE_BUNDLE, null, Map.of("greeting", "Hello suite", "suite.only", "Suite only"));
@@ -224,6 +225,22 @@ class TranslationsTest extends BaseIntegrationTest {
         assertEquals("Bonjour scriptlet", assertInstanceOf(VerifyStep.class, steps.get(3)).getDesc());
         // A key that does not exist is shown as itself.
         assertEquals("missing.key", assertInstanceOf(VerifyStep.class, steps.get(4)).getDesc());
+    }
+
+    @Test
+    void defaultValuesOfScriptletParametersAreTranslated() throws Exception {
+        var result = runWithLocale("i18n-param-default", "fr").assertSuccess();
+        // The default values use the scriptlet's translations, a provided value those of the caller. Only full-value references are resolved.
+        assertEquals(List.of("Bonjour scriptlet", "Plain: $TXT{greeting}", "Bonjour test case éè", "Plain: $TXT{greeting}"), logs(result));
+    }
+
+    @Test
+    void presentationResolvesDefaultValuesOfScriptletParameters() {
+        var presentation = TestCaseManager.getTestCasePresentationByTestCaseId("i18n-param-default", configurationsWithLocale("fr"));
+        List<TestStep> steps = presentation.getSteps().getSteps();
+        assertEquals(2, steps.size());
+        assertEquals("Bonjour scriptlet", assertInstanceOf(VerifyStep.class, steps.get(0)).getDesc());
+        assertEquals("Bonjour test case éè", assertInstanceOf(VerifyStep.class, steps.get(1)).getDesc());
     }
 
     @Test

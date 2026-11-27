@@ -21,7 +21,7 @@ import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.tdl.CallStep;
 import com.gitb.tdl.Scriptlet;
 import com.gitb.types.DataType;
-import com.gitb.types.DataTypeFactory;
+import com.gitb.engine.utils.TestCaseUtils;
 import com.gitb.types.StringType;
 import com.gitb.types.TranslationMapType;
 import org.apache.commons.lang3.StringUtils;
@@ -70,7 +70,7 @@ public class StaticExpressionHandler extends ExpressionHandler {
             scriptlet.getParams().getVar().forEach(parameter -> {
                 Supplier<DataType> defaultValueFn = null;
                 if (!parameter.getValue().isEmpty()) {
-                    defaultValueFn = () -> DataTypeFactory.getInstance().create(parameter);
+                    defaultValueFn = () -> TestCaseUtils.parameterDefaultValue(parameter, newScope);
                 }
                 parameters.put(parameter.getName(), defaultValueFn);
             });

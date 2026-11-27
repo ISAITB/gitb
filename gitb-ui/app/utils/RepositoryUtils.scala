@@ -19,7 +19,7 @@ import com.gitb.core._
 import com.gitb.tdl.TestCaseEntry
 import com.gitb.utils.{TranslationBundles, XMLUtils}
 import config.Configurations
-import managers.testsuite.{BundleTexts, TdlBundles, TdlTextBuilder, TdlTextCollector}
+import managers.testsuite.{BundleTexts, TdlBundles, TdlTextBuilder, TdlTextCollector, TestSuiteTdlTexts}
 import managers.translations.{TagTranslations, TranslationValidator}
 import managers.{BaseManager, DataTranslationManager, TestSuiteManager}
 import models.Enums.ReportType.ReportType
@@ -951,6 +951,23 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 				}
 			}
 		}
+	}
+
+	/**
+	 * The actors of an already deployed test suite as defined in its TDL, processed as when it was uploaded (texts that
+	 * are references to translation bundles are resolved, and endpoint documentation is read).
+	 *
+	 * @return The actors and the texts of the TDL that are managed by it.
+	 */
+	def getDeployedTestSuiteActors(domain: Long, testSuiteFolder: String, testSuiteDefinitionPath: String): Future[(List[models.Actor], TestSuiteTdlTexts)] = {
+		val rootPath = getTestSuitePath(domain, testSuiteFolder).toPath
+		val definitionPath = getTestSuiteDefinitionFile(domain, testSuiteFolder, testSuiteDefinitionPath).toPath
+		val tdlTestSuite = getTestSuite(definitionPath.toFile)
+		for {
+			suiteBundles <- loadBundles(tdlTestSuite.getTranslations, None, tdlTestSuite.getId, rootPath, None, domain, definitionPath)
+			collector = new TdlTextCollector(suiteBundles, Configurations.LANGUAGE_SETTINGS.defaultLanguage)
+			actors <- resolveActorEndpointDocumentation(tdlTestSuite, testSuiteActorInfo(tdlTestSuite, collector), rootPath, None, domain, definitionPath, collector)
+		} yield (actors, collector.build())
 	}
 
 	def getTestSuiteFromZip(domainId :Long, specificationId: Option[Long], file: File, completeParse: Boolean): Future[Option[TestSuite]] = {
