@@ -72,6 +72,9 @@ export abstract class ReportSupport extends BaseComponent {
           if (this.dataService.isDataURL(valueToShow)) {
             valueType = ValueType.dataURL;
           } else {
+            if (this.dataService.isMarkup(valueToShow)) {
+              valueToShow = this.dataService.stringToBase64(valueToShow);
+            }
             valueType = ValueType.base64;
           }
         }
@@ -100,10 +103,13 @@ export abstract class ReportSupport extends BaseComponent {
       if (value.valueType == ValueType.base64) {
         valueToUse = this.dataService.dataUrlFromBase64(value.value, value.mimeType);
       }
+      const title = name ? name : this.i18n.t('diagram.content.imagePreview');
       this.htmlService.showHtml(
-        name == undefined ? this.i18n.t('diagram.content.imagePreview') : name,
+        title,
         '<div class=\'report-image-container\'><img src=\'' + valueToUse + '\'></div>',
-        'modal-lg'
+        'modal-lg',
+        undefined,
+        () => this.openImageInNewTab(valueToUse, title)
       );
     } else {
       let valueToUse = value?.value; // Keep as-is if string
@@ -140,6 +146,22 @@ export abstract class ReportSupport extends BaseComponent {
         mode: mimeTypeToUse,
         prettyPrint: prettyPrint
       }
+    }
+  }
+
+  private openImageInNewTab(imageUrl: string, title: string) {
+    // The image is wrapped in a page of ours: browsers block navigation to data URLs, and an SVG opened as a
+    // document could run scripts with the application's origin (scripts never run for SVGs shown in an img).
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = title;
+      tab.document.body.style.margin = '0';
+      const image = tab.document.createElement('img');
+      image.src = imageUrl;
+      image.alt = title;
+      image.style.display = 'block';
+      tab.document.body.appendChild(image);
     }
   }
 

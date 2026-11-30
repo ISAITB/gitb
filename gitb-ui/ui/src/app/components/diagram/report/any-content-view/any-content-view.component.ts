@@ -151,7 +151,7 @@ export class AnyContentViewComponent extends ReportSupport implements OnInit {
   private toBlob(mimeType: string) {
     let valueToUse = this.context.valueToUse??this.context.valueToUse
     let bb: Blob
-    if (this.context!.embeddingMethod == 'BASE64' || this.dataService.isImageType(mimeType)) {
+    if (this.context!.embeddingMethod == 'BASE64' || (this.dataService.isImageType(mimeType) && !this.dataService.isMarkup(valueToUse!))) {
       bb = this.dataService.b64toBlob(valueToUse!, mimeType)
     } else {
       bb = new Blob([valueToUse!], {type: mimeType})
