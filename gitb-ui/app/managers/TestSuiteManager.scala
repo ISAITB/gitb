@@ -1118,6 +1118,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				&& Objects.equals(one.displayOrder, two.displayOrder)
 				&& Objects.equals(one.dependsOn, two.dependsOn)
 				&& Objects.equals(one.dependsOnValue, two.dependsOnValue)
+				&& Objects.equals(one.defaultValue, two.defaultValue)
 			)
 	}
 
@@ -1383,12 +1384,12 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 							action = Some(parameterTexts(parameterId))
 						}
 					} else {
-						action = Some(parameterManager.updateParameter(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, None, onSuccessCalls).andThen(parameterTexts(parameterId)))
+						action = Some(parameterManager.updateParameter(parameterId, parameter.name, parameter.testKey, parameter.desc, parameter.use, parameter.kind, parameter.adminOnly, parameter.notForTests, parameter.hidden, parameter.allowedValues, parameter.dependsOn, parameter.dependsOnValue, parameter.defaultValue, Some(parameter.displayOrder), onSuccessCalls).andThen(parameterTexts(parameterId)))
 						result += new TestSuiteUploadItemResult(actorToSave.actorId+"["+endpoint.name+"]."+parameter.testKey, TestSuiteUploadItemResult.ITEM_TYPE_PARAMETER, TestSuiteUploadItemResult.ACTION_TYPE_UPDATE, specificationId)
 					}
 				} else {
 					// New parameter.
-					action = Some(parameterManager.createParameter(parameter.withEndpoint(endpointId, Some(0))).flatMap(newParameterId => parameterTexts(newParameterId)))
+					action = Some(parameterManager.createParameter(parameter.withEndpoint(endpointId, None)).flatMap(newParameterId => parameterTexts(newParameterId)))
 					result += new TestSuiteUploadItemResult(actorToSave.actorId+"["+endpoint.name+"]."+parameter.testKey, TestSuiteUploadItemResult.ITEM_TYPE_PARAMETER, TestSuiteUploadItemResult.ACTION_TYPE_ADD, specificationId)
 				}
 				actions += action.getOrElse(DBIO.successful(()))

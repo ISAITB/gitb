@@ -922,8 +922,12 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 					if (labelToUse == null) {
 						labelToUse = tdlParameter.getName
 					}
+					var parameterDisplayOrder: Short = 0
+					if (tdlParameter.getDisplayOrder != null) {
+						parameterDisplayOrder = tdlParameter.getDisplayOrder
+					}
 					val parameterTexts = collector.parameter(tdlActor.getId, tdlEndpoint.getName, tdlParameter.getName)
-					models.Parameters(0L, parameterTexts.resolve(DataTranslationManager.FieldName, labelToUse), tdlParameter.getName, Option(parameterTexts.resolve(DataTranslationManager.FieldDescription, tdlParameter.getDesc)), tdlParameter.getUse.value(), tdlParameter.getKind.value(), tdlParameter.isAdminOnly, tdlParameter.isNotForTests, tdlParameter.isHidden, allowedValues, 0, dependsOn, dependsOnValue, Option(tdlParameter.getDefaultValue), 0L)
+					models.Parameters(0L, parameterTexts.resolve(DataTranslationManager.FieldName, labelToUse), tdlParameter.getName, Option(parameterTexts.resolve(DataTranslationManager.FieldDescription, tdlParameter.getDesc)), tdlParameter.getUse.value(), tdlParameter.getKind.value(), tdlParameter.isAdminOnly, tdlParameter.isNotForTests, tdlParameter.isHidden, allowedValues, parameterDisplayOrder, dependsOn, dependsOnValue, Option(tdlParameter.getDefaultValue), 0L)
 				}.toList
 				new models.Endpoint(models.Endpoints(0L, tdlEndpoint.getName, Option(tdlEndpoint.getDesc), 0L), parameters)
 			}.toList
