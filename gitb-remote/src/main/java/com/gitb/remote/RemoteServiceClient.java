@@ -90,14 +90,15 @@ public abstract class RemoteServiceClient {
     protected <Y, X> Y call(Supplier<X> clientSupplier, Function<X, Y> actionSupplier, Map<String, String> extraCallProperties) {
         Client client = null;
         try {
-            X port = clientSupplier.get();
-            client = ClientProxy.getClient(port);
             var propertiesToUse = new Properties();
             propertiesToUse.putAll(getCallProperties());
             if (extraCallProperties != null) {
                 propertiesToUse.putAll(extraCallProperties);
             }
+            // Set before creating the client, as this retrieves the WSDL (which may require authentication).
             RemoteCallContext.setCallProperties(propertiesToUse);
+            X port = clientSupplier.get();
+            client = ClientProxy.getClient(port);
             return actionSupplier.apply(port);
         } catch (Exception e) {
             if (isTimeoutException(e)) {
@@ -166,8 +167,14 @@ public abstract class RemoteServiceClient {
                 @Override
                 protected PasswordAuthentication getPasswordAuthentication() {
                     Properties callProperties = RemoteCallContext.getCallProperties();
+                    if (callProperties == null) {
+                        return null;
+                    }
                     String username = callProperties.getProperty(PropertyConstants.AUTH_BASIC_USERNAME);
                     String password = callProperties.getProperty(PropertyConstants.AUTH_BASIC_PASSWORD);
+                    if (username == null || password == null) {
+                        return null;
+                    }
                     return new PasswordAuthentication(
                             username,
                             password.toCharArray());
