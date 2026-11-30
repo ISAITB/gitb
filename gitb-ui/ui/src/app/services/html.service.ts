@@ -27,7 +27,7 @@ export class HtmlService {
     private readonly modalService: NgbModal
   ) { }
 
-  showHtml(headerText: string|undefined, html: string, customClass?: string, downloadHandler?: () => Observable<any>):void {
+  showHtml(headerText: string|undefined, html: string, customClass?: string, downloadHandler?: () => Observable<any>, viewOriginalHandler?: () => void):void {
     if (customClass == undefined) {
       customClass = 'modal-lg'
     }
@@ -36,6 +36,10 @@ export class HtmlService {
     modalInstance.headerText = headerText
     modalInstance.html = html
     modalInstance.showDownload = downloadHandler != undefined
+    modalInstance.showViewOriginal = viewOriginalHandler != undefined
+    if (viewOriginalHandler != undefined) {
+      modalInstance.viewOriginal.subscribe(() => viewOriginalHandler())
+    }
     if (downloadHandler != undefined) {
       modalInstance.download.subscribe(() => {
         modalInstance.downloadPending = true

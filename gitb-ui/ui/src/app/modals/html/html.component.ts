@@ -31,6 +31,8 @@ export class HtmlComponent {
   showDownload = false
   downloadPending = false
   @Output() download = new EventEmitter<void>()
+  showViewOriginal = false
+  @Output() viewOriginal = new EventEmitter<void>()
 
   constructor(
     public readonly modalRef: NgbActiveModal
