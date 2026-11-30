@@ -61,6 +61,8 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
   orgId!: number
   communityId!: number
   organisation: Partial<OrganisationFormData> = {}
+  /** The persisted template flag (the one in organisation is bound to the form's checkbox). */
+  private savedTemplate = false
   propertyData: OptionalCustomPropertyFormData = {
     properties: [],
     edit: false,
@@ -205,6 +207,7 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     this.formDataLoaded = false
     this.formDataUpdated = false
     this.organisation = {}
+    this.savedTemplate = false
     this.users = []
     this.systems = []
     this.usersStatus.status = Constants.STATUS.NONE
@@ -259,6 +262,7 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     const documentation$ = this.communityService.getPropertyDocumentation(this.communityId, 'organisation')
     forkJoin([organisation$, properties$, customContent$, documentation$]).subscribe((data) => {
       this.organisation = data[0]
+      this.savedTemplate = this.organisation.template === true
       if (this.organisation.landingPage == null) this.organisation.landingPage = undefined
       if (this.organisation.errorTemplate == null) this.organisation.errorTemplate = undefined
       if (this.organisation.legalNotice == null) this.organisation.legalNotice = undefined
@@ -402,6 +406,18 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     })
   }
 
+  get selfRegInfoKey(): string|undefined {
+    // Only in community management (showAdminInfo is false for the user's own organisation).
+    if (this.showAdminInfo && this.dataService.configuration.registrationEnabled) {
+      if (this.organisation.selfRegistrationDefault) {
+        return this.savedTemplate ? 'admin.organisation.selfRegDefaultAndTemplateInfo' : 'admin.organisation.selfRegDefaultInfo'
+      } else if (this.savedTemplate) {
+        return 'admin.organisation.selfRegTemplateInfo'
+      }
+    }
+    return undefined
+  }
+
   saveDisabled() {
     return !(this.textProvided(this.organisation.sname) && this.textProvided(this.organisation.fname) && (!this.dataService.configuration.registrationEnabled || (!this.organisation.template || this.textProvided(this.organisation.templateName))) && (!this.propertyData.edit || this.dataService.customPropertiesValid(this.propertyData.properties)))
   }
@@ -409,11 +425,13 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
   doUpdate() {
     this.validation.clearErrors()
     this.savePending = true
+    const templateToSave = this.organisation.template === true
     this.organisationService.updateOrganisation(this.orgId, this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         this.validation.applyError(result)
       } else {
+        this.savedTemplate = templateToSave
         this.popupService.success(this.i18n.t('admin.organisation.updated'))
         this.dataService.breadcrumbUpdate({ id: this.orgId, type: BreadcrumbType.organisation, label: this.organisation.sname })
       }

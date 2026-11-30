@@ -6,9 +6,9 @@
         </div>
         <form>
             <div class="card-body" [pending]="!loaded" focus="sname">
-                @if (dataService.configuration.registrationEnabled && organisation.selfRegistrationDefault) {
+                @if (selfRegInfoKey; as infoKey) {
                     <div class="alert alert-info rounded">
-                        <span>{{ 'admin.organisation.selfRegDefaultInfo' | t }}</span>
+                        <span>{{ infoKey | t }}</span>
                     </div>
                 }
                 <app-organisation-form #form
