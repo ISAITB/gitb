@@ -683,6 +683,16 @@ export class DataService {
     return "data:"+mimeType+";base64,"+base64
   }
 
+  stringToBase64(text: string) {
+    // Encoded as UTF-8 as btoa only accepts Latin-1 characters.
+    return btoa(Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join(''))
+  }
+
+  isMarkup(value: string) {
+    // Used to detect SVG images provided as text (base64 content and data URLs never start with this character).
+    return value.trimStart().startsWith('<')
+  }
+
   base64FromDataURL(dataURL: string) {
     // DEPRECATED - To be removed
     return dataURL.substring(dataURL.indexOf(',')+1)

@@ -70,6 +70,9 @@ export abstract class ReportSupport extends BaseComponent {
           if (this.dataService.isDataURL(valueToShow)) {
             valueType = ValueType.dataURL;
           } else {
+            if (this.dataService.isMarkup(valueToShow)) {
+              valueToShow = this.dataService.stringToBase64(valueToShow);
+            }
             valueType = ValueType.base64;
           }
         }
