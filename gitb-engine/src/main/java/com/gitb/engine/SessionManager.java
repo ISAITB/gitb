@@ -112,10 +112,14 @@ public class SessionManager {
 
 	public void endSession(String sessionId) {
 		TestCaseContext testCaseContext = contexts.get(sessionId);
-		if (testCaseContext != null) {
-			testCaseContext.destroy();
+		try {
+			if (testCaseContext != null) {
+				testCaseContext.destroy();
+			}
+		} finally {
+			// The session must not remain registered, even if releasing its resources failed.
+			contexts.remove(sessionId);
 		}
-		contexts.remove(sessionId);
 	}
 
 	public void destroy() {

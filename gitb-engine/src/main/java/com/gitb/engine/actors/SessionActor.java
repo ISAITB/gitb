@@ -27,15 +27,11 @@ import com.gitb.engine.actors.supervisors.SessionSupervisor;
 import com.gitb.engine.commands.interaction.*;
 import com.gitb.engine.events.model.TestStepStatusEvent;
 import com.gitb.engine.testcase.TestCaseContext;
+import com.gitb.engine.utils.SessionStatusUtils;
 import com.gitb.engine.utils.TestCaseUtils;
-import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.tbs.SUTConfiguration;
-import com.gitb.tbs.TestStepStatus;
-import com.gitb.tr.SR;
-import com.gitb.tr.TestResultType;
 import com.gitb.tr.TestStepReportType;
 import com.gitb.utils.RemoteResourceBudget;
-import com.gitb.utils.XMLDateTimeUtils;
 import org.apache.pekko.actor.AbstractActor;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.PoisonPill;
@@ -45,13 +41,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MarkerFactory;
 
-import javax.xml.datatype.DatatypeConfigurationException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
 
-import static com.gitb.engine.actors.processors.TestCaseProcessorActor.TEST_SESSION_END_EXTERNAL_STEP_ID;
-import static com.gitb.engine.actors.processors.TestCaseProcessorActor.TEST_SESSION_END_STEP_ID;
 import static com.gitb.engine.testcase.TestCaseContext.TestCaseStateEnum.*;
 
 /**
@@ -90,8 +83,45 @@ public class SessionActor extends AbstractActor {
         if (!state.isCleanupPhase()) {
             TestCaseContext testCaseContext = SessionManager.getInstance().getContext(getSessionId());
             if (testCaseContext != null) {
-                handler.accept(new Context<>(message, testCaseContext, state));
+                try {
+                    handler.accept(new Context<>(message, testCaseContext, state));
+                } catch (Exception e) {
+                    handleCommandFailure(message, testCaseContext, state, e);
+                }
             }
+        }
+    }
+
+    private void handleCommandFailure(Object message, TestCaseContext context, State state, Exception failure) {
+        if (message instanceof StartCommand || message instanceof InitiatePreliminaryCommand || message instanceof PrepareForStopCommand
+                || message instanceof TestSessionFinishedCommand || message instanceof StopCommand || message instanceof UnexpectedErrorCommand) {
+            // The session's lifecycle cannot proceed. Ignoring this would leave the session stuck.
+            failSession(context, state, failure);
+        } else {
+            logger.warn("Failure while processing [{}] for session [{}]", message.getClass().getSimpleName(), getSessionId(), failure);
+        }
+    }
+
+    /**
+     * End the session as failed due to an internal error.
+     *
+     * @param context The session's context.
+     * @param state The actor's state.
+     * @param failure The cause of the failure (optional, e.g. when it has already been logged).
+     */
+    private void failSession(TestCaseContext context, State state, Exception failure) {
+        if (context.getCurrentState() == STOPPED) {
+            // The session is already ending.
+            logger.error("Failure while ending session [{}]", getSessionId(), failure);
+        } else {
+            var message = "The test session was ended due to an internal error.";
+            if (failure != null) {
+                logger.error(MarkerFactory.getDetachedMarker(getSessionId()), message, failure);
+            }
+            // The session's log messages are no longer processed once stopping, so this is added to the pending updates.
+            var stateToUse = state.newWithNewEvent(new UpdateMessage(SessionStatusUtils.logLine(getSessionId(), LogLevel.ERROR, message)));
+            var endMessage = new UpdateMessage(SessionStatusUtils.sessionEnd(getSessionId(), StepStatus.ERROR, null, false));
+            stopTestSession(context, stateToUse, endMessage, "an internal error");
         }
     }
 
@@ -150,8 +180,7 @@ public class SessionActor extends AbstractActor {
     private void handleConnectionClosedEvent(Context<ConnectionClosedEvent> ctx) {
         if (ctx.testCaseContext().getCurrentState() == TestCaseContext.TestCaseStateEnum.READY) {
             // In all other statuses we ignore a closed connection. In this case however we need to clean up the test session.
-            stopTestSession(ctx.testCaseContext(), ctx.state(), null);
-            logger.debug("Session [{}] stopped due to closed connection.", getSessionId());
+            stopTestSession(ctx.testCaseContext(), ctx.state(), null, "its connection was closed before it started");
         }
     }
 
@@ -192,12 +221,12 @@ public class SessionActor extends AbstractActor {
     private void handleStopCommand(Context<StopCommand> ctx) {
         allowForStates(() -> {
             UpdateMessage endMessage = ctx.state().getSessionEndEvent();
+            String reason = (endMessage == null) ? "it was requested to stop" : "it finished";
             if (endMessage == null && ctx.message().isExternalStop()) {
                 endMessage = createSessionEndMessage(StepStatus.SKIPPED, null, true);
             }
-            stopTestSession(ctx.testCaseContext(), ctx.state(), endMessage);
-            logger.debug("Session [{}] stopped in state [{}].", getSessionId(), ctx.testCaseContext().getCurrentState());
-        }, ctx, IDLE, READY, STOPPING, EXECUTION, OUTPUT);
+            stopTestSession(ctx.testCaseContext(), ctx.state(), endMessage, reason);
+        }, ctx, IDLE, CONFIGURATION, PRELIMINARY, READY, STOPPING, EXECUTION, OUTPUT);
     }
 
     private void handleInitiatePreliminaryCommand(Context<InitiatePreliminaryCommand> ctx) {
@@ -252,7 +281,8 @@ public class SessionActor extends AbstractActor {
     }
 
     private void handleUnexpectedErrorCommand(Context<UnexpectedErrorCommand> ctx) {
-        allowForStates(() -> self().tell(prepareStatusUpdate(getSessionId(), null, StepStatus.ERROR, null, true, null), self()), ctx, STOPPING, EXECUTION, OUTPUT);
+        // The failure's details have already been recorded in the session's log.
+        failSession(ctx.testCaseContext(), ctx.state(), null);
     }
 
     private void handleRestartCommand(Context<RestartCommand> ctx) {
@@ -312,17 +342,21 @@ public class SessionActor extends AbstractActor {
                 (logLevel == LogLevel.ERROR && message.getLogLevel() == LogLevel.ERROR);
     }
 
-    private void stopTestSession(TestCaseContext context, State state, UpdateMessage sessionEndMessage) {
+    private void stopTestSession(TestCaseContext context, State state, UpdateMessage sessionEndMessage, String reason) {
         context.setCurrentState(TestCaseContext.TestCaseStateEnum.STOPPED);
         String sessionId = getSessionId();
-        SessionManager.getInstance().endSession(sessionId);
-        updateState(state.newForCleanupPhase());
-        self().tell(new SessionCleanupCommand(sessionId, sessionEndMessage, state.getEventOutbox().values()), self());
+        logger.info("Removing test session [{}] as {}", sessionId, reason);
+        try {
+            SessionManager.getInstance().endSession(sessionId);
+        } finally {
+            // Always signal the session's end, even if releasing its resources failed.
+            updateState(state.newForCleanupPhase());
+            self().tell(new SessionCleanupCommand(sessionId, sessionEndMessage, state.getEventOutbox().values()), self());
+        }
     }
 
     private UpdateMessage createSessionEndMessage(StepStatus result, TestStepReportType report, boolean isExternallyTriggered) {
-        var stepIdToUse = isExternallyTriggered?TEST_SESSION_END_EXTERNAL_STEP_ID:TEST_SESSION_END_STEP_ID;
-        return prepareStatusUpdate(getSessionId(), stepIdToUse, result, report, false, null);
+        return new UpdateMessage(SessionStatusUtils.sessionEnd(getSessionId(), result, report, isExternallyTriggered));
     }
 
     private void sendConfigurationFailure(final Throwable error) {
@@ -386,29 +420,7 @@ public class SessionActor extends AbstractActor {
         } else {
             logger.debug("updateStatus ({}, {} , {}) ", sessionId, stepId, status);
         }
-        if (report == null && (status == StepStatus.COMPLETED || status == StepStatus.ERROR || status == StepStatus.SKIPPED || status == StepStatus.WARNING)) {
-            report = new SR();
-            try {
-                report.setDate(XMLDateTimeUtils.getXMLGregorianCalendarDateTime());
-            } catch (DatatypeConfigurationException e) {
-                throw new IllegalStateException(e);
-            }
-            if (status == StepStatus.COMPLETED) {
-                report.setResult(TestResultType.SUCCESS);
-            } else if (status == StepStatus.ERROR) {
-                report.setResult(TestResultType.FAILURE);
-            } else if (status == StepStatus.WARNING) {
-                report.setResult(TestResultType.WARNING);
-            } else {
-                report.setResult(TestResultType.UNDEFINED);
-            }
-        }
-        TestStepStatus testStepStatus = new TestStepStatus();
-        testStepStatus.setTcInstanceId(sessionId);
-        testStepStatus.setStepId(stepId);
-        testStepStatus.setStatus(status);
-        testStepStatus.setReport(report);
-        return new UpdateMessage(testStepStatus);
+        return new UpdateMessage(SessionStatusUtils.status(sessionId, stepId, status, report));
     }
 
     private void ignoredStatusUpdate(TestStepStatusEvent message) {
@@ -420,8 +432,8 @@ public class SessionActor extends AbstractActor {
 	}
 
 	private void unexpectedCommand(Object message, TestCaseContext context) {
-        logger.error(MarkerFactory.getDetachedMarker(context.getSessionId()), "Invalid command [{}] in state [{}]", message.getClass().getName(), context.getCurrentState());
-        throw new GITBEngineInternalError("Invalid command [" + message.getClass().getName() + "] in state [" + context.getCurrentState() + "]");
+        // Commands can arrive late or more than once (e.g. a repeated start). These must not disrupt the session.
+        logger.warn("Ignoring command [{}] for session [{}] in state [{}]", message.getClass().getName(), context.getSessionId(), context.getCurrentState());
     }
 
     /**

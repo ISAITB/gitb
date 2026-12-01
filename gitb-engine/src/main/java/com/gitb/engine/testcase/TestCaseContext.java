@@ -766,7 +766,12 @@ public class TestCaseContext {
 
 	private void destroyMessagingContexts() {
 		for(MessagingContext messagingContext:messagingContexts.values()){
-			messagingContext.getHandler().endSession(messagingContext.getSessionId());
+			try {
+				messagingContext.getHandler().endSession(messagingContext.getSessionId());
+			} catch (Exception e) {
+				// E.g. a remote messaging service that cannot be reached. This must not interrupt the session's cleanup.
+				logger.warn("Unable to end the messaging session [{}] of handler [{}] for session [{}]", messagingContext.getSessionId(), messagingContext.getHandlerIdentifier(), sessionId, e);
+			}
             messagingContext.cleanup();
 			SessionManager.getInstance().removeMessagingSession(messagingContext.getSessionId());
 		}

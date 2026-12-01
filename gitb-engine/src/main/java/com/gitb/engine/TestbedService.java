@@ -41,6 +41,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -119,12 +120,25 @@ public class TestbedService {
 	}
 
 	public static void initiatePreliminary(String sessionId) {
-		logger.debug(MarkerFactory.getDetachedMarker(sessionId), "Initiating preliminary exchange");
-		TestEngine
-			.getInstance()
-			.getEngineActorSystem()
-			.getSessionSupervisor()
-			.tell(new InitiatePreliminaryCommand(sessionId), ActorRef.noSender());
+		initiatePreliminary(sessionId, null);
+	}
+
+	/**
+	 * Initiate the preliminary phase of the TestCase session.
+	 *
+	 * @param requester The client making the request (optional), used to inform it if the session is unknown.
+	 */
+	public static void initiatePreliminary(String sessionId, Supplier<TestbedClient> requester) {
+		if (SessionManager.getInstance().notExists(sessionId)) {
+			SessionRecovery.handleUnknownSession(sessionId, requester, "the preliminary phase was to be initiated");
+		} else {
+			logger.debug(MarkerFactory.getDetachedMarker(sessionId), "Initiating preliminary exchange");
+			TestEngine
+				.getInstance()
+				.getEngineActorSystem()
+				.getSessionSupervisor()
+				.tell(new InitiatePreliminaryCommand(sessionId), ActorRef.noSender());
+		}
 	}
 
 	/**
@@ -132,13 +146,26 @@ public class TestbedService {
 	 *
      */
 	public static void start(String sessionId) {
-		logger.debug("Starting session {}", sessionId);
-		sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Starting session");
-		TestEngine
-			.getInstance()
-			.getEngineActorSystem()
-			.getSessionSupervisor()
-			.tell(new StartCommand(sessionId), ActorRef.noSender());
+		start(sessionId, null);
+	}
+
+	/**
+	 * Start the TestCase session execution
+	 *
+	 * @param requester The client making the request (optional), used to inform it if the session is unknown.
+	 */
+	public static void start(String sessionId, Supplier<TestbedClient> requester) {
+		if (SessionManager.getInstance().notExists(sessionId)) {
+			SessionRecovery.handleUnknownSession(sessionId, requester, "it was to be started");
+		} else {
+			logger.debug("Starting session {}", sessionId);
+			sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Starting session");
+			TestEngine
+				.getInstance()
+				.getEngineActorSystem()
+				.getSessionSupervisor()
+				.tell(new StartCommand(sessionId), ActorRef.noSender());
+		}
 	}
 
 	/**
@@ -146,6 +173,15 @@ public class TestbedService {
 	 *
      */
 	public static void stop(String sessionId, boolean isClosedConnectionSignal) {
+		stop(sessionId, isClosedConnectionSignal, null);
+	}
+
+	/**
+	 * Stop the TestCase session execution
+	 *
+	 * @param requester The client making the request (optional), used to inform it if the session is unknown.
+	 */
+	public static void stop(String sessionId, boolean isClosedConnectionSignal, Supplier<TestbedClient> requester) {
 		if (SessionManager.getInstance().exists(sessionId)) {
 			Object msg;
 			if (isClosedConnectionSignal) {
@@ -161,6 +197,9 @@ public class TestbedService {
 					.getEngineActorSystem()
 					.getSessionSupervisor()
 					.tell(msg, ActorRef.noSender());
+		} else if (!isClosedConnectionSignal) {
+			// Connections are routinely closed after sessions end, so such signals are ignored for unknown sessions.
+			SessionRecovery.handleUnknownSession(sessionId, requester, "it was requested to stop");
 		}
 	}
 
@@ -170,6 +209,10 @@ public class TestbedService {
 	 * @return new test execution session id
 	 */
 	public static String restart(String sessionId) {
+		if (SessionManager.getInstance().notExists(sessionId)) {
+			logger.warn("Ignoring request to restart unknown session [{}]", sessionId);
+			return sessionId;
+		}
 		logger.debug("Restarting session {}", sessionId);
 		sessionLogger.info(MarkerFactory.getDetachedMarker(sessionId), "Restarting session");
 		String newSessionId = SessionManager

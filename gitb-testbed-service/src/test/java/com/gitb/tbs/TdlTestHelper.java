@@ -193,6 +193,13 @@ public class TdlTestHelper {
         return input;
     }
 
+    /**
+     * The configurations of a session without a system API key.
+     */
+    public static List<ActorConfiguration> defaultConfigurations() {
+        return buildConfigurations(null);
+    }
+
     private static List<ActorConfiguration> buildConfigurations(String apiKey) {
         List<ActorConfiguration> configs = new ArrayList<>();
         ActorConfiguration sutConfig = new ActorConfiguration();
