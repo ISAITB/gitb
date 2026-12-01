@@ -20,13 +20,24 @@ import com.gitb.core.ErrorCode;
 import com.gitb.exceptions.GITBEngineInternalError;
 import com.gitb.utils.ErrorUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.cxf.BusFactory;
 import org.apache.cxf.endpoint.Client;
 import org.apache.cxf.frontend.ClientProxy;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
+import org.apache.cxf.wsdl.WSDLManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.net.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
@@ -34,6 +45,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public abstract class RemoteServiceClient {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RemoteServiceClient.class);
 
     private final Properties callProperties;
     protected URL serviceURL;
@@ -180,6 +193,53 @@ public abstract class RemoteServiceClient {
                             password.toCharArray());
                 }
             });
+            verifyWsdlAccess(stepProperties);
+        }
+    }
+
+    /**
+     * Check, before CXF does so, that the WSDL can be retrieved with the configured basic authentication credentials.
+     * <p>
+     * When CXF fails to read a WSDL it also searches for its address in the classpath, which results in a request per
+     * classpath entry, each repeated by the authenticator for as long as its credentials are rejected. With wrong
+     * credentials this amounts to thousands of requests, exhausting the test engine's ports (also affecting other test
+     * sessions). This check makes a single request and fails immediately. It is skipped if CXF has already cached the
+     * WSDL, as in this case it will not be retrieved.
+     */
+    private void verifyWsdlAccess(Properties stepProperties) {
+        URL wsdlUrl = getServiceURL();
+        if (("http".equalsIgnoreCase(wsdlUrl.getProtocol()) || "https".equalsIgnoreCase(wsdlUrl.getProtocol())) && !isWsdlCached(wsdlUrl)) {
+            String credentials = stepProperties.getProperty(PropertyConstants.AUTH_BASIC_USERNAME) + ":" + stepProperties.getProperty(PropertyConstants.AUTH_BASIC_PASSWORD, "");
+            int status;
+            try (HttpClient client = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(30))
+                    .build()) {
+                var request = HttpRequest.newBuilder(wsdlUrl.toURI())
+                        .header("Authorization", "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)))
+                        .GET()
+                        .build();
+                status = client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            } catch (IOException | URISyntaxException | IllegalArgumentException e) {
+                LOG.warn("Unable to retrieve the WSDL at [{}]", wsdlUrl, e);
+                throw new RemoteServiceException("Unable to retrieve the WSDL of the test service" + (e.getMessage() == null ? "" : ": " + e.getMessage()));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while retrieving the WSDL of the test service", e);
+            }
+            if (status < 200 || status >= 300) {
+                LOG.warn("Retrieval of the WSDL at [{}] returned status code [{}]", wsdlUrl, status);
+                throw new RemoteServiceException("Unable to retrieve the WSDL of the test service using the configured basic authentication credentials (HTTP status " + status + ")");
+            }
+        }
+    }
+
+    private boolean isWsdlCached(URL wsdlUrl) {
+        var definitions = BusFactory.getThreadDefaultBus().getExtension(WSDLManager.class).getDefinitions();
+        // CXF synchronizes on this map, and records WSDLs using their address.
+        synchronized (definitions) {
+            return definitions.containsKey(wsdlUrl.toString());
         }
     }
 

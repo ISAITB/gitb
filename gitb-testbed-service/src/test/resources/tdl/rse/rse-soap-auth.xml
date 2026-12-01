@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="rse-soap-auth" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>A SOAP processing service whose WSDL requires basic authentication</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <variables>
+        <var name="svcUrl" type="string"/>
+    </variables>
+    <steps stopOnError="true">
+        <process id="processing" handler="$svcUrl" desc="Remote processing">
+            <property name="auth.basic.username">user</property>
+            <property name="auth.basic.password">wrong</property>
+            <operation>doSomething</operation>
+            <input name="value">'x'</input>
+        </process>
+    </steps>
+</testcase>

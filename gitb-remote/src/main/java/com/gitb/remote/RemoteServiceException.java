@@ -16,7 +16,8 @@
 package com.gitb.remote;
 
 /**
- * An error returned by a remote REST test service (the equivalent of a SOAP fault).
+ * An error returned by a remote REST test service (the equivalent of a SOAP fault), or encountered while accessing a
+ * remote test service.
  * <p>
  * The message is the one reported by the service. No cause is set on purpose, so that this message is what gets added
  * to the test step report and the test session log.
