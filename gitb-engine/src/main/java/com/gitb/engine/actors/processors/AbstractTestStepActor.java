@@ -75,7 +75,9 @@ public abstract class AbstractTestStepActor<T> extends Actor {
 	private static final Logger logger = LoggerFactory.getLogger(AbstractTestStepActor.class);
 
 	public static final String STEP_SEPARATOR = ".";
-	public static final String EXCEPTION_SANITIZATION_EXPRESSION =  "(?:[a-z]+[a-z\\d_]*\\.)*(?:([A-Z]+\\S*)(?:Exception|Error|Fault))";
+	// Applied to error messages that may come from test services, so matching must remain linear: the package prefix can
+	// only start at a word boundary and does not backtrack, and the length of the class name is limited.
+	public static final String EXCEPTION_SANITIZATION_EXPRESSION =  "(?:(?<![a-z\\d_.])(?:[a-z][a-z\\d_]*+\\.)++)?(?:([A-Z]\\S{0,200})(?:Exception|Error|Fault))";
 
 	protected final T step;
 	protected final TestCaseScope scope;
