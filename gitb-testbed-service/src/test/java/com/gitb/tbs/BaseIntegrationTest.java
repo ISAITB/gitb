@@ -83,6 +83,16 @@ public abstract class BaseIntegrationTest {
         return WIRE_MOCK.countRequestsMatching(getRequestedFor(urlPathEqualTo(path)).build()).getCount();
     }
 
+    /**
+     * As {@link #requestCount(String)} but counting requests of any method.
+     *
+     * @param path The exact request path.
+     * @return The number of requests received.
+     */
+    protected static int anyRequestCount(String path) {
+        return WIRE_MOCK.countRequestsMatching(anyRequestedFor(urlPathEqualTo(path)).build()).getCount();
+    }
+
     protected static void stubTdl(String testCaseId, String classpathResource) {
         try (InputStream is = BaseIntegrationTest.class.getClassLoader()
                 .getResourceAsStream(classpathResource)) {
