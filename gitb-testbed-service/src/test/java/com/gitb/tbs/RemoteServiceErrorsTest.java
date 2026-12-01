@@ -37,7 +37,7 @@ class RemoteServiceErrorsTest extends BaseIntegrationTest {
 
     @BeforeAll
     static void stubAll() {
-        for (var testCase : List.of("rse-verify", "rse-process", "rse-process-transaction")) {
+        for (var testCase : List.of("rse-verify", "rse-process", "rse-process-transaction", "rse-soap-auth")) {
             stubTdl(testCase, "tdl/rse/" + testCase + ".xml");
         }
     }
@@ -134,6 +134,14 @@ class RemoteServiceErrorsTest extends BaseIntegrationTest {
         stubModuleDefinition("/rse-v8");
         stubError("/rse-v8/validate", 500, "text/plain", "a".repeat(20000));
         assertStepError("rse-verify", "/rse-v8", "a".repeat(10000) + "...");
+    }
+
+    @Test
+    void rejectedWsdlCredentialsResultInASingleRequest() throws Exception {
+        stubFor(any(urlPathEqualTo("/rse-s1/service")).willReturn(aResponse().withStatus(401).withHeader("WWW-Authenticate", "Basic realm=\"test\"")));
+        assertStepError("rse-soap-auth", "/rse-s1/service?wsdl",
+                "Unable to retrieve the WSDL of the test service using the configured basic authentication credentials (HTTP status 401)");
+        assertEquals(1, requestCount(anyRequestedFor(urlPathEqualTo("/rse-s1/service"))));
     }
 
     private static void stubModuleDefinition(String servicePath) {
