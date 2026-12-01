@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="res-bystander" xmlns="http://www.gitb.com/tdl/v1/" xmlns:gitb="http://www.gitb.com/core/v1/">
+    <metadata>
+        <name>A session waiting in a receive step that completes by itself, used to check that failures of other sessions do not affect it</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <gitb:actor id="SUT" role="SUT"/>
+        <gitb:actor id="SIMULATED"/>
+    </actors>
+    <steps stopOnError="true">
+        <receive handler="SimulatedMessaging" desc="Wait for a while">
+            <input name="delay">3000</input>
+        </receive>
+    </steps>
+</testcase>

@@ -194,7 +194,7 @@ public class TestbedServiceImpl implements TestbedService {
         try {
             sessionId = parameters.getTcInstanceId();
             //Call the real TestbedService
-            com.gitb.engine.TestbedService.initiatePreliminary(sessionId);
+            com.gitb.engine.TestbedService.initiatePreliminary(sessionId, this::requesterClient);
             return new Void();
         } catch (GITBEngineInternalError e) {
             SessionLog.error(logger, sessionId, e, "log.messaging.error");
@@ -210,7 +210,7 @@ public class TestbedServiceImpl implements TestbedService {
     public Void start(BasicCommand parameters) {
         String sessionId = parameters.getTcInstanceId();
         //Call the real TestbedService
-        com.gitb.engine.TestbedService.start(sessionId);
+        com.gitb.engine.TestbedService.start(sessionId, this::requesterClient);
         //Construct Response
         return new Void();
     }
@@ -226,10 +226,17 @@ public class TestbedServiceImpl implements TestbedService {
                 startIndex = 1;
             }
             for (int i = startIndex; i < signalledSessionIds.length; i++) {
-                com.gitb.engine.TestbedService.stop(signalledSessionIds[i], isClosedConnectionSignal);
+                com.gitb.engine.TestbedService.stop(signalledSessionIds[i], isClosedConnectionSignal, this::requesterClient);
             }
         }
         return new Void();
+    }
+
+    /**
+     * The client making the current request. It is not registered for any session.
+     */
+    private TestbedClient requesterClient() {
+        return TestbedServiceCallbackHandler.getInstance().createClient(wsc);
     }
 
     @Override
