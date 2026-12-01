@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="rse-verify" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Error from a REST validation service</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <variables>
+        <var name="svcUrl" type="string"/>
+    </variables>
+    <steps stopOnError="true">
+        <verify handler="$svcUrl" handlerApiType="REST" desc="Remote validation">
+            <input name="value">'x'</input>
+        </verify>
+    </steps>
+</testcase>

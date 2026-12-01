@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="rse-process-transaction" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Error when starting a REST processing transaction</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <variables>
+        <var name="svcUrl" type="string"/>
+    </variables>
+    <steps stopOnError="true">
+        <bptxn txnId="t1" handler="$svcUrl" handlerApiType="REST"/>
+        <eptxn txnId="t1"/>
+    </steps>
+</testcase>

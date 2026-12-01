@@ -17,6 +17,10 @@ package com.gitb.remote;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.gitb.PropertyConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,11 +33,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static com.gitb.CoreConfiguration.GITB_REST_CALLBACK_API_ROOT;
 import static com.gitb.CoreConfiguration.TEST_ENGINE_VERSION;
 
 public abstract class RemoteServiceRestClient {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RemoteServiceRestClient.class);
+    private static final int MAX_ERROR_MESSAGE_LENGTH = 10000;
 
     protected static final ObjectMapper JSON = JsonMapper.builder()
             .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_EMPTY))
@@ -104,7 +112,8 @@ public abstract class RemoteServiceRestClient {
         try (HttpClient client = clientBuilder.build()) {
             HttpResponse<String> response = client.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Remote service returned non-success status code: " + response.statusCode());
+                LOG.warn("Call to [{}] returned non-success status code [{}]", response.uri(), response.statusCode());
+                throw new RemoteServiceException(extractErrorMessage(response));
             }
             String body = response.body();
             if (body == null || body.isEmpty() || responseType.isEmpty()) {
@@ -117,6 +126,45 @@ public abstract class RemoteServiceRestClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Thread interrupted", e);
+        }
+    }
+
+    /**
+     * Get the error message to report for a failed call. This is the message provided by the service (as is the case for
+     * SOAP faults). The GITB REST APIs define no error format, so we consider the commonly used ones. In case the service
+     * provides no usable message we report the response's status code.
+     */
+    private String extractErrorMessage(HttpResponse<String> response) {
+        String message = null;
+        String body = response.body();
+        if (body != null && !body.isBlank()) {
+            String contentType = response.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT);
+            if (contentType.contains("json")) {
+                message = extractJsonErrorMessage(body);
+            } else if (contentType.startsWith("text/plain")) {
+                message = body.strip();
+            }
+        }
+        if (message == null) {
+            return "Remote service returned non-success status code: " + response.statusCode();
+        } else if (message.length() > MAX_ERROR_MESSAGE_LENGTH) {
+            return message.substring(0, MAX_ERROR_MESSAGE_LENGTH) + "...";
+        }
+        return message;
+    }
+
+    private String extractJsonErrorMessage(String body) {
+        try {
+            JsonNode root = JSON.readTree(body);
+            // "message" is the most common property, "detail" is used by problem details (RFC 9457).
+            return Stream.of(root.path("message"), root.path("detail"), root.path("error"), root.path("error").path("message"))
+                    .filter(node -> node.isString() && !node.stringValue().isBlank())
+                    .map(node -> node.stringValue().strip())
+                    .findFirst()
+                    .orElse(null);
+        } catch (JacksonException e) {
+            LOG.debug("Unable to parse error response as JSON", e);
+            return null;
         }
     }
 
