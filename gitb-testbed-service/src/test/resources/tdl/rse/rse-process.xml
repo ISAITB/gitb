@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testcase id="rse-process" xmlns="http://www.gitb.com/tdl/v1/">
+    <metadata>
+        <name>Error from a REST processing service</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <actor id="SUT" role="SUT"/>
+    </actors>
+    <variables>
+        <var name="svcUrl" type="string"/>
+    </variables>
+    <steps stopOnError="true">
+        <process id="processing" handler="$svcUrl" handlerApiType="REST" desc="Remote processing">
+            <operation>doSomething</operation>
+            <input name="value">'x'</input>
+        </process>
+    </steps>
+</testcase>

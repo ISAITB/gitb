@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Template: the placeholders are replaced by the test using it. -->
+<testcase id="{{TEST_CASE_ID}}" xmlns="http://www.gitb.com/tdl/v1/" xmlns:gitb="http://www.gitb.com/core/v1/">
+    <metadata>
+        <name>Error from a REST messaging service</name>
+        <version>1.0</version>
+    </metadata>
+    <actors>
+        <gitb:actor id="SUT" role="SUT"/>
+        <gitb:actor id="SIMULATED"/>
+    </actors>
+    <steps stopOnError="true">
+        <send id="sending" from="SIMULATED" to="SUT" handler="{{SERVICE_URL}}" handlerApiType="REST" desc="Remote send">
+            <input name="value">'x'</input>
+        </send>
+    </steps>
+</testcase>
