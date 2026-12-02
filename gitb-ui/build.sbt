@@ -13,7 +13,7 @@ val bouncyCastleVersion = "1.87"
 val commonsTextVersion = "1.15.0"
 val mySqlConnectorVersion = "26.10.0"
 val pac4jVersion = "6.7.0"
-val nettyVersion = "4.2.18.Final"
+val nettyVersion = "4.2.20.Final"
 val pdfBoxVersion = "3.0.8"
 val jaxbVersion = "4.0.9"
 
