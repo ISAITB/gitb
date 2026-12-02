@@ -16,6 +16,7 @@ val pac4jVersion = "6.7.0"
 val nettyVersion = "4.2.20.Final"
 val pdfBoxVersion = "3.0.8"
 val jaxbVersion = "4.0.9"
+val batikVersion = "1.20"
 
 name := """GITB"""
 version := "1.0-SNAPSHOT"
@@ -112,7 +113,10 @@ dependencyOverrides ++= Seq(
   "tools.jackson.module" %% "jackson-module-scala" % jacksonVersion,
   "com.fasterxml.jackson.core" % "jackson-databind" % jackson2Version,
   "com.fasterxml.jackson.core" % "jackson-core" % jackson2Version,
-  "com.fasterxml.jackson.module" %% "jackson-module-scala" % jackson2ScalaVersion
+  "com.fasterxml.jackson.module" %% "jackson-module-scala" % jackson2ScalaVersion,
+  "org.apache.xmlgraphics" %% "batik-codec" % batikVersion,
+  "org.apache.xmlgraphics" %% "batik-transcoder" % batikVersion,
+  "org.apache.xmlgraphics" %% "batik-ext" % batikVersion
 )
 
 // Deactivate repeatable builds to speed up via parallelization
