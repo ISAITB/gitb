@@ -315,6 +315,12 @@
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' administrators to delete their own obsolete test sessions.'"></div>
                     </label>
                 </div>
+                <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowSessionComments" name="allowSessionComments" [(ngModel)]="community.allowSessionComments">
+                    <label class="form-check-label" for="allowSessionComments">Comment on test sessions
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow '+dataService.labelOrganisationLower()+' users to comment on completed test sessions. Comments will only be visible to '+dataService.labelOrganisationLower()+' users if added by administrators.'"></div>
+                    </label>
+                </div>
                 @if (dataService.configuration.automationApiEnabled) {
                     <div class="form-check pb-2">
                         <input class="form-check-input" type="checkbox" id="allowAutomationApi" name="allowAutomationApi" [(ngModel)]="community.allowAutomationApi">
@@ -350,13 +356,19 @@
                     </label>
                 </div>
                 <div class="form-check pb-2">
-                    <input class="form-check-input" type="checkbox" id="allowAdminSenderNames" name="allowAdminSenderNames" [(ngModel)]="community.allowAdminSenderNames">
+                    <input class="form-check-input" type="checkbox" id="allowInternalMessages" name="allowInternalMessages" [(ngModel)]="community.allowInternalMessages">
+                    <label class="form-check-label" for="allowInternalMessages">Access internal messages
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to enable the internal messaging feature for '+dataService.labelOrganisationLower()+' users.'"></div>
+                    </label>
+                </div>
+                <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowAdminSenderNames" name="allowAdminSenderNames" [(ngModel)]="community.allowAdminSenderNames" [disabled]="!community.allowInternalMessages">
                     <label class="form-check-label" for="allowAdminSenderNames">View sender name for administrator messages
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" tbTooltip="Check this to allow message recipients to view the name of the sender that sent a given message. This applies to messages sent by community administrators."></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
-                    <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames">
+                    <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames" [disabled]="!community.allowInternalMessages">
                     <label class="form-check-label" for="allowOrganisationSenderNames">View sender name for {{dataService.labelOrganisationLower()}} messages
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'Check this to allow message recipients to view the name of the sender that sent a given message. This applies to messages sent within the same '+dataService.labelOrganisationLower()+'.'"></div>
                     </label>

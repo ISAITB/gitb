@@ -130,7 +130,7 @@
             } @else {
                 <button [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" type="button" (click)="close()">Close</button>
                 @if (commentsEditable) {
-                    @if (sessionOwner === dataService.vendor?.id && comments?.userCommentAllowed !== false) {
+                    @if (sessionOwner === dataService.vendor?.id && comments?.userCommentAllowed !== false && !dataService.sessionCommentsDisabled()) {
                         <button [labelIcon]="(comments?.userComment == undefined)?Constants.BUTTON_ICON.NEW:Constants.BUTTON_ICON.EDIT" class="btn btn-secondary" type="button" (click)="editUserComment()">{{(comments?.userComment == undefined)?'Add comment':'Edit comment'}}</button>
                     }
                     @if (dataService.isCommunityAdmin || dataService.isSystemAdmin) {

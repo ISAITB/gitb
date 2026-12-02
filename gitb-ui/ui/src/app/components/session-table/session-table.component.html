@@ -145,14 +145,16 @@
                                         }
                                         <!-- View comments -->
                                         @if (!supportRefresh) {
-                                            <div class="position-relative">
-                                                <button type="button" class="btn btn-secondary position-relative" [disabled]="row.commentsPending" (click)="viewComments(row)">
-                                                    <span class="mini-tab label-icon"><i [class]="row.commentsPending?Constants.BUTTON_ICON.PENDING_SMALL:Constants.BUTTON_ICON.COMMENT"></i></span>View comments
-                                                    <span [class.badgeComments]="row.hasComments" [class.hidden]="!row.hasComments"
-                                                        class="buttonBadge position-absolute top-0 start-100 translate-middle border border-light rounded-circle">
-                                                </span>
-                                                </button>
-                                            </div>
+                                            @if (row.hasComments || !dataService.sessionCommentsDisabled()) {
+                                                <div class="position-relative">
+                                                    <button type="button" class="btn btn-secondary position-relative" [disabled]="row.commentsPending" (click)="viewComments(row)">
+                                                        <span class="mini-tab label-icon"><i [class]="row.commentsPending?Constants.BUTTON_ICON.PENDING_SMALL:Constants.BUTTON_ICON.COMMENT"></i></span>View comments
+                                                        <span [class.badgeComments]="row.hasComments" [class.hidden]="!row.hasComments"
+                                                            class="buttonBadge position-absolute top-0 start-100 translate-middle border border-light rounded-circle">
+                                                    </span>
+                                                    </button>
+                                                </div>
+                                            }
                                             <app-session-flag-control #sessionFlagControl
                                                 [communityId]="row.communityId"
                                                 [currentFlagId]="row.flagId"

@@ -75,6 +75,8 @@
                 <xsd:attribute name="allowObsoleteSessionDeletion" type="xsd:boolean" default="true"/>
                 <xsd:attribute name="allowAdminSenderNames" type="xsd:boolean" default="false"/>
                 <xsd:attribute name="allowOrganisationSenderNames" type="xsd:boolean" default="false"/>
+                <xsd:attribute name="allowInternalMessages" type="xsd:boolean" default="true"/>
+                <xsd:attribute name="allowSessionComments" type="xsd:boolean" default="true"/>
             </xsd:extension>
         </xsd:complexContent>
     </xsd:complexType>

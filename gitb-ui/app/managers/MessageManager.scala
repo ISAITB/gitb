@@ -17,6 +17,7 @@ package managers
 
 import actors.BulkTaskActor
 import actors.events.messaging.CreateMessageUnreadStatus
+import exceptions.{ErrorCodes, InvalidRequestException}
 import managers.MessageManager.{MessageSenderVisibility, ViewerUserContext}
 import models.Enums.{MessagePeerType, MessageTargetType}
 import models._
@@ -161,7 +162,57 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
           PersistenceSchema.organizations.filter(_.community === target.communityId).map(_.id).result.map(_.toSet)
       }
     }
-    DBIO.sequence(actions).map(_.flatten.toSet)
+    DBIO.sequence(actions).map(_.flatten.toSet).flatMap(excludeOrganisationsWithoutMessages)
+  }
+
+  /**
+   * Removes from the provided organisation ids the (non-administrator) organisations of communities whose organisation
+   * users are not allowed to use internal messages. This applies to all broadcast targets (e.g. all organisations, all users).
+   */
+  private def excludeOrganisationsWithoutMessages(orgIds: Set[Long]): DBIO[Set[Long]] = {
+    if (orgIds.isEmpty) {
+      DBIO.successful(orgIds)
+    } else {
+      PersistenceSchema.organizations
+        .join(PersistenceSchema.communities).on(_.community === _.id)
+        .filter(_._1.id inSet orgIds)
+        .filter(_._1.adminOrganization === false)
+        .filter(_._2.allowInternalMessages === false)
+        .map(_._1.id)
+        .result
+        .map(excluded => orgIds -- excluded)
+    }
+  }
+
+  /**
+   * Checks whether any of the provided (explicitly targeted) organisations or communities are such that internal messages
+   * are disabled for their organisation users. Administrator organisations are never considered as disabled.
+   */
+  def isMessagingDisabledForAnyTarget(organisationIds: Set[Long], communityIds: Set[Long]): Future[Boolean] = {
+    if (organisationIds.isEmpty && communityIds.isEmpty) {
+      Future.successful(false)
+    } else {
+      DB.run(
+        for {
+          disabledOrganisations <- if (organisationIds.isEmpty) DBIO.successful(0) else {
+            PersistenceSchema.organizations
+              .join(PersistenceSchema.communities).on(_.community === _.id)
+              .filter(_._1.id inSet organisationIds)
+              .filter(_._1.adminOrganization === false)
+              .filter(_._2.allowInternalMessages === false)
+              .length
+              .result
+          }
+          disabledCommunities <- if (communityIds.isEmpty) DBIO.successful(0) else {
+            PersistenceSchema.communities
+              .filter(_.id inSet communityIds)
+              .filter(_.allowInternalMessages === false)
+              .length
+              .result
+          }
+        } yield disabledOrganisations > 0 || disabledCommunities > 0
+      )
+    }
   }
 
   private def prepareBody(rawBody: Option[String]): (Option[String], Option[String]) = {
@@ -213,7 +264,8 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
         .map(x => (x._1.id, x._1.adminOrganization, x._1.fullname, x._2.id, x._2.fullname))
         .result
         .map { result =>
-          if (result.isEmpty) throw new IllegalArgumentException("No recipients defined for message")
+          // Recipients may be filtered out if they belong to communities that don't allow internal messages.
+          if (result.isEmpty) throw InvalidRequestException(ErrorCodes.INVALID_PARAM, "None of the selected recipients can receive messages.")
           result
         }
       parentThreadId <- parentMessageId match {

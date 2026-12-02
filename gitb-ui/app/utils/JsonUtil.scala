@@ -869,6 +869,8 @@ object JsonUtil {
       "allowObsoleteSessionDeletion" -> community.allowObsoleteSessionDeletion,
       "allowAdminSenderNames" -> community.allowAdminSenderNames,
       "allowOrganisationSenderNames" -> community.allowOrganisationSenderNames,
+      "allowInternalMessages" -> community.allowInternalMessages,
+      "allowSessionComments" -> community.allowSessionComments,
       "domainId" -> community.domain
     )
     if (includeAdminInfo) {

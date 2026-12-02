@@ -361,7 +361,7 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   def updateTestSessionUserComment(sessionId: String): Action[AnyContent] = authorizedAction.async { request =>
-    authorizationManager.canManageTestSession(request, sessionId, requireAdmin = false, requireOwnTestSessionIfNotAdmin = true).flatMap { _ =>
+    authorizationManager.canUpdateTestSessionUserComment(request, sessionId).flatMap { _ =>
       val comment = ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMENT).map(HtmlUtil.sanitizeMinimalEditorContent)
       testExecutionManager.updateTestSessionUserComment(sessionId, comment).map { comments =>
         serializeTestResultComments(comments)

@@ -18,7 +18,7 @@ import {DataService} from '../../services/data.service';
 import {UserGuideService} from '../../services/user-guide.service';
 import {HtmlService} from '../../services/html.service';
 import {LegalNoticeService} from '../../services/legal-notice.service';
-import {forkJoin, Observable, of, Subscription} from 'rxjs';
+import {filter, forkJoin, Observable, of, Subscription, switchMap, take} from 'rxjs';
 import {AuthProviderService} from '../../services/auth-provider.service';
 import {ContactSupportComponent} from 'src/app/modals/contact-support/contact-support.component';
 import {RoutingService} from 'src/app/services/routing.service';
@@ -147,9 +147,12 @@ export class IndexComponent implements OnInit, OnDestroy {
       // first ends up lowest - the health popup is raised first so the unread-messages popup (if any)
       // sits above it, as specified.
       const health$: Observable<HealthStatus|undefined> = this.dataService.isSystemAdmin ? this.healthCheckService.runPostLoginChecks() : of(undefined)
-      // My messages is unavailable to the demo account (see AuthorizationManager.canViewOwnMessages) - skip
-      // the call entirely rather than have it fail server-side.
-      const unread$: Observable<{ unread: boolean }> = this.dataService.isDemoAccount() ? of({ unread: false }) : this.messageService.hasUnreadMessages()
+      // My messages is unavailable to the demo account and to organisation users of communities that don't allow
+      // internal messages (see AuthorizationManager.canViewOwnMessages) - skip the call entirely rather than have it
+      // fail server-side. The community's permission is only known once the community has been loaded.
+      const unread$: Observable<{ unread: boolean }> = this.waitForCommunity().pipe(
+        switchMap(() => this.dataService.internalMessagesAvailable() ? this.messageService.hasUnreadMessages() : of({ unread: false }))
+      )
       forkJoin([health$, unread$]).subscribe(([health, unread]) => {
         if (health != undefined) {
           switch (health) {
@@ -175,6 +178,17 @@ export class IndexComponent implements OnInit, OnDestroy {
       })
     }
     this.handlePrepareForShutdown()
+  }
+
+  private waitForCommunity(): Observable<void> {
+    if (this.dataService.community != undefined) {
+      return of(void 0)
+    } else {
+      return this.dataService.onCommunityLoaded$.pipe(
+        filter(() => this.dataService.community != undefined),
+        take(1)
+      )
+    }
   }
 
   handlePrepareForShutdown(): void {

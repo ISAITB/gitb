@@ -53,6 +53,8 @@ export interface Community extends CommunityLimited {
   allowObsoleteSessionDeletion: boolean;
   allowAdminSenderNames: boolean;
   allowOrganisationSenderNames: boolean;
+  allowInternalMessages: boolean;
+  allowSessionComments: boolean;
   apiKey?: string;
   preferences?: UserPreferences
   tags?: TagData[]

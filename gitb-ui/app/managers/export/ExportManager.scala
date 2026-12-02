@@ -1340,6 +1340,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         communityData.setAllowObsoleteSessionDeletion(community.get.allowObsoleteSessionDeletion)
         communityData.setAllowAdminSenderNames(community.get.allowAdminSenderNames)
         communityData.setAllowOrganisationSenderNames(community.get.allowOrganisationSenderNames)
+        communityData.setAllowInternalMessages(community.get.allowInternalMessages)
+        communityData.setAllowSessionComments(community.get.allowSessionComments)
         communityData.setInteractionNotification(community.get.interactionNotification)
         // User preference defaults.
         communityData.setDefaultUserPreferences(new com.gitb.xml.export.UserPreferences)
