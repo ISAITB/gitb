@@ -398,11 +398,12 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
   private def determineDomainIdForCommunityUpdate(exportedCommunity: com.gitb.xml.export.Community, targetCommunity: Option[models.Communities], ctx: ImportContext): Option[Long] = {
     var domainId: Option[Long] = None
     if (exportedCommunity.getDomain != null) {
-      if (ctx.processedIdMap.contains(ImportItemType.Domain)) {
-        val processedDomainId = ctx.processedIdMap(ImportItemType.Domain).get(exportedCommunity.getDomain.getId)
-        if (processedDomainId.isDefined) {
-          domainId = Some(processedDomainId.get.toLong)
-        }
+      val processedDomainId = ctx.processedIdMap.get(ImportItemType.Domain).flatMap(_.get(exportedCommunity.getDomain.getId))
+      if (processedDomainId.isDefined) {
+        domainId = Some(processedDomainId.get.toLong)
+      } else if (targetCommunity.isDefined) {
+        // The archive's domain was not processed (e.g. skipped) - keep the community's current domain.
+        domainId = targetCommunity.get.domain
       }
     } else if (targetCommunity.isDefined) {
       // The community may already have a domain defined (in the case of an update).
@@ -1668,7 +1669,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
             dbActions += processFromArchive(ImportItemType.TestService, testService, testService.getId, ctx,
               ImportCallbacks.set(
                 (data: com.gitb.xml.export.TestService, _: ImportItem) => {
-                  val processedDomainParameterId = ctx.processedIdMap(ImportItemType.DomainParameter).get(data.getParameter.getId).map(_.toLong)
+                  val processedDomainParameterId = ctx.processedIdMap.get(ImportItemType.DomainParameter).flatMap(_.get(data.getParameter.getId)).map(_.toLong)
                   if (processedDomainParameterId.isDefined) {
                     domainParameterManager.createTestServiceInternal(toModelTestService(data, processedDomainParameterId.get, None, ctx.importSettings), checkApiKeyUniqueness = true)
                   } else {
@@ -1676,7 +1677,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   }
                 },
                 (data: com.gitb.xml.export.TestService, targetKey: String, _: ImportItem) => {
-                  val processedDomainParameterId = ctx.processedIdMap(ImportItemType.DomainParameter).get(data.getParameter.getId).map(_.toLong)
+                  val processedDomainParameterId = ctx.processedIdMap.get(ImportItemType.DomainParameter).flatMap(_.get(data.getParameter.getId)).map(_.toLong)
                   if (processedDomainParameterId.isDefined) {
                     domainParameterManager.updateTestServiceInternal(toModelTestService(data, processedDomainParameterId.get, Some(targetKey.toLong), ctx.importSettings), apiKey = Option(data.getApiKey), checkApiKeyUniqueness = true)
                   } else {
@@ -1698,7 +1699,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       }
       _ <- {
         // Post-processing consistency steps for domain parameters and test services.
-        val domainId = ctx.processedIdMap(ImportItemType.Domain).get(exportedDomain.getId).map(_.toLong)
+        // The domain may not have been processed (e.g. if skipped).
+        val domainId = ctx.processedIdMap.get(ImportItemType.Domain).flatMap(_.get(exportedDomain.getId)).map(_.toLong)
         if (domainId.isDefined) {
           for {
             // Get the parameter IDs that are linked to test services.
@@ -2330,46 +2332,11 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           Future.successful(Set.empty[String])
         }
       }
-      // Load the domain ID corresponding to the community's linked domain API key.
-      domainIdFromArchive <- {
-        if (canDoAdminOperations && exportedCommunity.getDomain != null) {
-          domainManager.getByApiKey(exportedCommunity.getDomain.getApiKey).map(_.map(_.id))
-        } else {
-          Future.successful(None)
-        }
-      }
+      // Determine the target domain (the same way as for the import preview).
+      targetDomainInfo <- importPreviewManager.determineCommunityImportTargetDomain(exportedCommunity, targetCommunity, canDoAdminOperations)
       domainInfo <- {
-        var targetDomainId: Option[Long] = None
-        var proceedWithDomainImport = false
-        if (exportedCommunity.getDomain != null) {
-          var domainIdFromDatabase: Option[Long] = None
-          if (targetCommunity.isDefined && targetCommunity.get.domain.isDefined) {
-            domainIdFromDatabase = targetCommunity.get.domain
-          }
-          if (domainIdFromDatabase.isDefined && domainIdFromArchive.isDefined) {
-            if (domainIdFromDatabase.get == domainIdFromArchive.get) {
-              // The community is linked to an existing domain, which is the same domain the community is linked to in the imported archive.
-              targetDomainId = domainIdFromDatabase
-              proceedWithDomainImport = true
-            } else {
-              // The community is linked to an existing domain, which is different from the domain (also existing in the DB) the community is linked to in the imported archive.
-              targetDomainId = domainIdFromArchive
-              proceedWithDomainImport = canDoAdminOperations
-            }
-          } else if (domainIdFromDatabase.isDefined) {
-            // The community is linked to an existing domain, but in the archive it is linked to another domain that does not exist.
-            targetDomainId = domainIdFromDatabase
-            proceedWithDomainImport = true
-          } else if (domainIdFromArchive.isDefined) {
-            // The community is not linked to a domain, but in the archive it is linked to a domain that exists in the DB.
-            targetDomainId = domainIdFromArchive
-            proceedWithDomainImport = canDoAdminOperations
-          } else {
-            // The community is not linked to domain, but in the archive it is linked to a domain that doesn't exist in the DB.
-            targetDomainId = None
-            proceedWithDomainImport = canDoAdminOperations
-          }
-        }
+        val targetDomainId = targetDomainInfo._1
+        val proceedWithDomainImport = targetDomainInfo._2
         if (proceedWithDomainImport) {
           /*
            * We only allow a domain import to proceed if the user is a Test Bed administrator or
