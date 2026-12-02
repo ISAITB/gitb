@@ -469,7 +469,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     }
   }
 
-  private def loadCommunityImportPreviewData(community: Communities, domainImportInfo: DomainImportInfo): Future[CommunityImportPreviewData] = {
+  private def loadCommunityImportPreviewData(community: Communities, domainImportInfo: DomainImportInfo, domainChanges: Boolean): Future[CommunityImportPreviewData] = {
     /*
      * Prepare the futures to load the data.
      */
@@ -623,13 +623,27 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       targetStatementMap.view.mapValues(_.toMap).toMap
     }
     // Statement configurations.
-    val fStatementConfigurations = exportManager.loadSystemConfigurationsMap(community).map { results =>
-      val targetStatementConfigurationMap = mutable.Map[String, mutable.Map[String, models.Configs]]() // [Actor ID]_[Endpoint ID]_[System ID]_[Endpoint parameter ID] to Parameter name to Configs
-      results.foreach { x =>
-        // [actor ID]_[endpoint ID]_[System ID]_[Parameter ID]
-        targetStatementConfigurationMap += (x._1 -> listBufferToNameMap(x._2, { v => domainImportInfo.targetEndpointParameterIdMap(v.parameter).testKey }))
+    val fStatementConfigurations = exportManager.loadSystemConfigurationsMap(community).flatMap { results =>
+      /*
+       * Configurations may refer to parameters that are not part of the target domain (if the community will be linked
+       * to another domain). Load the names of such parameters to report the configurations (to be deleted).
+       */
+      val otherParameterIds = results.values.flatten.map(_.parameter).filterNot(domainImportInfo.targetEndpointParameterIdMap.contains).toSet
+      val fOtherParameterNames = if (otherParameterIds.isEmpty) {
+        Future.successful(Map.empty[Long, String])
+      } else {
+        DB.run(PersistenceSchema.parameters.filter(_.id inSet otherParameterIds).map(x => (x.id, x.testKey)).result).map(_.toMap)
       }
-      targetStatementConfigurationMap.view.mapValues(_.toMap).toMap
+      fOtherParameterNames.map { otherParameterNames =>
+        val targetStatementConfigurationMap = mutable.Map[String, mutable.Map[String, models.Configs]]() // [Actor ID]_[Endpoint ID]_[System ID]_[Endpoint parameter ID] to Parameter name to Configs
+        results.foreach { x =>
+          // [actor ID]_[endpoint ID]_[System ID]_[Parameter ID]
+          targetStatementConfigurationMap += (x._1 -> listBufferToNameMap(x._2, { v =>
+            domainImportInfo.targetEndpointParameterIdMap.get(v.parameter).map(_.testKey).getOrElse(otherParameterNames.getOrElse(v.parameter, v.parameter.toString))
+          }))
+        }
+        targetStatementConfigurationMap.view.mapValues(_.toMap).toMap
+      }
     }
     for {
       administrators                <- fAdministrators
@@ -670,12 +684,16 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             } else {
               Future.successful(None)
             }
-            val statementTask = if (systems.nonEmpty && domainImportInfo.targetActorToSpecificationMap.nonEmpty) {
+            /*
+             * If the community will be linked to another domain, its existing statements (and their configurations) for
+             * its current domain need to be loaded, as they will be deleted.
+             */
+            val statementTask = if (systems.nonEmpty && (domainChanges || domainImportInfo.targetActorToSpecificationMap.nonEmpty)) {
               fStatements.map(Some(_))
             } else {
               Future.successful(None)
             }
-            val statementConfigurationsTask = if (systems.nonEmpty && domainImportInfo.targetActorToSpecificationMap.nonEmpty && domainImportInfo.targetEndpointParameterIdMap.nonEmpty) {
+            val statementConfigurationsTask = if (systems.nonEmpty && (domainChanges || (domainImportInfo.targetActorToSpecificationMap.nonEmpty && domainImportInfo.targetEndpointParameterIdMap.nonEmpty))) {
               fStatementConfigurations.map(Some(_))
             } else {
               Future.successful(None)
@@ -1184,6 +1202,45 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     } yield result
   }
 
+  /**
+   * Determines the target domain of a community import, as well as whether the domain's data should be processed. This
+   * is used both by the import preview and by the import completion, so that both always target the same domain.
+   *
+   * The archive's domain is matched by API key: if it exists, it is the target domain (only for Test Bed administrators),
+   * even if the target community is currently linked to another domain. Otherwise, the target community's current domain
+   * is used, or a new domain will be created (only for Test Bed administrators). A community administrator can only
+   * ever update the community's existing domain.
+   *
+   * @return A tuple with the target domain ID (if any) and whether the domain's data should be processed.
+   */
+  private[export] def determineCommunityImportTargetDomain(exportedCommunity: com.gitb.xml.export.Community, targetCommunity: Option[Communities], canDoAdminOperations: Boolean): Future[(Option[Long], Boolean)] = {
+    if (exportedCommunity.getDomain == null) {
+      Future.successful((None, false))
+    } else {
+      for {
+        domainIdFromArchive <- {
+          if (canDoAdminOperations && exportedCommunity.getDomain.getApiKey != null) {
+            DB.run(PersistenceSchema.domains.filter(_.apiKey === exportedCommunity.getDomain.getApiKey).map(_.id).result.headOption)
+          } else {
+            Future.successful(None)
+          }
+        }
+      } yield {
+        val domainIdFromDatabase = targetCommunity.flatMap(_.domain)
+        if (domainIdFromArchive.isDefined) {
+          // The archive's domain exists in the DB (Test Bed administrator only).
+          (domainIdFromArchive, true)
+        } else if (domainIdFromDatabase.isDefined) {
+          // The community is linked to an existing domain, and the archive's domain doesn't exist in the DB.
+          (domainIdFromDatabase, true)
+        } else {
+          // Neither the community is linked to a domain, nor does the archive's domain exist in the DB.
+          (None, canDoAdminOperations)
+        }
+      }
+    }
+  }
+
   def previewCommunityImport(exportedData: com.gitb.xml.export.Export, targetCommunityId: Option[Long], canDoAdminOperations: Boolean, settings: ImportSettings): Future[(Option[ImportItem], Option[ImportItem], Option[ImportItem])] = {
     for {
       targetCommunity <- {
@@ -1202,13 +1259,16 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       exportedCommunity <- Future.successful(exportedData.getCommunities.getCommunity.get(0))
       importTargets <- Future.successful(ImportTargets.fromCommunity(exportedCommunity))
       // Process first domain and get back reference maps.
-      domainImportResult <- {
-        var targetDomainId: Option[Long] = None
-        if (targetCommunity.isDefined) {
-          targetDomainId = targetCommunity.get.domain
+      targetDomainId <- {
+        if (exportedCommunity.getDomain == null) {
+          // No domain in the archive.
+          Future.successful(targetCommunity.flatMap(_.domain))
+        } else {
+          // Use the same target domain as the one that will be used when completing the import.
+          determineCommunityImportTargetDomain(exportedCommunity, targetCommunity, canDoAdminOperations).map(_._1)
         }
-        previewDomainImportInternal(exportedCommunity.getDomain, targetDomainId, canDoAdminOperations, settings, linkedToCommunity = true)
       }
+      domainImportResult <- previewDomainImportInternal(exportedCommunity.getDomain, targetDomainId, canDoAdminOperations, settings, linkedToCommunity = true)
       domainImportInfo <- Future.successful(domainImportResult._1)
       importItemDomain <- Future.successful(domainImportResult._2)
       // Load user emails for uniqueness checks.
@@ -1232,7 +1292,9 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       // Load data for community processing
       data <- {
         if (targetCommunity.isDefined) {
-          loadCommunityImportPreviewData(targetCommunity.get, domainImportInfo).map(Some(_))
+          // The community's domain changes if it is currently linked to a domain other than the target one.
+          val domainChanges = targetCommunity.get.domain.isDefined && targetDomainId.isDefined && targetCommunity.get.domain != targetDomainId
+          loadCommunityImportPreviewData(targetCommunity.get, domainImportInfo, domainChanges).map(Some(_))
         } else {
           Future.successful(None)
         }
