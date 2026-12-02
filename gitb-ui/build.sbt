@@ -89,7 +89,7 @@ libraryDependencies ++= Seq(
   "org.flywaydb" % "flyway-mysql" % "12.10.0",
   "com.googlecode.owasp-java-html-sanitizer" % "owasp-java-html-sanitizer" % "20261102.2",
   "net.lingala.zip4j" % "zip4j" % "2.11.6",
-  "com.nimbusds" % "nimbus-jose-jwt" % "10.10",
+  "com.nimbusds" % "nimbus-jose-jwt" % "10.11",
   "org.apache.commons" % "commons-text" % commonsTextVersion,
   "com.bucket4j" % "bucket4j_jdk17-core" % "8.22.0",
   "com.github.ben-manes.caffeine" % "caffeine" % "3.3.1"
