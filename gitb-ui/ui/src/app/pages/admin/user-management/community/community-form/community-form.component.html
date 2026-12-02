@@ -330,6 +330,12 @@
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permObsoleteSessionsTooltip' | t"></div>
                     </label>
                 </div>
+                <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowSessionComments" name="allowSessionComments" [(ngModel)]="community.allowSessionComments" [ngModelOptions]="{standalone: true}">
+                    <label class="form-check-label" for="allowSessionComments">{{ 'admin.community.permSessionComments' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permSessionCommentsTooltip' | t"></div>
+                    </label>
+                </div>
                 @if (dataService.configuration.automationApiEnabled) {
                     <div class="form-check pb-2">
                         <input class="form-check-input" type="checkbox" id="allowAutomationApi" name="allowAutomationApi" [(ngModel)]="community.allowAutomationApi" [ngModelOptions]="{standalone: true}">
@@ -365,13 +371,19 @@
                     </label>
                 </div>
                 <div class="form-check pb-2">
-                    <input class="form-check-input" type="checkbox" id="allowAdminSenderNames" name="allowAdminSenderNames" [(ngModel)]="community.allowAdminSenderNames" [ngModelOptions]="{standalone: true}">
+                    <input class="form-check-input" type="checkbox" id="allowInternalMessages" name="allowInternalMessages" [(ngModel)]="community.allowInternalMessages" [ngModelOptions]="{standalone: true}">
+                    <label class="form-check-label" for="allowInternalMessages">{{ 'admin.community.permInternalMessages' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permInternalMessagesTooltip' | t"></div>
+                    </label>
+                </div>
+                <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowAdminSenderNames" name="allowAdminSenderNames" [(ngModel)]="community.allowAdminSenderNames" [ngModelOptions]="{standalone: true}" [disabled]="!community.allowInternalMessages">
                     <label class="form-check-label" for="allowAdminSenderNames">{{ 'admin.community.permAdminSenderNames' | t }}
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permAdminSenderNamesTooltip' | t"></div>
                     </label>
                 </div>
                 <div class="form-check pb-2">
-                    <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames" [ngModelOptions]="{standalone: true}">
+                    <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames" [ngModelOptions]="{standalone: true}" [disabled]="!community.allowInternalMessages">
                     <label class="form-check-label" for="allowOrganisationSenderNames">{{ 'admin.community.permOrganisationSenderNames' | t }}
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permOrganisationSenderNamesTooltip' | t"></div>
                     </label>

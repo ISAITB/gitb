@@ -282,6 +282,21 @@ export class DataService {
     return this.user != undefined && this.configuration.demosEnabled && this.user.demoSession == true
   }
 
+  /**
+   * Whether internal messages are available to the current user. Administrators always have access whereas
+   * organisation users depend on their community's permission.
+   */
+  internalMessagesAvailable(): boolean {
+    return !this.isDemoAccount() && (this.isSystemAdmin || this.isCommunityAdmin || this.community?.allowInternalMessages === true)
+  }
+
+  /**
+   * Whether the current user is an organisation user whose community doesn't allow commenting on test sessions.
+   */
+  sessionCommentsDisabled(): boolean {
+    return !this.isSystemAdmin && !this.isCommunityAdmin && this.community?.allowSessionComments === false
+  }
+
   setConfiguration(config: AppConfigurationProperties) {
     this.configuration = config
     this.applyAcceptedEmailAttachmentTypes()

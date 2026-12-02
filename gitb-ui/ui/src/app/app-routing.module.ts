@@ -88,6 +88,7 @@ import {Theme} from './types/theme';
 import {SystemConfigurationService} from './services/system-configuration.service';
 import {CommunityReportsComponent} from './pages/admin/user-management/community-reports/community-reports.component';
 import {AdminViewGuard} from './resolvers/admin-view-guard';
+import {MessagesViewGuard} from './resolvers/messages-view-guard';
 import {SystemAdminViewGuard} from './resolvers/system-admin-view-guard';
 import {ImplicitCommunityResolver} from './resolvers/implicit-community-resolver';
 import {CommunitySessionDashboardComponent} from './pages/organisation/community-session-dashboard/community-session-dashboard.component';
@@ -121,7 +122,7 @@ const routes: Routes = [
           { path: 'organisation/system/create', component: CreateSystemComponent },
           { path: 'organisation/system/:'+Constants.NAVIGATION_PATH_PARAM.SYSTEM_ID, component: SystemDetailsComponent, resolve: { canEditOwnSystem: EditOwnSystemResolver } },
           // My messages
-          { path: 'messages', component: MessagesComponent },
+          { path: 'messages', component: MessagesComponent, canActivate: [MessagesViewGuard] },
           // Change password
           { path: 'password', component: PasswordComponent },
         ]

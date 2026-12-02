@@ -198,6 +198,8 @@ object ParameterNames {
   val ALLOW_OBSOLETE_SESSION_DELETION = "allow_obsolete_session_deletion"
   val ALLOW_ADMIN_SENDER_NAMES = "allow_admin_sender_names"
   val ALLOW_ORGANISATION_SENDER_NAMES = "allow_organisation_sender_names"
+  val ALLOW_INTERNAL_MESSAGES = "allow_internal_messages"
+  val ALLOW_SESSION_COMMENTS = "allow_session_comments"
   //TestService parameters
   val ACTOR_ID   = "actor_id"
   val ACTOR_DEFAULT   = "default"

@@ -86,7 +86,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
           allowCertificateDownload = false, allowStatementManagement = false, allowSystemManagement = false,
           allowPostTestOrganisationUpdates = false, allowPostTestSystemUpdates = false, allowPostTestStatementUpdates = false,
           allowAutomationApi = false, allowCommunityView = false, allowUserManagement = true, allowXmlReports = true, allowObsoleteSessionDeletion = true,
-          allowAdminSenderNames = false, allowOrganisationSenderNames = false, "", None, None,
+          allowAdminSenderNames = false, allowOrganisationSenderNames = false, allowInternalMessages = true, allowSessionComments = true, "", None, None,
           None, None)
       )).sorted
     }
@@ -125,7 +125,7 @@ class AccountManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
             allowCertificateDownload = false, allowStatementManagement = false, allowSystemManagement = false,
             allowPostTestOrganisationUpdates = false, allowPostTestSystemUpdates = false, allowPostTestStatementUpdates = false,
             allowAutomationApi = false, allowCommunityView = false, allowUserManagement = true, allowXmlReports = true, allowObsoleteSessionDeletion = true,
-            allowAdminSenderNames = false, allowOrganisationSenderNames = false, "", None, None,
+            allowAdminSenderNames = false, allowOrganisationSenderNames = false, allowInternalMessages = true, allowSessionComments = true, "", None, None,
             None, None))
         ).sorted
     }

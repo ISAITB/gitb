@@ -16,7 +16,9 @@
 import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { compareText } from 'src/app/services/i18n.service';
-import { map } from 'rxjs/operators';
+import { map, shareReplay } from 'rxjs/operators';
+import { forkJoin, Observable } from 'rxjs';
+import { Community } from '../../types/community';
 import { Constants } from '../../common/constants';
 import { BaseComponent } from '../../pages/base-component.component';
 import { DataService } from '../../services/data.service';
@@ -59,6 +61,7 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
   stage2Config!: MultiSelectConfig<RecipientOption>
   showStage2 = false
   stage2Loading = false
+  private communities$?: Observable<Community[]>
 
   constructor(
     private readonly modalInstance: NgbActiveModal,
@@ -131,13 +134,19 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
       noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
       searchPlaceholder: this.i18n.t('messages.compose.searchRecipients'),
-      loader: () => this.organisationService.getOrganisationsByCommunity(communityId).pipe(
-        map(orgs => {
+      // The community's current settings are loaded (rather than using the ones cached at login), as they may have
+      // been changed by the community administrator in the meantime.
+      loader: () => forkJoin([this.organisationService.getOrganisationsByCommunity(communityId), this.communityService.getCommunities([communityId])]).pipe(
+        map(([orgs, communities]) => {
           const groupOptions: RecipientOption[] = [
             { id: -1, fname: this.i18n.t('common.role.testBedAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.TESTBED_ADMIN },
-            { id: -2, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN },
-            { id: -3, fname: this.i18n.t('messages.compose.allOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS }
+            { id: -2, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN }
           ]
+          // Organisations can only be targeted if the community allows internal messages for organisation users.
+          if (communities.find(c => c.id == communityId)?.allowInternalMessages === false) {
+            return groupOptions
+          }
+          groupOptions.push({ id: -3, fname: this.i18n.t('messages.compose.allOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS })
           const orgOptions: RecipientOption[] = orgs
             .filter(o => !o.adminOrganization)
             .sort((a, b) => compareText(a.fname, b.fname))
@@ -168,7 +177,7 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       filterLabelIcon: Constants.BUTTON_ICON.MESSAGE,
       noItemsMessage: this.i18n.t('messages.compose.noRecipients'),
       searchPlaceholder: this.i18n.t('messages.compose.searchRecipients'),
-      loader: () => this.communityService.getCommunities(undefined, true).pipe(
+      loader: () => this.getCommunities().pipe(
         map(communities => {
           const communityOptions: RecipientOption[] = communities
             .slice()
@@ -188,6 +197,13 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
     }
   }
 
+  private getCommunities(): Observable<Community[]> {
+    if (this.communities$ == undefined) {
+      this.communities$ = this.communityService.getCommunities(undefined, true).pipe(shareReplay(1))
+    }
+    return this.communities$
+  }
+
   private loadStage2Picker(communityId: number, initial: RecipientOption[]) {
     const organisationsLabel = this.dataService.labelOrganisationsLower()
     this.stage2Config = {
@@ -204,12 +220,16 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
       placeholderItemIds: new Set([-2])
     }
     this.stage2Loading = true
-    this.organisationService.getOrganisationsByCommunity(communityId).pipe(
-      map(orgs => {
+    forkJoin([this.organisationService.getOrganisationsByCommunity(communityId), this.getCommunities()]).pipe(
+      map(([orgs, communities]) => {
         const groupOptions: RecipientOption[] = [
-          { id: -1, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId },
-          { id: -2, fname: this.i18n.t('messages.compose.allCommunityOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS, communityId: communityId }
+          { id: -1, fname: this.i18n.t('common.role.communityAdministrator'), targetType: Constants.MESSAGE_TARGET_TYPE.COMMUNITY_ADMIN, communityId: communityId }
         ]
+        // Organisations can only be targeted if the community allows internal messages for organisation users.
+        if (communities.find(c => c.id == communityId)?.allowInternalMessages === false) {
+          return groupOptions
+        }
+        groupOptions.push({ id: -2, fname: this.i18n.t('messages.compose.allCommunityOrganisations'), targetType: Constants.MESSAGE_TARGET_TYPE.ALL_COMMUNITY_MEMBERS, communityId: communityId })
         const orgOptions: RecipientOption[] = orgs
           .filter(o => !o.adminOrganization)
           .sort((a, b) => compareText(a.fname, b.fname))

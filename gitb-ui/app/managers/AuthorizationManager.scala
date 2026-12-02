@@ -1359,6 +1359,22 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     canManageTestSession(request, sessionId, requireAdmin = true, requireOwnTestSessionIfNotAdmin = false)
   }
 
+  /** Organisation users can comment on their own test sessions only if their community allows it. Administrators
+   * are not affected by the community's setting. */
+  def canUpdateTestSessionUserComment(request: RequestWithAttributes[_], sessionId: String): Future[Boolean] = {
+    canManageTestSession(request, sessionId, requireAdmin = false, requireOwnTestSessionIfNotAdmin = true).flatMap { userInfo =>
+      val check = userInfo match {
+        case Some(user) if isTestBedAdmin(user) || isCommunityAdmin(user) => Future.successful(true)
+        case Some(user) if user.organization.isDefined =>
+          communityManager.getById(user.organization.get.community).map { community =>
+            community.exists(_.allowSessionComments)
+          }
+        case _ => Future.successful(false)
+      }
+      check.map(setAuthResult(request, _, "User cannot comment on test sessions"))
+    }
+  }
+
   def canManageTestSession(request: RequestWithAttributes[_], sessionId: String, requireAdmin: Boolean, requireOwnTestSessionIfNotAdmin: Boolean): Future[Option[User]] = {
     val check = getUser(getRequestUserId(request)).flatMap { userInfo =>
       if (isTestBedAdmin(userInfo)) {
@@ -2001,25 +2017,59 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     checkIsAuthenticated(request)
   }
 
+  /** Internal messages are always available to Test Bed and community administrators. Organisation users (admins and
+   * basic users) can use them only if their community allows it. */
+  private def canUseInternalMessages(userInfo: User): Future[Boolean] = {
+    if (isTestBedAdmin(userInfo) || isCommunityAdmin(userInfo)) {
+      Future.successful(true)
+    } else if (userInfo.organization.isEmpty) {
+      Future.successful(false)
+    } else {
+      communityManager.getById(userInfo.organization.get.community).map { community =>
+        community.exists(_.allowInternalMessages)
+      }
+    }
+  }
+
+  private def canUseInternalMessages(request: RequestWithAttributes[_]): Future[Boolean] = {
+    checkIsAuthenticated(request).flatMap { authenticated =>
+      if (authenticated && !isDemoSession(request)) {
+        getUser(getRequestUserId(request)).flatMap(canUseInternalMessages)
+      } else {
+        Future.successful(false)
+      }
+    }
+  }
+
   private def canViewMessage(userInfo: User, messageId: Long, requireTestBedAdmin: Boolean, requireCommunityAdmin: Boolean, sentMessage: Option[Boolean]): Future[(Boolean, Long, Long)] = {
     if (userInfo.organization.isEmpty || (requireCommunityAdmin && !isCommunityAdmin(userInfo)) || (requireTestBedAdmin && !isTestBedAdmin(userInfo))) {
       // Community or Test Bed access requested but the user's role does not match this.
       Future.successful((false, -1L, -1L))
     } else {
-      sentMessage match {
-        case Some(true) =>
-          messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
-        case Some(false) =>
-          messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
-        case None =>
-          messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id)).flatMap { result =>
-            if (result._1) {
-              Future.successful(result)
-            } else {
-              messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
-            }
-          }
+      canUseInternalMessages(userInfo).flatMap { messagesAllowed =>
+        if (messagesAllowed) {
+          canViewAllowedMessage(userInfo, messageId, sentMessage)
+        } else {
+          Future.successful((false, -1L, -1L))
+        }
       }
+    }
+  }
+
+  private def canViewAllowedMessage(userInfo: User, messageId: Long, sentMessage: Option[Boolean]): Future[(Boolean, Long, Long)] = {
+    sentMessage match {
+      case Some(true) =>
+        messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+      case Some(false) =>
+        messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+      case None =>
+        messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id)).flatMap { result =>
+          if (result._1) {
+            Future.successful(result)
+          } else {
+            messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+          }
+        }
     }
   }
 
@@ -2043,9 +2093,7 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
    * per-message ownership check is needed here - only that the caller is authenticated, and (as for any
    * other messaging endpoint) is not in a demo session. */
   def canViewOwnMessages(request: RequestWithAttributes[_]): Future[Boolean] = {
-    val check = checkIsAuthenticated(request).map { authenticated =>
-      authenticated && !isDemoSession(request)
-    }
+    val check = canUseInternalMessages(request)
     check.map(setAuthResult(request, _, "User cannot view messages"))
   }
 
@@ -2053,9 +2101,7 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
    * WHERE clauses, so a forged message id can never affect another organisation's data - only
    * authentication (and not being in a demo session) is checked here. */
   def canManageOwnMessages(request: RequestWithAttributes[_]): Future[Boolean] = {
-    val check = checkIsAuthenticated(request).map { authenticated =>
-      authenticated && !isDemoSession(request)
-    }
+    val check = canUseInternalMessages(request)
     check.map(setAuthResult(request, _, "User cannot manage messages"))
   }
 
@@ -2074,15 +2120,21 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
         userInfo <- getUser(userId)
         recipientsOk <- {
           if (isTestBedAdmin(userInfo)) {
-            Future.successful(true)
+            areTargetsAllowedForMessages(targets, userInfo.organization.map(_.community).getOrElse(Constants.DefaultCommunityId))
           } else if (userInfo.organization.isEmpty) {
             Future.successful(false)
           } else {
             val ownCommunityId = userInfo.organization.get.community
             if (isCommunityAdmin(userInfo)) {
-              areTargetsAllowedForCommunityAdmin(targets, ownCommunityId)
+              areTargetsAllowedForCommunityAdmin(targets, ownCommunityId).flatMap { allowed =>
+                if (allowed) areTargetsAllowedForMessages(targets, ownCommunityId) else Future.successful(false)
+              }
             } else if (isOrganisationAdmin(userInfo) || userInfo.role == UserRole.VendorUser.id.toShort) {
-              Future.successful(targets.forall(isTargetAllowedForOrganisationUser(_, ownCommunityId)))
+              if (targets.forall(isTargetAllowedForOrganisationUser(_, ownCommunityId))) {
+                canUseInternalMessages(userInfo)
+              } else {
+                Future.successful(false)
+              }
             } else {
               Future.successful(false)
             }
@@ -2102,6 +2154,20 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
       } yield andParentMessageOk
     }
     check.map(setAuthResult(request, _, "User cannot send this message"))
+  }
+
+  /** Administrators may not explicitly target organisations (or all organisations of a community) for which internal
+   * messages are disabled. Broadcasts (e.g. all users) are not rejected but skip such organisations when resolved. */
+  private def areTargetsAllowedForMessages(targets: List[MessageTarget], ownCommunityId: Long): Future[Boolean] = {
+    val organisationIds = targets
+      .filter(t => MessageTargetType.apply(t.targetType) == MessageTargetType.Organisation)
+      .flatMap(_.organisationId)
+      .toSet
+    val communityIds = targets
+      .filter(t => MessageTargetType.apply(t.targetType) == MessageTargetType.AllCommunityMembers)
+      .map(_.communityId.getOrElse(ownCommunityId))
+      .toSet
+    messageManager.isMessagingDisabledForAnyTarget(organisationIds, communityIds).map(!_)
   }
 
   private def isTargetAllowedForOrganisationUser(target: MessageTarget, ownCommunityId: Long): Boolean = {

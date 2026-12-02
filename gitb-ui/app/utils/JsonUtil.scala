@@ -905,6 +905,8 @@ object JsonUtil {
       "allowObsoleteSessionDeletion" -> community.allowObsoleteSessionDeletion,
       "allowAdminSenderNames" -> community.allowAdminSenderNames,
       "allowOrganisationSenderNames" -> community.allowOrganisationSenderNames,
+      "allowInternalMessages" -> community.allowInternalMessages,
+      "allowSessionComments" -> community.allowSessionComments,
       "domainId" -> community.domain,
       // The additional (non-default) languages enabled for the community.
       "languages" -> CommunityLanguages.parse(community.languages)
