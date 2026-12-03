@@ -96,6 +96,10 @@ export class ReportFileNameExpressionComponent implements OnChanges {
         return [testCasePlaceholder, datePlaceholder]
       case Constants.REPORT_TYPE.TEST_DATA_ARCHIVE:
         return [organisationPlaceholder, systemPlaceholder, testCasePlaceholder, datePlaceholder]
+      case Constants.REPORT_TYPE.ACTIVE_SESSIONS_EXPORT:
+      case Constants.REPORT_TYPE.COMPLETED_SESSIONS_EXPORT:
+      case Constants.REPORT_TYPE.CONFORMANCE_STATEMENTS_EXPORT:
+        return [datePlaceholder]
       default:
         return []
     }
@@ -110,6 +114,10 @@ export class ReportFileNameExpressionComponent implements OnChanges {
         return '.pdf | .xml'
       case Constants.REPORT_TYPE.TEST_DATA_ARCHIVE:
         return '.zip'
+      case Constants.REPORT_TYPE.ACTIVE_SESSIONS_EXPORT:
+      case Constants.REPORT_TYPE.COMPLETED_SESSIONS_EXPORT:
+      case Constants.REPORT_TYPE.CONFORMANCE_STATEMENTS_EXPORT:
+        return '.csv'
       default:
         return '.pdf'
     }

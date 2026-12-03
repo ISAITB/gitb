@@ -13,10 +13,16 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import { TestResultForDisplay } from "../../../types/test-result-for-display";
+package models
 
-export interface TestResultForExport extends TestResultForDisplay {
+/**
+ * The page of search results to return.
+ *
+ * @param page The page number (starting from 1).
+ * @param limit The page size.
+ */
+case class PagingInfo(page: Long, limit: Long) {
 
-    [key: string]: any
+  def offset: Long = (page - 1) * limit
 
 }

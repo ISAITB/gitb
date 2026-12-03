@@ -297,7 +297,10 @@ object Configurations {
     ReportType.ConformanceStatementDocumentationReport.id.toShort -> "conformance_statement_documentation",
     ReportType.TestSuiteDocumentationReport.id.toShort -> "test_suite_documentation",
     ReportType.TestCaseDocumentationReport.id.toShort -> "test_case_documentation",
-    ReportType.TestDataArchive.id.toShort -> "test_data"
+    ReportType.TestDataArchive.id.toShort -> "test_data",
+    ReportType.ActiveSessionsExport.id.toShort -> "active_sessions",
+    ReportType.CompletedSessionsExport.id.toShort -> "completed_sessions",
+    ReportType.ConformanceStatementsExport.id.toShort -> "conformance_statements"
   )
   // Test Bed-wide report settings (loaded from the DB at startup - see PostStartHook#adaptSystemConfiguration).
   // Not sourced from the environment.

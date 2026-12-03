@@ -353,11 +353,32 @@ export class ConformanceService {
     })
   }
 
-  getConformanceOverview(criteria: TestResultSearchCriteria, snapshotId: number|undefined, fullResults: boolean, forExport: boolean, sortColumn: string, sortOrder: string, page: number, limit: number, organisationId: number|undefined) {
-    let params: any = {}
+  getConformanceOverview(criteria: TestResultSearchCriteria, snapshotId: number|undefined, fullResults: boolean, sortColumn: string, sortOrder: string, page: number, limit: number, organisationId: number|undefined) {
+    const params = this.conformanceOverviewParams(criteria, snapshotId, sortColumn, sortOrder)
     params.full = fullResults
     params.page = page
     params.limit = limit
+    return this.restService.post<ConformanceResultFullList>({
+      path: this.conformanceOverviewPath(organisationId),
+      authenticate: true,
+      data: params
+    })
+  }
+
+  exportConformanceOverviewAsCsv(criteria: TestResultSearchCriteria, snapshotId: number|undefined, sortColumn: string, sortOrder: string, organisationId: number|undefined) {
+    return this.restService.exportCsv(this.conformanceOverviewPath(organisationId), this.conformanceOverviewParams(criteria, snapshotId, sortColumn, sortOrder))
+  }
+
+  private conformanceOverviewPath(organisationId: number|undefined) {
+    if (organisationId == undefined) {
+      return ROUTES.controllers.ConformanceService.getConformanceOverview().url
+    } else {
+      return ROUTES.controllers.ConformanceService.getConformanceOverviewForOrganisation(organisationId).url
+    }
+  }
+
+  private conformanceOverviewParams(criteria: TestResultSearchCriteria, snapshotId: number|undefined, sortColumn: string, sortOrder: string) {
+    const params: any = {}
     if (snapshotId != undefined) {
       params.snapshot = snapshotId
     }
@@ -397,20 +418,9 @@ export class ConformanceService {
     if (criteria.endTimeEndStr !== undefined) {
       params.update_time_end = criteria.endTimeEndStr
     }
-    params.export = forExport != undefined && forExport
     params.sort_column = sortColumn
     params.sort_order = sortOrder
-    let pathToUse: string
-    if (organisationId == undefined) {
-      pathToUse = ROUTES.controllers.ConformanceService.getConformanceOverview().url
-    } else {
-      pathToUse = ROUTES.controllers.ConformanceService.getConformanceOverviewForOrganisation(organisationId).url
-    }
-    return this.restService.post<ConformanceResultFullList>({
-      path: pathToUse,
-      authenticate: true,
-      data: params
-    })
+    return params
   }
 
   getConformanceStatus(actorId: number, sutId: number, snapshotId?: number) {

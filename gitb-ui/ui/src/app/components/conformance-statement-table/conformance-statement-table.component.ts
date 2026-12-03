@@ -20,7 +20,7 @@ import {PagingControlsApi} from '../paging-controls/paging-controls-api';
 import {PagingEvent} from '../paging-controls/paging-event';
 import {ConformanceResultFullWithTestSuites} from '../../types/conformance-result-full-with-test-suites';
 import {ConformanceResultFullList} from '../../types/conformance-result-full-list';
-import {Observable, ReplaySubject} from 'rxjs';
+import {Observable} from 'rxjs';
 import {ConformanceStatementTableApi} from './conformance-statement-table-api';
 import {ConformanceResultFull} from '../../types/conformance-result-full';
 import {BaseComponent} from '../../pages/base-component.component';
@@ -44,7 +44,9 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
   @Input() communityId?: number
   @Input() organisationId?: number
   @Input() snapshotId?: number
-  @Input() statementLoader!: (searchCriteria: TestResultSearchCriteria, pagingInfo: PagingEvent, fullResults: boolean, forExport: boolean, sortColumn: string, sortOrder: string) => Observable<ConformanceResultFullList>;
+  @Input() statementLoader!: (searchCriteria: TestResultSearchCriteria, pagingInfo: PagingEvent, sortColumn: string, sortOrder: string) => Observable<ConformanceResultFullList>;
+  /** Exports (as CSV) all statements matching the search criteria in the given order. */
+  @Input() statementExporter!: (searchCriteria: TestResultSearchCriteria, sortColumn: string, sortOrder: string) => Observable<void>;
   /** Restored filter selections (as previously captured via getCurrentState()), applied on first load. */
   @Input() initialFilters?: {[key: string]: any}
   @Input() initialSortColumn?: string
@@ -167,7 +169,7 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
 
   private selectPage(pagingInfo: PagingEvent) {
     this.updateFilterState(true)
-    this.getConformanceStatementsInternal(pagingInfo, false, false)
+    this.getConformanceStatementsInternal(pagingInfo)
       .subscribe((data) => {
         this.conformanceStatements = data.data
         this.pagingControls?.updateStatus(pagingInfo.targetPage, data.count)
@@ -225,10 +227,10 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
     return searchCriteria
   }
 
-  private getConformanceStatementsInternal(pagingInfo: PagingEvent, fullResults: boolean, forExport: boolean) {
+  private getConformanceStatementsInternal(pagingInfo: PagingEvent) {
     return new Observable<ConformanceResultFullList>((subscriber) => {
       let params = this.getCurrentSearchCriteria()
-      this.statementLoader(params, pagingInfo, fullResults, forExport, this.sortColumn, this.sortOrder)
+      this.statementLoader(params, pagingInfo, this.sortColumn, this.sortOrder)
         .subscribe((data: ConformanceResultFullList) => {
           for (let conformanceStatement of data.data) {
             const completedCountToConsider = Number(conformanceStatement.completedToConsider)
@@ -317,47 +319,7 @@ export class ConformanceStatementTableComponent extends BaseComponent implements
   }
 
   exportAsCsv(): Observable<void> {
-    const status$ = new ReplaySubject<void>(1);
-    const pagingInfo = {
-      targetPage: 1,
-      targetPageSize: 100000000
-    }
-    this.getConformanceStatementsInternal(pagingInfo, true, true)
-      .subscribe((data) => {
-        let headers: string[] = []
-        let columnMap: string[] = []
-        if (!this.dataService.isCommunityAdmin) {
-          headers.push(this.i18n.t('common.term.community'))
-          columnMap.push("communityName")
-        }
-        headers.push(this.dataService.labelOrganisation())
-        columnMap.push("organizationName")
-        if (data.orgParameters != undefined) {
-          for (let param of data.orgParameters) {
-            headers.push(this.i18n.t('sessions.dashboard.exportOrganisationProperty', {property: param}))
-            columnMap.push("orgparam_"+param)
-          }
-        }
-        headers.push(this.dataService.labelSystem())
-        columnMap.push("systemName")
-        if (data.sysParameters != undefined) {
-          for (let param of data.sysParameters) {
-            headers.push(this.i18n.t('sessions.dashboard.exportSystemProperty', {property: param}))
-            columnMap.push("sysparam_"+param)
-          }
-        }
-        if (!this.dataService.isCommunityAdmin || this.dataService.isCommunityAdmin && this.dataService.community!.domain == undefined) {
-          headers.push(this.dataService.labelDomain())
-          columnMap.push("domainName")
-        }
-        headers = headers.concat([this.dataService.labelSpecification(), this.dataService.labelActor(), this.i18n.t('common.term.testSuite'), this.i18n.t('common.term.testCase'), this.i18n.t('common.term.result')])
-        columnMap = columnMap.concat(["specName", "actorName", "testSuiteName", "testCaseName", "result"])
-        this.dataService.exportPropertiesAsCsv(headers, columnMap, data.data)
-        status$.next()
-      }).add(() => {
-      status$.complete()
-    })
-    return status$.asObservable()
+    return this.statementExporter(this.getCurrentSearchCriteria(), this.sortColumn, this.sortOrder)
   }
 
   reloadData() {

@@ -272,6 +272,7 @@ import {
 import {
   TestDataArchiveReportFormComponent
 } from './pages/admin/user-management/community-reports/test-data-archive-report-form/test-data-archive-report-form.component';
+import {ExportReportFormComponent} from './pages/admin/user-management/community-reports/export-report-form/export-report-form.component';
 import {
   EndpointParameterTabContentComponent
 } from './pages/admin/domain-management/endpoint/endpoint-parameter-tab-content/endpoint-parameter-tab-content.component';
@@ -533,6 +534,7 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     TestSuiteDocumentationReportFormComponent,
     TestCaseDocumentationReportFormComponent,
     TestDataArchiveReportFormComponent,
+    ExportReportFormComponent,
     EndpointParameterTabContentComponent,
     CustomPropertyPanelComponent,
     PendingDivComponent,

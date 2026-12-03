@@ -20,7 +20,6 @@ import managers.translations.Translations.{EntityTranslations, FieldTranslations
 import com.gitb.ps.{ProcessRequest, ProcessResponse}
 import com.gitb.tr._
 import config.Configurations
-import controllers.dto.ParameterInfo
 import controllers.util.ParameterExtractor
 import exceptions.{AutomationApiException, ErrorCodes, JsonValidationException}
 import jakarta.xml.bind.JAXBElement
@@ -2684,32 +2683,13 @@ object JsonUtil {
   def jsTestResultReports(list: Iterable[TestResult]): JsArray = {
     var json = Json.arr()
     list.foreach { report =>
-      json = json.append(jsTestResultReport(report, None))
+      json = json.append(jsTestResultReport(report))
     }
     json
   }
 
-  def jsTestResultSessionReports(result: SearchResult[TestResult], parameterInfo: Option[ParameterInfo]): JsObject = {
-    var jsonResult = jsSearchResult(result, (list: Iterable[TestResult]) => {
-      var json = Json.arr()
-      list.foreach { report =>
-        json = json.append(jsTestResultReport(report, parameterInfo))
-      }
-      json
-    })
-    if (parameterInfo.isDefined) {
-      var orgParameters = Json.arr()
-      parameterInfo.get.orgDefinitions.foreach{ param =>
-        orgParameters = orgParameters.append(JsString(param.testKey))
-      }
-      jsonResult = jsonResult.+("orgParameters" -> orgParameters)
-      var sysParameters = Json.arr()
-      parameterInfo.get.sysDefinitions.foreach{ param =>
-        sysParameters = sysParameters.append(JsString(param.testKey))
-      }
-      jsonResult = jsonResult.+("sysParameters" -> sysParameters)
-    }
-    jsonResult
+  def jsTestResultSessionReports(result: SearchResult[TestResult]): JsObject = {
+    jsSearchResult(result, jsTestResultReports)
   }
 
   def jsId(id: Long): JsObject = {
@@ -2719,34 +2699,7 @@ object JsonUtil {
     json
   }
 
-  def jsOrgParameterValuesForExport(organisationId: Long, orgParameterDefinitions: List[OrganisationParameters], orgParameterValues: Map[Long, Map[Long, String]]): JsObject = {
-    var json = Json.obj()
-    orgParameterDefinitions.foreach{ param =>
-      if (orgParameterValues.contains(organisationId)) {
-        val value = orgParameterValues(organisationId).get(param.id)
-        if (value.isDefined) {
-          json = json.+(param.testKey -> JsString(value.get))
-        }
-      }
-    }
-    json
-  }
-
-  def jsSysParameterValuesForExport(systemId: Long, sysParameterDefinitions: List[SystemParameters], sysParameterValues: Map[Long, Map[Long, String]]): JsObject = {
-    var json = Json.obj()
-    sysParameterDefinitions.foreach{ param =>
-      if (sysParameterValues.contains(systemId)) {
-        val value = sysParameterValues(systemId).get(param.id)
-        if (value.isDefined) {
-          json = json.+(param.testKey -> JsString(value.get))
-        }
-      }
-    }
-    json
-  }
-
   def jsTestResultReport(result: TestResult,
-                         parameterInfo: Option[ParameterInfo],
                          withOutputMessage: Boolean = false,
                          logEntries: Option[List[String]] = None,
                          pendingInteractions: Option[List[TestInteraction]] = None
@@ -2763,8 +2716,7 @@ object JsonUtil {
         Json.obj(
           "id"    -> (if (result.organizationId.isDefined) result.organizationId.get else JsNull),
           "sname" -> (if (result.organization.isDefined) result.organization.get else JsNull),
-          "community" -> (if (result.communityId.isDefined) result.communityId.get else JsNull),
-          "parameters" -> (if (result.organizationId.isDefined && parameterInfo.isDefined) jsOrgParameterValuesForExport(result.organizationId.get, parameterInfo.get.orgDefinitions, parameterInfo.get.orgValues) else JsNull)
+          "community" -> (if (result.communityId.isDefined) result.communityId.get else JsNull)
         )
       },
       "community" -> {
@@ -2777,8 +2729,7 @@ object JsonUtil {
         Json.obj(
           "id"    -> (if (result.systemId.isDefined) result.systemId.get else JsNull),
           "sname" -> (if (result.system.isDefined) result.system.get else JsNull),
-          "owner" -> (if (result.organizationId.isDefined) result.organizationId.get else JsNull),
-          "parameters" -> (if (result.systemId.isDefined && parameterInfo.isDefined) jsSysParameterValuesForExport(result.systemId.get, parameterInfo.get.sysDefinitions, parameterInfo.get.sysValues) else JsNull)
+          "owner" -> (if (result.organizationId.isDefined) result.organizationId.get else JsNull)
         )
       },
       "actor" -> {
@@ -3900,32 +3851,18 @@ object JsonUtil {
     json
   }
 
-  def jsConformanceResultFullList(result: SearchResult[ConformanceStatementFull], parameterInfo: Option[ParameterInfo]): JsObject = {
-    var jsonResult = jsSearchResult(result, (list: Iterable[ConformanceStatementFull]) => {
+  def jsConformanceResultFullList(result: SearchResult[ConformanceStatementFull]): JsObject = {
+    jsSearchResult(result, (list: Iterable[ConformanceStatementFull]) => {
       var json = Json.arr()
       list.foreach{ info =>
-        json = json.append(jsConformanceResultFull(info, parameterInfo))
+        json = json.append(jsConformanceResultFull(info))
       }
       json
     })
-    if (parameterInfo.isDefined) {
-      var orgParameters = Json.arr()
-      parameterInfo.get.orgDefinitions.foreach{ param =>
-        orgParameters = orgParameters.append(JsString(param.testKey))
-      }
-      jsonResult = jsonResult.+("orgParameters" -> orgParameters)
-      var sysParameters = Json.arr()
-      parameterInfo.get.sysDefinitions.foreach{ param =>
-        sysParameters = sysParameters.append(JsString(param.testKey))
-      }
-      jsonResult = jsonResult.+("sysParameters" -> sysParameters)
-    }
-    jsonResult
   }
 
-  def jsConformanceResultFull(item: ConformanceStatementFull,
-                              parameterInfo: Option[ParameterInfo]): JsObject = {
-    var json = Json.obj(
+  def jsConformanceResultFull(item: ConformanceStatementFull): JsObject = {
+    Json.obj(
       "communityId"    -> item.communityId,
       "communityName"    -> item.communityName,
       "organizationId"    -> item.organizationId,
@@ -3956,25 +3893,6 @@ object JsonUtil {
       "updateTime" -> (if(item.updateTime.isDefined) TimeUtil.serializeTimestamp(item.updateTime.get) else JsNull),
       "outputMessage" -> item.outputMessage
     )
-    if (parameterInfo.isDefined) {
-      parameterInfo.get.orgDefinitions.foreach{ param =>
-        if (parameterInfo.get.orgValues.contains(item.organizationId)) {
-          val value = parameterInfo.get.orgValues(item.organizationId).get(param.id)
-          if (value.isDefined) {
-            json = json.+("orgparam_"+param.testKey -> JsString(value.get))
-          }
-        }
-      }
-      parameterInfo.get.sysDefinitions.foreach{ param =>
-        if (parameterInfo.get.sysValues.contains(item.systemId)) {
-          val value = parameterInfo.get.sysValues(item.systemId).get(param.id)
-          if (value.isDefined) {
-            json = json.+("sysparam_"+param.testKey -> JsString(value.get))
-          }
-        }
-      }
-    }
-    json
   }
 
   def jsCommunityKeystore(keystoreType: String): JsObject = {

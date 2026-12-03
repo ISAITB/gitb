@@ -1,0 +1,22 @@
+@if (reportSettings) {
+    <form>
+        <div class="row">
+            <label class="col-3 col-form-label text-end">* {{ 'admin.reports.fileName' | t }}</label>
+            <div class="col-8 col-md-6">
+                <div class="checkbox-field-group">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
+                        <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
+                    </div>
+                    <div class="checkbox-field">
+                        <app-report-file-name-expression [reportType]="reportType" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                    </div>
+                </div>
+            </div>
+            <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
+        </div>
+        <div class="btn-toolbar mt-3">
+            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="!updateEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
+        </div>
+    </form>
+}

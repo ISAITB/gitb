@@ -174,7 +174,7 @@ object Enums {
 
   object ReportType extends Enumeration(1) {
     type ReportType = Value
-    val ConformanceStatementReport, ConformanceOverviewReport, TestCaseReport, TestStepReport, ConformanceStatementCertificate, ConformanceOverviewCertificate, ConformanceStatementDocumentationReport, TestSuiteDocumentationReport, TestCaseDocumentationReport, TestDataArchive = Value
+    val ConformanceStatementReport, ConformanceOverviewReport, TestCaseReport, TestStepReport, ConformanceStatementCertificate, ConformanceOverviewCertificate, ConformanceStatementDocumentationReport, TestSuiteDocumentationReport, TestCaseDocumentationReport, TestDataArchive, ActiveSessionsExport, CompletedSessionsExport, ConformanceStatementsExport = Value
   }
 
   object TriggerFireExpressionType extends Enumeration(1) {

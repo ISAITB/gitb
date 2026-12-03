@@ -172,6 +172,7 @@
             <app-conformance-statement-table #listViewTable
                                              [communityId]="communityId"
                                              [statementLoader]="loadConformanceStatementsForListViewFactory()"
+                                             [statementExporter]="exportConformanceStatementsForListViewFactory()"
                                              [snapshotId]="activeConformanceSnapshot?.id"
                                              [initialFilters]="restoredListViewFilters"
                                              [initialSortColumn]="restoredListViewSortColumn"

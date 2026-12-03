@@ -246,7 +246,6 @@ object ParameterNames {
   val TEST_SUITE_URI = "testSuiteUri"
 	val LIMIT      = "limit"
 	val PAGE       = "page"
-  val EXPORT     = "export"
 
   val MESSAGE_TYPE_ID = "msg_type_id"
   val MESSAGE_TYPE_DESCRIPTION = "msg_type_description"

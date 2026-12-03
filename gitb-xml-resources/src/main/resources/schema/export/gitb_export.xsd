@@ -121,6 +121,9 @@
             <xsd:enumeration value="TEST_SUITE_DOCUMENTATION"/>
             <xsd:enumeration value="TEST_CASE_DOCUMENTATION"/>
             <xsd:enumeration value="TEST_DATA_ARCHIVE"/>
+            <xsd:enumeration value="ACTIVE_SESSIONS_EXPORT"/>
+            <xsd:enumeration value="COMPLETED_SESSIONS_EXPORT"/>
+            <xsd:enumeration value="CONFORMANCE_STATEMENTS_EXPORT"/>
         </xsd:restriction>
     </xsd:simpleType>
     <xsd:complexType name="ConformanceCertificateSettings">

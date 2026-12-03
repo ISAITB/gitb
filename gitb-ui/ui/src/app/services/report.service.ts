@@ -212,17 +212,22 @@ export class ReportService {
     })
   }
 
-  getActiveTestResults(page: number, limit: number, criteria: TestResultSearchCriteria, pendingAdminInteraction: boolean, forExport?: boolean) {
+  getActiveTestResults(page: number, limit: number, criteria: TestResultSearchCriteria, pendingAdminInteraction: boolean) {
     const params = this.criteriaToRequestParams(criteria, true)
     params.page = page
     params.limit = limit
-    params.export = forExport != undefined && forExport
     params.pending_admin_interaction = pendingAdminInteraction
     return this.restService.post<TestResultData>({
       path: ROUTES.controllers.ReportService.getActiveTestResults().url,
       authenticate: true,
       data: params
     })
+  }
+
+  exportActiveTestResultsAsCsv(criteria: TestResultSearchCriteria, pendingAdminInteraction: boolean) {
+    const params = this.criteriaToRequestParams(criteria, true)
+    params.pending_admin_interaction = pendingAdminInteraction
+    return this.restService.exportCsv(ROUTES.controllers.ReportService.getActiveTestResults().url, params)
   }
 
   getSystemActiveTestResults(page: number, limit: number, organisationId: number, criteria: TestResultSearchCriteria) {
@@ -236,16 +241,23 @@ export class ReportService {
     })
   }
 
-  getCompletedTestResults(page: number, limit: number, criteria: TestResultSearchCriteria, forExport?: boolean) {
+  exportSystemActiveTestResultsAsCsv(organisationId: number, criteria: TestResultSearchCriteria) {
+    return this.restService.exportCsv(ROUTES.controllers.ReportService.getSystemActiveTestResults().url, this.criteriaToRequestParams(criteria, true, organisationId))
+  }
+
+  getCompletedTestResults(page: number, limit: number, criteria: TestResultSearchCriteria) {
     const params = this.criteriaToRequestParams(criteria, false)
     params.page = page
     params.limit = limit
-    params.export = forExport !== undefined && forExport
     return this.restService.post<TestResultData>({
       path: ROUTES.controllers.ReportService.getFinishedTestResults().url,
       authenticate: true,
       data: params
     })
+  }
+
+  exportCompletedTestResultsAsCsv(criteria: TestResultSearchCriteria) {
+    return this.restService.exportCsv(ROUTES.controllers.ReportService.getFinishedTestResults().url, this.criteriaToRequestParams(criteria, false))
   }
 
   getTestResults(organisationId: number, page: number, limit: number, criteria: TestResultSearchCriteria) {
@@ -257,6 +269,10 @@ export class ReportService {
       authenticate: true,
       data: params
     })
+  }
+
+  exportTestResultsAsCsv(organisationId: number, criteria: TestResultSearchCriteria) {
+    return this.restService.exportCsv(ROUTES.controllers.ReportService.getTestResults().url, this.criteriaToRequestParams(criteria, false, organisationId))
   }
 
   getTestStepResults(sessionId: string) {

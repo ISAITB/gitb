@@ -22,6 +22,7 @@ import actors.events.sessions.DeleteTestSessions
 import com.gitb.tr.TestResultType
 import config.Configurations
 import controllers.ConformanceService.{KeystoreInfo, TestSuiteUploadInfo}
+import controllers.dto.ParameterInfo
 import controllers.util._
 import exceptions.{ErrorCodes, NotFoundException, UnacceptableUriException}
 import managers._
@@ -32,7 +33,9 @@ import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.codec.binary.Base64
 import org.apache.commons.io.{FileUtils, FilenameUtils}
 import org.apache.commons.lang3.RandomStringUtils
+import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.stream.scaladsl.Source
 import org.slf4j.{Logger, LoggerFactory}
 import play.api.libs.json.{JsString, Json}
 import play.api.mvc._
@@ -96,6 +99,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                                     repositoryUtils: RepositoryUtils,
                                     remoteArchiveFetcher: RemoteArchiveFetcher,
                                     dataTranslationManager: DataTranslationManager,
+                                    csvExportManager: CsvExportManager,
                                     i18nManager: I18nManager)
                                    (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -912,14 +916,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceOverviewForOrganisation(organisationId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT)
+    val csv = CsvUtil.wantsCsv(request)
     for {
       _ <- authorizationManager.canViewConformanceOverviewForOrganisation(request, organisationId, snapshotId)
       organisationIds <- Future.successful(Some(List(organisationId)))
       systemIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS))
-      page <- Future.successful(getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE)))
-      limit <- Future.successful(getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT)))
-      results <- {
-        val fullResults = ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL).toBoolean
+      result <- {
         val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
         val specGroupIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS)
@@ -929,28 +931,59 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         val updateTimeEnd = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_END)
         val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
         val sortOrder = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_ORDER)
-        if (fullResults) {
+        if (csv) {
+          conformanceManager.streamConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
+            None, organisationIds, systemIds, None, None,
+            status, updateTimeBegin, updateTimeEnd,
+            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request)
+          ).flatMap { statements =>
+            conformanceCsvResponse(request, statements, None, Some(organisationId), Future.successful(None))
+          }
+        } else if (ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL).toBoolean) {
           conformanceManager.getConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             None, organisationIds, systemIds, None, None,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId)
+            sortColumn, sortOrder, snapshotId
+          ).flatMap(conformancePageResponse(request, _, snapshotId))
         } else {
           conformanceManager.getConformanceStatements(domainIds, specIds, specGroupIds, actorIds,
             None, organisationIds, systemIds, None, None,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId)
-        }
-      }
-      result <- {
-        // Return only the requested page
-        val count = results.size
-        val pageResults = results.slice((page - 1) * limit, (page - 1) * limit + limit)
-        conformanceManager.translateStatements(pageResults, snapshotId, i18nManager.resolveLanguage(request)).map { translatedResults =>
-          val json = JsonUtil.jsConformanceResultFullList(SearchResult(translatedResults, count), None).toString()
-          ResponseConstructor.constructJsonResponse(json)
+            sortColumn, sortOrder, snapshotId
+          ).flatMap(conformancePageResponse(request, _, snapshotId))
         }
       }
     } yield result
+  }
+
+  /**
+   * The requested page of a search of conformance statements as JSON (the statements are determined in memory).
+   */
+  private def conformancePageResponse(request: RequestWithAttributes[AnyContent], results: List[ConformanceStatementFull], snapshotId: Option[Long]): Future[Result] = {
+    val paging = PagingInfo(
+      getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE)),
+      getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
+    )
+    val pageResults = results.slice(paging.offset.toInt, (paging.offset + paging.limit).toInt)
+    conformanceManager.translateStatements(pageResults, snapshotId, i18nManager.resolveLanguage(request)).map { translatedResults =>
+      ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceResultFullList(SearchResult(translatedResults, results.size)).toString())
+    }
+  }
+
+  /**
+   * The CSV export of a search of conformance statements.
+   *
+   * @param statements The (translated) statement results, streamed.
+   * @param communityId The community the search is limited to (if a single one).
+   * @param organisationId The organisation the search is limited to (if any).
+   * @param parameterInfo The organisation and system properties to include.
+   */
+  private def conformanceCsvResponse(request: RequestWithAttributes[AnyContent], statements: Source[ConformanceStatementFull, NotUsed],
+                                     communityId: Option[Long], organisationId: Option[Long], parameterInfo: => Future[Option[ParameterInfo]]): Future[Result] = {
+    for {
+      info <- parameterInfo
+      file <- csvExportManager.conformanceStatements(statements, info, communityId, organisationId, ParameterExtractor.extractUserId(request), i18nManager.resolveLanguage(request))
+    } yield ResponseConstructor.constructCsvResponse(file)
   }
 
   def getConformanceBadgeStatus(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -965,15 +998,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceOverview(): Action[AnyContent] = authorizedAction.async { request =>
     val communityIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.COMMUNITY_IDS)
+    val csv = CsvUtil.wantsCsv(request)
     for {
       _ <- authorizationManager.canViewConformanceOverview(request, communityIds)
       organisationIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ORG_IDS))
       systemIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS))
-      page <- Future.successful(getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE)))
-      limit <- Future.successful(getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT)))
       snapshotId <- Future.successful(ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT))
-      results <- {
-        val fullResults = ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL).toBoolean
+      communityId <- Future.successful(communityIds.filter(_.size == 1).map(_.head))
+      result <- {
         val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
         val specGroupIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS)
@@ -985,33 +1017,33 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         val updateTimeEnd = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_END)
         val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
         val sortOrder = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_ORDER)
-        if (fullResults) {
+        if (csv) {
+          conformanceManager.streamConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
+            communityIds, organisationIds, systemIds, orgParameters, sysParameters,
+            status, updateTimeBegin, updateTimeEnd,
+            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request)
+          ).flatMap { statements =>
+            conformanceCsvResponse(request, statements, communityId, None, {
+              // The organisation and system properties marked for exports are included if the search is for a single community.
+              if (communityId.isDefined) {
+                communityManager.getParameterInfo(communityId.get, organisationIds, systemIds).map(Some(_))
+              } else {
+                Future.successful(None)
+              }
+            })
+          }
+        } else if (ParameterExtractor.requiredBodyParameter(request, ParameterNames.FULL).toBoolean) {
           conformanceManager.getConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             communityIds, organisationIds, systemIds, orgParameters, sysParameters,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId)
+            sortColumn, sortOrder, snapshotId
+          ).flatMap(conformancePageResponse(request, _, snapshotId))
         } else {
           conformanceManager.getConformanceStatements(domainIds, specIds, specGroupIds, actorIds,
             communityIds, organisationIds, systemIds, orgParameters, sysParameters,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId)
-        }
-      }
-      parameterData <- {
-        val forExport = ParameterExtractor.optionalBodyParameter(request, ParameterNames.EXPORT).getOrElse("false").toBoolean
-        if (forExport && communityIds.isDefined && communityIds.get.size == 1) {
-          communityManager.getParameterInfo(communityIds.get.head, organisationIds, systemIds).map(Some(_))
-        } else {
-          Future.successful(None)
-        }
-      }
-      result <- {
-        // Return only the requested page
-        val count = results.size
-        val pageResults = results.slice((page - 1) * limit, (page - 1) * limit + limit)
-        conformanceManager.translateStatements(pageResults, snapshotId, i18nManager.resolveLanguage(request)).map { translatedResults =>
-          val json = JsonUtil.jsConformanceResultFullList(SearchResult(translatedResults, count), parameterData).toString()
-          ResponseConstructor.constructJsonResponse(json)
+            sortColumn, sortOrder, snapshotId
+          ).flatMap(conformancePageResponse(request, _, snapshotId))
         }
       }
     } yield result

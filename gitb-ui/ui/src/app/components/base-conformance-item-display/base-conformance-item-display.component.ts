@@ -232,8 +232,16 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
     return (this.loadConformanceStatementsForListView).bind(this)
   }
 
-  loadConformanceStatementsForListView(params: TestResultSearchCriteria, pagingInfo: PagingEvent, fullResults: boolean, forExport: boolean, sortColumn: string, sortOrder: string): Observable<ConformanceResultFullList> {
-    return this.conformanceService.getConformanceOverview(params, this.activeConformanceSnapshot?.id, fullResults, forExport, sortColumn, sortOrder, pagingInfo.targetPage, pagingInfo.targetPageSize, this.organisationId)
+  loadConformanceStatementsForListView(params: TestResultSearchCriteria, pagingInfo: PagingEvent, sortColumn: string, sortOrder: string): Observable<ConformanceResultFullList> {
+    return this.conformanceService.getConformanceOverview(params, this.activeConformanceSnapshot?.id, false, sortColumn, sortOrder, pagingInfo.targetPage, pagingInfo.targetPageSize, this.organisationId)
+  }
+
+  exportConformanceStatementsForListViewFactory() {
+    return (this.exportConformanceStatementsForListView).bind(this)
+  }
+
+  exportConformanceStatementsForListView(params: TestResultSearchCriteria, sortColumn: string, sortOrder: string): Observable<void> {
+    return this.conformanceService.exportConformanceOverviewAsCsv(params, this.activeConformanceSnapshot?.id, sortColumn, sortOrder, this.organisationId)
   }
 
   updateTreeViewPagination(page: number, count: number) {

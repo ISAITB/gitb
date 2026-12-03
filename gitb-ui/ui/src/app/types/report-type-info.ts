@@ -19,6 +19,8 @@ import {translate} from 'src/app/services/i18n.service';
 export interface ReportTypeInfo {
   type: number
   label: string
+  /** The tooltip of the report's file name in the system settings (if not the generic one). */
+  fileNameTooltip?: string
 }
 
 /**
@@ -35,5 +37,8 @@ export const REPORT_TYPE_INFOS: ReportTypeInfo[] = [
   { type: Constants.REPORT_TYPE.TEST_CASE_DOCUMENTATION_REPORT, get label() { return translate('reportType.testCaseDocumentation') } },
   { type: Constants.REPORT_TYPE.TEST_CASE_REPORT, get label() { return translate('reportType.testCaseReport') } },
   { type: Constants.REPORT_TYPE.TEST_STEP_REPORT, get label() { return translate('reportType.testStepReport') } },
-  { type: Constants.REPORT_TYPE.TEST_DATA_ARCHIVE, get label() { return translate('reportType.testDataArchive') } }
+  { type: Constants.REPORT_TYPE.TEST_DATA_ARCHIVE, get label() { return translate('reportType.testDataArchive') } },
+  { type: Constants.REPORT_TYPE.ACTIVE_SESSIONS_EXPORT, get label() { return translate('reportType.activeSessionsExport') }, get fileNameTooltip() { return translate('admin.systemSettings.exportFileNameTooltip') } },
+  { type: Constants.REPORT_TYPE.COMPLETED_SESSIONS_EXPORT, get label() { return translate('reportType.completedSessionsExport') }, get fileNameTooltip() { return translate('admin.systemSettings.exportFileNameTooltip') } },
+  { type: Constants.REPORT_TYPE.CONFORMANCE_STATEMENTS_EXPORT, get label() { return translate('reportType.conformanceStatementsExport') }, get fileNameTooltip() { return translate('admin.systemSettings.exportFileNameTooltip') } }
 ]

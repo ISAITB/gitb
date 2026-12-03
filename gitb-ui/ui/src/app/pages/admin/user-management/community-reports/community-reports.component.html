@@ -175,6 +175,60 @@
                         (collapse)="testDataArchiveSettings.setCollapsed()"></app-test-data-archive-report-form>
                 </app-configuration-entry>
             </div>
+            <div class="configContainer">
+                <!-- Active sessions export -->
+                <app-configuration-entry
+                    #activeSessionsExportEntry
+                    [configTitle]="'admin.reports.activeSessionsExportTitle' | t"
+                    [configDescription]="'admin.reports.activeSessionsExportDescription' | t"
+                    [(status)]="activeSessionsExportSettings.status"
+                    (beforeExpand)="activeSessionsExportSettings.setExpanding()"
+                    (afterExpand)="activeSessionsExportSettings.setExpanded()">
+                    <app-export-report-form
+                        [communityId]="communityId"
+                        [reportType]="Constants.REPORT_TYPE.ACTIVE_SESSIONS_EXPORT"
+                        [selected]="activeSessionsExportSettings.expanding"
+                        [expanded]="activeSessionsExportSettings.expanded"
+                        (loaded)="activeSessionsExportSettings.setLoaded(activeSessionsExportEntry)"
+                        (collapse)="activeSessionsExportSettings.setCollapsed()"></app-export-report-form>
+                </app-configuration-entry>
+            </div>
+            <div class="configContainer">
+                <!-- Completed sessions export -->
+                <app-configuration-entry
+                    #completedSessionsExportEntry
+                    [configTitle]="'admin.reports.completedSessionsExportTitle' | t"
+                    [configDescription]="'admin.reports.completedSessionsExportDescription' | t"
+                    [(status)]="completedSessionsExportSettings.status"
+                    (beforeExpand)="completedSessionsExportSettings.setExpanding()"
+                    (afterExpand)="completedSessionsExportSettings.setExpanded()">
+                    <app-export-report-form
+                        [communityId]="communityId"
+                        [reportType]="Constants.REPORT_TYPE.COMPLETED_SESSIONS_EXPORT"
+                        [selected]="completedSessionsExportSettings.expanding"
+                        [expanded]="completedSessionsExportSettings.expanded"
+                        (loaded)="completedSessionsExportSettings.setLoaded(completedSessionsExportEntry)"
+                        (collapse)="completedSessionsExportSettings.setCollapsed()"></app-export-report-form>
+                </app-configuration-entry>
+            </div>
+            <div class="configContainer">
+                <!-- Conformance statements export -->
+                <app-configuration-entry
+                    #conformanceStatementsExportEntry
+                    [configTitle]="'admin.reports.conformanceStatementsExportTitle' | t"
+                    [configDescription]="'admin.reports.conformanceStatementsExportDescription' | t"
+                    [(status)]="conformanceStatementsExportSettings.status"
+                    (beforeExpand)="conformanceStatementsExportSettings.setExpanding()"
+                    (afterExpand)="conformanceStatementsExportSettings.setExpanded()">
+                    <app-export-report-form
+                        [communityId]="communityId"
+                        [reportType]="Constants.REPORT_TYPE.CONFORMANCE_STATEMENTS_EXPORT"
+                        [selected]="conformanceStatementsExportSettings.expanding"
+                        [expanded]="conformanceStatementsExportSettings.expanded"
+                        (loaded)="conformanceStatementsExportSettings.setLoaded(conformanceStatementsExportEntry)"
+                        (collapse)="conformanceStatementsExportSettings.setCollapsed()"></app-export-report-form>
+                </app-configuration-entry>
+            </div>
         </div>
         <div class="card-footer">
             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK"  type="button" (click)="back()">{{ 'common.button.back' | t }}</button>

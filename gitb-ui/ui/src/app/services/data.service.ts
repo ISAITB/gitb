@@ -34,14 +34,12 @@ import {SystemConfigurationEndpoint} from '../types/system-configuration-endpoin
 import {TypedLabelConfig} from '../types/typed-label-config.type';
 import {UserAccount} from '../types/user-account';
 import {User} from '../types/user.type';
-import {saveAs} from 'file-saver';
 import {LogLevel} from '../types/log-level';
 import {Specification} from '../types/specification';
 import {DomainSpecification} from '../types/domain-specification';
 import {PageChange} from '../types/page-change';
 import {BadgesInfo} from '../components/manage-badges/badges-info';
 import {BreadcrumbChange} from '../types/breadcrumb-change';
-import {FieldInfo} from '../types/field-info';
 import {HttpResponse} from '@angular/common/http';
 import {ConformanceTestSuite} from '../pages/organisation/conformance-statement/conformance-test-suite';
 import {ConformanceStatementItem} from '../types/conformance-statement-item';
@@ -1037,65 +1035,6 @@ export class DataService {
       text = this.i18n.t('enum.testResult.incomplete')
     }
     return text
-  }
-
-  asCsvString(text: any) {
-    let textStr = ''
-    if (text !== undefined) {
-      textStr = String(text)
-      if (textStr.length > 0) {
-        // Replace values that can break the CSV format
-        textStr = textStr.replace(/(,|\s+)/g, ' ')
-        // Prevent CSV formula injection attacks
-        const charsToEscape = ['=','@','+','-']
-        if (charsToEscape.indexOf(textStr.charAt(0)) != -1) {
-          textStr = '\'' + textStr
-        }
-      }
-    }
-    return textStr
-  }
-
-  exportAllAsCsv(fields: FieldInfo[], data: any[]) {
-    if (data.length > 0) {
-      let csv = ''
-      fields.forEach((item) => {
-        if (csv.length > 0) csv += ','
-        csv += this.asCsvString(item.header)
-      })
-      csv += '\n'
-      data.forEach((dataItem) => {
-        let line = ''
-        fields.forEach((fieldItem) => {
-          if (line.length > 0) line += ','
-          line += this.asCsvString(dataItem[fieldItem.field])
-        })
-        csv += line + '\n'
-      })
-      const blobData = new Blob([csv], {type: 'text/csv'});
-      saveAs(blobData, 'export.csv');
-    }
-  }
-
-  exportPropertiesAsCsv(header: string[], columnMap: string[], data: any[]) {
-    if (data.length > 0) {
-      let csv = header.toString() + '\n'
-      data.forEach((rowData, rowIndex) => {
-        let line = ''
-        columnMap.forEach((columnName, columnIndex) => {
-          if (columnIndex != 0) {
-            line += ','
-          }
-          line += this.asCsvString(rowData[columnName])
-        })
-        csv += line
-        if (rowIndex < data.length) {
-          csv += '\n'
-        }
-      })
-      const blobData = new Blob([csv], {type: 'text/csv'})
-      saveAs(blobData, 'export.csv')
-    }
   }
 
   conformanceStatusForConformanceItems(items: ConformanceStatementItem[]) {

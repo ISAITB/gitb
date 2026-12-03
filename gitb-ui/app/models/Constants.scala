@@ -88,6 +88,7 @@ object Constants {
   val MimeTypeJSON = "application/json"
   val MimeTypeTextXML = "text/xml"
   val MimeTypeTextPlain = "text/plain"
+  val MimeTypeCSV = "text/csv"
 
   val UserAttributeEmail = "email"
   val UserAttributeFirstName = "firstName"

@@ -40,6 +40,9 @@ export class CommunityReportsComponent implements OnInit {
   testCaseReportSettings = new ReportSettings()
   testStepReportSettings = new ReportSettings()
   testDataArchiveSettings = new ReportSettings()
+  activeSessionsExportSettings = new ReportSettings()
+  completedSessionsExportSettings = new ReportSettings()
+  conformanceStatementsExportSettings = new ReportSettings()
 
   constructor(
     private readonly route: ActivatedRoute,

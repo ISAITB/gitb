@@ -25,10 +25,13 @@ import models.Enums.TestResultStatus
 import models._
 import models.automation.{ApiKeyScope, CommunityApiKeyScope, OrganisationApiKeyScope, TestSessionSearchRequest, TestSessionSearchResult, TestSessionSearchResultItem}
 import org.apache.commons.io.FileUtils
+import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
+import org.apache.pekko.stream.scaladsl.Source
 import org.slf4j.LoggerFactory
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
+import slick.jdbc.{ResultSetConcurrency, ResultSetType}
 import utils.{EmailUtil, RepositoryUtils, TimeUtil}
 
 import java.io.{File, StringReader}
@@ -53,6 +56,8 @@ object TestResultManager {
 
   private val logger = LoggerFactory.getLogger(classOf[TestResultManager])
   private val OBSOLETE_SESSION_PROGRESS_INTERVAL = 100
+  // The number of streamed test sessions whose names are translated together.
+  private val StreamChunkSize = 500
 
   private object ObsoleteSessionOutcome extends Enumeration {
     val Deleted, Skipped, Failed = Value
@@ -856,9 +861,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     }
   }
 
-  def getOrganisationActiveTestResults(page: Long,
-                                       limit: Long,
-                                       organisationId: Long,
+  def getOrganisationActiveTestResults(organisationId: Long,
                                        systemIds: Option[List[Long]],
                                        domainIds: Option[List[Long]],
                                        specIds: Option[List[Long]],
@@ -871,16 +874,46 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                                        sessionId: Option[String],
                                        sortColumn: Option[String],
                                        sortOrder: Option[String],
-                                       language: Option[String]): Future[SearchResult[TestResult]] = {
-    getSpecIdsCriterionToUse(specIds, specGroupIds).flatMap { specIds =>
+                                       language: Option[String]): Future[TestResultsSearch] = {
+    getSpecIdsCriterionToUse(specIds, specGroupIds).map { specIds =>
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(None, domainIds, specIds, actorIds, testSuiteIds, testCaseIds, Some(List(organisationId)), systemIds, None, startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), None, None, sessionId, Some(false), sortColumn, sortOrder, None, None, pendingAdministratorInteraction = false, skipSorting)
+      new TestResultsSearch(queryBuilder, language)
+    }
+  }
+
+  /**
+   * A search of test sessions, providing a page of results (for display) or all results as a stream (for exports).
+   *
+   * @param queryBuilder The search query (with or without sorting).
+   * @param language The language to present the session names in (if any).
+   */
+  class TestResultsSearch private[TestResultManager] (queryBuilder: Boolean => Query[PersistenceSchema.TestResultsTable, TestResult, Seq], language: Option[String]) {
+
+    /**
+     * The requested page of results and the total count.
+     */
+    def page(paging: PagingInfo): Future[SearchResult[TestResult]] = {
       DB.run(
         for {
-          results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
+          results <- queryBuilder(false).drop(paging.offset).take(paging.limit).result
           resultCount <- queryBuilder(true).size.result
         } yield SearchResult(results, resultCount)
       ).flatMap(translateResults(_, language))
     }
+
+    /**
+     * All results, streamed from a single query (the rows are never all held in memory) and translated in chunks.
+     */
+    def stream(): Source[TestResult, NotUsed] = {
+      val action = queryBuilder(false).result
+        .withStatementParameters(rsType = ResultSetType.ForwardOnly, rsConcurrency = ResultSetConcurrency.ReadOnly, fetchSize = Int.MinValue)
+        .transactionally
+      Source.fromPublisher(DB.stream(action))
+        .grouped(TestResultManager.StreamChunkSize)
+        .mapAsync(1)(chunk => translateResults(SearchResult(chunk, chunk.size), language).map(_.data))
+        .mapConcat(translatedChunk => translatedChunk)
+    }
+
   }
 
   /**
@@ -893,9 +926,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     }
   }
 
-  def getTestResults(page: Long,
-                     limit: Long,
-                     organisationId: Long,
+  def getTestResults(organisationId: Long,
                      systemIds: Option[List[Long]],
                      domainIds: Option[List[Long]],
                      specIds: Option[List[Long]],
@@ -915,22 +946,15 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                      commentText: Option[String],
                      flagIds: Option[List[Long]] = None,
                      includeUnflagged: Boolean = false,
-                     language: Option[String] = None): Future[SearchResult[TestResult]] = {
+                     language: Option[String] = None): Future[TestResultsSearch] = {
 
-    getSpecIdsCriterionToUse(specIds, specGroupIds).flatMap { specIds =>
+    getSpecIdsCriterionToUse(specIds, specGroupIds).map { specIds =>
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(None, domainIds, specIds, actorIds, testSuiteIds, testCaseIds, Some(List(organisationId)), systemIds, results, startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), endTimeBegin.map(TimeUtil.parseTimestamp), endTimeEnd.map(TimeUtil.parseTimestamp), sessionId, Some(true), sortColumn, sortOrder, hasComments, commentText, pendingAdministratorInteraction = false, skipSorting, flagIds, includeUnflagged)
-      DB.run(
-        for {
-          results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
-          resultCount <- queryBuilder(true).size.result
-        } yield SearchResult(results, resultCount)
-      ).flatMap(translateResults(_, language))
+      new TestResultsSearch(queryBuilder, language)
     }
   }
 
-  def getActiveTestResults(page: Long,
-                           limit: Long,
-                           communityIds: Option[List[Long]],
+  def getActiveTestResults(communityIds: Option[List[Long]],
                            domainIds: Option[List[Long]],
                            specIds: Option[List[Long]],
                            specGroupIds: Option[List[Long]],
@@ -947,28 +971,21 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                            sortColumn: Option[String],
                            sortOrder: Option[String],
                            pendingAdminInteraction: Boolean,
-                           language: Option[String]): Future[SearchResult[TestResult]] = {
+                           language: Option[String]): Future[TestResultsSearch] = {
     communityHelper.memberIdsToUse(organisationIds, systemIds, orgParameters, sysParameters).zip(
       getSpecIdsCriterionToUse(specIds, specGroupIds)
-    ).flatMap { data =>
+    ).map { data =>
       val memberIds = data._1
       val specIds = data._2
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(communityIds, domainIds, specIds, actorIds, testSuiteIds, testCaseIds,
         memberIds.organisationIds, memberIds.systemIds, None,
         startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), None, None, sessionId, Some(false), sortColumn, sortOrder, None, None, pendingAdminInteraction, skipSorting
       )
-      DB.run(
-        for {
-          results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
-          resultCount <- queryBuilder(true).size.result
-        } yield SearchResult(results, resultCount)
-      ).flatMap(translateResults(_, language))
+      new TestResultsSearch(queryBuilder, language)
     }
   }
 
-  def getFinishedTestResults(page: Long,
-                             limit: Long,
-                             communityIds: Option[List[Long]],
+  def getFinishedTestResults(communityIds: Option[List[Long]],
                              domainIds: Option[List[Long]],
                              specIds: Option[List[Long]],
                              specGroupIds: Option[List[Long]],
@@ -991,22 +1008,17 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                              commentText: Option[String],
                              flagIds: Option[List[Long]] = None,
                              includeUnflagged: Boolean = false,
-                             language: Option[String] = None): Future[SearchResult[TestResult]] = {
+                             language: Option[String] = None): Future[TestResultsSearch] = {
     communityHelper.memberIdsToUse(organisationIds, systemIds, orgParameters, sysParameters).zip(
       getSpecIdsCriterionToUse(specIds, specGroupIds)
-    ).flatMap { data =>
+    ).map { data =>
       val memberIds = data._1
       val specsIds = data._2
       val queryBuilder = (skipSorting: Boolean) => getTestResultsQuery(communityIds, domainIds, specsIds,
         actorIds, testSuiteIds, testCaseIds, memberIds.organisationIds, memberIds.systemIds,
         results, startTimeBegin.map(TimeUtil.parseTimestamp), startTimeEnd.map(TimeUtil.parseTimestamp), endTimeBegin.map(TimeUtil.parseTimestamp), endTimeEnd.map(TimeUtil.parseTimestamp), sessionId, Some(true), sortColumn, sortOrder, hasComments, commentText, pendingAdministratorInteraction = false, skipSorting, flagIds, includeUnflagged
       )
-      DB.run(
-        for {
-          results <- queryBuilder(false).drop((page - 1) * limit).take(limit).result
-          resultCount <- queryBuilder(true).size.result
-        } yield SearchResult(results, resultCount)
-      ).flatMap(translateResults(_, language))
+      new TestResultsSearch(queryBuilder, language)
     }
   }
 

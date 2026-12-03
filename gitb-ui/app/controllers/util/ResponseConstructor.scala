@@ -17,11 +17,15 @@ package controllers.util
 
 import config.Configurations
 import exceptions.ErrorCodes
-import models.{I18nMessage, Token}
+import models.{I18nMessage, ReportFileInfo, Token}
+import org.apache.commons.io.FileUtils
+import play.api.http.FileMimeTypes
 import play.api.http.HeaderNames._
 import play.api.http.MimeTypes._
 import play.api.mvc._
 import utils.JsonUtil
+
+import scala.concurrent.ExecutionContext
 
 object ResponseConstructor extends Results{
 
@@ -108,6 +112,18 @@ object ResponseConstructor extends Results{
 
   def constructJsonResponse(json:String):Result = {
     Ok(json).as(JSON)
+  }
+
+  /**
+   * Send a generated CSV export as an attachment, deleting its file once sent.
+   */
+  def constructCsvResponse(file: ReportFileInfo)(implicit ec: ExecutionContext, fileMimeTypes: FileMimeTypes): Result = {
+    Ok.sendFile(
+      content = file.file.toFile,
+      inline = false,
+      fileName = _ => Some(file.fileName),
+      onClose = () => FileUtils.deleteQuietly(file.file.toFile)
+    ).as("text/csv; charset=utf-8")
   }
 
   def constructAvailabilityResponse(isAvailable:Boolean):Result = {

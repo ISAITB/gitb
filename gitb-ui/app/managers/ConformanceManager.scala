@@ -27,9 +27,12 @@ import models.snapshot._
 import models.statement.{AvailableStatementsSearchCriteria, ConformanceItemTreeData, ConformanceStatementResults, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria, TestCaseTagInfo}
 import models.{FileInfo, PagingStatus, _}
 import org.apache.commons.lang3.Strings
+import org.apache.pekko.NotUsed
+import org.apache.pekko.stream.scaladsl.Source
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
 import play.api.libs.json.JsBoolean
+import slick.jdbc.{ResultSetConcurrency, ResultSetType}
 import slick.lifted.{Query, Rep}
 import utils.TimeUtil.dateFromFilterString
 import utils.{CryptoUtil, HtmlUtil, MimeUtil, RepositoryUtils, TimeUtil}
@@ -43,6 +46,9 @@ import scala.concurrent.{ExecutionContext, Future}
 import models.statement.TestSuiteMinimalInformation
 
 object ConformanceManager {
+
+	// The number of streamed conformance statement results whose texts are translated together.
+	private val StreamChunkSize = 500
 
 	/**
 	 * The snapshots of a community with its latest status label. For users the labels are those to present (see
@@ -836,7 +842,60 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																						orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]],
 																						sortColumn: Option[String], sortOrder: Option[String],
 																						snapshotId: Option[Long], prefixSpecificationNameWithGroup: Boolean): Future[ConformanceStatusBuilder[ConformanceStatementFull]] = {
-		communityHelper.memberIdsToUse(organizationIds, systemIds, orgParameters, sysParameters).flatMap { memberIds =>
+		getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId)
+			.flatMap(query => DB.run(query.result))
+			.map { results =>
+				val resultBuilder = new ConformanceStatusBuilder[ConformanceStatementFull](recordDetails = true)
+				results.foreach { result =>
+					resultBuilder.addConformanceResult(toConformanceStatementFull(result, prefixSpecificationNameWithGroup), result._9._4, result._9._5, result._11._1)
+				}
+				resultBuilder
+			}
+	}
+
+	/**
+	 * Stream the conformance statement results (one per test case) matching the provided criteria, translated in the
+	 * given language. The results are read with a single streamed query (never all held in memory), in the same order
+	 * as the details of getConformanceStatementsFull. As the status and update time criteria apply to complete
+	 * statements, the statements matching them (if provided) are determined beforehand (one entry per statement).
+	 */
+	def streamConformanceStatementsFull(domainIds: Option[List[Long]], specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],
+																			communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
+																			orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]], status: Option[List[String]],
+																			updateTimeStart: Option[String], updateTimeEnd: Option[String], sortColumn: Option[String], sortOrder: Option[String],
+																			snapshotId: Option[Long], language: String): Future[Source[ConformanceStatementFull, NotUsed]] = {
+		val statementsToInclude: Future[Option[Set[(Long, Long)]]] = if (status.isDefined || updateTimeStart.isDefined || updateTimeEnd.isDefined) {
+			getConformanceStatements(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters,
+				status, updateTimeStart, updateTimeEnd, sortColumn, sortOrder, snapshotId
+			).map(statements => Some(statements.map(statement => (statement.systemId, statement.actorId)).toSet))
+		} else {
+			Future.successful(None)
+		}
+		for {
+			included <- statementsToInclude
+			query <- getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId)
+		} yield {
+			val action = query.result
+				.withStatementParameters(rsType = ResultSetType.ForwardOnly, rsConcurrency = ResultSetConcurrency.ReadOnly, fetchSize = Int.MinValue)
+				.transactionally
+			Source.fromPublisher(DB.stream(action))
+				.filter(result => included.forall(_.contains((result._3._1, result._5._1))))
+				.map(result => toConformanceStatementFull(result, prefixSpecificationNameWithGroup = true))
+				.grouped(ConformanceManager.StreamChunkSize)
+				.mapAsync(1)(chunk => translateStatements(chunk.toList, snapshotId, language))
+				.mapConcat(translatedChunk => translatedChunk)
+		}
+	}
+
+	/**
+	 * The (sorted) query for the conformance statement results (one per test case) matching the provided criteria. The
+	 * results of each statement are contiguous (the IDs of the system and actor break any ties in the sorted names).
+	 */
+	private def getConformanceResultFullQuery(domainIds: Option[List[Long]], specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],
+																						communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
+																						orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]],
+																						sortColumn: Option[String], sortOrder: Option[String], snapshotId: Option[Long]): Future[ConformanceResultFullDbQuery] = {
+		communityHelper.memberIdsToUse(organizationIds, systemIds, orgParameters, sysParameters).map { memberIds =>
 			val query: ConformanceResultFullDbQuery = if (snapshotId.isDefined) {
 				PersistenceSchema.conformanceSnapshotResults
 					.join(PersistenceSchema.conformanceSnapshots).on(_.snapshotId === _.id)
@@ -906,62 +965,66 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			}
 			val sortColumnToApply = sortColumn.getOrElse("community")
 			val sortOrderToApply = sortOrder.getOrElse("asc")
-			DB.run(
-				// Apply sorting
-				query.sortBy(x => {
-						val community = x._1._2.asc
-						val organisation = x._2._2.asc
-						val system = x._3._2.asc
-						val domain = x._4._2.asc
-						val specification = x._6._2.asc
-						val actor = x._5._2.asc
-						val specificationGroup = x._8._2.getOrElse("").asc
-            val testSuiteOrder = x._10._8.asc
-						val testSuite = x._10._2.asc
-						val testCase = x._9._7.asc
-						sortColumnToApply match {
-							case "organisation" => (if (sortOrderToApply == "asc") organisation.asc else organisation.desc, community, system, domain, specificationGroup, specification, actor, testSuiteOrder, testSuite, testCase)
-							case "system" => (if (sortOrderToApply == "asc") system.asc else system.desc, community, organisation, domain, specificationGroup, specification, actor, testSuiteOrder, testSuite, testCase)
-							case "domain" => (if (sortOrderToApply == "asc") domain.asc else domain.desc, specificationGroup, specification, community, organisation, system, actor, testSuiteOrder, testSuite, testCase)
-							case "specification" => (if (sortOrderToApply == "asc") specificationGroup.asc else specificationGroup.desc, specification, community, organisation, system, domain, actor, testSuiteOrder, testSuite, testCase)
-							case "actor" => (if (sortOrderToApply == "asc") actor.asc else actor.desc, community, organisation, system, domain, specificationGroup, specification, testSuiteOrder, testSuite, testCase)
-							case _ => (if (sortOrderToApply == "asc") community.asc else community.desc, organisation, system, domain, specificationGroup, specification, actor, testSuiteOrder, testSuite, testCase) // Community (or default)
-						}
-					})
-					.result.map(_.toList)
-			)
-		}.map { results =>
-			val resultBuilder = new ConformanceStatusBuilder[ConformanceStatementFull](recordDetails = true)
-			results.foreach { result =>
-				var specName = result._6._2
-				var specNameFull = result._6._3
-				if (prefixSpecificationNameWithGroup) {
-					if (result._8._1.nonEmpty) {
-						specName = result._8._1.get + " - " + specName
+			// Apply sorting
+			query.sortBy(x => {
+					val community = x._1._2.asc
+					val organisation = x._2._2.asc
+					val system = x._3._2.asc
+					val domain = x._4._2.asc
+					val specification = x._6._2.asc
+					val actor = x._5._2.asc
+					val specificationGroup = x._8._2.getOrElse("").asc
+					// Tie-breakers keeping the results of each statement together.
+					val systemId = x._3._1.asc
+					val actorId = x._5._1.asc
+					val testSuiteOrder = x._10._8.asc
+					val testSuite = x._10._2.asc
+					val testCase = x._9._7.asc
+					// Tie-breakers making the order of equally named and ordered test suites and test cases deterministic.
+					val testSuiteId = x._10._1.asc
+					val testCaseId = x._9._1.asc
+					sortColumnToApply match {
+						case "organisation" => (if (sortOrderToApply == "asc") organisation.asc else organisation.desc, community, system, domain, specificationGroup, specification, actor, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId)
+						case "system" => (if (sortOrderToApply == "asc") system.asc else system.desc, community, organisation, domain, specificationGroup, specification, actor, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId)
+						case "domain" => (if (sortOrderToApply == "asc") domain.asc else domain.desc, specificationGroup, specification, community, organisation, system, actor, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId)
+						case "specification" => (if (sortOrderToApply == "asc") specificationGroup.asc else specificationGroup.desc, specification, community, organisation, system, domain, actor, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId)
+						case "actor" => (if (sortOrderToApply == "asc") actor.asc else actor.desc, community, organisation, system, domain, specificationGroup, specification, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId)
+						case _ => (if (sortOrderToApply == "asc") community.asc else community.desc, organisation, system, domain, specificationGroup, specification, actor, systemId, actorId, testSuiteOrder, testSuite, testSuiteId, testCase, testCaseId) // Community (or default)
 					}
-					if (result._8._2.nonEmpty) {
-						specNameFull = result._8._2.get + " - " + specNameFull
-					}
-				}
-				val conformanceStatement = new ConformanceStatementFull(
-					communityId = result._1._1, communityName = result._1._2, organizationId = result._2._1, organizationName = result._2._2,
-					systemId = result._3._1, systemName = result._3._2, systemBadgeKey = result._3._3, systemDescription = result._3._4, systemVersion = result._3._5,
-					domainId = result._4._1, domainName = result._4._2, domainNameFull = result._4._3, domainDescription = result._4._4, domainReportMetadata = result._4._5,
-					actorId = result._5._1, actorName = result._5._2, actorFull = result._5._3, actorDescription = result._5._5, actorReportMetadata = result._5._6, actorApiKey = result._5._4,
-					specificationId = result._6._1, specificationName = specName, specificationNameFull = specNameFull, specificationDescription = result._6._5, specificationReportMetadata = result._6._6, specificationDisplayOrder = result._6._4,
-					specificationGroupId = result._8._3, specificationGroupName = result._8._1, specificationGroupDescription = result._8._5, specificationGroupReportMetadata = result._8._6, specificationGroupNameFull = result._8._1, specificationGroupDisplayOrder = result._8._4, specificationGroupOptionName = result._6._2, specificationGroupOptionNameFull = result._6._3,
-					testSuiteId = Some(result._10._1), testSuiteName = Some(result._10._2), testSuiteDescription = result._10._3, testSuiteSpecReference = result._10._4, testSuiteSpecDescription = result._10._5, testSuiteSpecLink = result._10._6, testSuiteVersion = result._10._7, testSuiteOrder = Some(result._10._8),
-					testCaseId = Some(result._9._1), testCaseName = Some(result._9._2), testCaseDescription = result._9._3,
-					testCaseOptional = Some(result._9._4), testCaseDisabled = Some(result._9._5), testCaseTags = result._9._6, testCaseOrder = Some(result._9._7), testCaseSpecReference = result._9._8, testCaseSpecDescription = result._9._9, testCaseSpecLink = result._9._10, testCaseVersion = result._9._11,
-					testCaseGroupId = result._11._1, testCaseGroupIdentifier = result._11._2, testCaseGroupName = result._11._3, testCaseGroupDescription = result._11._4,
-					result = result._7._1, outputMessage = result._7._4, sessionId = result._7._2, updateTime = result._7._3,
-					completedTests = 0L, failedTests = 0L, undefinedTests = 0L,
-					completedOptionalTests = 0L, failedOptionalTests = 0L, undefinedOptionalTests = 0L,
-					completedTestsToConsider = 0L, failedTestsToConsider = 0L, undefinedTestsToConsider = 0L)
-				resultBuilder.addConformanceResult(conformanceStatement, result._9._4, result._9._5, result._11._1)
-			}
-			resultBuilder
+				})
 		}
+	}
+
+	/**
+	 * Convert a conformance statement result (for one test case) to a ConformanceStatementFull (without the statement's
+	 * aggregated status).
+	 */
+	private def toConformanceStatementFull(result: ConformanceResultFullTuple, prefixSpecificationNameWithGroup: Boolean): ConformanceStatementFull = {
+		var specName = result._6._2
+		var specNameFull = result._6._3
+		if (prefixSpecificationNameWithGroup) {
+			if (result._8._1.nonEmpty) {
+				specName = result._8._1.get + " - " + specName
+			}
+			if (result._8._2.nonEmpty) {
+				specNameFull = result._8._2.get + " - " + specNameFull
+			}
+		}
+		new ConformanceStatementFull(
+			communityId = result._1._1, communityName = result._1._2, organizationId = result._2._1, organizationName = result._2._2,
+			systemId = result._3._1, systemName = result._3._2, systemBadgeKey = result._3._3, systemDescription = result._3._4, systemVersion = result._3._5,
+			domainId = result._4._1, domainName = result._4._2, domainNameFull = result._4._3, domainDescription = result._4._4, domainReportMetadata = result._4._5,
+			actorId = result._5._1, actorName = result._5._2, actorFull = result._5._3, actorDescription = result._5._5, actorReportMetadata = result._5._6, actorApiKey = result._5._4,
+			specificationId = result._6._1, specificationName = specName, specificationNameFull = specNameFull, specificationDescription = result._6._5, specificationReportMetadata = result._6._6, specificationDisplayOrder = result._6._4,
+			specificationGroupId = result._8._3, specificationGroupName = result._8._1, specificationGroupDescription = result._8._5, specificationGroupReportMetadata = result._8._6, specificationGroupNameFull = result._8._1, specificationGroupDisplayOrder = result._8._4, specificationGroupOptionName = result._6._2, specificationGroupOptionNameFull = result._6._3,
+			testSuiteId = Some(result._10._1), testSuiteName = Some(result._10._2), testSuiteDescription = result._10._3, testSuiteSpecReference = result._10._4, testSuiteSpecDescription = result._10._5, testSuiteSpecLink = result._10._6, testSuiteVersion = result._10._7, testSuiteOrder = Some(result._10._8),
+			testCaseId = Some(result._9._1), testCaseName = Some(result._9._2), testCaseDescription = result._9._3,
+			testCaseOptional = Some(result._9._4), testCaseDisabled = Some(result._9._5), testCaseTags = result._9._6, testCaseOrder = Some(result._9._7), testCaseSpecReference = result._9._8, testCaseSpecDescription = result._9._9, testCaseSpecLink = result._9._10, testCaseVersion = result._9._11,
+			testCaseGroupId = result._11._1, testCaseGroupIdentifier = result._11._2, testCaseGroupName = result._11._3, testCaseGroupDescription = result._11._4,
+			result = result._7._1, outputMessage = result._7._4, sessionId = result._7._2, updateTime = result._7._3,
+			completedTests = 0L, failedTests = 0L, undefinedTests = 0L,
+			completedOptionalTests = 0L, failedOptionalTests = 0L, undefinedOptionalTests = 0L,
+			completedTestsToConsider = 0L, failedTestsToConsider = 0L, undefinedTestsToConsider = 0L)
 	}
 
 	def getConformanceStatementsFull(domainIds: Option[List[Long]], specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],

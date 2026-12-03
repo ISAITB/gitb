@@ -26,14 +26,12 @@ export interface TestResultReport {
     organization: {
         id?: number,
         sname?: string,
-        community?: number,
-        parameters?: {[key: string]: string}
+        community?: number
     },
     system: {
         id?: number,
         sname?: string,
         owner?: number
-        parameters?: {[key: string]: string}
     },
     actor: {
         id: number,

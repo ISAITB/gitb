@@ -180,7 +180,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
           val adminInteractions = if (isAdmin) None else Some(false)
           testResultManager.getTestInteractions(sessionId, adminInteractions).map { pendingInteractions =>
             // Serialise.
-            val json = JsonUtil.jsTestResultReport(result.get, None, withOutputMessage = true, logContents, Some(pendingInteractions)).toString()
+            val json = JsonUtil.jsTestResultReport(result.get, withOutputMessage = true, logContents, Some(pendingInteractions)).toString()
             ResponseConstructor.constructJsonResponse(json)
           }
         }

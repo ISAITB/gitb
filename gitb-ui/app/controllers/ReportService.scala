@@ -15,11 +15,12 @@
 
 package controllers
 
-import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
-import managers.{AuthorizationManager, CommunityManager, I18nManager, ReportManager, TestResultManager}
-import models.Constants
+import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
+import managers.{AuthorizationManager, CommunityManager, CsvExportManager, I18nManager, ReportManager, TestResultManager}
+import controllers.dto.ParameterInfo
+import models.{Constants, PagingInfo}
 import play.api.mvc._
-import utils.{JacksonUtil, JsonUtil}
+import utils.{CsvUtil, JacksonUtil, JsonUtil}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
@@ -34,15 +35,14 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
                                testService: TestService,
                                authorizationManager: AuthorizationManager,
                                communityManager: CommunityManager,
+                               csvExportManager: CsvExportManager,
                                i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def getSystemActiveTestResults: Action[AnyContent] = authorizedAction.async { request =>
     val organisationId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ORGANIZATION_ID).toLong
-
+    val csv = CsvUtil.wantsCsv(request)
     authorizationManager.canViewTestResultsForOrganisation(request, organisationId).flatMap { _ =>
-      val page = getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE))
-      val limit = getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
       val systemIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS)
       val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
       val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
@@ -55,20 +55,17 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val sessionId = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SESSION_ID)
       val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
       val sortOrder = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_ORDER)
-
-      testResultManager.getOrganisationActiveTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, startTimeBegin, startTimeEnd, sessionId, sortColumn, sortOrder, Some(i18nManager.resolveLanguage(request))).map { output =>
-        val json = JsonUtil.jsSearchResult(output, JsonUtil.jsTestResultReports).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      val language = i18nManager.resolveLanguage(request)
+      testResultManager.getOrganisationActiveTestResults(organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, startTimeBegin, startTimeEnd, sessionId, sortColumn, sortOrder, Some(language)).flatMap { results =>
+        testSessionsResponse(request, results, completed = false, csv, withOrganisation = false, None, Some(organisationId), Future.successful(None), language)
       }
     }
   }
 
   def getTestResults: Action[AnyContent] = authorizedAction.async { request =>
     val organisationId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ORGANIZATION_ID).toLong
-
+    val csv = CsvUtil.wantsCsv(request)
     authorizationManager.canViewTestResultsForOrganisation(request, organisationId).flatMap { _ =>
-      val page = getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE))
-      val limit = getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
       val systemIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS)
       val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
       val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
@@ -88,10 +85,9 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val commentText = ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMENT_TEXT)
       val flagIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS)
       val includeUnflagged = ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
-
-      testResultManager.getTestResults(page, limit, organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(i18nManager.resolveLanguage(request))).map { output =>
-        val json = JsonUtil.jsSearchResult(output, JsonUtil.jsTestResultReports).toString()
-        ResponseConstructor.constructJsonResponse(json)
+      val language = i18nManager.resolveLanguage(request)
+      testResultManager.getTestResults(organisationId, systemIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(language)).flatMap { results =>
+        testSessionsResponse(request, results, completed = true, csv, withOrganisation = false, None, Some(organisationId), Future.successful(None), language)
       }
     }
   }
@@ -100,11 +96,11 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
     val communityIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.COMMUNITY_IDS)
     val organizationIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ORG_IDS)
     val systemIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS)
+    val csv = CsvUtil.wantsCsv(request)
+    val language = i18nManager.resolveLanguage(request)
     for {
       _ <- authorizationManager.canViewActiveTestsForCommunity(request, communityIds)
       results <- {
-        val page = getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE))
-        val limit = getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
         val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
         val specGroupIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS)
@@ -119,22 +115,9 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
         val orgParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.ORGANISATION_PARAMETERS))
         val sysParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.SYSTEM_PARAMETERS))
         val pendingAdminInteraction = ParameterExtractor.optionalBodyParameter(request, ParameterNames.PENDING_ADMIN_INTERACTION).exists(_.toBoolean)
-        testResultManager.getActiveTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, startTimeBegin, startTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, pendingAdminInteraction, Some(i18nManager.resolveLanguage(request)))
+        testResultManager.getActiveTestResults(communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, startTimeBegin, startTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, pendingAdminInteraction, Some(language))
       }
-      parameterInfo <- {
-        val forExport = ParameterExtractor.optionalBodyParameter(request, ParameterNames.EXPORT).getOrElse("false").toBoolean
-        if (forExport && communityIds.isDefined && communityIds.get.size == 1) {
-          communityManager.getParameterInfo(communityIds.get.head, organizationIds, systemIds).map(Some(_))
-        } else {
-          Future.successful(None)
-        }
-      }
-      result <- {
-        val json = JsonUtil.jsTestResultSessionReports(results, parameterInfo).toString()
-        Future.successful {
-          ResponseConstructor.constructJsonResponse(json)
-        }
-      }
+      result <- communityTestSessionsResponse(request, results, completed = false, csv, communityIds, organizationIds, systemIds, language)
     } yield result
   }
 
@@ -142,11 +125,11 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
     val communityIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.COMMUNITY_IDS)
     val organizationIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ORG_IDS)
     val systemIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS)
+    val csv = CsvUtil.wantsCsv(request)
+    val language = i18nManager.resolveLanguage(request)
     for {
       _ <- authorizationManager.canViewCommunityTests(request, communityIds)
       results <- {
-        val page = getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE))
-        val limit = getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
         val domainIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS)
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
         val specGroupIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS)
@@ -167,23 +150,62 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
         val commentText = ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMENT_TEXT)
         val flagIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS)
         val includeUnflagged = ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
-        testResultManager.getFinishedTestResults(page, limit, communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(i18nManager.resolveLanguage(request)))
+        testResultManager.getFinishedTestResults(communityIds, domainIds, specIds, specGroupIds, actorIds, testSuiteIds, testCaseIds, organizationIds, systemIds, results, startTimeBegin, startTimeEnd, endTimeBegin, endTimeEnd, sessionId, orgParameters, sysParameters, sortColumn, sortOrder, hasComments, commentText, flagIds, includeUnflagged, Some(language))
       }
-      parameterInfo <- {
-        val forExport = ParameterExtractor.optionalBodyParameter(request, ParameterNames.EXPORT).getOrElse("false").toBoolean
-        if (forExport && communityIds.isDefined && communityIds.get.size == 1) {
-          communityManager.getParameterInfo(communityIds.get.head, organizationIds, systemIds).map(Some(_))
-        } else {
-          Future.successful(None)
-        }
-      }
-      result <- {
-        val json = JsonUtil.jsTestResultSessionReports(results, parameterInfo).toString()
-        Future.successful{
-          ResponseConstructor.constructJsonResponse(json)
-        }
-      }
+      result <- communityTestSessionsResponse(request, results, completed = true, csv, communityIds, organizationIds, systemIds, language)
     } yield result
+  }
+
+  /**
+   * The response for a search of test sessions across communities (see testSessionsResponse). If the search is for a
+   * single community, the CSV export includes the organisation and system properties marked for exports and is named
+   * following that community's report settings.
+   */
+  private def communityTestSessionsResponse(request: RequestWithAttributes[AnyContent], search: TestResultManager#TestResultsSearch, completed: Boolean, csv: Boolean,
+                                            communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
+                                            language: String): Future[Result] = {
+    val communityId = communityIds.filter(_.size == 1).map(_.head)
+    testSessionsResponse(request, search, completed, csv, withOrganisation = true, communityId, None, {
+      if (communityId.isDefined) {
+        communityManager.getParameterInfo(communityId.get, organizationIds, systemIds).map(Some(_))
+      } else {
+        Future.successful(None)
+      }
+    }, language)
+  }
+
+  /**
+   * The response for a search of test sessions: the requested page as JSON for display, or a CSV export of all
+   * results (streamed).
+   *
+   * @param withOrganisation Whether the CSV export includes the organisation.
+   * @param communityId The community the search is limited to (if a single one).
+   * @param organisationId The organisation the search is limited to (if any).
+   * @param parameterInfo The organisation and system properties to include in the CSV export.
+   */
+  private def testSessionsResponse(request: RequestWithAttributes[AnyContent], search: TestResultManager#TestResultsSearch, completed: Boolean, csv: Boolean,
+                                   withOrganisation: Boolean, communityId: Option[Long], organisationId: Option[Long],
+                                   parameterInfo: => Future[Option[ParameterInfo]], language: String): Future[Result] = {
+    if (csv) {
+      for {
+        info <- parameterInfo
+        file <- csvExportManager.testSessions(search.stream(), completed, withOrganisation, info, communityId, organisationId, ParameterExtractor.extractUserId(request), language)
+      } yield ResponseConstructor.constructCsvResponse(file)
+    } else {
+      search.page(requestedPage(request)).map { results =>
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsTestResultSessionReports(results).toString())
+      }
+    }
+  }
+
+  /**
+   * The page of results requested for display.
+   */
+  private def requestedPage(request: RequestWithAttributes[AnyContent]): PagingInfo = {
+    PagingInfo(
+      getPageOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.PAGE)),
+      getLimitOrDefault(ParameterExtractor.optionalBodyParameter(request, ParameterNames.LIMIT))
+    )
   }
 
   private def getPageOrDefault(_page: Option[String] = None) = _page match {

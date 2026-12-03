@@ -846,6 +846,12 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
         models.Enums.ReportType.TestCaseDocumentationReport
       case ReportType.TEST_DATA_ARCHIVE =>
         models.Enums.ReportType.TestDataArchive
+      case ReportType.ACTIVE_SESSIONS_EXPORT =>
+        models.Enums.ReportType.ActiveSessionsExport
+      case ReportType.COMPLETED_SESSIONS_EXPORT =>
+        models.Enums.ReportType.CompletedSessionsExport
+      case ReportType.CONFORMANCE_STATEMENTS_EXPORT =>
+        models.Enums.ReportType.ConformanceStatementsExport
       case _ => throw new IllegalArgumentException("Unknown report type [%s]".formatted(data.value()))
     }
     reportType

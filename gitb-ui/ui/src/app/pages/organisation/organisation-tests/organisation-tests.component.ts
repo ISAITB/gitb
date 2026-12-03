@@ -23,14 +23,11 @@ import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {ReportService} from 'src/app/services/report.service';
 import {TestService} from 'src/app/services/test.service';
-import {TestResultReport} from 'src/app/types/test-result-report';
 import {TestResultSearchCriteria} from 'src/app/types/test-result-search-criteria';
 import {Observable} from 'rxjs';
 import {RoutingService} from 'src/app/services/routing.service';
-import {FieldInfo} from 'src/app/types/field-info';
 import {BaseSessionDashboardComponent} from '../../sessions/base-session-dashboard.component';
-import {TestResultData} from '../../../types/test-result-data';
-import {TestResultForExport} from '../../admin/session-dashboard/test-result-for-export';
+import {TestResultData} from 'src/app/types/test-result-data';
 import {SessionColumnCase, SessionColumnsService} from 'src/app/services/session-columns.service';
 
 @Component({
@@ -105,49 +102,20 @@ export class OrganisationTestsComponent extends BaseSessionDashboardComponent im
     }
   }
 
-  protected loadActiveTests(page: number, pageSize: number, params: TestResultSearchCriteria, forExport?: boolean): Observable<TestResultData> {
+  protected loadActiveTests(page: number, pageSize: number, params: TestResultSearchCriteria): Observable<TestResultData> {
     return this.reportService.getSystemActiveTestResults(page, pageSize, this.organisationId!, params)
   }
 
-  protected loadCompletedTests(page: number, pageSize: number, params: TestResultSearchCriteria, forExport?: boolean): Observable<TestResultData> {
+  protected exportActiveTests(params: TestResultSearchCriteria): Observable<void> {
+    return this.reportService.exportSystemActiveTestResultsAsCsv(this.organisationId!, params)
+  }
+
+  protected loadCompletedTests(page: number, pageSize: number, params: TestResultSearchCriteria): Observable<TestResultData> {
     return this.reportService.getTestResults(this.organisationId!, page, pageSize, params);
   }
 
-  protected addExtraExportData(data: TestResultData, fields: FieldInfo[]) {
-    // Nothing.
-  }
-
-  protected mapExtraDataToResult(result: TestResultForExport, originalResult: TestResultReport, data: TestResultData) {
-    // Nothing.
-  }
-
-  protected getExportFieldInfoForCompletedTests(): FieldInfo[] {
-    return [
-      { header: this.i18n.t('common.term.session'), field: 'session'},
-      { header: this.dataService.labelDomain(), field: 'domain'},
-      { header: this.dataService.labelSpecification(), field: 'specification'},
-      { header: this.dataService.labelActor(), field: 'actor'},
-      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite'},
-      { header: this.i18n.t('common.term.testCase'), field: 'testCase'},
-      { header: this.dataService.labelSystem(), field: 'system'},
-      { header: this.i18n.t('common.term.startTime'), field: 'startTime'},
-      { header: this.i18n.t('common.term.endTime'), field: 'endTime'},
-      { header: this.i18n.t('common.term.result'), field: 'result'},
-      { header: this.i18n.t('common.term.obsolete'), field: 'obsolete'}
-    ]
-  }
-
-  protected getExportFieldInfoForActiveTests(): FieldInfo[] {
-    return [
-      { header: this.i18n.t('common.term.session'), field: 'session'},
-      { header: this.dataService.labelDomain(), field: 'domain'},
-      { header: this.dataService.labelSpecification(), field: 'specification'},
-      { header: this.dataService.labelActor(), field: 'actor'},
-      { header: this.i18n.t('common.term.testSuite'), field: 'testSuite'},
-      { header: this.i18n.t('common.term.testCase'), field: 'testCase'},
-      { header: this.dataService.labelSystem(), field: 'system'},
-      { header: this.i18n.t('common.term.startTime'), field: 'startTime'},
-    ]
+  protected exportCompletedTests(params: TestResultSearchCriteria): Observable<void> {
+    return this.reportService.exportTestResultsAsCsv(this.organisationId!, params)
   }
 
   protected stopAllOperation(): Observable<void> {
