@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import com.gitb.engine.utils.SessionLog;
 import org.verapdf.core.VeraPDFException;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
+import org.verapdf.io.TempFileHandler;
 import org.verapdf.gf.model.impl.containers.StaticContainers;
 import org.verapdf.pdfa.Foundries;
 import org.verapdf.pdfa.results.TestAssertion;
@@ -115,8 +116,14 @@ public class PdfValidator extends AbstractValidator {
         boolean documentParsed = parseCore(content, strictMode, password, findings, locale);
         if (documentParsed && !rawProfiles.isEmpty()) {
             List<PdfProfile> profiles = PdfProfile.parse(rawProfiles, invalidValue -> SessionLog.warn(LOG, sessionId, "log.pdf.unknownProfile", invalidValue));
-            for (var profile: profiles) {
-                validateProfile(content, profile, password, maximumFindingsPerRule, findings, locale);
+            // veraPDF spills larger inputs to temporary files: keep them in the session's temp folder (never the OS temp folder).
+            TempFileHandler.setTempDirectory(getScope(sessionId).getContext().getTempFolder().toFile());
+            try {
+                for (var profile: profiles) {
+                    validateProfile(content, profile, password, maximumFindingsPerRule, findings, locale);
+                }
+            } finally {
+                TempFileHandler.clearTempDirectory();
             }
         }
         return createReport(content, findings, sortBySeverity, locale);

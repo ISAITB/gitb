@@ -24,12 +24,12 @@ import managers.{AuthorizationManager, I18nManager, RemoteArchiveFetcher, Specif
 import models.TestCaseDeploymentAction
 import models.automation.{Base64ArchiveSource, TestSuiteArchiveSource, TestSuiteDeployRequest, UriArchiveSource}
 import org.apache.commons.io.FileUtils
-import org.apache.commons.lang3.{RandomStringUtils, StringUtils}
+import org.apache.commons.lang3.StringUtils
 import play.api.mvc._
 import utils.{ClamAVClient, JsonUtil, RepositoryUtils}
 
 import java.io.File
-import java.nio.file.{Files, Paths}
+import java.nio.file.Files
 import java.util.Base64
 import javax.inject.{Inject, Singleton}
 import scala.collection.mutable
@@ -184,18 +184,16 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
       val (deployRequest, archiveSource) = JsonUtil.parseJsTestSuiteDeployRequest(body, sharedTestSuite)
       archiveSource match {
         case Base64ArchiveSource(base64) =>
-          val testSuiteFileName = "ts_" + RandomStringUtils.secure.next(10, false, true) + ".zip"
-          val testSuiteFile = Paths.get(
-            repositoryUtils.getTempFolder().getAbsolutePath,
-            RandomStringUtils.secure.next(10, false, true),
-            testSuiteFileName
-          )
-          testSuiteFile.toFile.getParentFile.mkdirs()
+          val testSuiteFile = repositoryUtils.newTestSuiteUploadFile().toPath
           Files.write(testSuiteFile, Base64.getDecoder.decode(base64))
-          deployInternal(deployRequest, testSuiteFile.toFile, request)
+          deployInternal(deployRequest, testSuiteFile.toFile, request).andThen { _ =>
+            FileUtils.deleteQuietly(testSuiteFile.toFile.getParentFile)
+          }
         case UriArchiveSource(uri) =>
           remoteArchiveFetcher.fetchToTempFile(uri).flatMap { tempFile =>
-            deployInternal(deployRequest, tempFile, request)
+            deployInternal(deployRequest, tempFile, request).andThen { _ =>
+              FileUtils.deleteQuietly(tempFile.getParentFile)
+            }
           }
       }
     })
@@ -247,13 +245,7 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
       val archiveSource: TestSuiteArchiveSource = JsonUtil.parseJsTestSuiteValidateRequest(body)
       archiveSource match {
         case Base64ArchiveSource(base64) =>
-          val testSuiteFileName = "ts_" + RandomStringUtils.secure.next(10, false, true) + ".zip"
-          val testSuiteFile = Paths.get(
-            repositoryUtils.getTempFolder().getAbsolutePath,
-            RandomStringUtils.secure.next(10, false, true),
-            testSuiteFileName
-          )
-          testSuiteFile.toFile.getParentFile.mkdirs()
+          val testSuiteFile = repositoryUtils.newTestSuiteUploadFile().toPath
           Files.write(testSuiteFile, Base64.getDecoder.decode(base64))
           validateInternal(testSuiteFile.toFile, request).andThen { _ =>
             FileUtils.deleteQuietly(testSuiteFile.toFile.getParentFile)

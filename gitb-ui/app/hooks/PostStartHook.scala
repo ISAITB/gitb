@@ -28,9 +28,12 @@ import models.{Constants, LanguageSettings, ReportSettings, RestApiLimits, Welco
 import org.apache.commons.io.FileUtils
 import org.apache.commons.io.comparator.NameFileComparator
 import org.apache.commons.lang3.StringUtils
+import org.apache.cxf.BusFactory
+import org.apache.cxf.io.CachedConstants
 import org.apache.cxf.jaxws.EndpointImpl
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
 import org.slf4j.LoggerFactory
+import play.api.libs.Files.TemporaryFileCreator
 import play.api.{Configuration, Environment}
 import utils._
 
@@ -40,7 +43,9 @@ import java.nio.file.{Files, Path, StandardCopyOption}
 import java.time.{LocalDate, YearMonth}
 import java.time.format.TextStyle
 import java.util
+import java.util.regex.Pattern
 import java.util.{Locale, Properties}
+import javax.imageio.ImageIO
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.duration.{Duration, DurationInt}
 import scala.concurrent.{Await, ExecutionContext, Future}
@@ -60,6 +65,7 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
                                rateLimitManager: RateLimitManager,
                                translationOverrideManager: TranslationOverrideManager,
                                dataTranslationManager: DataTranslationManager,
+                               temporaryFileCreator: TemporaryFileCreator,
                                config: Configuration)
                               (implicit ec: ExecutionContext) {
 
@@ -80,7 +86,7 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
           for {
             _ <- Future.successful {
               logger.info("Starting Application")
-              System.setProperty("java.io.tmpdir", System.getProperty("user.dir"))
+              configureTempFolders()
               BUILD_TIMESTAMP = getBuildTimestamp()
               if (Configurations.PROXY_SERVER_ENABLED) {
                 logger.info("Configured proxy [{}] at port [{}] for HTTP/HTTPS calls.", Configurations.PROXY_SERVER_HOST, Configurations.PROXY_SERVER_PORT)
@@ -95,7 +101,8 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             _ <- dataTranslationManager.reloadLanguageNames()
             _ <- destroyIdleSessions()
             _ <- deleteInactiveUserAccounts()
-            _ <- cleanupPendingTestSuiteUploads()
+            _ <- cleanupWorkingFolders()
+            _ <- cleanupPendingImports()
             _ <- cleanupTempFiles()
             _ <- archiveOldTestSessions()
             _ <- cleanupTestResultTexts()
@@ -538,11 +545,51 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
     }
   }
 
-  private def cleanupPendingTestSuiteUploads(): Future[Cancellable] = {
+  /**
+   * Scheduled job that deletes what interrupted or failed operations left in the working folders (test suite uploads,
+   * pending test suites, test suite validations and the general work folder). Also removes, once at startup, the
+   * leftovers of releases that created such files directly in the temp folder.
+   */
+  private def cleanupWorkingFolders(): Future[Cancellable] = {
+    Future.successful {
+      deleteLegacyTempEntries()
+      actorSystem.scheduler.scheduleWithFixedDelay(1.hours, 1.hours) {
+        () => {
+          deleteSubfolders(repositoryUtils.getTestSuiteUploadFolder(), 3600000) // 1 hour
+          deleteSubfolders(repositoryUtils.getPendingFolder(), 3600000) // 1 hour
+          deleteSubfolders(repositoryUtils.getTmpValidationFolder(), 3600000) // 1 hour
+          // Files of the work folder may be used throughout a long operation (e.g. a large data import).
+          deleteSubfolders(repositoryUtils.getWorkFolder(), 86400000) // 1 day
+        }
+      }
+    }
+  }
+
+  /**
+   * Delete the entries that previous releases created directly in the temp folder (test suite uploads, resource
+   * archives, keystore checks, translation downloads, samples and other temporary files) and that were left behind.
+   * Only entries matching their naming patterns and unchanged for a day are deleted.
+   */
+  private def deleteLegacyTempEntries(): Unit = {
+    val legacyName = Pattern.compile("^(\\d{10}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\\.zip)?|i18n_\\d+|samples_\\d+\\.zip|(import|signature_|itb)\\d+.*)$")
+    val threshold = System.currentTimeMillis() - 86400000 // 1 day
+    val entries = Option(repositoryUtils.getTempFolder().listFiles()).getOrElse(Array.empty[File])
+      .filter(entry => legacyName.matcher(entry.getName).matches() && entry.lastModified() < threshold)
+    entries.foreach(entry => FileUtils.deleteQuietly(entry))
+    if (entries.nonEmpty) {
+      logger.info("Deleted {} temporary file(s) or folder(s) left over in the temp folder", entries.length)
+    }
+  }
+
+  /**
+   * Scheduled job that deletes the pending data imports whose preview was never confirmed or cancelled. The grace
+   * period is generous to leave time for the review of an import preview.
+   */
+  private def cleanupPendingImports(): Future[Cancellable] = {
     Future.successful {
       actorSystem.scheduler.scheduleWithFixedDelay(1.hours, 1.hours) {
         () => {
-          deleteSubfolders(repositoryUtils.getPendingFolder(), 3600000) // 1 hour
+          deleteSubfolders(repositoryUtils.getPendingImportFolder(), 14400000) // 4 hours
         }
       }
     }
@@ -559,6 +606,34 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
           deleteSubfolders(repositoryUtils.getTempReportFolder(), 300000) // 5 minutes
           deleteSubfolders(repositoryUtils.getTempArchivedSessionWorkspaceFolder(), 300000) // 5 minutes
         }
+      }
+    }
+  }
+
+  /**
+   * Keep the temporary files of the libraries in use in the repository's temp folder (never in the OS temp folder).
+   * Uploaded files are configured separately (play.temporaryFile.dir), and the JVM's own temp folder (java.io.tmpdir)
+   * can only be set reliably as a JVM option (see the Docker entrypoint).
+   */
+  private def configureTempFolders(): Unit = {
+    val tempFolder = repositoryUtils.getTempFolder().toPath
+    // CXF caches large messages and attachments in files (read once, before CXF is first used).
+    val cxfFolder = tempFolder.resolve("cxf")
+    FileUtils.deleteQuietly(cxfFolder.toFile)
+    Files.createDirectories(cxfFolder)
+    System.setProperty(CachedConstants.OUTPUT_DIRECTORY_SYS_PROP, cxfFolder.toString)
+    BusFactory.getDefaultBus().setProperty(CachedConstants.OUTPUT_DIRECTORY_BUS_PROP, cxfFolder.toString)
+    // PDFBox's cache of system fonts (a persistent cache, not emptied).
+    System.setProperty("pdfbox.fontcache", Files.createDirectories(tempFolder.resolve("pdfbox")).toString)
+    // ImageIO caches images being read (e.g. for PDF reports) in temp files: keep them in memory (images are small).
+    ImageIO.setUseCache(false)
+    // Remove the upload folders left over from previous runs (Play removes its own folder only on a clean shutdown).
+    val probe = temporaryFileCreator.create("probe", ".tmp")
+    val currentUploadFolder = probe.path.getParent
+    temporaryFileCreator.delete(probe)
+    Option(currentUploadFolder.getParent.toFile.listFiles()).getOrElse(Array.empty[File]).foreach { folder =>
+      if (folder.isDirectory && folder.getName.startsWith("playtemp") && folder.toPath != currentUploadFolder) {
+        FileUtils.deleteQuietly(folder)
       }
     }
   }

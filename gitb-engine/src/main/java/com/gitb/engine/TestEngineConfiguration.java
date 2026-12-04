@@ -30,6 +30,7 @@ import org.apache.commons.configuration2.CompositeConfiguration;
 import org.apache.commons.configuration2.EnvironmentConfiguration;
 import org.apache.commons.configuration2.SystemConfiguration;
 import org.apache.commons.configuration2.ex.ConfigurationException;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
@@ -110,15 +111,64 @@ public class TestEngineConfiguration {
 	private static final String ENV_DEV_FILE_SUFFIX = "_FILE_DEV";
 	private static final Path DEFAULT_EXTRA_CONFIGS_PATH = Path.of("/itbsrv/extra-configs");
 
+	private static CompositeConfiguration newConfiguration() throws ConfigurationException, IOException {
+		CompositeConfiguration config = new CompositeConfiguration();
+		config.addConfiguration(new SystemConfiguration());
+		config.addConfiguration(new EnvironmentConfiguration());
+		config.addConfiguration(getPropertiesConfiguration("engine-module.properties"));
+		return config;
+	}
+
+	private static String resolveTempLocation(CompositeConfiguration config) {
+		var location = System.getenv().getOrDefault(ENV_TEMP_LOCATION, config.getString("gitb.engine.temp.location", "./temp/"));
+		return Strings.CS.appendIfMissing(location, "/");
+	}
+
+	/**
+	 * Direct the temporary files of the JVM and of the libraries in use to folders under the engine's general-purpose
+	 * temp location, so that the OS temp folder is never used. This must be called first thing at startup, as the JDK
+	 * and some libraries (e.g. CXF) read these settings only once.
+	 * <p/>
+	 * These folders only hold throwaway files and are emptied.
+	 *
+	 * @return The (absolute) temp location, for the caller to place further folders under it.
+	 */
+	public static Path configureTempFolders() {
+		try {
+			var root = Path.of(resolveTempLocation(newConfiguration())).toAbsolutePath().normalize();
+			// Catch-all for any library that falls back to the JVM's temp folder (e.g. Tomcat, mimepull, veraPDF's default).
+			System.setProperty("java.io.tmpdir", prepareTempFolder(root, "jvm", true).toString());
+			// CXF caches large messages and attachments in files.
+			System.setProperty("org.apache.cxf.io.CachedOutputStream.OutputDirectory", prepareTempFolder(root, "cxf", true).toString());
+			return root;
+		} catch (ConfigurationException | IOException e) {
+			throw new IllegalStateException("Error loading configuration", e);
+		}
+	}
+
+	/**
+	 * Create (and if requested, empty) a folder under the provided temp location.
+	 *
+	 * @return The folder's path.
+	 */
+	public static Path prepareTempFolder(Path root, String name, boolean empty) {
+		var folder = root.resolve(name);
+		try {
+			if (empty) {
+				FileUtils.deleteQuietly(folder.toFile());
+			}
+			return Files.createDirectories(folder);
+		} catch (IOException e) {
+			throw new IllegalStateException("Unable to create temp folder [%s]".formatted(folder), e);
+		}
+	}
+
     /**
      * Load the configurations from the configuration files
      */
 	public static void load() {
 		try {
-			CompositeConfiguration config = new CompositeConfiguration();
-			config.addConfiguration(new SystemConfiguration());
-			config.addConfiguration(new EnvironmentConfiguration());
-			config.addConfiguration(getPropertiesConfiguration("engine-module.properties"));
+			CompositeConfiguration config = newConfiguration();
 			ITERATION_LIMIT = config.getInt("gitb.engine.iteration-limit", 1000);
 			// Determine (and log) the internal addresses that resources referenced by artefacts and inputs may be looked up from.
 			UriAuthorizer.global();
@@ -177,8 +227,7 @@ public class TestEngineConfiguration {
 			CoreConfiguration.GITB_REST_CALLBACK_API_ROOT = HANDLER_API_ROOT+"gitb";
 			// Determine callback URLs - end.
 			// General-purpose temp location - start.
-			TEMP_LOCATION = System.getenv().getOrDefault(ENV_TEMP_LOCATION, config.getString("gitb.engine.temp.location", "./temp/"));
-			TEMP_LOCATION = Strings.CS.appendIfMissing(TEMP_LOCATION, "/");
+			TEMP_LOCATION = resolveTempLocation(config);
 			// General-purpose temp location - end.
 			// Temp storage properties - start.
 			TEMP_STORAGE_ENABLED = Boolean.parseBoolean(System.getenv().getOrDefault(ENV_TEMP_STORAGE_ENABLED, config.getString("gitb.engine.storage.enabled", "true")));

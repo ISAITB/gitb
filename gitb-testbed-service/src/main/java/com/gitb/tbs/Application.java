@@ -15,6 +15,7 @@
 
 package com.gitb.tbs;
 
+import com.gitb.engine.TestEngineConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -22,6 +23,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class Application {
 
     public static void main(String[] args) {
+        // Keep all temporary files under the engine's temp location (never the OS temp folder) - this must come first.
+        var tempRoot = TestEngineConfiguration.configureTempFolders();
+        // Embedded Tomcat's working folder and the folder for the parts of incoming multipart requests.
+        System.setProperty("server.tomcat.basedir", TestEngineConfiguration.prepareTempFolder(tempRoot, "tomcat", true).toString());
+        System.setProperty("spring.servlet.multipart.location", TestEngineConfiguration.prepareTempFolder(tempRoot, "uploads", true).toString());
         SpringApplication.run(Application.class, args);
     }
 

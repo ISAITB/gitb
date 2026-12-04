@@ -520,13 +520,46 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 	}
 
 	/**
-	 * Create a new empty file in the application's temp folder (never the OS temp folder). Callers are responsible for
+	 * The working folder of operations that create throwaway files and folders (and delete them once done). Nothing is
+	 * created directly in the temp folder: whatever an interrupted or failed operation leaves here is removed by a periodic
+	 * cleanup (see hooks.PostStartHook).
+	 */
+	def getWorkFolder(): File = {
+		new File(getTempFolder(), "work")
+	}
+
+	/**
+	 * Create a new empty file in the application's work folder (never the OS temp folder). Callers are responsible for
 	 * deleting the file once it is no longer needed.
 	 */
 	def createTempFile(prefix: String, suffix: Option[String] = None): Path = {
-		val tempFolder = getTempFolder().toPath
-		Files.createDirectories(tempFolder)
-		Files.createTempFile(tempFolder, prefix, suffix.orNull)
+		Files.createTempFile(Files.createDirectories(getWorkFolder().toPath), prefix, suffix.orNull)
+	}
+
+	/**
+	 * Create a new empty folder in the application's work folder (never the OS temp folder). Callers are responsible for
+	 * deleting the folder once it is no longer needed.
+	 */
+	def createTempFolder(prefix: String): Path = {
+		Files.createTempDirectory(Files.createDirectories(getWorkFolder().toPath), prefix)
+	}
+
+	/**
+	 * The root folder of uploaded (or fetched) test suite archives while they are validated and deployed. An archive
+	 * awaiting the user's confirmation is moved (with its folder) to the pending folder.
+	 */
+	def getTestSuiteUploadFolder(): File = {
+		new File(getTempFolder(), "test-suite-uploads")
+	}
+
+	/**
+	 * A new (not yet existing) file for an uploaded test suite archive, in its own folder of the test suite upload folder
+	 * (the folder's name serves as the pending test suite's identifier). Callers delete the folder once done.
+	 */
+	def newTestSuiteUploadFile(): File = {
+		val folder = new File(getTestSuiteUploadFolder(), RandomStringUtils.secure().next(10, false, true))
+		Files.createDirectories(folder.toPath)
+		new File(folder, "ts_" + RandomStringUtils.secure().next(10, false, true) + ".zip")
 	}
 
 	def getTempReportFolder(): File = {
@@ -571,6 +604,20 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 	 */
 	def getPendingFolder(pendingId: String): Option[Path] = {
 		RepositoryUtils.resolvePendingFolder(getPendingFolder(), pendingId)
+	}
+
+	/**
+	 * The root folder of pending data imports (archives whose preview awaits confirmation or cancellation).
+	 */
+	def getPendingImportFolder(): File = {
+		new File(getTempFolder(), "pending-imports")
+	}
+
+	/**
+	 * The folder of a pending data import, or None if the identifier is invalid (see RepositoryUtils.resolvePendingFolder).
+	 */
+	def getPendingImportFolder(pendingImportId: String): Option[Path] = {
+		RepositoryUtils.resolvePendingFolder(getPendingImportFolder(), pendingImportId)
 	}
 
 	/**

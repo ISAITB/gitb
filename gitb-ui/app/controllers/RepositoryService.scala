@@ -1495,6 +1495,8 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   private def confirmImportInternal(request: Request[AnyContent], fnImportData: (Export, ImportSettings, List[ImportItem]) => Future[Unit]): Future[Result] = {
     val (pendingImportId, pendingFolder) = resolvePendingImportFolder(request)
+    // Refresh the folder's timestamp so that the periodic cleanup of pending imports never deletes it while the import completes.
+    pendingFolder.toFile.setLastModified(System.currentTimeMillis())
     val importSettings = JsonUtil.parseJsImportSettings(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SETTINGS))
     val importItems = JsonUtil.parseJsImportItems(ParameterExtractor.requiredBodyParameter(request, ParameterNames.ITEMS))
     // The import is completed as a background job (see UserJobManager).

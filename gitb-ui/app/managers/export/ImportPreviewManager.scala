@@ -30,7 +30,7 @@ import org.xml.sax.helpers.DefaultHandler
 import org.xml.sax.{Attributes, SAXException}
 import persistence.db._
 import play.api.db.slick.DatabaseConfigProvider
-import utils.{ClamAVClient, ZipArchiver}
+import utils.{ClamAVClient, RepositoryUtils, ZipArchiver}
 
 import java.io.{File, InputStream}
 import java.nio.file.{Files, Path, Paths}
@@ -48,6 +48,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                                      systemConfigurationManager: SystemConfigurationManager,
                                      communityManager: CommunityManager,
                                      customContentManager: CustomContentManager,
+                                     repositoryUtils: RepositoryUtils,
                                      dbConfigProvider: DatabaseConfigProvider)
                                     (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -67,19 +68,15 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
   )
 
 
-  def getTempFolder(): File = {
-    new File("/tmp")
-  }
-
   def getPendingFolder(): File = {
-    new File(getTempFolder(), "pending")
+    repositoryUtils.getPendingImportFolder()
   }
 
   /**
    * The folder of a pending import, or None if the identifier is invalid (see RepositoryUtils.resolvePendingFolder).
    */
   def getPendingFolder(pendingImportId: String): Option[Path] = {
-    utils.RepositoryUtils.resolvePendingFolder(getPendingFolder(), pendingImportId)
+    repositoryUtils.getPendingImportFolder(pendingImportId)
   }
 
   private def listBufferToNameMap[A](input: Iterable[A], nameFn: A => String): mutable.Map[String, A] = {

@@ -133,7 +133,7 @@ class TranslationOverrideService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canManageSystemSettings(request).flatMap { _ =>
       fileTypeOf(request) match {
         case Some(fileType) =>
-          val tempFolder = Files.createTempDirectory(Files.createDirectories(repositoryUtils.getTempFolder().toPath), "i18n_")
+          val tempFolder = repositoryUtils.createTempFolder("i18n_")
           val result = translationOverrideManager.getOverview().flatMap { overview =>
             val languages = fileType match {
               case "override" => overview.filter(_.hasOverride)

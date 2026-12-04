@@ -32,7 +32,6 @@ import models._
 import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.codec.binary.Base64
 import org.apache.commons.io.{FileUtils, FilenameUtils}
-import org.apache.commons.lang3.RandomStringUtils
 import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.Source
@@ -43,7 +42,7 @@ import utils._
 import utils.signature.SigUtils
 
 import java.io.File
-import java.nio.file.{Files, Paths, StandardCopyOption}
+import java.nio.file.{Files, StandardCopyOption}
 import java.security.cert.{Certificate, CertificateExpiredException, CertificateNotYetValidException, X509Certificate}
 import java.security.{KeyStore, NoSuchAlgorithmException}
 import java.util.UUID
@@ -803,15 +802,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         val testSuiteUri = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TEST_SUITE_URI)
         ParameterExtractor.extractFiles(request).get(ParameterNames.FILE) match {
           case Some(testSuite) =>
-            val testSuiteFileName = "ts_"+RandomStringUtils.secure().next(10, false, true)+".zip"
-            val file = Paths.get(
-              repositoryUtils.getTempFolder().getAbsolutePath,
-              RandomStringUtils.secure().next(10, false, true),
-              testSuiteFileName
-            ).toFile
-            file.getParentFile.mkdirs()
+            val file = repositoryUtils.newTestSuiteUploadFile()
             Files.move(testSuite.file.toPath, file.toPath, StandardCopyOption.REPLACE_EXISTING)
-            logger.debug("Test suite file uploaded - filename: [{}] content type: [{}]", testSuiteFileName, testSuite.contentType)
+            logger.debug("Test suite file uploaded - filename: [{}] content type: [{}]", file.getName, testSuite.contentType)
             Future.successful(Right(file): Either[Result, File])
           case None =>
             testSuiteUri match {
@@ -846,6 +839,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
               ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteUploadResult(result).toString())
             }
           } else {
+            FileUtils.deleteQuietly(file.getParentFile)
             Future.successful(virusCheckResponse)
           }
       }
@@ -1318,7 +1312,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   def testCommunityKeystore(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
-    val tempKeystorePath = Paths.get(repositoryUtils.getTempFolder().getAbsolutePath, UUID.randomUUID().toString)
+    val tempKeystorePath = repositoryUtils.getWorkFolder().toPath.resolve(UUID.randomUUID().toString)
     val task = for {
       _ <- authorizationManager.canUpdateConformanceCertificateSettings(request, communityId)
       paramMap <- Future.successful(ParameterExtractor.paramMap(request))
@@ -1352,6 +1346,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
               val keystorePasswordToUse = keystorePassword.getOrElse(storedSettings.get.keystorePassword)
               val keyPasswordToUse = keyPassword.getOrElse(storedSettings.get.keyPassword)
               val keystoreFileToUse = keystoreInfo.keystoreFile.getOrElse {
+                Files.createDirectories(tempKeystorePath.getParent)
                 Files.write(tempKeystorePath, Base64.decodeBase64(MimeUtil.getBase64FromDataURL(storedSettings.get.keystoreFile)))
                 tempKeystorePath.toFile
               }

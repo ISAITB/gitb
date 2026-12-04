@@ -17,7 +17,7 @@ package managers
 
 import exceptions.UnacceptableUriException
 import models.I18nMessage
-import org.apache.commons.lang3.RandomStringUtils
+import org.apache.commons.io.FileUtils
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.FileIO
 import org.slf4j.LoggerFactory
@@ -26,7 +26,6 @@ import utils.{RepositoryUtils, UriAuthorizer}
 
 import java.io.File
 import java.net.URI
-import java.nio.file.Paths
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -98,13 +97,7 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
           }
         } else if (status >= 200 && status < 300) {
           // Success: stream the body into a temp file.
-          val testSuiteFileName = "ts_" + RandomStringUtils.secure.next(10, false, true) + ".zip"
-          val tempPath = Paths.get(
-            repositoryUtils.getTempFolder().getAbsolutePath,
-            RandomStringUtils.secure.next(10, false, true),
-            testSuiteFileName
-          )
-          tempPath.toFile.getParentFile.mkdirs()
+          val tempPath = repositoryUtils.newTestSuiteUploadFile().toPath
           response.bodyAsSource.runWith(FileIO.toPath(tempPath)).map { result =>
             if (result.wasSuccessful) {
               logger.debug("Downloaded remote test suite archive to: {}", tempPath)
@@ -112,6 +105,11 @@ class RemoteArchiveFetcher @Inject()(ws: WSClient, repositoryUtils: RepositoryUt
             } else {
               throw result.getError
             }
+          }.recover {
+            case e: Throwable =>
+              // Callers only clean up a successfully downloaded archive.
+              FileUtils.deleteQuietly(tempPath.toFile.getParentFile)
+              throw e
           }
         } else {
           Future.failed(UnacceptableUriException(I18nMessage.of("error.uri.archiveReadFailed", "status" -> status)))

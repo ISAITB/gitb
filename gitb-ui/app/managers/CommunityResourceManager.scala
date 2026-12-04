@@ -24,7 +24,7 @@ import utils.{RepositoryUtils, ZipArchiver}
 import java.io.File
 import java.nio.file.{Files, Path}
 import java.util.regex.Pattern
-import java.util.{Locale, UUID}
+import java.util.Locale
 import javax.inject.{Inject, Singleton}
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
@@ -160,8 +160,14 @@ class CommunityResourceManager @Inject()(repositoryUtils: RepositoryUtils,
   }
 
   def saveCommunityResourcesInBulk(communityId: Long, archive: File, updateMatching: Boolean): Future[(Int, Int)] = {
-    val tempFolder = Path.of(repositoryUtils.getTempFolder().getAbsolutePath, UUID.randomUUID().toString).toFile
-    val extractedFiles: Map[String, Path] = new ZipArchiver(archive.toPath, tempFolder.toPath).unzip().asScala.toMap
+    val tempFolder = repositoryUtils.createTempFolder("resources_").toFile
+    val extractedFiles: Map[String, Path] = try {
+      new ZipArchiver(archive.toPath, tempFolder.toPath).unzip().asScala.toMap
+    } catch {
+      case e: Exception =>
+        FileUtils.deleteQuietly(tempFolder)
+        throw e
+    }
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       existingResources <- {
@@ -340,11 +346,10 @@ class CommunityResourceManager @Inject()(repositoryUtils: RepositoryUtils,
         .map(x => (x.id, x.name))
         .result
     } yield resources).map { resources =>
-      // Copy all applicable files to temp folder.
-      val tempFolder = Path.of(repositoryUtils.getTempFolder().getAbsolutePath, UUID.randomUUID().toString)
-      val archive = Path.of(repositoryUtils.getTempFolder().getAbsolutePath, tempFolder.toFile.getName+".zip")
+      // Copy all applicable files to a temp folder, from which the archive is created (next to it).
+      val tempFolder = repositoryUtils.createTempFolder("resources_")
+      val archive = tempFolder.resolveSibling(tempFolder.getFileName.toString + ".zip")
       try {
-        Files.createDirectories(tempFolder)
         resources.foreach { resource =>
           val targetFile = Path.of(tempFolder.toString, resource._2)
           Files.copy(repositoryUtils.getCommunityResource(communityId, resource._1).toPath, targetFile)
@@ -352,9 +357,11 @@ class CommunityResourceManager @Inject()(repositoryUtils: RepositoryUtils,
         new ZipArchiver(tempFolder, archive).zip()
       } catch {
         case e: Exception =>
-          if (tempFolder.toFile.exists()) FileUtils.deleteQuietly(tempFolder.toFile)
           if (archive.toFile.exists()) FileUtils.deleteQuietly(archive.toFile)
           throw e
+      } finally {
+        // The copies are no longer needed once the archive is created (the archive is moved to the job's folder).
+        FileUtils.deleteQuietly(tempFolder.toFile)
       }
       archive
     }

@@ -23,7 +23,7 @@ import org.apache.commons.io.FileUtils
 import play.api.db.slick.DatabaseConfigProvider
 import utils.{JsonUtil, RepositoryUtils}
 
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, StandardCopyOption}
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Using
@@ -61,9 +61,9 @@ class StartupWizardManager @Inject() (systemConfigurationManager: SystemConfigur
     DB.run(action.transactionally).flatMap { _ =>
       // Import samples (if needed)
       if (samples) {
-        val samplesArchive = Path.of(repositoryUtils.getTempFolder().getAbsolutePath, "samples_%s.zip".formatted(System.currentTimeMillis()))
+        val samplesArchive = repositoryUtils.createTempFile("samples_", Some(".zip"))
         Using.resource(Thread.currentThread().getContextClassLoader.getResourceAsStream("other/samples.zip")) { stream =>
-          Files.copy(stream, samplesArchive)
+          Files.copy(stream, samplesArchive, StandardCopyOption.REPLACE_EXISTING)
         }
         // The samples may be installed again: existing data that is not part of them must be retained.
         importCompleteManager.importSandboxData(samplesArchive.toFile, "samples", checkArchiveHash = false, deleteUnmatchedData = false).map { result =>
