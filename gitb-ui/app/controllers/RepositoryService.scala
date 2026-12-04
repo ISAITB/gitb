@@ -1447,10 +1447,19 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  private def resolvePendingImportFolder(request: Request[AnyContent]): (String, Path) = {
+    val pendingImportId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PENDING_ID)
+    importPreviewManager.getPendingFolder(pendingImportId) match {
+      case Some(folder) => (pendingImportId, folder)
+      case None =>
+        logger.warn("Rejected invalid pending import ID [{}]", StringUtils.abbreviate(pendingImportId, 100))
+        throw InvalidRequestException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.unexpectedFailure"))
+    }
+  }
+
   private def cancelImportInternal(request: Request[AnyContent]): Future[Result] = {
     Future.successful {
-      val pendingImportId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PENDING_ID)
-      val pendingFolder = Paths.get(importPreviewManager.getPendingFolder().getAbsolutePath, pendingImportId)
+      val (_, pendingFolder) = resolvePendingImportFolder(request)
       // Delete temporary folder (if exists)
       FileUtils.deleteQuietly(pendingFolder.toFile)
       ResponseConstructor.constructEmptyResponse
@@ -1485,8 +1494,7 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   private def confirmImportInternal(request: Request[AnyContent], fnImportData: (Export, ImportSettings, List[ImportItem]) => Future[Unit]): Future[Result] = {
-    val pendingImportId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PENDING_ID)
-    val pendingFolder = Paths.get(importPreviewManager.getPendingFolder().getAbsolutePath, pendingImportId)
+    val (pendingImportId, pendingFolder) = resolvePendingImportFolder(request)
     val importSettings = JsonUtil.parseJsImportSettings(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SETTINGS))
     val importItems = JsonUtil.parseJsImportItems(ParameterExtractor.requiredBodyParameter(request, ParameterNames.ITEMS))
     // The import is completed as a background job (see UserJobManager).

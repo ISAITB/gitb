@@ -75,6 +75,13 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     new File(getTempFolder(), "pending")
   }
 
+  /**
+   * The folder of a pending import, or None if the identifier is invalid (see RepositoryUtils.resolvePendingFolder).
+   */
+  def getPendingFolder(pendingImportId: String): Option[Path] = {
+    utils.RepositoryUtils.resolvePendingFolder(getPendingFolder(), pendingImportId)
+  }
+
   private def listBufferToNameMap[A](input: Iterable[A], nameFn: A => String): mutable.Map[String, A] = {
     val map = mutable.Map[String, A]()
     input.foreach { x =>

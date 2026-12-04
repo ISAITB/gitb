@@ -26,6 +26,7 @@ import models.Enums.{TestCaseUploadMatchType, TestResultStatus, TestSuiteReplace
 import models._
 import models.automation._
 import org.apache.commons.io.FileUtils
+import org.apache.commons.lang3.StringUtils
 import org.slf4j.{Logger, LoggerFactory}
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
@@ -459,7 +460,19 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	private def applyPendingTestSuiteActions(pendingTestSuiteIdentifier: String, overallAction: TestSuiteReplacementChoice, domainId: Long, sharedTestSuite: Boolean, actions: List[TestSuiteDeploymentAction]): Future[TestSuiteUploadResult] = {
-		val pendingTestSuiteFolder = new File(repositoryUtils.getPendingFolder(), pendingTestSuiteIdentifier)
+		// The identifier comes from the client: never resolve (and delete) anything outside the pending folder.
+		repositoryUtils.getPendingFolder(pendingTestSuiteIdentifier) match {
+			case Some(folder) =>
+				applyPendingTestSuiteActions(pendingTestSuiteIdentifier, folder.toFile, overallAction, domainId, sharedTestSuite, actions)
+			case None =>
+				logger.warn("Rejected invalid pending test suite ID [{}]", StringUtils.abbreviate(pendingTestSuiteIdentifier, 100))
+				Future.successful {
+					TestSuiteUploadResult.failure("The pending test suite could not be located")
+				}
+		}
+	}
+
+	private def applyPendingTestSuiteActions(pendingTestSuiteIdentifier: String, pendingTestSuiteFolder: File, overallAction: TestSuiteReplacementChoice, domainId: Long, sharedTestSuite: Boolean, actions: List[TestSuiteDeploymentAction]): Future[TestSuiteUploadResult] = {
 		val task = for {
 			result <- {
 				if (overallAction == TestSuiteReplacementChoice.PROCEED) {

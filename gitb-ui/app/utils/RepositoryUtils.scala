@@ -58,6 +58,32 @@ object RepositoryUtils {
 	case class ParsedTestCase(testCase: TestCases, updateApproach: Option[Update], definition: com.gitb.tdl.TestCase)
 	case class TestCaseGroupWithIndexes(group: TestCaseGroup, testCaseEntryIndexes: ListBuffer[Int])
 
+	private final val PENDING_ID_PATTERN = java.util.regex.Pattern.compile("^[A-Za-z0-9]{1,64}$")
+
+	/**
+	 * Resolve the folder of a pending item (data import or test suite) from its client-provided identifier.
+	 *
+	 * The identifier is accepted only if it is a plain alphanumeric name and the resulting path is a direct child of
+	 * the pending root, so that it can never point outside it.
+	 *
+	 * @param pendingRoot The root folder of pending items.
+	 * @param pendingId The identifier of the pending item.
+	 * @return The item's folder, or None if the identifier is invalid.
+	 */
+	def resolvePendingFolder(pendingRoot: File, pendingId: String): Option[Path] = {
+		if (pendingId != null && PENDING_ID_PATTERN.matcher(pendingId).matches()) {
+			val root = pendingRoot.toPath.toAbsolutePath.normalize()
+			val folder = root.resolve(pendingId).normalize()
+			if (folder.getParent == root) {
+				Some(folder)
+			} else {
+				None
+			}
+		} else {
+			None
+		}
+	}
+
 }
 
 @Singleton
@@ -538,6 +564,13 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 
 	def getPendingFolder(): File = {
 		new File(getTempFolder(), "pending")
+	}
+
+	/**
+	 * The folder of a pending test suite, or None if the identifier is invalid (see RepositoryUtils.resolvePendingFolder).
+	 */
+	def getPendingFolder(pendingId: String): Option[Path] = {
+		RepositoryUtils.resolvePendingFolder(getPendingFolder(), pendingId)
 	}
 
 	/**
