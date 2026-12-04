@@ -676,6 +676,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     for {
       userIds <- PersistenceSchema.users.filter(_.organization === orgId).map(_.id).result
       _ <- userPreferenceManager.deletePreferencesForUsers(userIds)
+      _ <- UserJobManager.deleteJobsForUsers(userIds)
       _ <- messageManager.clearUserReferences(userIds)
       _ <- PersistenceSchema.users.filter(_.id inSet userIds).delete
     } yield ()

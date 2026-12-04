@@ -20,8 +20,8 @@ import controllers.CommunityService.SelfRegistrationInfo
 import controllers.util.ParameterExtractor.{optionalLongBodyParameter, requiredBodyParameter}
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{AuthenticationManager, AuthorizationManager, CommunityManager, DataTranslationManager, I18nManager, OrganizationManager, ServerEventManager, TestFlagManager}
-import models.Enums.{SelfRegistrationRestriction, SelfRegistrationType}
+import managers.{AuthenticationManager, AuthorizationManager, CommunityManager, DataTranslationManager, I18nManager, OrganizationManager, ServerEventManager, TestFlagManager, UserJobManager}
+import models.Enums.{SelfRegistrationRestriction, SelfRegistrationType, UserJobType}
 import models._
 import org.apache.commons.io.FileUtils
 import org.apache.commons.lang3.StringUtils
@@ -74,6 +74,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
                                   authenticationManager: AuthenticationManager,
                                   serverEventManager: ServerEventManager,
                                   dataTranslationManager: DataTranslationManager,
+                                  userJobManager: UserJobManager,
                                   i18nManager: I18nManager)
                                  (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -253,9 +254,10 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
     */
   def deleteCommunity(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteCommunity(request, communityId).flatMap { _ =>
-      communityManager.deleteCommunity(communityId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        communityManager.deleteCommunity(communityId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 

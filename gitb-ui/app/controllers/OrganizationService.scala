@@ -18,7 +18,8 @@ package controllers
 import config.Configurations
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, DataTranslationManager, I18nManager, MergeManager, OrganizationManager, TestResultManager, UserManager}
+import managers.{AuthorizationManager, DataTranslationManager, I18nManager, MergeManager, OrganizationManager, TestResultManager, UserJobManager, UserManager}
+import models.Enums.UserJobType
 import models.I18nMessage
 import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.io.FileUtils
@@ -41,7 +42,8 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
                                      authorizationManager: AuthorizationManager,
                                      dataTranslationManager: DataTranslationManager,
                                      i18nManager: I18nManager,
-                                     testResultManager: TestResultManager)
+                                     testResultManager: TestResultManager,
+                                     userJobManager: UserJobManager)
                                     (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   /**
@@ -257,9 +259,10 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
    */
   def deleteOrganization(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteOrganisation(request, orgId).flatMap { _ =>
-      organizationManager.deleteOrganizationWrapper(orgId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        organizationManager.deleteOrganizationWrapper(orgId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 
@@ -269,9 +272,12 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
   def mergeOrganisation(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val mergeRequest = JsonUtil.parseJsMergeRequest(ParameterExtractor.requiredBodyParameter(request, ParameterNames.CONFIG))
     authorizationManager.canMergeOrganisation(request, orgId, mergeRequest.target).flatMap { _ =>
-      mergeManager.process(orgId, mergeRequest).map { organisationId =>
-        ResponseConstructor.constructJsonResponse(Json.obj("id" -> organisationId).toString())
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        mergeManager.process(orgId, mergeRequest).map { organisationId =>
+          UserJobManager.JsonResult(Json.obj("id" -> organisationId).toString())
+        }
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 

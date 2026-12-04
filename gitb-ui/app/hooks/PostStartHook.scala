@@ -52,6 +52,7 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
                                systemConfigurationManager: SystemConfigurationManager,
                                testResultManager: TestResultManager,
                                testResultTextsManager: TestResultTextsManager,
+                               userJobManager: UserJobManager,
                                importCompleteManager: ImportCompleteManager,
                                repositoryUtils: RepositoryUtils,
                                environment: Environment,
@@ -98,6 +99,7 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             _ <- cleanupTempFiles()
             _ <- archiveOldTestSessions()
             _ <- cleanupTestResultTexts()
+            _ <- cleanupUserJobs()
             _ <- prepareRestApiDocumentation()
             _ <- prepareTheme()
             _ <- setupAdministratorOneTimePassword()
@@ -648,6 +650,26 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
             case e: Exception =>
               // Errors here must never bubble up and cancel the schedule - log and retry on the next run.
               logger.warn("Failed to delete unused sets of translated texts of test sessions.", e)
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Mark the background user jobs interrupted by the last stop as failed and schedule the deletion of the results that
+   * are not retrieved in time (see UserJobManager).
+   */
+  private def cleanupUserJobs(): Future[Cancellable] = {
+    userJobManager.recoverInterruptedJobs().recover {
+      case e: Exception => logger.warn("Failed to mark interrupted user jobs as failed.", e)
+    }.map { _ =>
+      actorSystem.scheduler.scheduleWithFixedDelay(1.minutes, 5.minutes) {
+        () => {
+          userJobManager.cleanup().recover {
+            case e: Exception =>
+              // Errors here must never bubble up and cancel the schedule - log and retry on the next run.
+              logger.warn("Failed to clean up user jobs.", e)
           }
         }
       }

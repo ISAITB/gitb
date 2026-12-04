@@ -27,6 +27,8 @@ import java.nio.file.{Files, Path}
  */
 object CsvUtil {
 
+  val CSV_CONTENT_TYPE = "text/csv; charset=utf-8"
+
   // Encoded in UTF-8 as the byte order mark (EF BB BF).
   private val Bom: Char = 0xFEFF.toChar
   private val LineEnd = "\r\n"

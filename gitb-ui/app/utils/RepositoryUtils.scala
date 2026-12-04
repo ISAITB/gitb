@@ -540,6 +540,17 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 		new File(getTempFolder(), "pending")
 	}
 
+	/**
+	 * The root folder of the background user jobs' working folders (see managers.UserJobManager).
+	 */
+	def getUserJobsFolder(): File = {
+		new File(getTempFolder(), "jobs")
+	}
+
+	def getUserJobFolder(jobId: String): File = {
+		new File(getUserJobsFolder(), jobId)
+	}
+
 	def getTmpValidationFolder(): File = {
 		new File(getTempFolder(), "ts_validation")
 	}

@@ -43,6 +43,7 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
                                        userManager: UserManager,
                                        repositoryUtils: RepositoryUtils,
                                        serverEventManager: ServerEventManager,
+                                       userJobManager: UserJobManager,
                                        config: org.pac4j.core.config.Config,
                                        playSessionStore: SessionStore)
                                       (implicit ec: ExecutionContext) extends AbstractController(cc) {
@@ -344,6 +345,12 @@ class AuthenticationService @Inject() (authorizedAction: AuthorizedAction,
       accessToken.foreach { token =>
         TokenCache.deleteOAthToken(token)
         serverEventManager.closeChannelsForToken(token, ServerEventManager.CLOSE_REASON_LOGOUT)
+      }
+      // Cancel the user's background jobs if no other browser tab remains to retrieve their results.
+      ParameterExtractor.extractOptionalUserId(request).foreach { userId =>
+        userJobManager.userLoggedOut(userId).recover {
+          case e: Exception => logger.warn("Failed to cancel the background jobs of a logged out user", e)
+        }
       }
       /*
        * The browser session may meanwhile belong to a newer login (e.g. made in another tab). In this case a logout

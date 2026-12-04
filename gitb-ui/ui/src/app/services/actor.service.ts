@@ -16,6 +16,7 @@
 import { Injectable } from '@angular/core';
 import { ROUTES } from '../common/global';
 import { RestService } from './rest.service';
+import { JobService } from './job.service';
 import { BadgesInfo } from '../components/manage-badges/badges-info';
 import { DataService } from './data.service';
 import { DataTranslations } from '../types/data-translations';
@@ -27,14 +28,15 @@ export class ActorService {
 
   constructor(
     private readonly restService: RestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly jobService: JobService
   ) { }
 
   deleteActor(actorId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.ActorService.deleteActor(actorId).url,
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   updateActor(id: number, actorId: string, name: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations) {

@@ -14,13 +14,10 @@
  */
 
 import {Injectable} from '@angular/core';
-import {HttpResponse} from '@angular/common/http';
 import {Observable, throwError} from 'rxjs';
-import {saveAs} from 'file-saver';
 
 import {HttpRequestConfig} from '../types/http-request-config.type';
-import {catchError, map, mergeMap, share} from 'rxjs/operators';
-import {Utils} from '../common/utils';
+import {catchError, mergeMap, share} from 'rxjs/operators';
 import {AuthProviderService} from './auth-provider.service';
 import {ErrorService} from './error.service';
 import {BaseRestService} from './base-rest.service';
@@ -68,26 +65,6 @@ export class RestService {
     }, config.errorHandler)
   }
 
-  /**
-   * Make a search request for which the backend returns all results as a CSV export (instead of JSON), and save the
-   * returned file.
-   */
-  exportCsv(path: string, data: any): Observable<void> {
-    return this.post<HttpResponse<ArrayBuffer>>({
-      path: path,
-      authenticate: true,
-      data: data,
-      accept: 'text/csv', // i18n-ignore
-      arrayBuffer: true,
-      httpResponse: true
-    }).pipe(
-      map((response) => {
-        if (response) {
-          saveAs(new Blob([response.body as ArrayBuffer], {type: 'text/csv'}), Utils.fileNameFromContentDisposition(response, 'export.csv')) // i18n-ignore
-        }
-      })
-    )
-  }
 
   private errorDueToSsoExpiryAfterPageRefresh(response: any): boolean {
     /*

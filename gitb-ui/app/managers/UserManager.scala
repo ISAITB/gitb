@@ -339,6 +339,8 @@ class UserManager @Inject() (accountManager: AccountManager,
     for {
       // Delete preferences.
       _ <- userPreferenceManager.deletePreferencesForUsers(userIds)
+      // Delete background jobs.
+      _ <- UserJobManager.deleteJobsForUsers(userIds)
       // Clear message references (sender name/id snapshot and unread status) - must run before the users are deleted.
       _ <- messageManager.clearUserReferences(userIds.toSeq)
       // Delete user entries.

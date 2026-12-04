@@ -394,6 +394,9 @@ POST  /api/tests/flag/:sessionId              @controllers.TestService.setTestSe
 GET     /api/events                                   @controllers.ServerEventService.connect()
 POST    /api/events/session/:sessionId                @controllers.ServerEventService.subscribeToTestSession(sessionId: String)
 DELETE  /api/events/session/:sessionId                @controllers.ServerEventService.unsubscribeFromTestSession(sessionId: String)
+GET     /api/jobs                                     @controllers.UserJobService.getJobs()
+GET     /api/jobs/:jobId/result                       @controllers.UserJobService.getJobResult(jobId: String)
+DELETE  /api/jobs/:jobId                              @controllers.UserJobService.cancelJob(jobId: String)
 
 # Test suite management API
 DELETE /api/suite/:suite_id/undeploy           @controllers.TestSuiteService.undeployTestSuite(suite_id: Long)

@@ -1052,13 +1052,14 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
             .filterNot(_.id in PersistenceSchema.testResults.filter(_.organizationId.isDefined).map(_.organizationId).distinct)
             .filter(_.updateTime > minimumStartTime)
             .map(_.id)
-          // Delete the matching users.
-          PersistenceSchema.users
+          // Delete the matching users (and their background jobs).
+          val inactiveUsers = PersistenceSchema.users
             .filterNot(_.organization in organisationsWithoutAnyTestsButWithRecentUpdates)
             .filterNot(_.organization in organisationsWithRecentTests)
             .filter(_.id =!= Configurations.DEMOS_ACCOUNT)
             .filter(_.role inSet Set(UserRole.VendorUser.id.toShort, UserRole.VendorAdmin.id.toShort))
-            .delete
+          PersistenceSchema.userJobs.filter(_.userId in inactiveUsers.map(_.id)).delete
+            .andThen(inactiveUsers.delete)
             .flatMap(deletedCount => {
               DBIO.successful(Some(deletedCount))
             })

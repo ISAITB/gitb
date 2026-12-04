@@ -100,6 +100,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                                     remoteArchiveFetcher: RemoteArchiveFetcher,
                                     dataTranslationManager: DataTranslationManager,
                                     csvExportManager: CsvExportManager,
+                                    userJobManager: UserJobManager,
                                     i18nManager: I18nManager)
                                    (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -673,9 +674,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def deleteDomain(domain_id: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteDomain(request, domain_id).flatMap { _ =>
-      domainManager.deleteDomain(domain_id).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        domainManager.deleteDomain(domain_id).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 
@@ -980,10 +982,15 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
    */
   private def conformanceCsvResponse(request: RequestWithAttributes[AnyContent], statements: Source[ConformanceStatementFull, NotUsed],
                                      communityId: Option[Long], organisationId: Option[Long], parameterInfo: => Future[Option[ParameterInfo]]): Future[Result] = {
-    for {
-      info <- parameterInfo
-      file <- csvExportManager.conformanceStatements(statements, info, communityId, organisationId, ParameterExtractor.extractUserId(request), i18nManager.resolveLanguage(request))
-    } yield ResponseConstructor.constructCsvResponse(file)
+    // The export is produced as a background job (see UserJobManager).
+    val userId = ParameterExtractor.extractUserId(request)
+    val language = i18nManager.resolveLanguage(request)
+    userJobManager.submit(userId, UserJobType.CsvExport) { _ =>
+      for {
+        info <- parameterInfo
+        file <- csvExportManager.conformanceStatements(statements, info, communityId, organisationId, userId, language)
+      } yield UserJobManager.FileResult(file.file, file.fileName, Some(CsvUtil.CSV_CONTENT_TYPE))
+    }.map(ResponseConstructor.constructJobResponse)
   }
 
   def getConformanceBadgeStatus(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
@@ -1613,9 +1620,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       ParameterExtractor.extractTranslations(DataTranslationManager.EntityConformanceSnapshot, ParameterExtractor.optionalBodyParameter(request, ParameterNames.TRANSLATIONS)) match {
         case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
         case Right(translations) =>
-          conformanceManager.createConformanceSnapshot(communityId, label, publicLabel, isPublic, translations).map { snapshot =>
-            ResponseConstructor.constructJsonResponse(JsonUtil.jsConformanceSnapshot(snapshot, public = false, withApiKey = true, translations).toString)
-          }
+          // Executed as a background job (see UserJobManager).
+          userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+            conformanceManager.createConformanceSnapshot(communityId, label, publicLabel, isPublic, translations).map { snapshot =>
+              UserJobManager.JsonResult(JsonUtil.jsConformanceSnapshot(snapshot, public = false, withApiKey = true, translations).toString)
+            }
+          }.map(ResponseConstructor.constructJobResponse)
       }
     }
   }
@@ -1685,9 +1695,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def deleteConformanceSnapshot(snapshotId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageConformanceSnapshot(request, snapshotId).flatMap { _ =>
-      conformanceManager.deleteConformanceSnapshot(snapshotId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        conformanceManager.deleteConformanceSnapshot(snapshotId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 

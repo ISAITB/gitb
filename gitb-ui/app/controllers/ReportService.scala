@@ -16,7 +16,8 @@
 package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
-import managers.{AuthorizationManager, CommunityManager, CsvExportManager, I18nManager, ReportManager, TestResultManager}
+import managers.{AuthorizationManager, CommunityManager, CsvExportManager, I18nManager, ReportManager, TestResultManager, UserJobManager}
+import models.Enums.UserJobType
 import controllers.dto.ParameterInfo
 import models.{Constants, PagingInfo}
 import play.api.mvc._
@@ -36,6 +37,7 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
                                authorizationManager: AuthorizationManager,
                                communityManager: CommunityManager,
                                csvExportManager: CsvExportManager,
+                               userJobManager: UserJobManager,
                                i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -187,10 +189,14 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
                                    withOrganisation: Boolean, communityId: Option[Long], organisationId: Option[Long],
                                    parameterInfo: => Future[Option[ParameterInfo]], language: String): Future[Result] = {
     if (csv) {
-      for {
-        info <- parameterInfo
-        file <- csvExportManager.testSessions(search.stream(), completed, withOrganisation, info, communityId, organisationId, ParameterExtractor.extractUserId(request), language)
-      } yield ResponseConstructor.constructCsvResponse(file)
+      // The export is produced as a background job (see UserJobManager).
+      val userId = ParameterExtractor.extractUserId(request)
+      userJobManager.submit(userId, UserJobType.CsvExport) { _ =>
+        for {
+          info <- parameterInfo
+          file <- csvExportManager.testSessions(search.stream(), completed, withOrganisation, info, communityId, organisationId, userId, language)
+        } yield UserJobManager.FileResult(file.file, file.fileName, Some(CsvUtil.CSV_CONTENT_TYPE))
+      }.map(ResponseConstructor.constructJobResponse)
     } else {
       search.page(requestedPage(request)).map { results =>
         ResponseConstructor.constructJsonResponse(JsonUtil.jsTestResultSessionReports(results).toString())

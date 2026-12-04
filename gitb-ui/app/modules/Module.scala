@@ -15,7 +15,7 @@
 
 package modules
 
-import actors.{BulkTaskActor, SessionLaunchActor, SessionManagerActor, SessionUpdateActor, TestEngineSettingsUpdateActor, TriggerActor}
+import actors.{BulkTaskActor, SessionLaunchActor, SessionManagerActor, SessionUpdateActor, TestEngineSettingsUpdateActor, TriggerActor, UserJobActor}
 import com.google.inject.AbstractModule
 import hooks.{OnStopHook, PostStartHook}
 import managers.I18nManager
@@ -31,7 +31,9 @@ class Module extends AbstractModule with PekkoGuiceSupport {
     // Apply any Flyway migrations not covered by the current baseline.
     bind(classOf[MigrationInitializer]).asEagerSingleton()
     // Bind top level actors - START
-    bindActor[BulkTaskActor](BulkTaskActor.actorName)
+    // Bulk tasks are executed one by one, separately from the user jobs and the default dispatcher.
+    bindActor[BulkTaskActor](BulkTaskActor.actorName, _.withDispatcher("blocking-processor-dispatcher"))
+    bindActor[UserJobActor](UserJobActor.actorName)
     bindActor[TriggerActor](TriggerActor.actorName)
     bindActor[TestEngineSettingsUpdateActor](TestEngineSettingsUpdateActor.actorName)
     bindActor[SessionManagerActor](SessionManagerActor.actorName)

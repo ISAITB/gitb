@@ -17,9 +17,9 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.ErrorCodes
-import managers.{ActorManager, AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager}
+import managers.{ActorManager, AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager, UserJobManager}
 import models.{BadgeInfo, I18nMessage}
-import models.Enums.{LabelType, TestResultStatus}
+import models.Enums.{LabelType, TestResultStatus, UserJobType}
 import play.api.libs.json.{JsNull, JsString, JsValue, Json}
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 import utils.{HtmlUtil, JsonUtil, RepositoryUtils}
@@ -34,14 +34,16 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
                               authorizationManager: AuthorizationManager,
                               communityLabelManager: CommunityLabelManager,
                               dataTranslationManager: DataTranslationManager,
+                              userJobManager: UserJobManager,
                               i18nManager: I18nManager)
                              (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteActor(actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteActor(request, actorId).flatMap { _ =>
-      actorManager.deleteActorWrapper(actorId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        actorManager.deleteActorWrapper(actorId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 

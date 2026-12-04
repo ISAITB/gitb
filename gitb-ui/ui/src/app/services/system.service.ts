@@ -20,6 +20,7 @@ import { System } from '../types/system';
 import { SystemParameter } from '../types/system-parameter';
 import { DataService } from './data.service';
 import { RestService } from './rest.service';
+import { JobService } from './job.service';
 import {SearchResult} from '../types/search-result';
 
 @Injectable({
@@ -29,7 +30,8 @@ export class SystemService {
 
   constructor(
     private readonly restService: RestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly jobService: JobService
   ) { }
 
   searchSystemsByOrganisation(orgId: number, page: number|undefined, limit: number|undefined) {
@@ -207,13 +209,13 @@ export class SystemService {
   }
 
   deleteSystem(systemId: number, organisationId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.SystemService.deleteSystem(systemId).url,
       params: {
         organization_id: organisationId
       },
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   defineConformanceStatements(system: number, actorIds: Set<number>) {

@@ -115,15 +115,10 @@ object ResponseConstructor extends Results{
   }
 
   /**
-   * Send a generated CSV export as an attachment, deleting its file once sent.
+   * The response to a request processed as a background user job (see managers.UserJobManager).
    */
-  def constructCsvResponse(file: ReportFileInfo)(implicit ec: ExecutionContext, fileMimeTypes: FileMimeTypes): Result = {
-    Ok.sendFile(
-      content = file.file.toFile,
-      inline = false,
-      fileName = _ => Some(file.fileName),
-      onClose = () => FileUtils.deleteQuietly(file.file.toFile)
-    ).as("text/csv; charset=utf-8")
+  def constructJobResponse(jobId: String): Result = {
+    Ok(JsonUtil.jsUserJob(jobId).toString()).as(JSON)
   }
 
   def constructAvailabilityResponse(isAvailable:Boolean):Result = {

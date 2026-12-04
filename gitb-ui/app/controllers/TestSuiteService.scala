@@ -20,7 +20,7 @@ import exceptions.{ErrorCodes, UserException}
 import managers._
 import managers.translations.TagTranslations
 import models.I18nMessage
-import models.Enums.LabelType
+import models.Enums.{LabelType, UserJobType}
 import org.apache.commons.io.FileUtils
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 import utils.{HtmlUtil, JsonUtil, RepositoryUtils}
@@ -39,8 +39,9 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 																	communityLabelManager: CommunityLabelManager,
 																	testSuiteManager: TestSuiteManager,
 																	testCaseManager: TestCaseManager,
-																		dataTranslationManager: DataTranslationManager,
+																	dataTranslationManager: DataTranslationManager,
 																	authorizationManager: AuthorizationManager,
+																	userJobManager: UserJobManager,
 																		i18nManager: I18nManager)
 																 (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
@@ -162,9 +163,10 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 
 	def undeployTestSuite(testSuiteId: Long): Action[AnyContent] = authorizedAction.async { request =>
 		authorizationManager.canDeleteTestSuite(request, testSuiteId).flatMap { _ =>
-			testSuiteManager.undeployTestSuiteWrapper(testSuiteId).map { _ =>
-				ResponseConstructor.constructEmptyResponse
-			}
+			// Executed as a background job (see UserJobManager).
+			userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+				testSuiteManager.undeployTestSuiteWrapper(testSuiteId).map(_ => UserJobManager.EmptyResult)
+			}.map(ResponseConstructor.constructJobResponse)
 		}
 	}
 
@@ -235,16 +237,15 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 
 	def downloadTestSuite(testSuiteId: Long): Action[AnyContent] = authorizedAction.async { request =>
 		authorizationManager.canDownloadTestSuite(request, testSuiteId).flatMap { _ =>
-			testSuiteManager.getTestSuites(Some(List(testSuiteId))).map { testSuites =>
-				val testSuite = testSuites.head
-				val testSuiteOutputPath = testSuiteManager.extractTestSuite(testSuite, None)
-				Ok.sendFile(
-					content = testSuiteOutputPath.toFile,
-					inline = false,
-					fileName = _ => Some(testSuiteOutputPath.toFile.getName),
-					onClose = () => FileUtils.deleteQuietly(testSuiteOutputPath.toFile)
-				)
-			}
+			// The archive is produced as a background job (see UserJobManager).
+			userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.TestSuiteArchive) { job =>
+				testSuiteManager.getTestSuites(Some(List(testSuiteId))).map { testSuites =>
+					val testSuite = testSuites.head
+					val fileName = "test_suite." + testSuite.id.toString + "." + System.currentTimeMillis() + ".zip"
+					val testSuiteOutputPath = testSuiteManager.extractTestSuite(testSuite, Some(job.folder.resolve(fileName)))
+					UserJobManager.FileResult(testSuiteOutputPath, fileName)
+				}
+			}.map(ResponseConstructor.constructJobResponse)
 		}
 	}
 

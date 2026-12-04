@@ -19,6 +19,7 @@ import {Specification} from '../types/specification';
 import {TestCase} from '../types/test-case';
 import {TestSuiteWithTestCases} from '../types/test-suite-with-test-cases';
 import {RestService} from './rest.service';
+import {JobService} from './job.service';
 import {ErrorDescription} from '../types/error-description';
 import {Id} from '../types/id';
 import {SearchResult} from '../types/search-result';
@@ -30,7 +31,8 @@ import {DataTranslations} from '../types/data-translations';
 export class TestSuiteService {
 
   constructor(
-    private readonly restService: RestService
+    private readonly restService: RestService,
+    private readonly jobService: JobService
   ) { }
 
 	searchTestSuites(domainIds: number[]|undefined, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, translate?: boolean) {
@@ -112,18 +114,17 @@ export class TestSuiteService {
 	}
 
 	downloadTestSuite(testSuiteId: number) {
-		return this.restService.get<ArrayBuffer>({
+		return this.jobService.getJob<ArrayBuffer>({
 			path: ROUTES.controllers.TestSuiteService.downloadTestSuite(testSuiteId).url,
-			authenticate: true,
-			arrayBuffer: true
-		})
+			authenticate: true
+		}, JobService.ARCHIVE_JOB)
 	}
 
 	undeployTestSuite(testSuiteId: number) {
-		return this.restService.delete<void>({
+		return this.jobService.deleteJob<void>({
 			path: ROUTES.controllers.TestSuiteService.undeployTestSuite(testSuiteId).url,
 			authenticate: true
-		})
+		}, JobService.ADMIN_ACTION_JOB)
 	}
 
 	updateTestCaseMetadata(testCaseId: number, name: string, description?: string, documentation?: string, optional?:boolean, disabled?:boolean, tags?: string, specReference?: string, specDescription?: string, specLink?:string, translations?: DataTranslations) {

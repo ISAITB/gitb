@@ -32,8 +32,17 @@ class ErrorFilter @Inject() (implicit ec: ExecutionContext, implicit val mat: Ma
 
   def apply(next: (RequestHeader) => Future[Result])
            (requestHeader: RequestHeader): Future[Result] = {
+    next(requestHeader).recover(ErrorFilter.errorResponse)
+  }
 
-    next(requestHeader) recover  {
+}
+
+object ErrorFilter {
+
+  /**
+   * The responses for the expected errors (also used for errors of background user jobs, see managers.UserJobManager).
+   */
+  val errorResponse: PartialFunction[Throwable, Result] = {
 
       case e:Error =>
         if (StringUtils.isBlank(e.getFaultInfo.getDescription)) {
@@ -65,6 +74,6 @@ class ErrorFilter @Inject() (implicit ec: ExecutionContext, implicit val mat: Ma
         e.i18nMessage.map(ResponseConstructor.constructAccessDeniedResponse(403, _))
           .getOrElse(ResponseConstructor.constructAccessDeniedResponse(403, e.msg))
 
-    }
   }
+
 }

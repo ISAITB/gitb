@@ -270,6 +270,10 @@ object JsonUtil {
     json
   }
 
+  def jsUserJob(jobId: String): JsObject = {
+    Json.obj("jobId" -> jobId)
+  }
+
   def jsImportPreviewResult(pendingImportId: String, importItems: Iterable[ImportItem], languageMismatch: Option[ImportLanguageMismatch]): JsObject = {
     var json = Json.obj(
       "pendingImportId" -> pendingImportId,

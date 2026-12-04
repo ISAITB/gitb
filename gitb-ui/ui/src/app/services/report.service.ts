@@ -37,16 +37,36 @@ import { ConformanceCertificateSettings } from '../types/conformance-certificate
 import { ConformanceOverviewCertificateSettings } from '../types/conformance-overview-certificate-settings';
 import { CommunityReportSettings } from '../types/community-report-settings';
 import { ConformanceStatementDocumentationReportSettings } from '../types/conformance-statement-documentation-report-settings';
+import { JobOptions, JobService } from './job.service';
+import { HttpRequestConfig } from '../types/http-request-config.type';
+import { JobReference } from '../types/job-reference';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ReportService {
 
+  // Reports are generated as background jobs (see JobService).
+  private static readonly REPORT_JOB: JobOptions = {
+    type: 'file',
+    leaveKey: 'jobs.pending.report',
+    doneKey: 'jobs.ready.report',
+    failedKey: 'jobs.failed.report'
+  }
+
   constructor(
     private readonly restService: RestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly jobService: JobService
   ) { }
+
+  private reportGet(config: HttpRequestConfig) {
+    return this.jobService.getJob<HttpResponse<ArrayBuffer>>(config, ReportService.REPORT_JOB)
+  }
+
+  private reportPost(config: HttpRequestConfig) {
+    return this.jobService.postJob<HttpResponse<ArrayBuffer>>(config, ReportService.REPORT_JOB)
+  }
 
   searchTestCasesInDomain(domainId: number, specificationIds: number[]|undefined, specificationGroupIds: number[]|undefined, actorIds: number[]|undefined, testSuiteIds: number[]|undefined, translate?: boolean) {
 		const data: any = {
@@ -227,7 +247,7 @@ export class ReportService {
   exportActiveTestResultsAsCsv(criteria: TestResultSearchCriteria, pendingAdminInteraction: boolean) {
     const params = this.criteriaToRequestParams(criteria, true)
     params.pending_admin_interaction = pendingAdminInteraction
-    return this.restService.exportCsv(ROUTES.controllers.ReportService.getActiveTestResults().url, params)
+    return this.jobService.exportCsv(ROUTES.controllers.ReportService.getActiveTestResults().url, params)
   }
 
   getSystemActiveTestResults(page: number, limit: number, organisationId: number, criteria: TestResultSearchCriteria) {
@@ -242,7 +262,7 @@ export class ReportService {
   }
 
   exportSystemActiveTestResultsAsCsv(organisationId: number, criteria: TestResultSearchCriteria) {
-    return this.restService.exportCsv(ROUTES.controllers.ReportService.getSystemActiveTestResults().url, this.criteriaToRequestParams(criteria, true, organisationId))
+    return this.jobService.exportCsv(ROUTES.controllers.ReportService.getSystemActiveTestResults().url, this.criteriaToRequestParams(criteria, true, organisationId))
   }
 
   getCompletedTestResults(page: number, limit: number, criteria: TestResultSearchCriteria) {
@@ -257,7 +277,7 @@ export class ReportService {
   }
 
   exportCompletedTestResultsAsCsv(criteria: TestResultSearchCriteria) {
-    return this.restService.exportCsv(ROUTES.controllers.ReportService.getFinishedTestResults().url, this.criteriaToRequestParams(criteria, false))
+    return this.jobService.exportCsv(ROUTES.controllers.ReportService.getFinishedTestResults().url, this.criteriaToRequestParams(criteria, false))
   }
 
   getTestResults(organisationId: number, page: number, limit: number, criteria: TestResultSearchCriteria) {
@@ -272,7 +292,7 @@ export class ReportService {
   }
 
   exportTestResultsAsCsv(organisationId: number, criteria: TestResultSearchCriteria) {
-    return this.restService.exportCsv(ROUTES.controllers.ReportService.getTestResults().url, this.criteriaToRequestParams(criteria, false, organisationId))
+    return this.jobService.exportCsv(ROUTES.controllers.ReportService.getTestResults().url, this.criteriaToRequestParams(criteria, false, organisationId))
   }
 
   getTestStepResults(sessionId: string) {
@@ -673,7 +693,7 @@ export class ReportService {
       system_id: systemId,
       locale: this.reportLocale(language)
     }
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceStatementDocumentationReport().url,
       data: data,
       authenticate: true,
@@ -691,7 +711,7 @@ export class ReportService {
     if (groupId != undefined) data.group_id = groupId
     if (specificationId != undefined) data.spec_id = specificationId
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportOwnConformanceOverviewCertificateReport().url,
       data: data,
       authenticate: true,
@@ -707,7 +727,7 @@ export class ReportService {
       locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportOwnConformanceCertificateReport().url,
       data: data,
       authenticate: true,
@@ -744,7 +764,7 @@ export class ReportService {
     if (groupId != undefined) data.group_id = groupId
     if (specId != undefined) data.spec_id = specId
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceOverviewCertificateReport().url,
       data: data,
       authenticate: true,
@@ -762,7 +782,7 @@ export class ReportService {
     if (groupId != undefined) data.group_id = groupId
     if (specId != undefined) data.spec_id = specId
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceOverviewReport().url,
       data: data,
       authenticate: true,
@@ -798,7 +818,7 @@ export class ReportService {
     if (snapshotId != undefined) {
       data.snapshot = snapshotId
     }
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceCertificateReport().url,
       data: data,
       authenticate: true,
@@ -808,7 +828,7 @@ export class ReportService {
   }
 
   exportTestStepReport(sessionId: string, reportPath: string, reportContentType: string) {
-    return this.restService.get<HttpResponse<ArrayBuffer>>({
+    return this.reportGet({
       path: ROUTES.controllers.RepositoryService.exportTestStepReport(sessionId, reportPath).url,
       params: {
         locale: this.reportLocale()
@@ -845,7 +865,7 @@ export class ReportService {
   }
 
   exportTestCaseDocumentationReport(testCaseId: number, language?: string) {
-    return this.restService.get<HttpResponse<ArrayBuffer>>({
+    return this.reportGet({
       path: ROUTES.controllers.RepositoryService.exportTestCaseDocumentationReport(testCaseId).url,
       params: {
         locale: this.reportLocale(language)
@@ -857,7 +877,7 @@ export class ReportService {
   }
 
   exportTestSuiteDocumentationReport(testSuiteId: number, language?: string) {
-    return this.restService.get<HttpResponse<ArrayBuffer>>({
+    return this.reportGet({
       path: ROUTES.controllers.RepositoryService.exportTestSuiteDocumentationReport(testSuiteId).url,
       params: {
         locale: this.reportLocale(language)
@@ -898,7 +918,7 @@ export class ReportService {
     if (groupId != undefined) data.group_id = groupId
     if (specId != undefined) data.spec_id = specId
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceOverviewReportInXML().url,
       data: data,
       authenticate: true,
@@ -916,7 +936,7 @@ export class ReportService {
     if (groupId != undefined) data.group_id = groupId
     if (specId != undefined) data.spec_id = specId
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportOwnConformanceOverviewReportInXML().url,
       data: data,
       authenticate: true,
@@ -934,7 +954,7 @@ export class ReportService {
       locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceStatementReportInXML().url,
       data: data,
       authenticate: true,
@@ -951,7 +971,7 @@ export class ReportService {
       locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportOwnConformanceStatementReportInXML().url,
       data: data,
       authenticate: true,
@@ -968,7 +988,7 @@ export class ReportService {
       locale: this.reportLocale(language)
     }
     if (snapshotId != undefined) data.snapshot = snapshotId
-    return this.restService.post<HttpResponse<ArrayBuffer>>({
+    return this.reportPost({
       path: ROUTES.controllers.RepositoryService.exportConformanceStatementReport().url,
       data: data,
       authenticate: true,
@@ -978,7 +998,7 @@ export class ReportService {
   }
 
   exportTestCaseReport(session: string, testCaseId: number, contentType: string) {
-    return this.restService.get<HttpResponse<ArrayBuffer>>(({
+    return this.reportGet(({
       path: ROUTES.controllers.RepositoryService.exportTestCaseReport().url,
       params: {
         session_id: session,
@@ -993,16 +1013,20 @@ export class ReportService {
   }
 
   exportTestSessionData(session: string) {
-    return this.restService.get<HttpResponse<ArrayBuffer>>(({
+    return this.jobService.run<HttpResponse<ArrayBuffer>>(this.restService.get<JobReference>({
       path: ROUTES.controllers.RepositoryService.exportTestSessionData().url,
       params: {
         session_id: session,
         locale: this.reportLocale()
       },
-      authenticate: true,
-      arrayBuffer: true,
-      httpResponse: true
-    }))
+      authenticate: true
+    }), {
+      type: 'file',
+      leaveKey: 'jobs.pending.archive',
+      doneKey: 'jobs.ready.archive',
+      failedKey: 'jobs.failed.archive',
+      fallbackFileName: 'test_data.zip'
+    })
   }
 
 }

@@ -52,6 +52,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
   itemId = 0
   pending = false
   cancelPending = false
+  confirming = false
   community?: Community
   domain?: Domain
   exportType?: string
@@ -140,7 +141,8 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
   }
 
   ngOnDestroy(): void {
-    if (this.pendingImportId != undefined) {
+    // A confirmed import continues in the background (it uses and then removes the pending import itself).
+    if (this.pendingImportId != undefined && !this.confirming) {
       this.cancel()
     }
   }
@@ -476,6 +478,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
 
   confirm() {
     this.pending = true
+    this.confirming = true
     let result: Observable<void>
     if (this.exportType == 'domain') {
       result = this.conformanceService.confirmDomainImport(this.getTargetDomainId(), this.pendingImportId!, this.settings!, this.cleanImportItems())
@@ -491,6 +494,7 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
       this.popupService.success(this.i18n.t('admin.import.importSuccessful'))
     }).add(() => {
       this.pending = false
+      this.confirming = false
     })
   }
 

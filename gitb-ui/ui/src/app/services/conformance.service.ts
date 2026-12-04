@@ -35,6 +35,7 @@ import {TestResultSearchCriteria} from '../types/test-result-search-criteria';
 import {TestSuite} from '../types/test-suite';
 import {DataService} from './data.service';
 import {RestService} from './rest.service';
+import {JobService} from './job.service';
 import {SystemConfigurationEndpoint} from '../types/system-configuration-endpoint';
 import {TestCase} from '../types/test-case';
 import {ConformanceStatus} from '../types/conformance-status';
@@ -77,7 +78,8 @@ export class ConformanceService {
     private readonly restService: RestService,
     private readonly dataService: DataService,
     private readonly popupService: PopupService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly jobService: JobService
   ) { }
 
   getDomainTags(domainId: number) {
@@ -366,7 +368,7 @@ export class ConformanceService {
   }
 
   exportConformanceOverviewAsCsv(criteria: TestResultSearchCriteria, snapshotId: number|undefined, sortColumn: string, sortOrder: string, organisationId: number|undefined) {
-    return this.restService.exportCsv(this.conformanceOverviewPath(organisationId), this.conformanceOverviewParams(criteria, snapshotId, sortColumn, sortOrder))
+    return this.jobService.exportCsv(this.conformanceOverviewPath(organisationId), this.conformanceOverviewParams(criteria, snapshotId, sortColumn, sortOrder))
   }
 
   private conformanceOverviewPath(organisationId: number|undefined) {
@@ -649,10 +651,10 @@ export class ConformanceService {
 
 
   deleteDomain(domainId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.ConformanceService.deleteDomain(domainId).url,
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   updateDomain(domainId: number, shortName: string, fullName: string, description?: string, reportMetadata?: string, tags?: string, translations?: DataTranslations) {
@@ -914,25 +916,23 @@ export class ConformanceService {
     } else {
       path = ROUTES.controllers.RepositoryService.exportDomain(domainId).url
     }
-    return this.restService.post<ArrayBuffer>({
+    return this.jobService.postJob<ArrayBuffer>({
       path: path,
       data: {
         values: JSON.stringify(settings)
       },
-      authenticate: true,
-      arrayBuffer: true
-    })
+      authenticate: true
+    }, JobService.DATA_EXPORT_JOB)
   }
 
   exportDeletions(settings: ExportSettings) {
-    return this.restService.post<ArrayBuffer>({
+    return this.jobService.postJob<ArrayBuffer>({
       path: ROUTES.controllers.RepositoryService.exportDeletions().url,
       data: {
         values: JSON.stringify(settings)
       },
-      authenticate: true,
-      arrayBuffer: true
-    })
+      authenticate: true
+    }, JobService.DATA_EXPORT_JOB)
   }
 
   uploadDomainExport(domainId: number, settings: ImportSettings, archiveData: FileData) {
@@ -942,25 +942,25 @@ export class ConformanceService {
     } else {
       pathToUse = ROUTES.controllers.RepositoryService.uploadDomainExportCommunityAdmin(domainId).url
     }
-    return this.restService.post<ImportPreview|ErrorDescription>({
+    return this.jobService.postJob<ImportPreview|ErrorDescription>({
       path: pathToUse,
       files: [{param: 'file', data: archiveData.file!}],
       data: {
         settings: JSON.stringify(settings)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_PREVIEW_JOB)
   }
 
   uploadDeletionsExport(settings: ImportSettings, archiveData: FileData) {
-    return this.restService.post<ImportPreview|ErrorDescription>({
+    return this.jobService.postJob<ImportPreview|ErrorDescription>({
       path: ROUTES.controllers.RepositoryService.uploadDeletionsExport().url,
       files: [{param: 'file', data: archiveData.file!}],
       data: {
         settings: JSON.stringify(settings)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_PREVIEW_JOB)
   }
 
   cancelDomainImport(domainId: number, pendingImportId: string) {
@@ -980,7 +980,7 @@ export class ConformanceService {
     } else {
       path = ROUTES.controllers.RepositoryService.confirmDomainImportTestBedAdmin(domainId).url
     }
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: path,
       data: {
         settings: JSON.stringify(settings),
@@ -988,11 +988,11 @@ export class ConformanceService {
         items: JSON.stringify(items)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_JOB)
   }
 
   confirmDeletionsImport(pendingImportId: string, settings: ImportSettings, items: ImportItem[]) {
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: ROUTES.controllers.RepositoryService.confirmDeletionsImport().url,
       data: {
         settings: JSON.stringify(settings),
@@ -1000,7 +1000,7 @@ export class ConformanceService {
         items: JSON.stringify(items)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_JOB)
   }
 
   getStatementParameterValues(actorId: number, systemId: number) {
@@ -1142,11 +1142,11 @@ export class ConformanceService {
     if (translations != undefined) {
       data.translations = JSON.stringify(translations)
     }
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: ROUTES.controllers.ConformanceService.createConformanceSnapshot().url,
       authenticate: true,
       data: data
-    })
+    }, JobService.ADMIN_ACTION_JSON_JOB)
   }
 
   getConformanceSnapshots(communityId: number, withApiKeys?: boolean) {
@@ -1205,10 +1205,10 @@ export class ConformanceService {
   }
 
   deleteConformanceSnapshot(snapshotId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.ConformanceService.deleteConformanceSnapshot(snapshotId).url,
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   getBadgeForStatus(specificationId: number, actorId: number|undefined, status: string, forReport?: boolean) {

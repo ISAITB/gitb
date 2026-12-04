@@ -796,6 +796,20 @@ object PersistenceSchema {
   }
   val messageUnreadStatus = TableQuery[MessageUnreadStatusTable]
 
+  class UserJobsTable(tag: Tag) extends Table[UserJob](tag, "UserJobs") {
+    def id = column[String]("id", O.PrimaryKey)
+    def userId = column[Long]("user_id")
+    def jobType = column[Short]("job_type")
+    def status = column[Short]("status")
+    def createdAt = column[Timestamp]("created_at", O.SqlType("TIMESTAMP"))
+    def completedAt = column[Option[Timestamp]]("completed_at", O.SqlType("TIMESTAMP"))
+    def resultName = column[Option[String]]("result_name")
+    def resultContentType = column[Option[String]]("result_content_type")
+    def resultStatus = column[Option[Short]]("result_status")
+    def * = (id, userId, jobType, status, createdAt, completedAt, resultName, resultContentType, resultStatus) <> (UserJob.tupled, UserJob.unapply)
+  }
+  val userJobs = TableQuery[UserJobsTable]
+
   class TriggerDataTable(tag: Tag) extends Table[TriggerData](tag, "TriggerData") {
     def dataType = column[Short]("data_type")
     def dataId = column[Long]("data_id")

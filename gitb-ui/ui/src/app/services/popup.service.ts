@@ -33,8 +33,8 @@ export class PopupService {
 
   constructor() { }
 
-  success(message: string, persistent?: boolean): string|null {
-    return this.add(message, 'success', persistent)
+  success(message: string, persistent?: boolean, action?: PopupNotificationAction): string|null {
+    return this.add(message, 'success', persistent, undefined, action)
   }
 
   warning(message: string, persistent?: boolean, action?: PopupNotificationAction): string|null {

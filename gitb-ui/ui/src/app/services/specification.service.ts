@@ -16,6 +16,7 @@
 import { ROUTES } from '../common/global';
 import { Injectable } from '@angular/core';
 import { RestService } from './rest.service';
+import { JobService } from './job.service';
 import { SpecificationGroup } from '../types/specification-group';
 import { Specification } from '../types/specification';
 import { BadgesInfo } from '../components/manage-badges/badges-info';
@@ -29,14 +30,15 @@ export class SpecificationService {
 
   constructor(
     private readonly restService: RestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly jobService: JobService
   ) { }
 
   deleteSpecification(specId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.SpecificationService.deleteSpecification(specId).url,
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   updateSpecification(specId: number, shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations) {
@@ -163,13 +165,13 @@ export class SpecificationService {
   }
 
   deleteSpecificationGroup(groupId: number, alsoSpecs: boolean) {
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: ROUTES.controllers.SpecificationService.deleteSpecificationGroup(groupId).url,
       data: {
         specs: alsoSpecs
       },
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   addSpecificationToGroup(groupId: number, specificationId: number) {
@@ -183,13 +185,13 @@ export class SpecificationService {
   }
 
   copySpecificationToGroup(groupId: number, specificationId: number) {
-    return this.restService.post<{id: number}>({
+    return this.jobService.postJob<{id: number}>({
       path: ROUTES.controllers.SpecificationService.copySpecificationToGroup(groupId).url,
       data: {
         spec: specificationId
       },
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JSON_JOB)
   }
 
   removeSpecificationFromGroup(specificationId: number) {

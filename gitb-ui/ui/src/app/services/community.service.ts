@@ -15,6 +15,7 @@
 
 import {Injectable} from '@angular/core';
 import {RestService} from './rest.service';
+import {JobService} from './job.service';
 import {DataService} from './data.service';
 import {ROUTES} from '../common/global';
 import {SelfRegistrationOption} from '../types/self-registration-option.type';
@@ -44,7 +45,7 @@ import {CommunityTestFlags} from '../types/community-test-flags';
 })
 export class CommunityService {
 
-  constructor(private readonly restService: RestService, private readonly dataService: DataService) { }
+  constructor(private readonly restService: RestService, private readonly dataService: DataService, private readonly jobService: JobService) { }
 
   getCommunities(communityIds?: number[], skipDefault?: boolean, translate?: boolean) {
     let params: any = {}
@@ -385,10 +386,10 @@ export class CommunityService {
   }
 
   deleteCommunity(communityId: number) {
-    return this.restService.delete<void>({
+    return this.jobService.deleteJob<void>({
       path: ROUTES.controllers.CommunityService.deleteCommunity(communityId).url,
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   getCommunityById(communityId: number, withSelfRegDefaultOrganisation: boolean, withDefaultUserPreferences: boolean) {
@@ -571,36 +572,34 @@ export class CommunityService {
     } else {
       path = ROUTES.controllers.RepositoryService.exportCommunity(communityId).url
     }
-    return this.restService.post<ArrayBuffer>({
+    return this.jobService.postJob<ArrayBuffer>({
       path: path,
       data: {
         values: JSON.stringify(settings)
       },
-      authenticate: true,
-      arrayBuffer: true
-    })
+      authenticate: true
+    }, JobService.DATA_EXPORT_JOB)
   }
 
   exportSystemSettings(settings: ExportSettings) {
-    return this.restService.post<ArrayBuffer>({
+    return this.jobService.postJob<ArrayBuffer>({
       path: ROUTES.controllers.RepositoryService.exportSystemSettings().url,
       data: {
         values: JSON.stringify(settings)
       },
-      authenticate: true,
-      arrayBuffer: true
-    })
+      authenticate: true
+    }, JobService.DATA_EXPORT_JOB)
   }
 
   uploadSystemSettingsExport(settings: ImportSettings, archiveData: FileData) {
-    return this.restService.post<ImportPreview|ErrorDescription>({
+    return this.jobService.postJob<ImportPreview|ErrorDescription>({
       path: ROUTES.controllers.RepositoryService.uploadSystemSettingsExport().url,
       files: [{param: 'file', data: archiveData.file!}],
       data: {
         settings: JSON.stringify(settings)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_PREVIEW_JOB)
   }
 
   uploadCommunityExport(communityId: number, settings: ImportSettings, archiveData: FileData) {
@@ -610,14 +609,14 @@ export class CommunityService {
     } else {
       pathToUse = ROUTES.controllers.RepositoryService.uploadCommunityExportCommunityAdmin(communityId).url
     }
-    return this.restService.post<ImportPreview|ErrorDescription>({
+    return this.jobService.postJob<ImportPreview|ErrorDescription>({
       path: pathToUse,
       files: [{param: 'file', data: archiveData.file!}],
       data: {
         settings: JSON.stringify(settings)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_PREVIEW_JOB)
   }
 
   cancelSystemSettingsImport(pendingImportId: string) {
@@ -641,7 +640,7 @@ export class CommunityService {
   }
 
   confirmSystemSettingsImport(pendingImportId: string, settings: ImportSettings, items: ImportItem[]) {
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: ROUTES.controllers.RepositoryService.confirmSystemSettingsImport().url,
       data: {
         settings: JSON.stringify(settings),
@@ -649,7 +648,7 @@ export class CommunityService {
         items: JSON.stringify(items)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_JOB)
   }
 
   confirmCommunityImport(communityId: number, pendingImportId: string, settings: ImportSettings, items: ImportItem[]) {
@@ -659,7 +658,7 @@ export class CommunityService {
     } else {
       path = ROUTES.controllers.RepositoryService.confirmCommunityImportTestBedAdmin(communityId).url
     }
-    return this.restService.post<void>({
+    return this.jobService.postJob<void>({
       path: path,
       data: {
         settings: JSON.stringify(settings),
@@ -667,7 +666,7 @@ export class CommunityService {
         items: JSON.stringify(items)
       },
       authenticate: true
-    })
+    }, JobService.IMPORT_JOB)
   }
 
   getCommunityIdOfDomain(domainId: number) {

@@ -22,13 +22,14 @@ import {CommunityResourceUploadResult} from '../types/community-resource-upload-
 import {FileParam} from '../types/file-param.type';
 import {HttpResponse} from '@angular/common/http';
 import {RestService} from './rest.service';
+import {JobService} from './job.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CommunityResourceService {
 
-  constructor(private readonly restService: RestService) { }
+  constructor(private readonly restService: RestService, private readonly jobService: JobService) { }
 
   getSystemResources() {
     return this.getResourcesInternal(ROUTES.controllers.CommunityResourceService.getSystemResources().url)
@@ -74,14 +75,13 @@ export class CommunityResourceService {
   }
 
   private downloadResourcesInternal(url: string, filter: string|undefined) {
-    return this.restService.get<ArrayBuffer>({
+    return this.jobService.getJob<ArrayBuffer>({
       path: url,
       params: {
         filter: filter
       },
-      authenticate: true,
-      arrayBuffer: true
-    })
+      authenticate: true
+    }, JobService.ARCHIVE_JOB)
   }
 
   createSystemResource(name: string, description: string|undefined, file: FileData) {

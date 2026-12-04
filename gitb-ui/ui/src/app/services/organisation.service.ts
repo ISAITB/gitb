@@ -24,6 +24,7 @@ import { MergeRequest } from '../types/merge-request';
 import { Organisation } from '../types/organisation.type';
 import { DataService } from './data.service';
 import { RestService } from './rest.service';
+import { JobService } from './job.service';
 import { OrganisationParameter } from '../types/organisation-parameter';
 import {SearchResult} from '../types/search-result';
 
@@ -34,7 +35,8 @@ export class OrganisationService {
 
   constructor(
     private readonly restService: RestService,
-    private readonly dataService: DataService
+    private readonly dataService: DataService,
+    private readonly jobService: JobService
   ) { }
 
   getOrganisations() {
@@ -157,19 +159,20 @@ export class OrganisationService {
   }
 
   deleteOrganisation(orgId: number) {
-    return this.restService.delete<void>({
-      path: ROUTES.controllers.OrganizationService.deleteOrganization(orgId).url
-    })
+    return this.jobService.deleteJob<void>({
+      path: ROUTES.controllers.OrganizationService.deleteOrganization(orgId).url,
+      authenticate: true
+    }, JobService.ADMIN_ACTION_JOB)
   }
 
   mergeOrganisation(orgId: number, request: MergeRequest) {
-    return this.restService.post<{ id: number }>({
+    return this.jobService.postJob<{ id: number }>({
       path: ROUTES.controllers.OrganizationService.mergeOrganisation(orgId).url,
       data: {
         config: JSON.stringify(request)
       },
       authenticate: true
-    })
+    }, JobService.ADMIN_ACTION_JSON_JOB)
   }
 
   updateOrganisation(orgId: number, shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean, translations?: DataTranslations) {

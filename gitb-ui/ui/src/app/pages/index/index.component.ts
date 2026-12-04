@@ -36,6 +36,7 @@ import {MessageComposeService} from '../../services/message-compose.service';
 import {ServerEventService} from '../../services/server-event.service';
 import {PopupNotificationAction} from '../../types/popup-notification-action';
 import {LanguageService} from '../../services/language.service';
+import {JobService} from '../../services/job.service';
 
 @Component({
     selector: 'app-index',
@@ -74,7 +75,9 @@ export class IndexComponent implements OnInit, OnDestroy {
     private readonly healthCheckService: HealthCheckService,
     private readonly messageService: MessageService,
     private readonly messageComposeService: MessageComposeService,
-    private readonly serverEventService: ServerEventService,    private readonly languageService: LanguageService
+    private readonly serverEventService: ServerEventService,    private readonly languageService: LanguageService,
+    // Injected so that background jobs tracked by the tab are followed up from any page (e.g. after a reload).
+    private readonly jobService: JobService
   ) {}
 
   ngOnInit(): void {

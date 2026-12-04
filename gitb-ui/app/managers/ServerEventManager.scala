@@ -51,6 +51,8 @@ object ServerEventManager {
   private val EVENT_COMMUNITY = "community"
   private val EVENT_COMMUNITY_LABELS = "communityLabels"
   private val EVENT_TEST_FLAGS = "testFlags"
+  // Status update of a background user job (see UserJobManager).
+  val EVENT_JOB = "job"
 
   // Reasons for which a channel is closed by the server.
   val CLOSE_REASON_LOGOUT = "logout"
@@ -328,6 +330,13 @@ class ServerEventManager @Inject() (actorSystem: ActorSystem,
         }
       }
     }
+  }
+
+  /**
+   * Whether the user has any channel, connected or within the grace period for its reconnection.
+   */
+  def hasChannels(userId: Long): Boolean = {
+    channels.values.exists(_.userId == userId)
   }
 
   def channelBelongsToUser(channelId: String, userId: Long): Boolean = {

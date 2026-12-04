@@ -274,6 +274,17 @@ object Enums {
     }
   }
 
+  object UserJobType extends Enumeration(1) {
+    type UserJobType = Value
+    // Values are only used for logging (they are not interpreted from the DB), but keep the order to keep records consistent.
+    val TestSessionDataArchive, Report, CsvExport, DataExport, ResourceArchive, TestSuiteArchive, ImportPreview, ImportCompletion, AdminAction = Value
+  }
+
+  object UserJobStatus extends Enumeration(1) {
+    type UserJobStatus = Value
+    val Queued, Running, Completed, Failed = Value
+  }
+
   object HomePageType extends Enumeration(1) {
     type HomePageType = Value
     val LANDING_PAGE, CONFORMANCE_DASHBOARD = Value

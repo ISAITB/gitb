@@ -236,6 +236,14 @@ export class Constants {
     ALL_COMMUNITY_USERS: 9
 	}
 
+	// Mirrors models.Enums.UserJobStatus (gitb-ui backend) - values must stay in the same order.
+	public static readonly USER_JOB_STATUS = {
+		QUEUED: 1,
+		RUNNING: 2,
+		COMPLETED: 3,
+		FAILED: 4
+	}
+
 	public static readonly LABEL_TYPE = {
 		DOMAIN: 1,
 		SPECIFICATION: 2,

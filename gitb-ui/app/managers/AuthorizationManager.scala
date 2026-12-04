@@ -1871,6 +1871,14 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     checkIsAuthenticated(request)
   }
 
+  /**
+   * Access to background user jobs. Each job is only visible to its own user (the managers.UserJobManager lookups are
+   * always restricted to the requesting user).
+   */
+  def canAccessUserJobs(request: RequestWithAttributes[_]): Future[Boolean] = {
+    checkIsAuthenticated(request)
+  }
+
   def canCheckAnyUserEmail(request: RequestWithAttributes[_]): Future[Boolean] = {
     val check = getUser(getRequestUserId(request)).map { userInfo =>
       isTestBedAdmin(userInfo) || isCommunityAdmin(userInfo) || isOrganisationAdmin(userInfo)
@@ -2554,8 +2562,8 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
   /** Whether the requesting user is a Test Bed or community administrator - used to pick between the
    * administrator and organisation-user views of role-dependent report content (e.g. test session flags),
    * not as an authorization gate (the caller is expected to have already checked access separately). */
-  def isTestBedOrCommunityAdmin(userInfo: Option[User]): Future[Boolean] = {
-    Future.successful(userInfo.exists(u => isTestBedAdmin(u) || isCommunityAdmin(u)))
+  def isTestBedOrCommunityAdmin(userInfo: Option[User]): Boolean = {
+    userInfo.exists(u => isTestBedAdmin(u) || isCommunityAdmin(u))
   }
 
   def canUpdateDomain(request: RequestWithAttributes[_], domainId: Long): Future[Boolean] = {

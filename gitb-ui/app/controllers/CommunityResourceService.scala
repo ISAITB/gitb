@@ -19,7 +19,8 @@ import config.Configurations
 import controllers.util.ParameterExtractor.{optionalBodyParameter, requiredBodyParameter}
 import controllers.util._
 import exceptions.ErrorCodes
-import managers.{AuthorizationManager, CommunityResourceManager}
+import managers.{AuthorizationManager, CommunityResourceManager, UserJobManager}
+import models.Enums.UserJobType
 import models.{Constants, I18nMessage}
 import org.apache.commons.io.FileUtils
 import play.api.mvc._
@@ -32,7 +33,8 @@ import scala.concurrent.{ExecutionContext, Future}
 class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
                                           cc: ControllerComponents,
                                           communityResourceManager: CommunityResourceManager,
-                                          authorizationManager: AuthorizationManager)
+                                          authorizationManager: AuthorizationManager,
+                                          userJobManager: UserJobManager)
                                          (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def createSystemResource(): Action[AnyContent] = authorizedAction.async { request =>
@@ -208,15 +210,12 @@ class CommunityResourceService @Inject() (authorizedAction: AuthorizedAction,
 
   private def downloadResourcesInternal(communityId: Long, request: RequestWithAttributes[AnyContent]): Future[Result] = {
     val filter = ParameterExtractor.optionalQueryParameter(request, ParameterNames.FILTER)
-    communityResourceManager.createCommunityResourceArchive(communityId, filter).map { archive =>
-      Ok.sendFile(
-        content = archive.toFile,
-        fileName = _ => Some("resources.zip"),
-        onClose = () => {
-          FileUtils.deleteQuietly(archive.toFile)
-        }
-      )
-    }
+    // The archive is produced as a background job (see UserJobManager).
+    userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.ResourceArchive) { _ =>
+      communityResourceManager.createCommunityResourceArchive(communityId, filter).map { archive =>
+        UserJobManager.FileResult(archive, "resources.zip")
+      }
+    }.map(ResponseConstructor.constructJobResponse)
   }
 
   def getSystemResources(): Action[AnyContent] = authorizedAction.async { request =>

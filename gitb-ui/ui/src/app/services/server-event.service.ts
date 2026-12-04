@@ -18,6 +18,7 @@ import {BehaviorSubject, Observable, Subject} from 'rxjs';
 import {filter, map, take, takeUntil, timeout} from 'rxjs/operators';
 import {ROUTES} from '../common/global';
 import {TestSessionUpdateMessage} from '../types/test-session-update-message';
+import {UserJobUpdate} from '../types/user-job-update';
 import {DataService} from './data.service';
 
 /**
@@ -61,6 +62,12 @@ export class ServerEventService {
   private readonly sessionMessageSubject = new Subject<{ session: string, message: TestSessionUpdateMessage }>()
 
   private readonly newMessageSubject = new Subject<{ id: number, subject?: string }>()
+  private readonly jobUpdateSubject = new Subject<UserJobUpdate>()
+
+  /**
+   * Emits when a background job of the user completes or fails (see JobService).
+   */
+  public readonly jobUpdate$ = this.jobUpdateSubject.asObservable()
 
   /**
    * Emits when a new internal message has been received by the user (carrying the message's ID and subject, if any).
@@ -131,6 +138,10 @@ export class ServerEventService {
     eventSource.addEventListener('message', (event: MessageEvent) => {
       this.lastActivity = Date.now()
       this.newMessageSubject.next(JSON.parse(event.data))
+    })
+    eventSource.addEventListener('job', (event: MessageEvent) => {
+      this.lastActivity = Date.now()
+      this.jobUpdateSubject.next(JSON.parse(event.data))
     })
     eventSource.addEventListener('closed', () => {
       // The server closed the channel (e.g. logout or expiry). Do not attempt to reconnect.

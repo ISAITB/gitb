@@ -17,9 +17,9 @@ package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, ResponseConstructor}
 import exceptions.{ErrorCodes, NotFoundException}
-import managers.{AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager, SpecificationManager}
+import managers.{AuthorizationManager, CommunityLabelManager, DataTranslationManager, I18nManager, SpecificationManager, UserJobManager}
 import models.{BadgeInfo, I18nMessage}
-import models.Enums.{LabelType, TestResultStatus}
+import models.Enums.{LabelType, TestResultStatus, UserJobType}
 import org.apache.commons.io.FileUtils
 import play.api.mvc.{AbstractController, Action, AnyContent, ControllerComponents}
 import utils.{HtmlUtil, JsonUtil, RepositoryUtils}
@@ -34,14 +34,16 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
                                       dataTranslationManager: DataTranslationManager,
                                       authorizationManager: AuthorizationManager,
                                       communityLabelManager: CommunityLabelManager,
+                                      userJobManager: UserJobManager,
                                       i18nManager: I18nManager)
                                      (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteSpecification(specId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteSpecification(request, specId).flatMap { _ =>
-      specificationManager.deleteSpecification(specId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        specificationManager.deleteSpecification(specId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 
@@ -121,9 +123,10 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
   def deleteSpecificationGroup(groupId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageSpecificationGroup(request, groupId).flatMap { _ =>
       val withSpecifications = ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.SPECS).getOrElse(false)
-      specificationManager.deleteSpecificationGroup(groupId, withSpecifications).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        specificationManager.deleteSpecificationGroup(groupId, withSpecifications).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 
@@ -150,9 +153,12 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canManageSpecificationGroup(request, groupId).flatMap { _ =>
       val specificationId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SPEC).toLong
       authorizationManager.canManageSpecification(request, specificationId).flatMap { _ =>
-        specificationManager.copySpecificationToGroup(specificationId, groupId).map { newSpecificationId =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsId(newSpecificationId).toString())
-        }
+        // Executed as a background job (see UserJobManager).
+        userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+          specificationManager.copySpecificationToGroup(specificationId, groupId).map { newSpecificationId =>
+            UserJobManager.JsonResult(JsonUtil.jsId(newSpecificationId).toString())
+          }
+        }.map(ResponseConstructor.constructJobResponse)
       }
     }
   }

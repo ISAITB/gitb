@@ -20,6 +20,7 @@ import controllers.util._
 import exceptions._
 import managers._
 import models.{I18nMessage, Systems}
+import models.Enums.UserJobType
 import models.prerequisites.PrerequisiteUtil
 import org.apache.commons.io.FileUtils
 import play.api.libs.json.Json
@@ -35,14 +36,16 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
                                ControllerComponents, systemManager: SystemManager,
                                authorizationManager: AuthorizationManager,
                                communityLabelManager: CommunityLabelManager,
+                               userJobManager: UserJobManager,
                                i18nManager: I18nManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def deleteSystem(systemId:Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteSystem(request, systemId).flatMap { _ =>
-      systemManager.deleteSystemWrapper(systemId).map { _ =>
-        ResponseConstructor.constructEmptyResponse
-      }
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        systemManager.deleteSystemWrapper(systemId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 

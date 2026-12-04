@@ -125,6 +125,10 @@ object Configurations {
   var ANTIVIRUS_SERVER_PORT: Int = -1
   var ANTIVIRUS_SERVER_TIMEOUT = 0
 
+  var USER_JOBS_PARALLELISM = 4
+  var USER_JOBS_PER_USER = 2
+  var USER_JOBS_RESULT_TTL_MINUTES = 15
+
   var PROXY_SERVER_ENABLED = false
   var PROXY_SERVER_HOST = ""
   var PROXY_SERVER_PORT: Int = -1
@@ -537,6 +541,11 @@ object Configurations {
       //Parse Redis Parameters
       REDIS_HOST = conf.getString("redis.host")
       REDIS_PORT = conf.getInt("redis.port")
+
+      // Background user jobs (the dispatcher's thread pool is configured from the same parallelism setting).
+      USER_JOBS_PARALLELISM = Math.max(1, conf.getInt("userJobs.parallelism"))
+      USER_JOBS_PER_USER = Math.max(1, conf.getInt("userJobs.perUser"))
+      USER_JOBS_RESULT_TTL_MINUTES = Math.max(1, conf.getInt("userJobs.resultTtlMinutes"))
 
       //General Parameters
       AUTHENTICATION_SESSION_MAX_IDLE_TIME = fromEnv("AUTHENTICATION_SESSION_MAX_IDLE_TIME", conf.getString("authentication.session.maxIdleTime")).toInt
