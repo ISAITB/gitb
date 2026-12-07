@@ -452,8 +452,10 @@ export class ImportComponent extends BaseComponent implements OnInit, OnDestroy,
       result = this.conformanceService.cancelDomainImport(this.getTargetDomainId(), this.pendingImportId!)
     } else if (this.exportType == 'community') {
       result = this.communityService.cancelCommunityImport(this.getTargetCommunityId(), this.pendingImportId!)
-    } else {
+    } else if (this.exportType == 'settings') {
       result = this.communityService.cancelSystemSettingsImport(this.pendingImportId!)
+    } else {
+      result = this.conformanceService.cancelDeletionsImport(this.pendingImportId!)
     }
     this.cancelPending = true
     result.subscribe(() => {

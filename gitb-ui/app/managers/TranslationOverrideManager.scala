@@ -33,15 +33,26 @@ object TranslationOverrideManager {
    * Parses the stored baseline (a JSON object of key to built-in text). Invalid content is treated as an empty baseline.
    */
   def parseBaseline(json: String): Map[String, String] = {
+    readBaseline(json).getOrElse(Map.empty)
+  }
+
+  /**
+   * Parses a baseline, returning no value if the content is invalid.
+   */
+  def readBaseline(json: String): Option[Map[String, String]] = {
     try {
-      Json.parse(json).as[JsObject].fields.map(field => field._1 -> field._2.as[String]).toMap
+      Some(Json.parse(json).as[JsObject].fields.map(field => field._1 -> field._2.as[String]).toMap)
     } catch {
-      case _: Exception => Map.empty
+      case _: Exception => None
     }
   }
 
-  def baselineToJson(baseline: Iterable[(String, String)]): String = {
-    Json.stringify(JsObject(baseline.map(entry => entry._1 -> JsString(entry._2)).toSeq))
+  /**
+   * @param indented Whether to record each entry on its own line (for content that is to be read by users).
+   */
+  def baselineToJson(baseline: Iterable[(String, String)], indented: Boolean = false): String = {
+    val json = JsObject(baseline.map(entry => entry._1 -> JsString(entry._2)).toSeq)
+    if (indented) Json.prettyPrint(json) else Json.stringify(json)
   }
 
 }

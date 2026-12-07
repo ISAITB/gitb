@@ -963,6 +963,16 @@ export class ConformanceService {
     }, JobService.IMPORT_PREVIEW_JOB)
   }
 
+  cancelDeletionsImport(pendingImportId: string) {
+    return this.restService.post<void>({
+      path: ROUTES.controllers.RepositoryService.cancelDeletionsImport().url,
+      data: {
+        pending_id: pendingImportId
+      },
+      authenticate: true
+    })
+  }
+
   cancelDomainImport(domainId: number, pendingImportId: string) {
     return this.restService.post<void>({
       path: ROUTES.controllers.RepositoryService.cancelDomainImport(domainId).url,

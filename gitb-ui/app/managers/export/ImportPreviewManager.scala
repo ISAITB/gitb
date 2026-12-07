@@ -34,7 +34,7 @@ import utils.{ClamAVClient, RepositoryUtils, ZipArchiver}
 
 import java.io.{File, InputStream}
 import java.nio.file.{Files, Path, Paths}
-import java.util.UUID
+import java.util.{Locale, UUID}
 import java.util.regex.Pattern
 import javax.inject.{Inject, Singleton}
 import javax.xml.transform.stream.{StreamResult, StreamSource}
@@ -87,24 +87,11 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
     map
   }
 
-  private def listBufferToNonUniqueNameMap[A](input: Iterable[A], nameFn: A => String): mutable.Map[String, ListBuffer[A]] = {
-    val map = mutable.Map[String, ListBuffer[A]]()
-    input.foreach { x =>
-      val name = nameFn.apply(x)
-      if (!map.contains(name)) {
-        map += (name -> new ListBuffer[A]())
-      }
-      map(name) += x
-    }
-    map
-  }
-
-  private def specificationKey(specName: String, groupName: Option[String]): String = {
-    if (groupName.nonEmpty) {
-      groupName.get + "||" + specName
-    } else {
-      specName
-    }
+  /**
+   * The name by which a specification is matched: its short name within its (existing) group.
+   */
+  private def specificationName(shortName: String, groupId: Option[Long]): String = {
+    groupId.map(_.toString).getOrElse("") + "||" + shortName
   }
 
   private def loadSystemResourceMap(): Future[Map[String, List[Long]]] = {
@@ -211,10 +198,6 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
 
   private def toMutableOfLists[A, B](map: Option[Map[A, List[B]]]): mutable.Map[A, ListBuffer[B]] = {
     mutable.Map.from(map.getOrElse(Map.empty).view.mapValues(ListBuffer.from(_)))
-  }
-
-  private def toMutableMapOfMapsOfLists[A, B, C](map: Option[Map[A, Map[B, List[C]]]]): mutable.Map[A, mutable.Map[B, ListBuffer[C]]] = {
-    mutable.Map.from(map.getOrElse(Map.empty).view.mapValues(x => mutable.Map.from(x.view.mapValues(ListBuffer.from(_)))))
   }
 
   private def toMutableOfMaps[A, B, C](map: Option[Map[A, Map[B, C]]]): mutable.Map[A, mutable.Map[B, C]] = {
@@ -559,13 +542,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       targetResourceMap.view.mapValues(_.toList).toMap
     }
     // Organisations.
-    val fOrganisations = exportManager.loadOrganisations(community.id).map { results =>
-      val targetOrganisationMap = mutable.Map[String, mutable.ListBuffer[models.Organizations]]()
-      results.foreach { x =>
-        targetOrganisationMap.getOrElseUpdate(x.shortname, new ListBuffer[Organizations]()) += x
-      }
-      targetOrganisationMap.view.mapValues(_.toList).toMap
-    }
+    val fOrganisations = exportManager.loadOrganisations(community.id).map(_.toList)
     // Users.
     val fUsers = exportManager.loadOrganisationUserMap(community.id).map { results =>
       val targetOrganisationUserMap = mutable.Map[Long, mutable.Map[String, models.Users]]()
@@ -591,13 +568,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       targetOrganisationPropertyValueMap.view.mapValues(_.toMap).toMap
     }
     // Systems
-    val fSystems = exportManager.loadOrganisationSystemMap(community.id).map { results =>
-      val targetSystemMap = mutable.Map[Long, mutable.Map[String, ListBuffer[models.Systems]]]()
-      results.foreach { x =>
-        targetSystemMap += (x._1 -> listBufferToNonUniqueNameMap(x._2, { s => s.shortname }))
-      }
-      targetSystemMap.view.mapValues(_.view.mapValues(_.toList).toMap).toMap
-    }
+    val fSystems = exportManager.loadOrganisationSystemMap(community.id)
     // System property values.
     val fSystemPropertyValues = DB.run(
       PersistenceSchema.systemParameterValues
@@ -718,7 +689,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         } yield {
           val users = usersOpt.getOrElse(Map.empty[Long, Map[String, Users]])
           val organisationPropertyValues = organisationPropertyValuesOpt.getOrElse(Map.empty[Long, Map[String, OrganisationParameterValues]])
-          val systems = systemsResult._1.getOrElse(Map.empty[Long, Map[String, List[Systems]]])
+          val systems = systemsResult._1.getOrElse(Map.empty[Long, List[Systems]])
           val systemPropertyValues = systemsResult._2.getOrElse(Map.empty[Long, Map[String, SystemParameterValues]])
           val statements = systemsResult._3.getOrElse(Map.empty[Long, Map[Long, (Specifications, Actors)]])
           val statementConfigurations = systemsResult._4.getOrElse(Map.empty[String, Map[String, Configs]])
@@ -736,7 +707,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             triggerMap = triggers,
             testFlagMap = testFlagMap,
             resourceMap = resources,
-            organisationMap = organisations,
+            organisations = organisations,
             organisationUserMap = users,
             organisationPropertiesValueMap = organisationPropertyValues,
             systemMap = systems,
@@ -754,32 +725,17 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
      * Prepare the futures to load the data.
      */
     // Specification groups
-    val fSpecificationGroupMap = DB.run(
+    val fSpecificationGroups = DB.run(
       PersistenceSchema.specificationGroups
         .filter(_.domain === domainId)
         .result
-    ).map { results =>
-      val map = mutable.Map[String, models.SpecificationGroups]()
-      results.foreach(x => {
-        map += (x.shortname -> x)
-      })
-      map.toMap
-    }
+    ).map(_.toList)
     // Specifications
-    val fSpecificationMaps = DB.run(
+    val fSpecifications = DB.run(
       PersistenceSchema.specifications
-        .joinLeft(PersistenceSchema.specificationGroups).on(_.group === _.id)
-        .filter(_._1.domain === domainId)
+        .filter(_.domain === domainId)
         .result
-    ).map { results =>
-      val specificationMap = mutable.Map[String, models.Specifications]()
-      val specificationIdMap = mutable.Map[Long, models.Specifications]()
-      results.foreach(x => {
-        specificationMap += (specificationKey(x._1.shortname, x._2.map(_.shortname)) -> x._1)
-        specificationIdMap += (x._1.id -> x._1)
-      })
-      (specificationMap.toMap, specificationIdMap.toMap)
-    }
+    ).map(_.toList)
     // Shared test suites
     val fSharedTestSuiteMap = DB.run(
       PersistenceSchema.testSuites
@@ -800,13 +756,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       map.view.mapValues(_.toMap).toMap
     }
     // Specification actors
-    val fSpecificationActorMap = exportManager.loadSpecificationActorMap(domainId).map { results =>
-      val map = mutable.Map[Long, mutable.Map[String, models.Actors]]()
-      results.foreach { x =>
-        map += (x._1 -> listBufferToNameMap(x._2, { a => a.actorId }))
-      }
-      map.view.mapValues(_.toMap).toMap
-    }
+    val fSpecificationActorMap = exportManager.loadSpecificationActorMap(domainId)
     // Actor endpoints
     val fActorEndpointMap = exportManager.loadActorEndpointMap(domainId).map { results =>
       val map = mutable.Map[Long, mutable.Map[String, models.Endpoints]]()
@@ -849,8 +799,8 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       map.toMap
     }
     for {
-      specificationGroupMap     <- fSpecificationGroupMap
-      specificationMaps         <- fSpecificationMaps
+      specificationGroups       <- fSpecificationGroups
+      specifications            <- fSpecifications
       sharedTestSuiteMap        <- fSharedTestSuiteMap
       specificationTestSuiteMap <- fSpecificationTestSuiteMap
       specificationActorMap     <- fSpecificationActorMap
@@ -859,9 +809,8 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
       domainParameterMap        <- fDomainParameterMap
       testServicesMap           <- fTestServicesMap
     } yield DomainImportPreviewData(
-      specificationGroupMap      = specificationGroupMap,
-      specificationMap           = specificationMaps._1,
-      specificationIdMap         = specificationMaps._2,
+      specificationGroups        = specificationGroups,
+      specifications             = specifications,
       domainTestSuiteMap         = sharedTestSuiteMap,
       specificationTestSuiteMap  = specificationTestSuiteMap,
       specificationActorMap      = specificationActorMap,
@@ -921,20 +870,21 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           Maps named reference* are populated but never have elements removed from them. These are used to pass reference
           information back to the community preview processing.
            */
-          val targetSpecificationMap = toMutable(data.map(_.specificationMap))
-          val targetSpecificationGroupMap = toMutable(data.map(_.specificationGroupMap))
-          val targetSpecificationIdMap = toMutable(data.map(_.specificationIdMap))
+          // Specification groups, specifications and actors (see ImportMatcher): the ones not matched are kept here.
+          var targetSpecificationGroups = data.map(_.specificationGroups).getOrElse(List.empty)
+          var targetSpecifications = data.map(_.specifications).getOrElse(List.empty)
+          val targetSpecificationIdMap = targetSpecifications.map(specification => specification.id -> specification).toMap
           val targetDomainTestSuiteMap = toMutable(data.map(_.domainTestSuiteMap))
           val targetSpecificationTestSuiteMap = toMutableOfMaps(data.map(_.specificationTestSuiteMap))
-          val targetSpecificationActorMap = toMutableOfMaps(data.map(_.specificationActorMap))
+          val targetSpecificationActorMap = toMutable(data.map(_.specificationActorMap))
           val targetActorEndpointMap = toMutableOfMaps(data.map(_.actorEndpointMap))
           val targetDomainParametersMap = toMutable(data.map(_.domainParametersMap))
           val targetTestServicesMap = toMutable(data.map(_.testServicesMap))
           val targetEndpointParameterMap = toMutableOfMaps(data.map(_.endpointParameterMap))
 
           val referenceActorEndpointMap = toMutableOfMaps(data.map(_.actorEndpointMap))
-          val referenceActorToSpecificationMap = mutable.Map.from(targetSpecificationActorMap.flatMap { case (specificationId, actorMap) =>
-            actorMap.values.map { actor =>
+          val referenceActorToSpecificationMap = mutable.Map.from(targetSpecificationActorMap.flatMap { case (specificationId, actors) =>
+            actors.map { actor =>
               actor.id -> targetSpecificationIdMap(specificationId)
             }
           })
@@ -996,13 +946,16 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           if (importTargets.hasSpecifications) {
             val groupImportItemMap = new mutable.HashMap[String, Option[ImportItem]]()
             // Groups.
+            val matchedGroups = mutable.Map[String, models.SpecificationGroups]() // Archive group ID to existing group
             if (exportedDomain.getSpecificationGroups != null) {
+              val groupMatches = ImportMatcher.pair(exportedDomain.getSpecificationGroups.getGroup.asScala, targetSpecificationGroups)(
+                _.getId, group => Option(group.getApiKey), group => Some(group.getShortName)
+              )(_.id, group => Option(group.apiKey), _.shortname)
+              matchedGroups ++= groupMatches.matched
+              targetSpecificationGroups = groupMatches.unmatched
               exportedDomain.getSpecificationGroups.getGroup.asScala.foreach { exportedGroup =>
-                var targetGroup: Option[models.SpecificationGroups] = None
+                val targetGroup = matchedGroups.get(exportedGroup.getId)
                 var importItemGroup: Option[ImportItem] = None
-                if (targetDomain.isDefined) {
-                  targetGroup = targetSpecificationGroupMap.remove(exportedGroup.getShortName)
-                }
                 if (targetGroup.isDefined) {
                   importItemGroup = Some(new ImportItem(Some(targetGroup.get.fullname), ImportItemType.SpecificationGroup, ImportItemMatch.Both, Some(targetGroup.get.id.toString), Some(exportedGroup.getId), importItemDomain))
                 } else {
@@ -1013,13 +966,19 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             }
             // Specifications.
             if (exportedDomain.getSpecifications != null) {
-              exportedDomain.getSpecifications.getSpecification.asScala.foreach { exportedSpecification =>
-                var targetSpecification: Option[models.Specifications] = None
-                var importItemSpecification: Option[ImportItem] = None
-                if (targetDomain.isDefined) {
-                  val key = specificationKey(exportedSpecification.getShortName, Option(exportedSpecification.getGroup).map(_.getShortName))
-                  targetSpecification = targetSpecificationMap.remove(key)
+              val specificationMatches = ImportMatcher.pair(exportedDomain.getSpecifications.getSpecification.asScala, targetSpecifications)(
+                _.getId,
+                specification => Option(specification.getApiKey),
+                specification => Option(specification.getGroup) match {
+                  // A specification of a group that is new cannot be matched by name.
+                  case Some(group) => matchedGroups.get(group.getId).map(target => specificationName(specification.getShortName, Some(target.id)))
+                  case None => Some(specificationName(specification.getShortName, None))
                 }
+              )(_.id, specification => Option(specification.apiKey), specification => specificationName(specification.shortname, specification.group))
+              targetSpecifications = specificationMatches.unmatched
+              exportedDomain.getSpecifications.getSpecification.asScala.foreach { exportedSpecification =>
+                val targetSpecification = specificationMatches.matched.get(exportedSpecification.getId)
+                var importItemSpecification: Option[ImportItem] = None
                 var parentItem = importItemDomain
                 if (exportedSpecification.getGroup != null) {
                   parentItem = groupImportItemMap(exportedSpecification.getGroup.getId)
@@ -1062,12 +1021,13 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                 }
                 // Actors
                 if (exportedSpecification.getActors != null) {
+                  val actorMatches = ImportMatcher.pair(exportedSpecification.getActors.getActor.asScala, targetSpecification.flatMap(x => targetSpecificationActorMap.get(x.id)).getOrElse(List.empty))(
+                    _.getId, actor => Option(actor.getApiKey), actor => Some(actor.getActorId)
+                  )(_.id, actor => Option(actor.apiKey), _.actorId)
+                  targetSpecification.foreach(x => targetSpecificationActorMap.update(x.id, actorMatches.unmatched))
                   exportedSpecification.getActors.getActor.asScala.foreach { exportedActor =>
-                    var targetActor: Option[models.Actors] = None
+                    val targetActor = actorMatches.matched.get(exportedActor.getId)
                     var importItemActor: Option[ImportItem] = None
-                    if (targetSpecification.isDefined && targetSpecificationActorMap.contains(targetSpecification.get.id)) {
-                      targetActor = targetSpecificationActorMap(targetSpecification.get.id).remove(exportedActor.getActorId)
-                    }
                     if (targetActor.isDefined) {
                       importItemActor = Some(new ImportItem(Some(targetActor.get.name), ImportItemType.Actor, ImportItemMatch.Both, Some(targetActor.get.id.toString), Some(exportedActor.getId), importItemSpecification))
                       importItemMapActor += (targetActor.get.id.toString -> importItemActor.get)
@@ -1120,10 +1080,10 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           targetDomainTestSuiteMap.values.foreach { testSuite =>
             new ImportItem(Some(testSuite.fullname), ImportItemType.TestSuite, ImportItemMatch.DBOnly, Some(testSuite.id.toString), None, importItemDomain)
           }
-          targetSpecificationGroupMap.values.foreach { group =>
+          targetSpecificationGroups.foreach { group =>
             new ImportItem(Some(group.fullname), ImportItemType.SpecificationGroup, ImportItemMatch.DBOnly, Some(group.id.toString), None, importItemDomain)
           }
-          targetSpecificationMap.values.foreach { specification =>
+          targetSpecifications.foreach { specification =>
             val item = new ImportItem(Some(specification.fullname), ImportItemType.Specification, ImportItemMatch.DBOnly, Some(specification.id.toString), None, importItemDomain)
             importItemMapSpecification += (specification.id.toString -> item)
           }
@@ -1133,7 +1093,7 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             }
           }
           targetSpecificationActorMap.foreach { entry =>
-            entry._2.values.foreach { actor =>
+            entry._2.foreach { actor =>
               val item = new ImportItem(Some(actor.name), ImportItemType.Actor, ImportItemMatch.DBOnly, Some(actor.id.toString), None, importItemMapSpecification.get(entry._1.toString))
               importItemMapActor += (actor.id.toString -> item)
             }
@@ -1317,10 +1277,11 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         val targetTriggerMap = toMutableOfLists(data.map(_.triggerMap))
         val targetTestFlagMap = toMutableOfLists(data.map(_.testFlagMap))
         val targetResourceMap = toMutableOfLists(data.map(_.resourceMap))
-        val targetOrganisationMap = toMutableOfLists(data.map(_.organisationMap))
+        // Organisations and systems (see ImportMatcher): the ones not matched are kept here.
+        var targetOrganisations = data.map(_.organisations).getOrElse(List.empty)
         val targetOrganisationPropertyValueMap = toMutableOfMaps(data.map(_.organisationPropertiesValueMap))
         val targetOrganisationUserMap = toMutableOfMaps(data.map(_.organisationUserMap))
-        val targetSystemMap = toMutableMapOfMapsOfLists(data.map(_.systemMap))
+        val targetSystemMap = toMutable(data.map(_.systemMap))
         val targetSystemPropertyValueMap = toMutableOfMaps(data.map(_.systemPropertyValueMap))
         val targetStatementMap = toMutableOfMaps(data.map(_.statementMap))  // System to [actor_DB_ID] to (specification, actor)]    WAS: System to [actor name to (specification name, actor)]
         val targetStatementConfigurationMap = toMutableOfMaps(data.map(_.statementConfigurationMap)) // [Actor ID]_[Endpoint ID]_[System ID]_[Endpoint parameter ID] to Parameter name to Configs
@@ -1530,18 +1491,13 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
         }
         // Organisations.
         if (importTargets.hasOrganisations) {
+          val organisationMatches = ImportMatcher.pair(exportedCommunity.getOrganisations.getOrganisation.asScala, targetOrganisations)(
+            _.getId, organisation => Option(organisation.getApiKey), organisation => Some(organisation.getShortName)
+          )(_.id, _.apiKey, _.shortname)
+          targetOrganisations = organisationMatches.unmatched
           exportedCommunity.getOrganisations.getOrganisation.asScala.foreach { exportedOrganisation =>
-            var targetOrganisation: Option[models.Organizations] = None
+            val targetOrganisation = organisationMatches.matched.get(exportedOrganisation.getId)
             var importItemOrganisation: Option[ImportItem] = None
-            if (targetCommunity.isDefined) {
-              val foundOrganisations = targetOrganisationMap.get(exportedOrganisation.getShortName)
-              if (foundOrganisations.isDefined && foundOrganisations.get.nonEmpty) {
-                targetOrganisation = Some(foundOrganisations.get.remove(0))
-                if (foundOrganisations.get.isEmpty) {
-                  targetOrganisationMap.remove(exportedOrganisation.getShortName)
-                }
-              }
-            }
             if (targetOrganisation.isDefined) {
               importItemOrganisation = Some(new ImportItem(Some(targetOrganisation.get.fullname), ImportItemType.Organisation, ImportItemMatch.Both, Some(targetOrganisation.get.id.toString), Some(exportedOrganisation.getId), importItemCommunity))
               importItemMapOrganisation += (targetOrganisation.get.id.toString -> importItemOrganisation.get)
@@ -1581,20 +1537,13 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             }
             // Systems.
             if (exportedOrganisation.getSystems != null) {
+              val systemMatches = ImportMatcher.pair(exportedOrganisation.getSystems.getSystem.asScala, targetOrganisation.flatMap(x => targetSystemMap.get(x.id)).getOrElse(List.empty))(
+                _.getId, system => Option(system.getApiKey), system => Some(system.getShortName)
+              )(_.id, system => Option(system.apiKey), _.shortname)
+              targetOrganisation.foreach(x => targetSystemMap.update(x.id, systemMatches.unmatched))
               exportedOrganisation.getSystems.getSystem.asScala.foreach { exportedSystem =>
-                var targetSystem: Option[models.Systems] = None
+                val targetSystem = systemMatches.matched.get(exportedSystem.getId)
                 var importItemSystem: Option[ImportItem] = None
-                if (targetOrganisation.isDefined && targetSystemMap.contains(targetOrganisation.get.id)) {
-                  if (targetSystemMap(targetOrganisation.get.id).contains(exportedSystem.getShortName)) {
-                    val foundSystems = targetSystemMap(targetOrganisation.get.id)(exportedSystem.getShortName)
-                    if (foundSystems.nonEmpty) {
-                      targetSystem = Some(foundSystems.remove(0))
-                      if (foundSystems.isEmpty) {
-                        targetSystemMap(targetOrganisation.get.id).remove(exportedSystem.getShortName)
-                      }
-                    }
-                  }
-                }
                 if (targetSystem.isDefined) {
                   importItemSystem = Some(new ImportItem(Some(targetSystem.get.fullname), ImportItemType.System, ImportItemMatch.Both, Some(targetSystem.get.id.toString), Some(exportedSystem.getId), importItemOrganisation))
                   importItemMapSystem += (targetSystem.get.id.toString -> importItemSystem.get)
@@ -1718,11 +1667,9 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             new ImportItem(Some(entry._1), ImportItemType.CommunityResource, ImportItemMatch.DBOnly, Some(x.toString), None, importItemCommunity)
           }
         }
-        targetOrganisationMap.foreach { entry =>
-          entry._2.foreach { x =>
-            val item = new ImportItem(Some(entry._1), ImportItemType.Organisation, ImportItemMatch.DBOnly, Some(x.id.toString), None, importItemCommunity)
-            importItemMapOrganisation += (x.id.toString -> item)
-          }
+        targetOrganisations.foreach { x =>
+          val item = new ImportItem(Some(x.shortname), ImportItemType.Organisation, ImportItemMatch.DBOnly, Some(x.id.toString), None, importItemCommunity)
+          importItemMapOrganisation += (x.id.toString -> item)
         }
         targetOrganisationPropertyValueMap.foreach { entry =>
           entry._2.foreach { x =>
@@ -1735,11 +1682,9 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
           }
         }
         targetSystemMap.foreach { entry =>
-          entry._2.values.foreach { systems =>
-            systems.foreach { system =>
-              val item = new ImportItem(Some(system.fullname), ImportItemType.System, ImportItemMatch.DBOnly, Some(system.id.toString), None, importItemMapOrganisation.get(entry._1.toString))
-              importItemMapSystem += (system.id.toString -> item)
-            }
+          entry._2.foreach { system =>
+            val item = new ImportItem(Some(system.fullname), ImportItemType.System, ImportItemMatch.DBOnly, Some(system.id.toString), None, importItemMapOrganisation.get(entry._1.toString))
+            importItemMapSystem += (system.id.toString -> item)
           }
         }
         targetSystemPropertyValueMap.foreach { x1 =>
@@ -1858,9 +1803,8 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
    * @return The data and, if its texts are in none of them in this instance's default language, the mismatch to warn about.
    */
   def readExportData(xmlFile: Path, importsLanguageSettings: Boolean): (Export, Option[ImportLanguageMismatch]) = {
-    val data = Using.resource(Files.newInputStream(xmlFile)) { stream =>
-      XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(stream))
-    }
+    // Read the data, checking the references to the archive's other files and inlining the texts processed as such.
+    val data = ImportArchiveFiles.read(xmlFile)
     val mismatch = ExportLanguageRebase(data, Configurations.LANGUAGE_SETTINGS.defaultLanguage, importsLanguageSettings)
     (data, mismatch)
   }
@@ -1911,12 +1855,17 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             FileUtils.deleteQuietly(zipFile.toFile)
           }
           if (errorInformation.isEmpty) {
-            if (extractedFiles.size() != 1) {
+            // The archive contains a single XML file at its root (other files - referenced from the XML - are in folders).
+            val extractionRoot = zipFile.getParent.toAbsolutePath.normalize()
+            val rootXmlFiles = extractedFiles.values().asScala.filter { path =>
+              path.getParent == extractionRoot && Files.isRegularFile(path) && path.getFileName.toString.toLowerCase(Locale.ROOT).endsWith(".xml")
+            }
+            if (rootXmlFiles.size != 1) {
               deleteUploadFolder = true
               errorInformation = Some((ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.singleDataFile")))
             }
             if (errorInformation.isEmpty) {
-              var xmlFile: Path = extractedFiles.values().asScala.head
+              var xmlFile: Path = rootXmlFiles.head
               // Get export file version
               val dataVersion = getDataFileVersion(xmlFile)
               // XSD validation
@@ -1939,9 +1888,18 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                     errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.migrationFailed", "dataVersion" -> dataVersion.toString, "version" -> Constants.VersionNumber))
                 }
                 if (errorInformation.isEmpty) {
-                  val readData = readExportData(xmlFile, importsLanguageSettings)
-                  exportData = Some(readData._1)
-                  languageMismatch = readData._2
+                  try {
+                    val readData = readExportData(xmlFile, importsLanguageSettings)
+                    exportData = Some(readData._1)
+                    languageMismatch = readData._2
+                  } catch {
+                    case e: InvalidFileReferenceException =>
+                      deleteUploadFolder = true
+                      logger.warn("Invalid file reference in uploaded import file: " + e.getMessage)
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.invalidFileReference", "path" -> e.reference))
+                  }
+                }
+                if (errorInformation.isEmpty) {
                   if (requireDomain) {
                     if (exportData.get.getDomains != null && !exportData.get.getDomains.getDomain.isEmpty) {
                       if (exportData.get.getDomains.getDomain.size() > 1) {

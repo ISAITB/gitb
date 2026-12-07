@@ -32,6 +32,20 @@
     <xsd:complexType name="ExportType" abstract="true">
         <xsd:attribute name="id" use="required" type="xsd:ID"/>
     </xsd:complexType>
+    <!--
+        A reference to a file included in the export archive as a separate entry, instead of having its content inline. The
+        value is the path of the file relative to the folder of the export XML file, using '/' as separator (e.g.
+        "resources/community/logo.png"). The path must not be absolute and must not point outside the archive. Elements
+        accepting such a reference are always offered as a choice next to the inline (base64 or text) alternative.
+    -->
+    <xsd:complexType name="FileReference">
+        <xsd:simpleContent>
+            <xsd:extension base="xsd:string">
+                <!-- The content type of the referenced file (used for binary property values). If missing it is detected from the file. -->
+                <xsd:attribute name="contentType" type="xsd:string"/>
+            </xsd:extension>
+        </xsd:simpleContent>
+    </xsd:complexType>
     <xsd:complexType name="Community">
         <xsd:complexContent>
             <xsd:extension base="ExportType">
@@ -94,7 +108,10 @@
     </xsd:complexType>
     <xsd:complexType name="CommunityReportStylesheet">
         <xsd:sequence>
-            <xsd:element name="content" type="xsd:string"/>
+            <xsd:choice>
+                <xsd:element name="content" type="xsd:string"/>
+                <xsd:element name="contentFile" type="FileReference"/>
+            </xsd:choice>
         </xsd:sequence>
         <xsd:attribute name="reportType" type="ReportType" use="required"/>
     </xsd:complexType>
@@ -225,7 +242,10 @@
     </xsd:simpleType>
     <xsd:complexType name="SignatureSettings">
         <xsd:sequence>
-            <xsd:element name="keystore" type="xsd:string"/>
+            <xsd:choice>
+                <xsd:element name="keystore" type="xsd:string"/>
+                <xsd:element name="keystoreFile" type="FileReference"/>
+            </xsd:choice>
             <xsd:element name="keystorePassword" type="xsd:string"/>
             <xsd:element name="keyPassword" type="xsd:string"/>
         </xsd:sequence>
@@ -455,7 +475,10 @@
     <xsd:complexType name="ConformanceBadge">
         <xsd:sequence>
             <xsd:element name="name" type="xsd:string"/>
-            <xsd:element name="content" type="xsd:string"/>
+            <xsd:choice>
+                <xsd:element name="content" type="xsd:string"/>
+                <xsd:element name="contentFile" type="FileReference"/>
+            </xsd:choice>
         </xsd:sequence>
     </xsd:complexType>
     <xsd:complexType name="CommunityReportSettings">
@@ -469,7 +492,10 @@
                 <xsd:sequence>
                     <xsd:element name="name" type="xsd:string"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
-                    <xsd:element name="content" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="content" type="xsd:string"/>
+                        <xsd:element name="contentFile" type="FileReference"/>
+                    </xsd:choice>
                 </xsd:sequence>
             </xsd:extension>
         </xsd:complexContent>
@@ -480,7 +506,10 @@
                 <xsd:sequence>
                     <xsd:element name="name" type="xsd:string"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
-                    <xsd:element name="content" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="content" type="xsd:string"/>
+                        <xsd:element name="contentFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="default" type="xsd:boolean" default="false"/>
@@ -524,7 +553,10 @@
         <xsd:complexContent>
             <xsd:extension base="ExportType">
                 <xsd:sequence>
-                    <xsd:element name="value" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="value" type="xsd:string"/>
+                        <xsd:element name="valueFile" type="FileReference"/>
+                    </xsd:choice>
                 </xsd:sequence>
                 <xsd:attribute name="property" use="required" type="xsd:IDREF"/>
             </xsd:extension>
@@ -534,7 +566,10 @@
         <xsd:complexContent>
             <xsd:extension base="ExportType">
                 <xsd:sequence>
-                    <xsd:element name="value" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="value" type="xsd:string"/>
+                        <xsd:element name="valueFile" type="FileReference"/>
+                    </xsd:choice>
                 </xsd:sequence>
                 <xsd:attribute name="property" use="required" type="xsd:IDREF"/>
             </xsd:extension>
@@ -607,7 +642,10 @@
                 <xsd:sequence>
                     <xsd:element name="name" type="xsd:string"/>
                     <xsd:element name="description" type="xsd:string" minOccurs="0"/>
-                    <xsd:element name="value" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="value" type="xsd:string"/>
+                        <xsd:element name="valueFile" type="FileReference"/>
+                    </xsd:choice>
                 </xsd:sequence>
                 <xsd:attribute name="type" type="PropertyType" use="required"/>
                 <xsd:attribute name="inTests" type="xsd:boolean" default="true"/>
@@ -774,7 +812,10 @@
         <xsd:complexContent>
             <xsd:extension base="ExportType">
                 <xsd:sequence>
-                    <xsd:element name="value" type="xsd:string"/>
+                    <xsd:choice>
+                        <xsd:element name="value" type="xsd:string"/>
+                        <xsd:element name="valueFile" type="FileReference"/>
+                    </xsd:choice>
                 </xsd:sequence>
                 <xsd:attribute name="parameter" type="xsd:IDREF"/>
             </xsd:extension>
@@ -925,7 +966,12 @@
                     <xsd:element name="keywords" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="hasDocumentation" type="xsd:boolean"/>
                     <xsd:element name="documentation" type="xsd:string" minOccurs="0"/>
-                    <xsd:element name="data" type="xsd:string"/>
+                    <xsd:choice>
+                        <!-- The test suite's ZIP archive as base64. -->
+                        <xsd:element name="data" type="xsd:string"/>
+                        <!-- Reference to the test suite's ZIP archive included in the export archive. -->
+                        <xsd:element name="dataFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="specReference" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="specDescription" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="specLink" type="xsd:string" minOccurs="0"/>
@@ -1050,9 +1096,19 @@
             <xsd:documentation>The translations of one field. The name is the identifier of the field (e.g. shortName, description) or, for the labels of a property's allowed values and for test case tags, a field prefixed with allowedValue:, tagName: or tagDescription: followed by the value or tag name.</xsd:documentation>
         </xsd:annotation>
         <xsd:sequence>
-            <xsd:element name="translation" type="Translation" maxOccurs="unbounded"/>
+            <xsd:element name="translation" type="FieldTranslation" maxOccurs="unbounded"/>
         </xsd:sequence>
         <xsd:attribute name="name" type="xsd:string" use="required"/>
+    </xsd:complexType>
+    <xsd:complexType name="FieldTranslation">
+        <xsd:annotation>
+            <xsd:documentation>The text of a field in a language. The text is either the element's content or, if the file attribute is set, the content (UTF-8) of the referenced file of the export archive, in which case the element's content is ignored. The file is referenced as for FileReference (path relative to the folder of the export XML file).</xsd:documentation>
+        </xsd:annotation>
+        <xsd:simpleContent>
+            <xsd:extension base="Translation">
+                <xsd:attribute name="file" type="xsd:string"/>
+            </xsd:extension>
+        </xsd:simpleContent>
     </xsd:complexType>
     <xsd:complexType name="TranslationOverrides">
         <xsd:sequence>
@@ -1066,8 +1122,17 @@
         <xsd:complexContent>
             <xsd:extension base="ExportType">
                 <xsd:sequence>
-                    <xsd:element name="content" type="xsd:string"/>
-                    <xsd:element name="baseline" type="TranslationBaseline" minOccurs="0"/>
+                    <xsd:choice>
+                        <xsd:element name="content" type="xsd:string"/>
+                        <!-- Reference to the texts (a UTF-8 properties file) included in the export archive. -->
+                        <xsd:element name="contentFile" type="FileReference"/>
+                    </xsd:choice>
+                    <!-- The built-in texts that were replaced (if any). -->
+                    <xsd:choice minOccurs="0">
+                        <xsd:element name="baseline" type="TranslationBaseline"/>
+                        <!-- Reference to these texts (a UTF-8 JSON object of key to text) included in the export archive. -->
+                        <xsd:element name="baselineFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="names" type="Translations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="language" type="xsd:string" use="required"/>
@@ -1113,14 +1178,23 @@
                     <xsd:element name="headerBorderColor" type="xsd:string"/>
                     <xsd:element name="headerSeparatorColor" type="xsd:string"/>
                     <xsd:element name="headerLogoPath" type="xsd:string"/>
-                    <xsd:element name="headerLogoContent" type="xsd:string" minOccurs="0"/>
+                    <xsd:choice minOccurs="0">
+                        <xsd:element name="headerLogoContent" type="xsd:string"/>
+                        <xsd:element name="headerLogoFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="footerBackgroundColor" type="xsd:string"/>
                     <xsd:element name="footerBorderColor" type="xsd:string"/>
                     <xsd:element name="footerLogoPath" type="xsd:string"/>
-                    <xsd:element name="footerLogoContent" type="xsd:string" minOccurs="0"/>
+                    <xsd:choice minOccurs="0">
+                        <xsd:element name="footerLogoContent" type="xsd:string"/>
+                        <xsd:element name="footerLogoFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="footerLogoDisplay" type="xsd:string"/>
                     <xsd:element name="faviconPath" type="xsd:string"/>
-                    <xsd:element name="faviconContent" type="xsd:string" minOccurs="0"/>
+                    <xsd:choice minOccurs="0">
+                        <xsd:element name="faviconContent" type="xsd:string"/>
+                        <xsd:element name="faviconFile" type="FileReference"/>
+                    </xsd:choice>
                     <xsd:element name="primaryButtonColor" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="primaryButtonLabelColor" type="xsd:string" minOccurs="0"/>
                     <xsd:element name="primaryButtonHoverColor" type="xsd:string" minOccurs="0"/>
