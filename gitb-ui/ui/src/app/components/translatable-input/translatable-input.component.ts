@@ -48,14 +48,17 @@ interface LanguagePill {
  * available to users. The control shows a button to open a panel with a pill per language: the default language first
  * and then the other available languages (green if a text was provided). Selecting a language shows its text in the
  * same control. The text in the default language is the value of the control (the text that is stored with the entity),
- * whereas the texts in other languages are provided as a map of language to text.
+ * whereas the texts in other languages are provided as a map of language to text. While the panel is hidden the control
+ * always shows the text in the default language.
  */
 @Component({
   selector: 'app-translatable-input',
   templateUrl: './translatable-input.component.html',
   styleUrls: ['./translatable-input.component.less'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false
+  standalone: false,
+  // The id is that of the inner control (so that labels and focus requests reach it): do not keep it on the host too.
+  host: {'[attr.id]': 'null'}
 })
 export class TranslatableInputComponent implements OnChanges, AfterViewInit, OnDestroy {
 
@@ -219,6 +222,9 @@ export class TranslatableInputComponent implements OnChanges, AfterViewInit, OnD
       // Know whether the pills need scrolling before the panel starts to expand, so that the chevrons are part of it from
       // the start (rather than added once the animation completes, which would also change the height of the row).
       this.measureScrollNeed()
+    } else {
+      // With the panel hidden nothing indicates the language, so the control always shows the text in the default one.
+      this.select(this.defaultLanguage)
     }
     this.open = !this.open
   }

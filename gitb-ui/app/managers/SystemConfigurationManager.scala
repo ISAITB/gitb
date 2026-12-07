@@ -60,6 +60,7 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
                                             actorSystem: ActorSystem,
                                             testbedClient: TestbedBackendClient,
                                             i18nManager: I18nManager,
+                                            userManager: UserManager,
                                             dbConfigProvider: DatabaseConfigProvider)
                                            (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -1052,17 +1053,15 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
             .filterNot(_.id in PersistenceSchema.testResults.filter(_.organizationId.isDefined).map(_.organizationId).distinct)
             .filter(_.updateTime > minimumStartTime)
             .map(_.id)
-          // Delete the matching users (and their background jobs).
-          val inactiveUsers = PersistenceSchema.users
+          // Delete the matching users (and all records referring to them).
+          PersistenceSchema.users
             .filterNot(_.organization in organisationsWithoutAnyTestsButWithRecentUpdates)
             .filterNot(_.organization in organisationsWithRecentTests)
             .filter(_.id =!= Configurations.DEMOS_ACCOUNT)
             .filter(_.role inSet Set(UserRole.VendorUser.id.toShort, UserRole.VendorAdmin.id.toShort))
-          PersistenceSchema.userJobs.filter(_.userId in inactiveUsers.map(_.id)).delete
-            .andThen(inactiveUsers.delete)
-            .flatMap(deletedCount => {
-              DBIO.successful(Some(deletedCount))
-            })
+            .map(_.id)
+            .result
+            .flatMap(userIds => userManager.deleteUsersInternal(userIds).map(_ => Some(userIds.size)))
         } else {
           DBIO.successful(None)
         }
