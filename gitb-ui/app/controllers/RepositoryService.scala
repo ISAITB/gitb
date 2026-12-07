@@ -1479,6 +1479,12 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  def cancelDeletionsImport(): Action[AnyContent] = authorizedAction.async { request =>
+    authorizationManager.canDeleteAnyDomain(request).flatMap { _ =>
+      cancelImportInternal(request)
+    }
+  }
+
   def cancelCommunityImport(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageCommunity(request, communityId).flatMap { _ =>
       cancelImportInternal(request)

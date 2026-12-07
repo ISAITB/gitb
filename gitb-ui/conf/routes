@@ -240,6 +240,7 @@ POST    /api/system/importDeletions/preview     @controllers.RepositoryService.u
 POST    /api/system/import/confirm              @controllers.RepositoryService.confirmSystemSettingsImport()
 POST    /api/system/importDeletions/confirm     @controllers.RepositoryService.confirmDeletionsImport()
 POST    /api/system/import/cancel               @controllers.RepositoryService.cancelSystemSettingsImport()
+POST    /api/system/importDeletions/cancel      @controllers.RepositoryService.cancelDeletionsImport()
 
 POST    /api/dashboard/suites/search            @controllers.TestSuiteService.searchTestSuites()
 POST    /api/dashboard/suites/searchInDomain    @controllers.TestSuiteService.searchTestSuitesInDomain()
