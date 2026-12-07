@@ -71,12 +71,12 @@ export class ParameterFormComponent implements OnInit {
    * Radio buttons always have preset values.
    */
   radioButtonSelected() {
-    this.parameter.hasPresetValues = true
-    if (this.parameter.presetValues == undefined) {
+    if (this.parameter.hasPresetValues && !this.parameter.presetValues?.length) {
+      // Already expanded: only the first row is missing.
       this.parameter.presetValues = []
-    }
-    if (this.parameter.presetValues.length == 0) {
       this.addPresetValue()
+    } else {
+      this.presetValuesToggled(true)
     }
   }
 
