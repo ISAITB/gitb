@@ -43,7 +43,7 @@ export class CreateOrganisationComponent extends BaseComponent implements OnInit
   organisation: Partial<OrganisationFormData> = {}
   propertyData: OptionalCustomPropertyFormData = {
     properties: [],
-    edit: false,
+    edit: true,
     propertyType: 'organisation'
   }
   landingPages: CustomContent[] = []

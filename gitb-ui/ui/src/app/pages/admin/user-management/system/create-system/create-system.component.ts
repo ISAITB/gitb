@@ -42,7 +42,7 @@ export class CreateSystemComponent extends BaseComponent implements OnInit, Afte
   system: Partial<SystemFormData> = {}
   propertyData: OptionalCustomPropertyFormData = {
     properties: [],
-    edit: false,
+    edit: true,
     propertyType: 'system'
   }
   savePending = false
