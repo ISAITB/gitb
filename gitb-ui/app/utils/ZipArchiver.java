@@ -26,7 +26,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -107,20 +106,67 @@ public class ZipArchiver {
         }
     }
 
+    /**
+     * Extract the archive into the output folder.
+     * <p>
+     * The archive is untrusted content: before anything is extracted, every entry is checked to be a relative path that
+     * stays within the output folder (no absolute paths, drive letters or ".." segments) and not to be a symbolic link.
+     * If any entry fails these checks nothing is extracted.
+     *
+     * @return The extracted entries (files and folders), mapped from their name in the archive to their extracted path.
+     */
     public Map<String, Path> unzip() {
         Map<String, Path> extractedFiles = new HashMap<>();
-        try {
-            ZipFile zipFile = new ZipFile(inputFile.toFile(), password);
-            if (zipFile.getFileHeaders() != null) {
-                for (FileHeader header: zipFile.getFileHeaders()) {
-                    zipFile.extractFile(header, outputFile.toFile().getAbsolutePath());
-                    extractedFiles.put(header.getFileName(), Paths.get(outputFile.toFile().getAbsolutePath(), header.getFileName()));
+        Path outputRoot = outputFile.toAbsolutePath().normalize();
+        try (ZipFile zipFile = new ZipFile(inputFile.toFile(), password)) {
+            List<FileHeader> headers = zipFile.getFileHeaders();
+            if (headers != null) {
+                // Validate all entries first.
+                for (FileHeader header: headers) {
+                    extractedFiles.put(header.getFileName(), resolveEntry(outputRoot, header));
+                }
+                for (FileHeader header: headers) {
+                    zipFile.extractFile(header, outputRoot.toString());
                 }
             }
-        } catch (ZipException e) {
+        } catch (IOException e) {
             throw new IllegalStateException("Unable to extract ZIP archive", e);
         }
         return extractedFiles;
+    }
+
+    private static Path resolveEntry(Path outputRoot, FileHeader header) {
+        String name = header.getFileName();
+        if (name == null || name.isBlank()) {
+            throw new IllegalStateException("Illegal ZIP entry with no name");
+        }
+        String normalisedName = name.replace('\\', '/');
+        if (normalisedName.startsWith("/") || normalisedName.contains(":")) {
+            throw new IllegalStateException("Illegal ZIP entry [" + name + "]: absolute paths are not allowed");
+        }
+        for (String segment: normalisedName.split("/")) {
+            if ("..".equals(segment)) {
+                throw new IllegalStateException("Illegal ZIP entry [" + name + "]: parent folder references are not allowed");
+            }
+        }
+        if (isSymbolicLink(header)) {
+            throw new IllegalStateException("Illegal ZIP entry [" + name + "]: symbolic links are not allowed");
+        }
+        Path target = outputRoot.resolve(normalisedName).normalize();
+        if (!target.startsWith(outputRoot) || target.equals(outputRoot)) {
+            throw new IllegalStateException("Illegal ZIP entry [" + name + "]: the entry is outside the target folder");
+        }
+        return target;
+    }
+
+    private static boolean isSymbolicLink(FileHeader header) {
+        // The Unix file mode is recorded in the two high-order bytes of the external attributes (little-endian).
+        byte[] attributes = header.getExternalFileAttributes();
+        if (attributes == null || attributes.length < 4) {
+            return false;
+        }
+        int mode = ((attributes[3] & 0xFF) << 8) | (attributes[2] & 0xFF);
+        return (mode & 0xF000) == 0xA000;
     }
 
 }

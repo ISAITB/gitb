@@ -1246,75 +1246,76 @@ class RepositoryService @Inject() (authorizedAction: AuthorizedAction,
 
   def exportDomain(domainId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageDomain(request, domainId).flatMap { _ =>
-      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings) => {
-        exportManager.exportDomain(domainId, exportSettings)
+      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings, files: ExportArchiveFiles) => {
+        exportManager.exportDomain(domainId, exportSettings, files)
       })
     }
   }
 
   def exportDomainAndSettings(domainId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageSystemSettings(request).flatMap { _ =>
-      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings) => {
-        exportManager.exportDomain(domainId, exportSettings)
+      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings, files: ExportArchiveFiles) => {
+        exportManager.exportDomain(domainId, exportSettings, files)
       })
     }
   }
 
   def exportCommunity(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageCommunity(request, communityId).flatMap { _ =>
-      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings) => {
-        exportManager.exportCommunity(communityId, exportSettings)
+      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings, files: ExportArchiveFiles) => {
+        exportManager.exportCommunity(communityId, exportSettings, files)
       })
     }
   }
 
   def exportCommunityAndSettings(communityId: Long): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageSystemSettings(request).flatMap { _ =>
-      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings) => {
-        exportManager.exportCommunity(communityId, exportSettings)
+      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings, files: ExportArchiveFiles) => {
+        exportManager.exportCommunity(communityId, exportSettings, files)
       })
     }
   }
 
   def exportSystemSettings(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canViewSystemConfigurationValues(request).flatMap { _ =>
-      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings) => {
-        exportManager.exportSystemSettings(exportSettings)
+      exportInternal(request, includeSettings = true, (exportSettings: ExportSettings, files: ExportArchiveFiles) => {
+        exportManager.exportSystemSettings(exportSettings, files)
       })
     }
   }
 
   def exportDeletions(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canDeleteAnyDomain(request).flatMap { _ =>
-      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings) => {
+      exportInternal(request, includeSettings = false, (exportSettings: ExportSettings, _: ExportArchiveFiles) => {
         exportManager.exportDeletions(exportSettings.communitiesToDelete.getOrElse(List.empty[String]), exportSettings.domainsToDelete.getOrElse(List.empty[String]))
       })
     }
   }
 
-  private def exportInternal(request: Request[AnyContent], includeSettings: Boolean, fnExportData: ExportSettings => Future[Export]): Future[Result] = {
+  private def exportInternal(request: Request[AnyContent], includeSettings: Boolean, fnExportData: (ExportSettings, ExportArchiveFiles) => Future[Export]): Future[Result] = {
     // Get export settings to apply.
     val exportSettings = JsonUtil.parseJsExportSettings(requiredBodyParameter(request, ParameterNames.VALUES), includeSettings)
     // The export is produced as a background job (see UserJobManager).
     userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.DataExport) { job =>
-      fnExportData.apply(exportSettings).map { exportData =>
+      // The archive's contents (the XML and the files it refers to) are prepared in a folder of the job.
+      val exportFolder = job.folder.resolve("export")
+      fnExportData.apply(exportSettings, new ExportArchiveFiles(exportFolder)).map { exportData =>
         exportData.setVersion(Configurations.mainVersionNumber())
         exportData.setTimestamp(XMLDateTimeUtils.getXMLGregorianCalendarDateTime)
         exportData.setDefaultLanguage(Configurations.LANGUAGE_SETTINGS.defaultLanguage)
-        val exportPathXml = job.folder.resolve("export.xml")
+        Files.createDirectories(exportFolder)
+        val exportPathXml = exportFolder.resolve(ExportArchiveFiles.EXPORT_XML_FILE_NAME)
         val exportPathZip = job.folder.resolve("data.zip")
-        try {
-          // Serialise to temp XML file.
-          Using.resource(Files.newOutputStream(exportPathXml)) { xmlOS =>
-            XMLUtils.marshalToStream(new JAXBElement(EXPORT_QNAME, classOf[com.gitb.xml.export.Export], exportData), xmlOS)
-            xmlOS.flush()
-          }
-          // Compress
-          new ZipArchiver(exportPathXml, exportPathZip, exportSettings.encryptionKey.get.toCharArray).zip()
-          UserJobManager.FileResult(exportPathZip, "data.zip")
-        } finally {
-          FileUtils.deleteQuietly(exportPathXml.toFile)
+        // Serialise to the XML file.
+        Using.resource(Files.newOutputStream(exportPathXml)) { xmlOS =>
+          XMLUtils.marshalToStream(new JAXBElement(EXPORT_QNAME, classOf[com.gitb.xml.export.Export], exportData), xmlOS)
+          xmlOS.flush()
         }
+        // Compress the folder's contents.
+        new ZipArchiver(exportFolder, exportPathZip, exportSettings.encryptionKey.get.toCharArray).zip()
+        UserJobManager.FileResult(exportPathZip, "data.zip")
+      }.andThen { _ =>
+        FileUtils.deleteQuietly(exportFolder.toFile)
       }
     }.map(ResponseConstructor.constructJobResponse)
   }

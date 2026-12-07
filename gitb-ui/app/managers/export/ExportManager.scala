@@ -22,8 +22,7 @@ import managers.translations.Translations.{EntityTranslations, FieldTranslations
 import managers.translations.{AllowedValueTranslations, TagTranslations}
 import models.Enums.{SelfRegistrationRestriction, _}
 import models.{TestCases, Actors => _, Endpoints => _, Systems => _, _}
-import org.apache.commons.codec.binary.Base64
-import org.apache.commons.io.{FileUtils, IOUtils}
+import org.apache.commons.io.FilenameUtils
 import org.slf4j.{Logger, LoggerFactory}
 import persistence.db._
 import play.api.db.slick.DatabaseConfigProvider
@@ -31,11 +30,11 @@ import utils.{JsonUtil, MimeUtil, RepositoryUtils}
 
 import java.io.File
 import java.math.BigInteger
-import java.nio.file.Files
 import javax.inject.{Inject, Singleton}
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{ExecutionContext, Future}
+import scala.jdk.CollectionConverters._
 
 @Singleton
 class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
@@ -173,8 +172,13 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def exportDomain(domainId: Long, exportSettings: ExportSettings): Future[com.gitb.xml.export.Export] = {
-    exportDomainInternal(domainId, None, exportSettings).map { data =>
+  /**
+   * Export a domain.
+   *
+   * @param files The archive's files, to which the exported files (e.g. test suites) are written.
+   */
+  def exportDomain(domainId: Long, exportSettings: ExportSettings, files: ExportArchiveFiles): Future[com.gitb.xml.export.Export] = {
+    exportDomainInternal(domainId, None, exportSettings, files).map { data =>
       val exportData = new Export
       exportData.setDomains(new Domains)
       exportData.getDomains.getDomain.add(data.exportedDomain.get)
@@ -466,7 +470,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     "_" + uniqueNumber
   }
 
-  private def exportDomainInternal(domainId: Long, exportData: Option[DomainExportData], exportSettings: ExportSettings): Future[DomainExportInfo] = {
+  private def exportDomainInternal(domainId: Long, exportData: Option[DomainExportData], exportSettings: ExportSettings, files: ExportArchiveFiles): Future[DomainExportInfo] = {
     for {
       data <- exportData.map(Future.successful).getOrElse(loadDomainExportData(domainId, exportSettings))
       result <- {
@@ -494,7 +498,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (testSuites.nonEmpty) {
             val sharedTestSuites = new com.gitb.xml.export.TestSuites
             testSuites.foreach { testSuite =>
-              val exportedTestSuite = toExportedTestSuite(sequence, testSuite, None, data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations)
+              val exportedTestSuite = toExportedTestSuite(sequence, testSuite, None, data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations, files)
               sharedTestSuites.getTestSuite.add(exportedTestSuite)
               exportedSharedTestSuiteMap += (testSuite.id -> exportedTestSuite)
             }
@@ -540,16 +544,19 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               if (specification.group.nonEmpty) {
                 exportedSpecification.setGroup(exportedSpecificationGroupMap(specification.group.get))
               }
+              val specificationBadgeFolder = () => files.folder(("specificationBadges", specification.id), ExportArchiveFiles.FOLDER_BADGES, specification.shortname)
               exportedSpecification.setBadges(badgesInfo(
                 repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = false),
                 repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = false),
-                repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = false)
+                repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = false),
+                files, specificationBadgeFolder
               ).orNull
               )
               exportedSpecification.setBadgesForReport(badgesInfo(
                 repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = true),
                 repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = true),
-                repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = true)
+                repositoryUtils.getConformanceBadge(specification.id, None, None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = true),
+                files, specificationBadgeFolder
               ).orNull
               )
               exportedSpecificationMap += (specification.id -> exportedSpecification)
@@ -574,16 +581,19 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                   }
                   exportedActor.setHidden(actor.hidden)
                   ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityActor, actor.id)).foreach(exportedActor.setDataTranslations)
+                  val actorBadgeFolder = () => files.folder(("actorBadges", actor.id), specificationBadgeFolder(), actor.actorId)
                   exportedActor.setBadges(badgesInfo(
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = false),
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = false),
-                    repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = false)
+                    repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = false),
+                    files, actorBadgeFolder
                   ).orNull
                   )
-                  exportedActor.setBadges(badgesInfo(
+                  exportedActor.setBadgesForReport(badgesInfo(
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.SUCCESS.toString, exactMatch = true, forReport = true),
                     repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.UNDEFINED.toString, exactMatch = true, forReport = true),
-                    repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = true)
+                    repositoryUtils.getConformanceBadge(specification.id, Some(actor.id), None, TestResultStatus.FAILURE.toString, exactMatch = true, forReport = true),
+                    files, actorBadgeFolder
                   ).orNull
                   )
                   // Endpoints.
@@ -641,7 +651,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                   exportedSpecification.setTestSuites(new com.gitb.xml.export.TestSuites)
                   specificTestSuites.foreach { testSuite =>
                     // Test suite specific to the specification.
-                    val exportedTestSuite = toExportedTestSuite(sequence, testSuite, Some(exportedSpecification), data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations)
+                    val exportedTestSuite = toExportedTestSuite(sequence, testSuite, Some(exportedSpecification), data.testSuiteTestCaseGroupMap.get.getOrElse(testSuite.id, List.empty), data.testSuiteTestCaseMap.get.getOrElse(testSuite.id, List.empty), data.translations, files)
                     exportedSpecification.getTestSuites.getTestSuite.add(exportedTestSuite)
                   }
                 }
@@ -666,7 +676,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               if (exportedParameter.getType == PropertyType.SECRET) {
                 exportedParameter.setValue(encryptText(parameter.value, isAlreadyEncrypted = true, exportSettings.encryptionKey))
               } else if (exportedParameter.getType == PropertyType.BINARY) {
-                exportedParameter.setValue(MimeUtil.getFileAsDataURL(repositoryUtils.getDomainParameterFile(domain.id, parameter.id), parameter.contentType.getOrElse(DEFAULT_CONTENT_TYPE)))
+                exportedParameter.setValueFile(binaryValueFile(files, ExportArchiveFiles.FOLDER_PROPERTIES_DOMAIN, parameter.name, repositoryUtils.getDomainParameterFile(domain.id, parameter.id), parameter.contentType))
               } else {
                 exportedParameter.setValue(parameter.value.orNull)
               }
@@ -718,7 +728,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield result
   }
 
-  private def toExportedTestSuite(sequence:IdGenerator, testSuite: models.TestSuites, specificationToSet: Option[com.gitb.xml.export.Specification], testCaseGroups: List[models.TestCaseGroup], testCases: List[models.TestCases], translations: Map[String, EntityTranslations[String]]):com.gitb.xml.export.TestSuite  = {
+  private def toExportedTestSuite(sequence:IdGenerator, testSuite: models.TestSuites, specificationToSet: Option[com.gitb.xml.export.Specification], testCaseGroups: List[models.TestCaseGroup], testCases: List[models.TestCases], translations: Map[String, EntityTranslations[String]], files: ExportArchiveFiles):com.gitb.xml.export.TestSuite  = {
     val exportedTestSuite = new com.gitb.xml.export.TestSuite
     exportedTestSuite.setId(toId(sequence.next()))
     exportedTestSuite.setIdentifier(testSuite.identifier)
@@ -737,15 +747,10 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     exportedTestSuite.setSpecReference(testSuite.specReference.orNull)
     exportedTestSuite.setSpecDescription(testSuite.specDescription.orNull)
     ExportTranslations.toXml(translationsOf(translations, DataTranslationManager.EntityTestSuite, testSuite.id)).foreach(exportedTestSuite.setDataTranslations)
-    // Zip the test suite's resources to a temporary archive and convert it to a BASE64 string.
-    val testTestSuitePath = testSuiteManager.extractTestSuite(testSuite, None)
-    try {
-      exportedTestSuite.setData(
-        Base64.encodeBase64String(IOUtils.toByteArray(Files.newInputStream(testTestSuitePath)))
-      )
-    } finally {
-      FileUtils.deleteQuietly(testTestSuitePath.toFile)
-    }
+    // Zip the test suite's resources directly as a file of the export archive.
+    val (dataFile, dataPath) = files.target(ExportArchiveFiles.FOLDER_TEST_SUITES, testSuite.identifier + ".zip")
+    testSuiteManager.extractTestSuite(testSuite, Some(dataPath))
+    exportedTestSuite.setDataFile(dataFile)
     // Test case groups.
     val exportedGroupMap = mutable.HashMap[Long, com.gitb.xml.export.TestCaseGroup]()
     if (testCaseGroups.nonEmpty) {
@@ -805,24 +810,46 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     exportedTestSuite
   }
 
-  def exportSystemSettings(exportSettings: ExportSettings): Future[com.gitb.xml.export.Export] = {
-    exportSystemSettingsInternal(None, exportSettings, None, None).map { data =>
+  /**
+   * Export the system settings.
+   *
+   * @param files The archive's files, to which the exported files (e.g. resources) are written.
+   */
+  def exportSystemSettings(exportSettings: ExportSettings, files: ExportArchiveFiles): Future[com.gitb.xml.export.Export] = {
+    exportSystemSettingsInternal(None, exportSettings, None, None, files).map { data =>
       val exportData = new Export
       exportData.setSettings(data.exportedSettings)
       exportData
     }
   }
 
-  private def toExportedCommunityResource(resource: models.CommunityResources, sequence: IdGenerator) = {
+  private def toExportedCommunityResource(resource: models.CommunityResources, sequence: IdGenerator, files: ExportArchiveFiles, folder: String) = {
     val exportedResource = new CommunityResource
     exportedResource.setId(toId(sequence.next()))
     exportedResource.setName(resource.name)
     exportedResource.setDescription(resource.description.orNull)
-    exportedResource.setContent(MimeUtil.getFileAsDataURL(repositoryUtils.getCommunityResource(resource.community, resource.id), DEFAULT_CONTENT_TYPE))
+    exportedResource.setContentFile(files.copy(folder, resource.name, repositoryUtils.getCommunityResource(resource.community, resource.id).toPath))
     exportedResource
   }
 
-  private def exportSystemSettingsInternal(exportData: Option[SystemSettingsExportData], exportSettings: ExportSettings, exportedUserMap: Option[Map[Long, String]], latestSequenceId: Option[Int]): Future[SystemSettingsExportInfo] = {
+  /**
+   * Record the file of a binary property value in the archive, named after the property and with an extension matching
+   * its content type.
+   */
+  private def binaryValueFile(files: ExportArchiveFiles, folder: String, propertyName: String, file: File, contentType: Option[String]): FileReference = {
+    val extension = Option(MimeUtil.getExtensionFromMimeType(contentType.getOrElse(DEFAULT_CONTENT_TYPE))).filter(_.nonEmpty).getOrElse(".bin")
+    files.copy(folder, propertyName + extension, file.toPath, Some(contentType.getOrElse(DEFAULT_CONTENT_TYPE)))
+  }
+
+  /**
+   * Record a theme image in the archive, named after its role and keeping the extension of the stored file.
+   */
+  private def themeImageFile(files: ExportArchiveFiles, themeFolder: String, role: String, themeId: Long, path: String): FileReference = {
+    val extension = FilenameUtils.getExtension(path)
+    files.copy(themeFolder, role + (if (extension.isEmpty) "" else "." + extension), repositoryUtils.getThemeResource(themeId, path).get.toPath)
+  }
+
+  private def exportSystemSettingsInternal(exportData: Option[SystemSettingsExportData], exportSettings: ExportSettings, exportedUserMap: Option[Map[Long, String]], latestSequenceId: Option[Int], files: ExportArchiveFiles): Future[SystemSettingsExportInfo] = {
     for {
       data <- exportData.map(Future.successful).getOrElse(loadSystemSettingsExportData(exportSettings))
       result <- {
@@ -834,7 +861,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (resources.nonEmpty) {
             exportedSettings.setResources(new com.gitb.xml.export.CommunityResources)
             resources.foreach { resource =>
-              exportedSettings.getResources.getResource.add(toExportedCommunityResource(resource, sequence))
+              exportedSettings.getResources.getResource.add(toExportedCommunityResource(resource, sequence, files, ExportArchiveFiles.FOLDER_RESOURCES_SYSTEM))
             }
           }
         }
@@ -860,20 +887,21 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedTheme.setHeaderBackgroundColor(theme.headerBackgroundColor)
               exportedTheme.setHeaderBorderColor(theme.headerBorderColor)
               exportedTheme.setHeaderSeparatorColor(theme.headerSeparatorColor)
+              val themeFolder = () => files.folder(("theme", theme.id), ExportArchiveFiles.FOLDER_THEMES, theme.key)
               exportedTheme.setHeaderLogoPath(theme.headerLogoPath)
               if (!systemConfigurationManager.isBuiltInThemeResource(theme.headerLogoPath)) {
-                exportedTheme.setHeaderLogoContent(MimeUtil.getFileAsDataURL(repositoryUtils.getThemeResource(theme.id, theme.headerLogoPath).get, DEFAULT_CONTENT_TYPE))
+                exportedTheme.setHeaderLogoFile(themeImageFile(files, themeFolder(), "headerLogo", theme.id, theme.headerLogoPath))
               }
               exportedTheme.setFooterBackgroundColor(theme.footerBackgroundColor)
               exportedTheme.setFooterBorderColor(theme.footerBorderColor)
               exportedTheme.setFooterLogoPath(theme.footerLogoPath)
               if (!systemConfigurationManager.isBuiltInThemeResource(theme.footerLogoPath)) {
-                exportedTheme.setFooterLogoContent(MimeUtil.getFileAsDataURL(repositoryUtils.getThemeResource(theme.id, theme.footerLogoPath).get, DEFAULT_CONTENT_TYPE))
+                exportedTheme.setFooterLogoFile(themeImageFile(files, themeFolder(), "footerLogo", theme.id, theme.footerLogoPath))
               }
               exportedTheme.setFooterLogoDisplay(theme.footerLogoDisplay)
               exportedTheme.setFaviconPath(theme.faviconPath)
               if (!systemConfigurationManager.isBuiltInThemeResource(theme.faviconPath)) {
-                exportedTheme.setFaviconContent(MimeUtil.getFileAsDataURL(repositoryUtils.getThemeResource(theme.id, theme.faviconPath).get, DEFAULT_CONTENT_TYPE))
+                exportedTheme.setFaviconFile(themeImageFile(files, themeFolder(), "favicon", theme.id, theme.faviconPath))
               }
               exportedTheme.setPrimaryButtonColor(theme.primaryButtonColor)
               exportedTheme.setPrimaryButtonLabelColor(theme.primaryButtonLabelColor)
@@ -900,8 +928,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             exportedSettings.setLandingPages(new com.gitb.xml.export.LandingPages)
             richContents.foreach { content =>
-              val exportedContent = toExportedLandingPage(sequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedLandingPage(sequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_SYSTEM)
               exportedSettings.getLandingPages.getLandingPage.add(exportedContent)
             }
           }
@@ -912,8 +939,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             exportedSettings.setLegalNotices(new com.gitb.xml.export.LegalNotices)
             richContents.foreach { content =>
-              val exportedContent = toExportedLegalNotice(sequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedLegalNotice(sequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_SYSTEM)
               exportedSettings.getLegalNotices.getLegalNotice.add(exportedContent)
             }
           }
@@ -924,8 +950,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             exportedSettings.setErrorTemplates(new com.gitb.xml.export.ErrorTemplates)
             richContents.foreach { content =>
-              val exportedContent = toExportedErrorTemplate(sequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedErrorTemplate(sequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_SYSTEM)
               exportedSettings.getErrorTemplates.getErrorTemplate.add(exportedContent)
             }
           }
@@ -993,17 +1018,12 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               val updatedAt = new java.util.GregorianCalendar()
               updatedAt.setTime(override_.updatedAt)
               exportedOverride.setUpdatedAt(javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(updatedAt))
-              exportedOverride.setContent(override_.content)
+              exportedOverride.setContentFile(files.text(ExportArchiveFiles.FOLDER_TRANSLATIONS, override_.language + ".properties", override_.content))
               val baseline = managers.TranslationOverrideManager.parseBaseline(override_.baseline)
               if (baseline.nonEmpty) {
-                val exportedBaseline = new com.gitb.xml.export.TranslationBaseline
-                baseline.toList.sortBy(_._1).foreach { entry =>
-                  val exportedEntry = new com.gitb.xml.export.TranslationBaselineEntry
-                  exportedEntry.setKey(entry._1)
-                  exportedEntry.setValue(entry._2)
-                  exportedBaseline.getEntry.add(exportedEntry)
-                }
-                exportedOverride.setBaseline(exportedBaseline)
+                // The replaced built-in texts can be as many as the override's texts: recorded as a file as well.
+                val json = managers.TranslationOverrideManager.baselineToJson(baseline.toList.sortBy(_._1), indented = true)
+                exportedOverride.setBaselineFile(files.text(ExportArchiveFiles.FOLDER_TRANSLATIONS, override_.language + "_baseline.json", json))
               }
               data.languageNames.get(override_.language).filter(_.nonEmpty).foreach { names =>
                 val exportedNames = new com.gitb.xml.export.Translations
@@ -1046,33 +1066,41 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  private def toExportedLandingPage(idToUse: Int, content: models.CustomContents): com.gitb.xml.export.LandingPage = {
-    val exportedContent = new com.gitb.xml.export.LandingPage
-    exportedContent.setId(toId(idToUse))
-    exportedContent.setName(content.name)
-    exportedContent.setDescription(content.description.orNull)
-    exportedContent.setContent(content.content)
-    exportedContent.setDefault(content.default)
-    exportedContent
+  private def toExportedLandingPage(idToUse: Int, content: models.CustomContents, translations: FieldTranslations, files: ExportArchiveFiles, parentFolder: String): com.gitb.xml.export.LandingPage = {
+    populateExportedRichContent(new com.gitb.xml.export.LandingPage, idToUse, content, translations, files, parentFolder + "/landingPages")
   }
 
-  private def toExportedLegalNotice(idToUse: Int, content: models.CustomContents): com.gitb.xml.export.LegalNotice = {
-    val exportedContent = new com.gitb.xml.export.LegalNotice
-    exportedContent.setId(toId(idToUse))
-    exportedContent.setName(content.name)
-    exportedContent.setDescription(content.description.orNull)
-    exportedContent.setContent(content.content)
-    exportedContent.setDefault(content.default)
-    exportedContent
+  private def toExportedLegalNotice(idToUse: Int, content: models.CustomContents, translations: FieldTranslations, files: ExportArchiveFiles, parentFolder: String): com.gitb.xml.export.LegalNotice = {
+    populateExportedRichContent(new com.gitb.xml.export.LegalNotice, idToUse, content, translations, files, parentFolder + "/legalNotices")
   }
 
-  private def toExportedErrorTemplate(idToUse: Int, content: models.CustomContents): com.gitb.xml.export.ErrorTemplate = {
-    val exportedContent = new com.gitb.xml.export.ErrorTemplate
+  private def toExportedErrorTemplate(idToUse: Int, content: models.CustomContents, translations: FieldTranslations, files: ExportArchiveFiles, parentFolder: String): com.gitb.xml.export.ErrorTemplate = {
+    populateExportedRichContent(new com.gitb.xml.export.ErrorTemplate, idToUse, content, translations, files, parentFolder + "/errorTemplates")
+  }
+
+  /**
+   * Populate the exported rich content (landing page, legal notice or error template). Its content and the translations
+   * of its content are recorded as files of the archive, the translations named after the content's file with the
+   * language as suffix (e.g. "Legal notice.html" and "Legal notice_fr.html").
+   */
+  private def populateExportedRichContent[T <: RichCommunityContent](exportedContent: T, idToUse: Int, content: models.CustomContents, translations: FieldTranslations, files: ExportArchiveFiles, folder: String): T = {
     exportedContent.setId(toId(idToUse))
     exportedContent.setName(content.name)
     exportedContent.setDescription(content.description.orNull)
-    exportedContent.setContent(content.content)
+    val contentFile = files.text(folder, content.name + ".html", content.content)
+    exportedContent.setContentFile(contentFile)
     exportedContent.setDefault(content.default)
+    ExportTranslations.toXml(translations).foreach { exportedTranslations =>
+      val contentBaseName = FilenameUtils.getBaseName(contentFile.getValue)
+      exportedTranslations.getField.asScala.filter(_.getName == DataTranslationManager.FieldContent).foreach { field =>
+        field.getTranslation.asScala.foreach { translation =>
+          val fileName = ExportArchiveFiles.nameWithSuffix(contentBaseName, "_" + translation.getLanguage + ".html")
+          translation.setFile(files.text(folder, fileName, translation.getValue).getValue)
+          translation.setValue(null)
+        }
+      }
+      exportedContent.setDataTranslations(exportedTranslations)
+    }
     exportedContent
   }
 
@@ -1486,13 +1514,18 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     ).map(_.map(d => d.actor -> d.documentation).toMap)
   }
 
-  def exportCommunity(communityId: Long, exportSettings: ExportSettings): Future[com.gitb.xml.export.Export] = {
+  /**
+   * Export a community.
+   *
+   * @param files The archive's files, to which the exported files (e.g. resources) are written.
+   */
+  def exportCommunity(communityId: Long, exportSettings: ExportSettings, files: ExportArchiveFiles): Future[com.gitb.xml.export.Export] = {
     for {
       dataResults <- loadCommunityExportData(communityId, exportSettings)
       domainExportInfo <- {
         if (dataResults._2.domain) {
           val domain = dataResults._1.domainExportData.get.domain.get
-          exportDomainInternal(domain.id, dataResults._1.domainExportData, exportSettings.withoutSystemSettings()).map(Some(_))
+          exportDomainInternal(domain.id, dataResults._1.domainExportData, exportSettings.withoutSystemSettings(), files).map(Some(_))
         } else {
           Future.successful(None)
         }
@@ -1697,7 +1730,12 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           val keystore = data.keystore.get
           if (keystore.isDefined) {
             communityData.setSignatureSettings(new SignatureSettings)
-            communityData.getSignatureSettings.setKeystore(keystore.get.keystoreFile)
+            val keystoreExtension = keystore.get.keystoreType match {
+              case "PKCS_12" => ".p12"
+              case "JCEKS" => ".jceks"
+              case _ => ".jks"
+            }
+            communityData.getSignatureSettings.setKeystoreFile(files.base64(ExportArchiveFiles.FOLDER_KEYSTORES, community.get.shortname + keystoreExtension, keystore.get.keystoreFile))
             // These values are stored encrypted using the master password that is unique per instance.
             communityData.getSignatureSettings.setKeyPassword(encryptText(Some(keystore.get.keyPassword), isAlreadyEncrypted = true, exportSettings.encryptionKey))
             communityData.getSignatureSettings.setKeystorePassword(encryptText(Some(keystore.get.keystorePassword), isAlreadyEncrypted = true, exportSettings.encryptionKey))
@@ -1710,13 +1748,14 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           // Report stylesheets.
           if (repositoryUtils.hasCommunityReportStylesheets(communityId)) {
             communityData.setReportStylesheets(new CommunityReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceOverviewCertificate, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementCertificate, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceOverviewReport, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementReport, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.TestCaseReport, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.TestStepReport, communityData.getReportStylesheets)
-            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementDocumentationReport, communityData.getReportStylesheets)
+            val stylesheetFolder = files.folder(("stylesheets", communityId), ExportArchiveFiles.FOLDER_STYLESHEETS, community.get.shortname)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceOverviewCertificate, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementCertificate, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceOverviewReport, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementReport, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.TestCaseReport, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.TestStepReport, communityData.getReportStylesheets, files, stylesheetFolder)
+            addCommunityStylesheetToExport(communityId, models.Enums.ReportType.ConformanceStatementDocumentationReport, communityData.getReportStylesheets, files, stylesheetFolder)
           }
           // Report settings.
           val reportSettings = data.reportSettings.get
@@ -1822,8 +1861,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             communityData.setLandingPages(new com.gitb.xml.export.LandingPages)
             richContents.foreach { content =>
-              val exportedContent = toExportedLandingPage(idSequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedLandingPage(idSequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_COMMUNITY)
               communityData.getLandingPages.getLandingPage.add(exportedContent)
               exportedLandingPageMap += (content.id -> exportedContent)
             }
@@ -1836,8 +1874,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             communityData.setLegalNotices(new com.gitb.xml.export.LegalNotices)
             richContents.foreach { content =>
-              val exportedContent = toExportedLegalNotice(idSequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedLegalNotice(idSequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_COMMUNITY)
               communityData.getLegalNotices.getLegalNotice.add(exportedContent)
               exportedLegalNoticeMap += (content.id -> exportedContent)
             }
@@ -1850,8 +1887,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (richContents.nonEmpty) {
             communityData.setErrorTemplates(new com.gitb.xml.export.ErrorTemplates)
             richContents.foreach { content =>
-              val exportedContent = toExportedErrorTemplate(idSequence.next(), content)
-              ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id)).foreach(exportedContent.setDataTranslations)
+              val exportedContent = toExportedErrorTemplate(idSequence.next(), content, translationsOf(data.translations, DataTranslationManager.EntityCustomContent, content.id), files, ExportArchiveFiles.FOLDER_CONTENT_COMMUNITY)
               communityData.getErrorTemplates.getErrorTemplate.add(exportedContent)
               exportedErrorTemplateMap += (content.id -> exportedContent)
             }
@@ -1995,7 +2031,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
           if (resources.nonEmpty) {
             communityData.setResources(new com.gitb.xml.export.CommunityResources)
             resources.foreach { resource =>
-              communityData.getResources.getResource.add(toExportedCommunityResource(resource, idSequence))
+              communityData.getResources.getResource.add(toExportedCommunityResource(resource, idSequence, files, ExportArchiveFiles.FOLDER_RESOURCES_COMMUNITY))
             }
           }
         }
@@ -2051,7 +2087,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                   if (exportedProperty.getProperty.getType == PropertyType.SECRET) {
                     exportedProperty.setValue(encryptText(Some(parameter.value), isAlreadyEncrypted = true, exportSettings.encryptionKey))
                   } else if (exportedProperty.getProperty.getType == PropertyType.BINARY) {
-                    exportedProperty.setValue(MimeUtil.getFileAsDataURL(repositoryUtils.getOrganisationPropertyFile(parameter.parameter, organisation.id), parameter.contentType.getOrElse(DEFAULT_CONTENT_TYPE)))
+                    val folder = files.folder(("organisationProperties", organisation.id), ExportArchiveFiles.FOLDER_PROPERTIES_ORGANISATION, organisation.shortname)
+                    exportedProperty.setValueFile(binaryValueFile(files, folder, exportedProperty.getProperty.getName, repositoryUtils.getOrganisationPropertyFile(parameter.parameter, organisation.id), parameter.contentType))
                   } else {
                     exportedProperty.setValue(parameter.value)
                   }
@@ -2080,7 +2117,9 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                       if (exportedProperty.getProperty.getType == PropertyType.SECRET) {
                         exportedProperty.setValue(encryptText(Some(parameter.value), isAlreadyEncrypted = true, exportSettings.encryptionKey))
                       } else if (exportedProperty.getProperty.getType == PropertyType.BINARY) {
-                        exportedProperty.setValue(MimeUtil.getFileAsDataURL(repositoryUtils.getSystemPropertyFile(parameter.parameter, system.id), parameter.contentType.getOrElse(DEFAULT_CONTENT_TYPE)))
+                        val organisationFolder = files.folder(("systemPropertiesOrganisation", organisation.id), ExportArchiveFiles.FOLDER_PROPERTIES_SYSTEM, organisation.shortname)
+                        val folder = files.folder(("systemProperties", system.id), organisationFolder, system.shortname)
+                        exportedProperty.setValueFile(binaryValueFile(files, folder, exportedProperty.getProperty.getName, repositoryUtils.getSystemPropertyFile(parameter.parameter, system.id), parameter.contentType))
                       } else {
                         exportedProperty.setValue(parameter.value)
                       }
@@ -2114,7 +2153,10 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                                     if (exportedConfiguration.getParameter.getType == PropertyType.SECRET) {
                                       exportedConfiguration.setValue(encryptText(Some(config.value), isAlreadyEncrypted = true, exportSettings.encryptionKey))
                                     } else if (exportedConfiguration.getParameter.getType == PropertyType.BINARY) {
-                                      exportedConfiguration.setValue(MimeUtil.getFileAsDataURL(repositoryUtils.getStatementParameterFile(config.parameter, config.system), config.contentType.getOrElse(DEFAULT_CONTENT_TYPE)))
+                                      val organisationFolder = files.folder(("statementPropertiesOrganisation", organisation.id), ExportArchiveFiles.FOLDER_PROPERTIES_STATEMENT, organisation.shortname)
+                                      val systemFolder = files.folder(("statementPropertiesSystem", system.id), organisationFolder, system.shortname)
+                                      val folder = files.folder(("statementProperties", system.id, x._2.id), systemFolder, x._2.actorId)
+                                      exportedConfiguration.setValueFile(binaryValueFile(files, folder, parameter.testKey, repositoryUtils.getStatementParameterFile(config.parameter, config.system), config.contentType))
                                     } else {
                                       exportedConfiguration.setValue(config.value)
                                     }
@@ -2144,7 +2186,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
       result <- {
         val exportSettings = dataResults._2
         if (exportSettings.hasSystemSettings()) {
-          exportSystemSettingsInternal(dataResults._1.systemSettings, exportSettings, Some(result._2), Some(result._3)).map { systemSettingsExportInfo =>
+          exportSystemSettingsInternal(dataResults._1.systemSettings, exportSettings, Some(result._2), Some(result._3), files).map { systemSettingsExportInfo =>
             result._1.setSettings(systemSettingsExportInfo.exportedSettings)
             result._1
           }
@@ -2181,41 +2223,37 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  private def addCommunityStylesheetToExport(communityId: Long, reportType: models.Enums.ReportType.ReportType, exportData: CommunityReportStylesheets): Unit = {
+  private def addCommunityStylesheetToExport(communityId: Long, reportType: models.Enums.ReportType.ReportType, exportData: CommunityReportStylesheets, files: ExportArchiveFiles, folder: String): Unit = {
     val stylesheet = repositoryUtils.getCommunityReportStylesheet(communityId, reportType)
     if (stylesheet.isDefined) {
       val exportStylesheet = new CommunityReportStylesheet
       exportStylesheet.setReportType(toExportedReportType(reportType))
-      exportStylesheet.setContent(Files.readString(stylesheet.get))
+      exportStylesheet.setContentFile(files.copy(folder, exportStylesheet.getReportType.value() + ".xslt", stylesheet.get))
       exportData.getStylesheet.add(exportStylesheet)
     }
   }
 
-  private def badgesInfo(successBadge: Option[File], otherBadge: Option[File], failureBadge: Option[File]): Option[ConformanceBadges] = {
-    var result: Option[ConformanceBadges] = None
+  /**
+   * The exported information of a set of badges.
+   *
+   * @param folder The (lazily allocated) folder of the archive in which to record the badges' files.
+   */
+  private def badgesInfo(successBadge: Option[File], otherBadge: Option[File], failureBadge: Option[File], files: ExportArchiveFiles, folder: () => String): Option[ConformanceBadges] = {
+    def toBadge(file: File): ConformanceBadge = {
+      val badge = new ConformanceBadge()
+      badge.setName(file.getName)
+      badge.setContentFile(files.copy(folder(), file.getName, file.toPath))
+      badge
+    }
     if (successBadge.isDefined || otherBadge.isDefined || failureBadge.isDefined) {
       val badges = new ConformanceBadges
-      if (successBadge.isDefined) {
-        val badge = new ConformanceBadge()
-        badge.setName(successBadge.get.getName)
-        badge.setContent(MimeUtil.getFileAsDataURL(successBadge.get, DEFAULT_CONTENT_TYPE))
-        badges.setSuccess(badge)
-      }
-      if (otherBadge.isDefined) {
-        val badge = new ConformanceBadge()
-        badge.setName(otherBadge.get.getName)
-        badge.setContent(MimeUtil.getFileAsDataURL(otherBadge.get, DEFAULT_CONTENT_TYPE))
-        badges.setOther(badge)
-      }
-      if (failureBadge.isDefined) {
-        val badge = new ConformanceBadge()
-        badge.setName(failureBadge.get.getName)
-        badge.setContent(MimeUtil.getFileAsDataURL(failureBadge.get, DEFAULT_CONTENT_TYPE))
-        badges.setFailure(badge)
-      }
-      result = Some(badges)
+      successBadge.map(toBadge).foreach(badges.setSuccess)
+      otherBadge.map(toBadge).foreach(badges.setOther)
+      failureBadge.map(toBadge).foreach(badges.setFailure)
+      Some(badges)
+    } else {
+      None
     }
-    result
   }
 
   def exportDeletions(communityKeys: List[String], domainKeys: List[String]): Future[com.gitb.xml.export.Export] = {

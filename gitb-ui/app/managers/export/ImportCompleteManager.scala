@@ -37,8 +37,8 @@ import persistence.db._
 import play.api.db.slick.DatabaseConfigProvider
 import utils._
 
-import java.io.{ByteArrayInputStream, File}
-import java.nio.file.{Files, Paths}
+import java.io.File
+import java.nio.file.{Files, Path, StandardCopyOption}
 import javax.inject.{Inject, Singleton}
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
@@ -517,14 +517,15 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
 
   private def manageEncryptionIfNeeded(importSettings: ImportSettings, propertyType: PropertyType, value: Option[String]): Option[String] = {
     var result: Option[String] = None
-    if (value.isDefined) {
+    if (propertyType == PropertyType.BINARY) {
+      // In transit this is a data URL or a reference to a file of the archive (in which case there is no value). In
+      // both cases the value is stored empty with a separate file.
+      result = Some("")
+    } else if (value.isDefined) {
       if (propertyType == PropertyType.SECRET) {
         // In transit the value is clear-text but encrypted with the export password.
         // When stored this needs to be encrypted with the master password.
         result = Some(MimeUtil.encryptString(decrypt(importSettings, value.get)))
-      } else if (propertyType == PropertyType.BINARY) {
-        // In transit this is a data URL that will be stored empty with a separate file.
-        result = Some("")
       } else {
         result = value
       }
@@ -638,23 +639,28 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     testCases.toList
   }
 
-  private def saveTestSuiteFiles(data: com.gitb.xml.export.TestSuite, item: ImportItem, domainId: Long, ctx: ImportContext): TestSuitePaths = {
-    // File system operations
-    val testSuiteData = Base64.decodeBase64(data.getData)
-    if (Configurations.ANTIVIRUS_SERVER_ENABLED) {
-      val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
-      Using.resource(new ByteArrayInputStream(testSuiteData)) { input =>
-        require(ClamAVClient.isCleanReply(virusScanner.scan(input)), "A virus was found in one of the imported test suites")
+  private def saveTestSuiteFiles(data: com.gitb.xml.export.TestSuite, domainId: Long, ctx: ImportContext): TestSuitePaths = {
+    // The test suite's archive is either a file of the export archive, or inline (as base64).
+    val (testSuiteArchive, temporaryArchive) = if (data.getDataFile != null) {
+      (referencedFile(ctx.importSettings, data.getDataFile), false)
+    } else {
+      (Files.write(repositoryUtils.createTempFile("test_suite_", Some(".zip")), Base64.decodeBase64(data.getData)), true)
+    }
+    try {
+      if (Configurations.ANTIVIRUS_SERVER_ENABLED) {
+        val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)
+        require(ClamAVClient.isCleanReply(virusScanner.scan(testSuiteArchive.toFile)), "A virus was found in one of the imported test suites")
+      }
+      // Extract test suite to target location.
+      val testSuiteFileName = repositoryUtils.generateTestSuiteFileName()
+      val targetFolder = repositoryUtils.getTestSuitePath(domainId, testSuiteFileName)
+      val resourcePaths = repositoryUtils.extractTestSuiteFilesFromZipToFolder(targetFolder, testSuiteArchive.toFile)
+      TestSuitePaths(targetFolder, resourcePaths._1, resourcePaths._2)
+    } finally {
+      if (temporaryArchive) {
+        FileUtils.deleteQuietly(testSuiteArchive.toFile)
       }
     }
-    val tempTestSuitePath = Paths.get(ctx.importSettings.dataFilePath.get.getParent.toFile.getAbsolutePath, "testcases", item.sourceKey.get+".zip")
-    Files.createDirectories(tempTestSuitePath.getParent)
-    FileUtils.writeByteArrayToFile(tempTestSuitePath.toFile, testSuiteData)
-    // Extract test suite to target location.
-    val testSuiteFileName = repositoryUtils.generateTestSuiteFileName()
-    val targetFolder = repositoryUtils.getTestSuitePath(domainId, testSuiteFileName)
-    val resourcePaths = repositoryUtils.extractTestSuiteFilesFromZipToFolder(targetFolder, tempTestSuitePath.toFile)
-    TestSuitePaths(targetFolder, resourcePaths._1, resourcePaths._2)
   }
 
   private def toModelTestSuite(data: com.gitb.xml.export.TestSuite, domainId: Long, testSuiteFileName: String, hasTestCases: Boolean, testSuiteDefinitionPath: Option[String], shared: Boolean): models.TestSuites = {
@@ -726,14 +732,14 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     // Header logo.
     var headerFile: Option[NamedFile] = None
     if (!systemConfigurationManager.isBuiltInThemeResource(data.getHeaderLogoPath)) {
-      val fileToStore = dataUrlToTempFile(data.getHeaderLogoContent)
+      val fileToStore = binaryContentToTempFile(ctx, data.getHeaderLogoContent, data.getHeaderLogoFile)
       ctx.onFailureCalls += (() => if (fileToStore.exists()) { FileUtils.deleteQuietly(fileToStore) })
       headerFile = Some(NamedFile(fileToStore, data.getHeaderLogoPath))
     }
     // Footer logo.
     var footerFile: Option[NamedFile] = None
     if (!systemConfigurationManager.isBuiltInThemeResource(data.getFooterLogoPath)) {
-      val fileToStore = dataUrlToTempFile(data.getFooterLogoContent)
+      val fileToStore = binaryContentToTempFile(ctx, data.getFooterLogoContent, data.getFooterLogoFile)
       ctx.onFailureCalls += (() => if (fileToStore.exists()) {
         FileUtils.deleteQuietly(fileToStore)
       })
@@ -742,7 +748,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     // Favicon.
     var faviconFile: Option[NamedFile] = None
     if (!systemConfigurationManager.isBuiltInThemeResource(data.getFaviconPath)) {
-      val fileToStore = dataUrlToTempFile(data.getFaviconContent)
+      val fileToStore = binaryContentToTempFile(ctx, data.getFaviconContent, data.getFaviconFile)
       ctx.onFailureCalls += (() => if (fileToStore.exists()) {
         FileUtils.deleteQuietly(fileToStore)
       })
@@ -1074,7 +1080,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
   private def createSharedTestSuite(data: com.gitb.xml.export.TestSuite, ctx: ImportContext, item: ImportItem): DBIO[Long] = {
     val domainId = getDomainIdFromParentItem(item)
     // File system operations
-    val testSuitePaths = saveTestSuiteFiles(data, item, domainId, ctx)
+    val testSuitePaths = saveTestSuiteFiles(data, domainId, ctx)
     ctx.onFailureCalls += (() => {
       // Cleanup operation in case an error occurred.
       if (testSuitePaths.testSuiteFolder.exists()) {
@@ -1129,8 +1135,14 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       communityManager.deleteCommunityKeystoreInternal(communityId)
     } else {
       // Update/Add
+      // The keystore is stored as a data URL (in the archive it is either inline, as such, or a referenced file).
+      val keystore = if (exportedSettings.getKeystoreFile != null) {
+        MimeUtil.getFileAsDataURL(referencedFile(importSettings, exportedSettings.getKeystoreFile).toFile, "application/octet-stream")
+      } else {
+        exportedSettings.getKeystore
+      }
       communityManager.saveCommunityKeystoreInternal(communityId, exportedSettings.getKeystoreType.value(),
-        Some(exportedSettings.getKeystore), Some(decrypt(importSettings, exportedSettings.getKeyPassword)),
+        Some(keystore), Some(decrypt(importSettings, exportedSettings.getKeyPassword)),
         Some(decrypt(importSettings, exportedSettings.getKeystorePassword))
       )
     }
@@ -1140,7 +1152,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     val domainId = getDomainIdFromParentItem(item)
     val specificationId = item.parentItem.get.targetKey.get.toLong
     // File system operations
-    val testSuitePaths = saveTestSuiteFiles(data, item, domainId, ctx)
+    val testSuitePaths = saveTestSuiteFiles(data, domainId, ctx)
     ctx.onFailureCalls += (() => {
       // Cleanup operation in case an error occurred.
       if (testSuitePaths.testSuiteFolder.exists()) {
@@ -1196,7 +1208,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     val domainId = getDomainIdFromParentItem(item)
     val testSuiteId = item.targetKey.get.toLong
     // File system operations
-    val testSuitePaths = saveTestSuiteFiles(data, item, domainId, ctx)
+    val testSuitePaths = saveTestSuiteFiles(data, domainId, ctx)
     var testCases: List[com.gitb.xml.export.TestCase] = null
     if (data.getTestCases != null && data.getTestCases.getTestCase != null) {
       testCases = data.getTestCases.getTestCase.asScala.toList
@@ -1242,7 +1254,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     val specificationId = item.parentItem.get.targetKey.get.toLong
     val testSuiteId = item.targetKey.get.toLong
     // File system operations
-    val testSuitePaths = saveTestSuiteFiles(data, item, domainId, ctx)
+    val testSuitePaths = saveTestSuiteFiles(data, domainId, ctx)
     var testCases: List[com.gitb.xml.export.TestCase] = null
     if (data.getTestCases != null && data.getTestCases.getTestCase != null) {
       testCases = data.getTestCases.getTestCase.asScala.toList
@@ -1353,12 +1365,12 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
               dbActions += processFromArchive(ImportItemType.SystemResource, exportedContent, exportedContent.getId, ctx,
                 ImportCallbacks.set(
                   (data: com.gitb.xml.export.CommunityResource, _: ImportItem) => {
-                    val fileToStore = dataUrlToTempFile(data.getContent)
+                    val fileToStore = binaryContentToTempFile(ctx, data.getContent, data.getContentFile)
                     ctx.onFailureCalls += (() => if (fileToStore.exists()) { FileUtils.deleteQuietly(fileToStore) })
                     communityResourceManager.createCommunityResourceInternal(toModelCommunityResource(data, Constants.DefaultCommunityId), fileToStore, ctx.onSuccessCalls)
                   },
                   (data: com.gitb.xml.export.CommunityResource, targetKey: String, _: ImportItem) => {
-                    val fileToStore = dataUrlToTempFile(data.getContent)
+                    val fileToStore = binaryContentToTempFile(ctx, data.getContent, data.getContentFile)
                     ctx.onFailureCalls += (() => if (fileToStore.exists()) { FileUtils.deleteQuietly(fileToStore) })
                     communityResourceManager.updateCommunityResourceInternal(Some(Constants.DefaultCommunityId), targetKey.toLong, Some(data.getName), Some(Option(data.getDescription)), Some(fileToStore), ctx.onSuccessCalls)
                   }
@@ -1839,7 +1851,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
               ImportCallbacks.set(
                 (data: com.gitb.xml.export.DomainParameter, item: ImportItem) => {
                   val domainId = getDomainIdFromParentItem(item)
-                  val fileData = parameterFileMetadata(ctx, data.getType, isDomainParameter = true, data.getValue)
+                  val fileData = parameterFileMetadata(ctx, data.getType, isDomainParameter = true, data.getValue, data.getValueFile)
                   domainParameterManager.createDomainParameterInternal(
                     models.DomainParameter(0L, data.getName, Option(data.getDescription),
                       fileData._1, manageEncryptionIfNeeded(ctx.importSettings, data.getType, Option(data.getValue)), data.isInTests,
@@ -1847,7 +1859,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 },
                 (data: com.gitb.xml.export.DomainParameter, targetKey: String, item: ImportItem) => {
                   val domainId = getDomainIdFromParentItem(item)
-                  val fileData = parameterFileMetadata(ctx, data.getType, isDomainParameter = true, data.getValue)
+                  val fileData = parameterFileMetadata(ctx, data.getType, isDomainParameter = true, data.getValue, data.getValueFile)
                   domainParameterManager.updateDomainParameterInternal(domainId,
                     targetKey.toLong, data.getName, Option(data.getDescription), fileData._1,
                     manageEncryptionIfNeeded(ctx.importSettings, data.getType, Option(data.getValue)), data.isInTests, data.isTestService,
@@ -2285,7 +2297,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       } else {
         Some("."+extension)
       }
-      val fileToStore = dataUrlToTempFile(exportBadge.getContent, extensionToUse)
+      val fileToStore = binaryContentToTempFile(ctx, exportBadge.getContent, exportBadge.getContentFile, extensionToUse)
       ctx.onFailureCalls += (() => if (fileToStore.exists()) {
         FileUtils.deleteQuietly(fileToStore)
       })
@@ -2770,7 +2782,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
               var hasConformanceStatementCertificate = false
               var hasConformanceStatementDocumentation = false
               exportedCommunity.getReportStylesheets.getStylesheet.forEach { stylesheet =>
-                val tempFile = stringToTempFile(stylesheet.getContent).toPath
+                val tempFile = textContentToTempFile(ctx, stylesheet.getContent, stylesheet.getContentFile).toPath
                 val reportType = toModelReportType(stylesheet.getReportType)
                 reportType match {
                   case models.Enums.ReportType.ConformanceOverviewReport => hasConformanceOverview = true
@@ -3045,12 +3057,12 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 dbActions += processFromArchive(ImportItemType.CommunityResource, exportedContent, exportedContent.getId, ctx,
                   ImportCallbacks.set(
                     (data: com.gitb.xml.export.CommunityResource, item: ImportItem) => {
-                      val fileToStore = dataUrlToTempFile(data.getContent)
+                      val fileToStore = binaryContentToTempFile(ctx, data.getContent, data.getContentFile)
                       ctx.onFailureCalls += (() => if (fileToStore.exists()) { FileUtils.deleteQuietly(fileToStore) })
                       communityResourceManager.createCommunityResourceInternal(toModelCommunityResource(data, item.parentItem.get.targetKey.get.toLong), fileToStore, ctx.onSuccessCalls)
                     },
                     (data: com.gitb.xml.export.CommunityResource, targetKey: String, item: ImportItem) => {
-                      val fileToStore = dataUrlToTempFile(data.getContent)
+                      val fileToStore = binaryContentToTempFile(ctx, data.getContent, data.getContentFile)
                       ctx.onFailureCalls += (() => if (fileToStore.exists()) { FileUtils.deleteQuietly(fileToStore) })
                       communityResourceManager.updateCommunityResourceInternal(Some(item.parentItem.get.targetKey.get.toLong), targetKey.toLong, Some(data.getName), Some(Option(data.getDescription)), Some(fileToStore), ctx.onSuccessCalls)
                     }
@@ -3238,7 +3250,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                             // The property this value related to has either been updated or inserted.
                             val key = s"${organisationId}_${relatedPropertyId.get}"
                             if (!hasExisting(ImportItemType.OrganisationPropertyValue, key, ctx)) {
-                              val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue)
+                              val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                               if (fileData._3.isDefined) {
                                 ctx.onSuccessCalls += (() => repositoryUtils.setOrganisationPropertyFile(relatedPropertyId.get, organisationId, fileData._3.get))
                               }
@@ -3258,7 +3270,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                           val organisationId = keyParts(0).toLong
                           val propertyId = keyParts(1).toLong
                           if (getProcessedDbId(data.getProperty, ImportItemType.OrganisationProperty, ctx).isDefined) {
-                            val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue)
+                            val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                             if (fileData._3.isDefined) {
                               ctx.onSuccessCalls += (() => repositoryUtils.setOrganisationPropertyFile(propertyId, organisationId, fileData._3.get))
                             }
@@ -3338,7 +3350,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                                 // The property this value related to has either been updated or inserted.
                                 val key = s"${systemId}_${relatedPropertyId.get}"
                                 if (!hasExisting(ImportItemType.SystemPropertyValue, key, ctx)) {
-                                  val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue)
+                                  val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                                   if (fileData._3.isDefined) {
                                     ctx.onSuccessCalls += (() => repositoryUtils.setSystemPropertyFile(relatedPropertyId.get, systemId, fileData._3.get))
                                   }
@@ -3358,7 +3370,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                               val systemId = keyParts(0).toLong
                               val propertyId = keyParts(1).toLong
                               if (getProcessedDbId(data.getProperty, ImportItemType.SystemProperty, ctx).isDefined) {
-                                val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue)
+                                val fileData = parameterFileMetadata(ctx, data.getProperty.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                                 if (fileData._3.isDefined) {
                                   ctx.onSuccessCalls += (() => repositoryUtils.setSystemPropertyFile(propertyId, systemId, fileData._3.get))
                                 }
@@ -3471,7 +3483,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                                     val relatedSystemId = item.parentItem.get.parentItem.get.targetKey.get.toLong // Statement -> System
                                     val key = s"${relatedActorId}_${relatedEndpointId.get}_${relatedSystemId}_${relatedParameterId.get}"
                                     if (!hasExisting(ImportItemType.StatementConfiguration, key, ctx)) {
-                                      val fileData = parameterFileMetadata(ctx, data.getParameter.getType, isDomainParameter = false, data.getValue)
+                                      val fileData = parameterFileMetadata(ctx, data.getParameter.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                                       for {
                                         _ <- systemManager.saveEndpointConfigurationInternal(forceAdd = true, forceUpdate = false,
                                           models.Configs(relatedSystemId, relatedParameterId.get, relatedEndpointId.get, manageEncryptionIfNeeded(ctx.importSettings, data.getParameter.getType, Option(data.getValue)).get, fileData._2), fileData._3, ctx.onSuccessCalls)
@@ -3493,7 +3505,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                                     relatedEndpointId = getProcessedDbId(data.getParameter.getEndpoint, ImportItemType.Endpoint, ctx)
                                   }
                                   if (relatedParameterId.isDefined && relatedEndpointId.isDefined) {
-                                    val fileData = parameterFileMetadata(ctx, data.getParameter.getType, isDomainParameter = false, data.getValue)
+                                    val fileData = parameterFileMetadata(ctx, data.getParameter.getType, isDomainParameter = false, data.getValue, data.getValueFile)
                                     val relatedSystemId = item.parentItem.get.parentItem.get.targetKey.get.toLong // Statement -> System
                                     for {
                                       _ <- systemManager.saveEndpointConfigurationInternal(forceAdd = false, forceUpdate = true,
@@ -3724,13 +3736,56 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     Files.writeString(repositoryUtils.createTempFile("itb", suffix), content).toFile
   }
 
-  private def parameterFileMetadata(ctx: ImportContext, parameterType: PropertyType, isDomainParameter: Boolean, parameterValue: String): (String, Option[String], Option[File]) = {
+  /**
+   * The file of the archive that is referenced from the export XML.
+   */
+  private def referencedFile(importSettings: ImportSettings, reference: FileReference): Path = {
+    ImportArchiveFiles.resolve(importSettings.dataFilePath.get.getParent, reference)
+  }
+
+  /**
+   * Copy a referenced file of the archive to a temporary file (streamed, without loading it in memory).
+   */
+  private def referenceToTempFile(ctx: ImportContext, reference: FileReference, suffix: Option[String] = None): File = {
+    Files.copy(referencedFile(ctx.importSettings, reference), repositoryUtils.createTempFile("itb", suffix), StandardCopyOption.REPLACE_EXISTING).toFile
+  }
+
+  /**
+   * Write a binary content to a temporary file. The content is either a file of the archive (if referenced) or inline
+   * (base64 or data URL).
+   */
+  private def binaryContentToTempFile(ctx: ImportContext, inlineContent: String, reference: FileReference, suffix: Option[String] = None): File = {
+    if (reference != null) {
+      referenceToTempFile(ctx, reference, suffix)
+    } else {
+      dataUrlToTempFile(inlineContent, suffix)
+    }
+  }
+
+  /**
+   * Write a text content to a temporary file. The content is either a file of the archive (if referenced) or inline.
+   */
+  private def textContentToTempFile(ctx: ImportContext, inlineContent: String, reference: FileReference, suffix: Option[String] = None): File = {
+    if (reference != null) {
+      referenceToTempFile(ctx, reference, suffix)
+    } else {
+      stringToTempFile(inlineContent, suffix)
+    }
+  }
+
+  private def parameterFileMetadata(ctx: ImportContext, parameterType: PropertyType, isDomainParameter: Boolean, parameterValue: String, parameterFile: FileReference): (String, Option[String], Option[File]) = {
     val kind = propertyTypeToKind(parameterType, isDomainParameter)
     var fileToStore: Option[File] = None
     var contentType: Option[String] = None
     if (kind == PropertyKind.BINARY) {
-      contentType = Some(MimeUtil.getMimeTypeFromDataURL(parameterValue))
-      fileToStore = Some(dataUrlToTempFile(parameterValue))
+      if (parameterFile != null) {
+        fileToStore = Some(referenceToTempFile(ctx, parameterFile))
+        // Use the recorded content type, or detect it if missing.
+        contentType = Option(parameterFile.getContentType).filter(x => StringUtils.isNotBlank(x)).orElse(Option(MimeUtil.getMimeType(fileToStore.get.toPath)))
+      } else {
+        contentType = Some(MimeUtil.getMimeTypeFromDataURL(parameterValue))
+        fileToStore = Some(dataUrlToTempFile(parameterValue))
+      }
       ctx.onFailureCalls += (() => if (fileToStore.get.exists()) { FileUtils.deleteQuietly(fileToStore.get) })
       if (Configurations.ANTIVIRUS_SERVER_ENABLED) {
         val virusScanner = new ClamAVClient(Configurations.ANTIVIRUS_SERVER_HOST, Configurations.ANTIVIRUS_SERVER_PORT, Configurations.ANTIVIRUS_SERVER_TIMEOUT)

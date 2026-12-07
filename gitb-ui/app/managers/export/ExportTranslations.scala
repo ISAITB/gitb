@@ -43,7 +43,7 @@ object ExportTranslations {
         val field = new com.gitb.xml.export.DataTranslationField
         field.setName(fieldName)
         texts.foreach { case (language, text) =>
-          val translation = new com.gitb.xml.export.Translation
+          val translation = new com.gitb.xml.export.FieldTranslation
           translation.setLanguage(language)
           translation.setValue(text)
           field.getTranslation.add(translation)

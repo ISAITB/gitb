@@ -34,7 +34,7 @@ import utils.{ClamAVClient, RepositoryUtils, ZipArchiver}
 
 import java.io.{File, InputStream}
 import java.nio.file.{Files, Path, Paths}
-import java.util.UUID
+import java.util.{Locale, UUID}
 import java.util.regex.Pattern
 import javax.inject.{Inject, Singleton}
 import javax.xml.transform.stream.{StreamResult, StreamSource}
@@ -1858,9 +1858,8 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
    * @return The data and, if its texts are in none of them in this instance's default language, the mismatch to warn about.
    */
   def readExportData(xmlFile: Path, importsLanguageSettings: Boolean): (Export, Option[ImportLanguageMismatch]) = {
-    val data = Using.resource(Files.newInputStream(xmlFile)) { stream =>
-      XMLUtils.unmarshal(classOf[com.gitb.xml.export.Export], new StreamSource(stream))
-    }
+    // Read the data, checking the references to the archive's other files and inlining the texts processed as such.
+    val data = ImportArchiveFiles.read(xmlFile)
     val mismatch = ExportLanguageRebase(data, Configurations.LANGUAGE_SETTINGS.defaultLanguage, importsLanguageSettings)
     (data, mismatch)
   }
@@ -1911,12 +1910,17 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
             FileUtils.deleteQuietly(zipFile.toFile)
           }
           if (errorInformation.isEmpty) {
-            if (extractedFiles.size() != 1) {
+            // The archive contains a single XML file at its root (other files - referenced from the XML - are in folders).
+            val extractionRoot = zipFile.getParent.toAbsolutePath.normalize()
+            val rootXmlFiles = extractedFiles.values().asScala.filter { path =>
+              path.getParent == extractionRoot && Files.isRegularFile(path) && path.getFileName.toString.toLowerCase(Locale.ROOT).endsWith(".xml")
+            }
+            if (rootXmlFiles.size != 1) {
               deleteUploadFolder = true
               errorInformation = Some((ErrorCodes.INVALID_REQUEST, I18nMessage("error.import.singleDataFile")))
             }
             if (errorInformation.isEmpty) {
-              var xmlFile: Path = extractedFiles.values().asScala.head
+              var xmlFile: Path = rootXmlFiles.head
               // Get export file version
               val dataVersion = getDataFileVersion(xmlFile)
               // XSD validation
@@ -1939,9 +1943,18 @@ class ImportPreviewManager @Inject()(exportManager: ExportManager,
                     errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.migrationFailed", "dataVersion" -> dataVersion.toString, "version" -> Constants.VersionNumber))
                 }
                 if (errorInformation.isEmpty) {
-                  val readData = readExportData(xmlFile, importsLanguageSettings)
-                  exportData = Some(readData._1)
-                  languageMismatch = readData._2
+                  try {
+                    val readData = readExportData(xmlFile, importsLanguageSettings)
+                    exportData = Some(readData._1)
+                    languageMismatch = readData._2
+                  } catch {
+                    case e: InvalidFileReferenceException =>
+                      deleteUploadFolder = true
+                      logger.warn("Invalid file reference in uploaded import file: " + e.getMessage)
+                      errorInformation = Some(ErrorCodes.INVALID_REQUEST, I18nMessage.of("error.import.invalidFileReference", "path" -> e.reference))
+                  }
+                }
+                if (errorInformation.isEmpty) {
                   if (requireDomain) {
                     if (exportData.get.getDomains != null && !exportData.get.getDomains.getDomain.isEmpty) {
                       if (exportData.get.getDomains.getDomain.size() > 1) {
