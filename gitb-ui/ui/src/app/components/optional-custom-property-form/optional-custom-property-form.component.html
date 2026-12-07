@@ -1,15 +1,19 @@
 @if (hasVisibleProperties()) {
-    <div [class.mt-3]="tbTopMargin">
-        <app-custom-property-form
-            [tbExpandable]="true"
-            [tbCollapsed]="!tbPropertyData.edit"
-            [tbProperties]="tbPropertyData.properties"
-            [tbReadonly]="tbReadonly"
-            [tbPropertyType]="tbPropertyType"
-            [tbOwner]="tbOwner"
-            [tbSetDefaults]="tbSetDefaults"
-            [tbDocumentation]="tbPropertyData.documentation"
-            (collapseChange)="collapseChanged($event)">
-        </app-custom-property-form>
+    <!-- Padding rather than a margin, as a margin makes a surrounding collapse animation jump. -->
+    <div [class.pt-3]="tbTopMargin">
+        <!-- The property form prepares its properties when created, so it is re-created if they are replaced. -->
+        @for (properties of [tbPropertyData.properties]; track properties) {
+            <app-custom-property-form
+                [tbExpandable]="true"
+                [tbCollapsed]="!tbPropertyData.edit"
+                [tbProperties]="properties"
+                [tbReadonly]="tbReadonly"
+                [tbPropertyType]="tbPropertyType"
+                [tbOwner]="tbOwner"
+                [tbSetDefaults]="tbSetDefaults"
+                [tbDocumentation]="tbPropertyData.documentation"
+                (collapseChange)="collapseChanged($event)">
+            </app-custom-property-form>
+        }
     </div>
 }

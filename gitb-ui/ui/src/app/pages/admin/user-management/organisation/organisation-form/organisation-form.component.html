@@ -47,34 +47,27 @@
                 </div>
                 <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.errorTemplateTooltip' | t"></div>
             </div>
-            <div class="row mt-3">
-                <label class="col-3 col-form-label text-end" for="otherOrganisation">{{ 'admin.systems.copyTestSetupFrom' | t }}</label>
-                <div class="col-8 col-md-6">
-                    <app-multi-select-filter [config]="copySelectionConfig" (apply)="otherOrganisationSelected($event)"></app-multi-select-filter>
+            <!-- Existing organisations copy a test setup through a separate dialog. -->
+            @if (organisation.id == undefined) {
+                <!-- The bottom padding spaces the checkboxes that follow (the copy options or the template choice) from this field. -->
+                <div class="row mt-3 pb-1">
+                    <label class="col-3 col-form-label text-end" for="otherOrganisation">{{ 'admin.systems.copyTestSetupFrom' | t }}</label>
+                    <div class="col-8 col-md-6">
+                        <app-multi-select-filter [config]="copySelectionConfig" (apply)="otherOrganisationSelected($event)"></app-multi-select-filter>
+                    </div>
+                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.copyTestSetupTooltip' | t"></div>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'admin.organisation.copyTestSetupTooltip' | t"></div>
-            </div>
-            <div [ngbCollapse]="!organisation.otherOrganisations" [animation]="true">
-                <div class="pt-1">
-                    <div class="row pt-3">
-                        <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.systems.copyAlso' | t }}</legend>
-                        <div class="col-8 col-md-6">
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copyOrgParams" name="copyOrgParams" [(ngModel)]="organisation.copyOrganisationParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copyOrgParams">{{ 'admin.organisation.copyProperties' | t }}</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copySysParams" name="copySysParams" [(ngModel)]="organisation.copySystemParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copySysParams">{{ 'admin.systems.copyProperties' | t }}</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" (change)="copyChanged()" id="copyStmtParams" name="copyStmtParams" [(ngModel)]="organisation.copyStatementParameters" [ngModelOptions]="{standalone: true}">
-                                <label class="form-check-label" for="copyStmtParams">{{ 'admin.systems.copyStatementConfigurations' | t }}</label>
+                <div [ngbCollapse]="!copyOptionsVisible" [animation]="true">
+                    <div class="pt-3">
+                        <div class="row">
+                            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.testSetupCopy.dataToCopy' | t }}</legend>
+                            <div class="col-8 col-md-7">
+                                <app-test-setup-copy-options [options]="organisation.copyOptions!" [forOrganisation]="true" [creating]="true"></app-test-setup-copy-options>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            }
         }
     }
     @if (selfRegEnabled) {
@@ -99,7 +92,7 @@
             </div>
         }
         @if (showAdminInfo) {
-            <div class="row mt-3 pt-1">
+            <div class="row mt-3" [class.pt-1]="organisation.id != undefined">
                 <label class="col-3 col-form-label text-end pt-0" for="asTemplate">{{ 'admin.organisation.publishAsTemplateLabel' | t }}</label>
                 <div class="col-8 col-md-6">
                     <div class="form-check">
@@ -118,7 +111,8 @@
         }
     }
 }
-@if (!organisation.copyOrganisationParameters) {
+<!-- Copied property values replace entered ones. -->
+<div [ngbCollapse]="organisation.copyOptions?.organisationProperties === true" [animation]="true">
     <app-optional-custom-property-form
         [tbPropertyData]="propertyData"
         [tbPropertyType]="'organisation'"
@@ -126,4 +120,4 @@
         [tbSetDefaults]="organisation.id == undefined"
         [tbReadonly]="readonly"
         [tbTopMargin]="true"></app-optional-custom-property-form>
-}
+</div>

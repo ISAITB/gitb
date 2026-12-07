@@ -20,15 +20,6 @@
 	text-align: center;
 	padding: 6px;
 }
-.input-data-checks {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    row-gap: 6px;
-    .form-check {
-        margin-bottom: 0;
-    }
-}
 .input-data-legend {
     border-top-width: 0;
     border-bottom-width: 0;
@@ -41,10 +32,8 @@
 }
 .parameter-check-rows {
     .parameter-check-row {
-        padding-top: 6px;
-        .form-check {
-            margin-bottom: 0;
-        }
+        // Together with the checkboxes' bottom margin, the same distance as between the lines of the input data checkboxes above.
+        padding-top: 0.5rem;
     }
 }
 .test-fire-condition-container .btn-group .dropdown-toggle {

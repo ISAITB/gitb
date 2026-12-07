@@ -27,6 +27,7 @@ import { RestService } from './rest.service';
 import { JobService } from './job.service';
 import { OrganisationParameter } from '../types/organisation-parameter';
 import {SearchResult} from '../types/search-result';
+import {TestSetupCopyOptions, testSetupCopyParameters} from '../types/test-setup-copy-options';
 
 @Injectable({
   providedIn: 'root'
@@ -115,7 +116,7 @@ export class OrganisationService {
     })
   }
 
-  createOrganisation(shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, communityId: number, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean, translations?: DataTranslations) {
+  createOrganisation(shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, communityId: number, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOptions: TestSetupCopyOptions, translations?: DataTranslations) {
     let data: any = {
       vendor_sname: shortName,
       vendor_fname: fullName,
@@ -139,9 +140,7 @@ export class OrganisationService {
     }
     if (otherOrganisation) {
       data.other_organisation = otherOrganisation
-      data.org_params = copyOrganisationParameters
-      data.sys_params = copySystemParameters
-      data.stm_params = copyStatementParameters
+      Object.assign(data, testSetupCopyParameters(copyOptions))
     }
 
     let files: FileParam[]|undefined
@@ -175,7 +174,18 @@ export class OrganisationService {
     }, JobService.ADMIN_ACTION_JSON_JOB)
   }
 
-  updateOrganisation(orgId: number, shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, otherOrganisation: number|undefined, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], copyOrganisationParameters: boolean, copySystemParameters: boolean, copyStatementParameters: boolean, translations?: DataTranslations) {
+  copyTestSetup(orgId: number, sourceOrgId: number, copyOptions: TestSetupCopyOptions) {
+    return this.jobService.postJob<void>({
+      path: ROUTES.controllers.OrganizationService.copyTestSetup(orgId).url,
+      data: {
+        other_organisation: sourceOrgId,
+        ...testSetupCopyParameters(copyOptions)
+      },
+      authenticate: true
+    }, JobService.ADMIN_ACTION_JOB)
+  }
+
+  updateOrganisation(orgId: number, shortName: string, fullName: string, landingPage: number|undefined, legalNotice: number|undefined, errorTemplate: number|undefined, template: boolean, templateName: string|undefined, processProperties: boolean, properties: CustomProperty[], translations?: DataTranslations) {
     let data: any = {
       vendor_sname: shortName,
       vendor_fname: fullName
@@ -196,12 +206,6 @@ export class OrganisationService {
     }
     if (errorTemplate != undefined) {
       data.error_template_id = errorTemplate
-    }
-    if (otherOrganisation) {
-      data.other_organisation = otherOrganisation
-      data.org_params = copyOrganisationParameters
-      data.sys_params = copySystemParameters
-      data.stm_params = copyStatementParameters
     }
     let files: FileParam[]|undefined
     if (processProperties) {

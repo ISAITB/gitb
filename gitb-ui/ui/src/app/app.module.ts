@@ -305,6 +305,8 @@ import {StartupWizardModalComponent} from './modals/startup-wizard-modal/startup
 import {LanguageSettingsSelectionComponent} from './components/language-settings-selection/language-settings-selection.component';
 import {MergeOrganisationModalComponent} from './modals/merge-organisation-modal/merge-organisation-modal.component';
 import {RadioCardComponent} from './components/radio-card/radio-card.component';
+import {CopyTestSetupModalComponent} from './modals/copy-test-setup-modal/copy-test-setup-modal.component';
+import {TestSetupCopyOptionsComponent} from './components/test-setup-copy-options/test-setup-copy-options.component';
 import {OptionGroupComponent} from './components/option-group/option-group.component';
 import {UsageTipModalComponent} from './modals/usage-tip-modal/usage-tip-modal.component';
 import {SubmitOnControlEnterDirective} from './directives/submit-on-control-enter.directive';
@@ -559,6 +561,8 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     StartupWizardModalComponent,
     LanguageSettingsSelectionComponent,
     MergeOrganisationModalComponent,
+    CopyTestSetupModalComponent,
+    TestSetupCopyOptionsComponent,
     RadioCardComponent,
     OptionGroupComponent,
     UsageTipModalComponent,

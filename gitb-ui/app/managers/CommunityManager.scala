@@ -103,7 +103,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           // New organisation
           for {
             // Save organisation
-            newOrganisationInfo <- organizationManager.createOrganizationWithRelatedData(organisation, templateId, None, None, copyOrganisationParameters = true, copySystemParameters = true, copyStatementParameters = true, checkApiKeyUniqueness = false, setDefaultPropertyValues = false, onSuccessCalls)
+            newOrganisationInfo <- organizationManager.createOrganizationWithRelatedData(organisation, templateId, None, None, TestSetupCopyOptions.All, checkApiKeyUniqueness = false, setDefaultPropertyValues = false, onSuccessCalls)
             // Save custom organisation property values
             _ <- {
               if (customPropertyValues.isDefined && customPropertyFiles.isDefined) {

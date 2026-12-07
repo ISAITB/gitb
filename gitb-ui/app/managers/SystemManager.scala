@@ -55,26 +55,23 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
 
   import dbConfig.profile.api._
 
-  def copyTestSetup(fromSystem: Long, toSystem: Long, copySystemParameters: Boolean, copyStatementParameters: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[Long]] = {
+  /**
+   * Copies the selected parts of a system's test setup to another system, replacing the target's existing ones.
+   *
+   * @return The IDs of the actors for which conformance statements were added to the target system.
+   */
+  def copyTestSetup(fromSystem: Long, toSystem: Long, options: TestSetupCopyOptions, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[Long]] = {
     for {
-      conformanceStatements <- getConformanceStatementReferencesInternal(fromSystem)
-      linkedActorIds <- {
-        val actions = new ListBuffer[DBIO[_]]()
-        val linkedActorIds = ListBuffer[Long]()
-        val addedStatements = scala.collection.mutable.Set[String]()
-        conformanceStatements.foreach { otherConformanceStatement =>
-          val key = s"${otherConformanceStatement.spec}-${otherConformanceStatement.actor}"
-          if (!addedStatements.contains(key)) {
-            addedStatements += key
-            linkedActorIds += otherConformanceStatement.actor
-            // We create default parameter values only if we are not copying the other system's parameter values.
-            actions += defineConformanceStatementIfNotExisting(toSystem, otherConformanceStatement.spec, otherConformanceStatement.actor, setDefaultParameterValues = !copyStatementParameters)
-          }
+      addedActorIds <- {
+        if (options.statements) {
+          // We create default parameter values only if we are not copying the other system's parameter values.
+          copyConformanceStatements(fromSystem, toSystem, setDefaultParameterValues = !options.statementConfigurations, onSuccessCalls)
+        } else {
+          DBIO.successful(List[Long]())
         }
-        toDBIO(actions).map(_ => linkedActorIds.toList)
       }
       _ <- {
-        if (copySystemParameters) {
+        if (options.systemProperties) {
           for {
             _ <- deleteSystemParameterValues(toSystem, onSuccessCalls)
             otherValues <- PersistenceSchema.systemParameterValues.filter(_.system === fromSystem).result.map(_.toList)
@@ -92,7 +89,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
         }
       }
       _ <- {
-        if (copyStatementParameters) {
+        if (options.statementConfigurations) {
           for {
             _ <- deleteSystemStatementConfiguration(toSystem, onSuccessCalls)
             otherValues <- PersistenceSchema.configs.filter(_.system === fromSystem).result.map(_.toList)
@@ -109,7 +106,43 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
           DBIO.successful(())
         }
       }
-    } yield linkedActorIds
+    } yield addedActorIds
+  }
+
+  /**
+   * Makes the target system's conformance statements match those of the source system. Statements that both systems
+   * have are not touched (and thus keep their test results).
+   */
+  private def copyConformanceStatements(fromSystem: Long, toSystem: Long, setDefaultParameterValues: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[Long]] = {
+    for {
+      sourceStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === fromSystem).map(x => (x.specId, x.actorId)).result
+      targetStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === toSystem).map(x => (x.specId, x.actorId)).result
+      removedActorIds = targetStatements.filterNot(sourceStatements.toSet.contains).map(_._2).toList
+      addedStatements = sourceStatements.distinct.filterNot(targetStatements.toSet.contains).toList
+      _ <- {
+        if (removedActorIds.nonEmpty) {
+          deleteConformanceStatements(toSystem, removedActorIds, onSuccessCalls)
+        } else {
+          DBIO.successful(())
+        }
+      }
+      _ <- toDBIO(addedStatements.map(x => defineConformanceStatementIfNotExisting(toSystem, x._1, x._2, setDefaultParameterValues)))
+    } yield addedStatements.map(_._2)
+  }
+
+  /**
+   * Copies parts of the test setup of one existing system to another.
+   */
+  def copyTestSetupToExistingSystem(fromSystem: Long, toSystem: Long, options: TestSetupCopyOptions): Future[Unit] = {
+    val onSuccessCalls = mutable.ListBuffer[() => _]()
+    val dbAction = for {
+      communityId <- getCommunityIdOfSystemInternal(toSystem)
+      addedActorIds <- copyTestSetup(fromSystem, toSystem, options, onSuccessCalls)
+    } yield (communityId, addedActorIds)
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { result =>
+      triggerHelper.publishTriggerEvent(new SystemUpdatedEvent(result._1, toSystem))
+      triggerHelper.triggersFor(result._1, toSystem, Some(result._2))
+    }
   }
 
   private def getCommunityIdForOrganisationId(organisationId: Long): DBIO[Long] = {
@@ -194,16 +227,16 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def registerSystemWrapper(userId:Long, system: Systems, otherSystem: Option[Long], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copySystemParameters: Boolean, copyStatementParameters: Boolean): Future[(Long, List[Long], Long)] = {
+  def registerSystemWrapper(userId:Long, system: Systems, otherSystem: Option[Long], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOptions: TestSetupCopyOptions): Future[(Long, List[Long], Long)] = {
     var propertyValuesToUse = propertyValues
-    if (otherSystem.isDefined && copySystemParameters) {
+    if (otherSystem.isDefined && copyOptions.systemProperties) {
       propertyValuesToUse = None
     }
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       communityId <- getCommunityIdForOrganisationId(system.owner)
       isAdmin <- {
-        if (propertyValues.isDefined && (otherSystem.isEmpty || !copySystemParameters)) {
+        if (propertyValues.isDefined && (otherSystem.isEmpty || !copyOptions.systemProperties)) {
           for {
             user <- PersistenceSchema.users.filter(_.id === userId).result.head
             isAdmin <- DBIO.successful(Some(user.role == UserRole.SystemAdmin.id.toShort || user.role == UserRole.CommunityAdmin.id.toShort))
@@ -215,7 +248,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
       newSystemId <- registerSystem(system, communityId, isAdmin, propertyValuesToUse, propertyFiles, setPropertiesWithDefaultValues = true, onSuccessCalls)
       linkedActorIds <- {
         if (otherSystem.isDefined) {
-          copyTestSetup(otherSystem.get, newSystemId, copySystemParameters, copyStatementParameters, onSuccessCalls)
+          copyTestSetup(otherSystem.get, newSystemId, copyOptions, onSuccessCalls)
         } else {
           DBIO.successful(List[Long]())
         }
@@ -383,37 +416,36 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
           }
         } yield system.get
       }
-      linkedActorIds <- {
+      _ <- {
         updateSystemProfileInternal(None, Some(communityId), system.id,
           updateRequest.shortName.getOrElse(system.shortname),
           updateRequest.fullName.getOrElse(system.fullname),
           updateRequest.description.getOrElse(system.description),
           updateRequest.version.getOrElse(system.version),
-          None, None, None, None, None,
-          copySystemParameters = false, copyStatementParameters = false, checkApiKeyUniqueness = false, onSuccessCalls
+          None, None, None, None, checkApiKeyUniqueness = false, onSuccessCalls
         )
       }
-    } yield (communityId, system.id, linkedActorIds)
+    } yield (communityId, system.id)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally).map { result =>
       // Call triggers in separate transactions.
       triggerHelper.publishTriggerEvent(new SystemUpdatedEvent(result._1, result._2))
-      triggerHelper.triggersFor(result._1, result._2, Some(result._3))
+      triggerHelper.triggersFor(result._1, result._2, Some(List[Long]()))
     }
   }
 
-  def updateSystemProfile(userId: Long, systemId: Long, shortName: String, fullName: String, description: Option[String], version: Option[String], otherSystem: Option[Long], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copySystemParameters: Boolean, copyStatementParameters: Boolean): Future[Unit] = {
+  def updateSystemProfile(userId: Long, systemId: Long, shortName: String, fullName: String, description: Option[String], version: Option[String], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]]): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       communityId <- getCommunityIdOfSystemInternal(systemId)
-      linkedActorIds <- updateSystemProfileInternal(Some(userId), None, systemId, shortName, fullName, description, version, None, None, otherSystem, propertyValues, propertyFiles, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, onSuccessCalls)
-    } yield (communityId, linkedActorIds)
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { result =>
-      triggerHelper.publishTriggerEvent(new SystemUpdatedEvent(result._1, systemId))
-      triggerHelper.triggersFor(result._1, systemId, Some(result._2))
+      _ <- updateSystemProfileInternal(Some(userId), None, systemId, shortName, fullName, description, version, None, None, propertyValues, propertyFiles, checkApiKeyUniqueness = false, onSuccessCalls)
+    } yield communityId
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { communityId =>
+      triggerHelper.publishTriggerEvent(new SystemUpdatedEvent(communityId, systemId))
+      triggerHelper.triggersFor(communityId, systemId, Some(List[Long]()))
     }
   }
 
-  def updateSystemProfileInternal(userId: Option[Long], communityId: Option[Long], systemId: Long, shortName: String, fullName: String, description: Option[String], version: Option[String], apiKey: Option[String], badgeKey: Option[String], otherSystem: Option[Long], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copySystemParameters: Boolean, copyStatementParameters: Boolean, checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[Long]] = {
+  def updateSystemProfileInternal(userId: Option[Long], communityId: Option[Long], systemId: Long, shortName: String, fullName: String, description: Option[String], version: Option[String], apiKey: Option[String], badgeKey: Option[String], propertyValues: Option[List[SystemParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Unit] = {
     for {
       _ <- PersistenceSchema.systems.filter(_.id === systemId).map(s => (s.shortname, s.fullname, s.version, s.description)).update(shortName, fullName, version, description)
       _ <- {
@@ -453,19 +485,8 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
         actions += testResultManager.updateForUpdatedSystem(systemId, shortName)
         toDBIO(actions)
       }
-      // Update test configuration
-      linkedActorIds <- {
-        if (otherSystem.isDefined) {
-          for {
-            _ <- deleteAllConformanceStatements(systemId, onSuccessCalls)
-            result <- copyTestSetup(otherSystem.get, systemId, copySystemParameters, copyStatementParameters, onSuccessCalls)
-          } yield result
-        } else {
-          DBIO.successful(List[Long]())
-        }
-      }
       _ <- {
-        if (propertyValues.isDefined && propertyFiles.isDefined && (otherSystem.isEmpty || !copySystemParameters)) {
+        if (propertyValues.isDefined && propertyFiles.isDefined) {
           for {
             isAdmin <- {
               if (userId.isEmpty) {
@@ -490,7 +511,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
           DBIO.successful(())
         }
       }
-    } yield linkedActorIds
+    } yield ()
   }
 
   def getSystemProfile(systemId: Long): Future[models.System] = {
@@ -835,17 +856,6 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield ()
   }
 
-  private def getConformanceStatementReferencesInternal(systemId: Long): DBIO[List[ConformanceResult]] = {
-    PersistenceSchema.conformanceResults.filter(_.sut === systemId).result.map(_.toList)
-  }
-
-  private def deleteAllConformanceStatements(systemId: Long, onSuccess: mutable.ListBuffer[() => _]): DBIO[_] = {
-    for {
-      actors <- getImplementedActors(systemId)
-      _ <- deleteConformanceStatements(systemId, actors.map(a => a.id), onSuccess)
-    } yield ()
-  }
-
   def deleteConformanceStatementsWrapper(systemId: Long, actorIds: List[Long]): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = deleteConformanceStatements(systemId, actorIds, onSuccessCalls)
@@ -891,17 +901,6 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
       }
     } yield ()
 	}
-
-  private def getImplementedActors(system: Long): DBIO[List[Actors]] = {
-    for {
-      ids <- getActorsForSystem(system)
-      actors <- PersistenceSchema.actors.filter(_.id inSet ids).sortBy(_.actorId.asc).result.map(_.toList)
-    } yield actors
-  }
-
-  private def getActorsForSystem(system: Long): DBIO[List[Long]] = {
-    PersistenceSchema.systemImplementsActors.filter(_.systemId === system).map(_.actorId).result.map(_.toList)
-  }
 
   def deleteEndpointConfigurationInternal(systemId: Long, parameterId: Long, endpointId: Long, onSuccess: mutable.ListBuffer[() => _]): DBIO[_] = {
     onSuccess += (() => repositoryUtils.deleteStatementParameterFile(parameterId, systemId))

@@ -26,6 +26,7 @@ import {MultiSelectConfig} from '../../../../../components/multi-select-filter/m
 import {map, Observable, of} from 'rxjs';
 import {FilterUpdate} from '../../../../../components/test-filter/filter-update';
 import {Constants} from '../../../../../common/constants';
+import {noTestSetupCopyOptions} from '../../../../../types/test-setup-copy-options';
 
 @Component({
     selector: 'app-system-form',
@@ -46,6 +47,7 @@ export class SystemFormComponent implements OnInit {
   otherSystems?: System[]
   apiKeyUpdatePending = false
   copySelectionConfig!: MultiSelectConfig<System>
+  copyOptionsVisible = false
   private readonly i18n = inject(I18nService)
 
   constructor(
@@ -56,8 +58,7 @@ export class SystemFormComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.system.copySystemParameters = false
-    this.system.copyStatementParameters = false
+    this.system.copyOptions = noTestSetupCopyOptions()
     this.copySelectionConfig = {
       name: "otherSystem",
       textField: "fname",
@@ -65,7 +66,7 @@ export class SystemFormComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: this.i18n.t('admin.systems.selectSourcePlaceholder'),
+      filterLabel: this.i18n.t('admin.testSetupCopy.selectSystem'),
       loader: () => this.loadOtherSystems()
     }
   }
@@ -74,14 +75,8 @@ export class SystemFormComponent implements OnInit {
     if (this.otherSystems == undefined) {
       return this.systemService.getSystemsByOrganisation(this.organisationId).pipe(
         map((data) => {
-          let sources: System[]
-          if (this.system.id == undefined) {
-            sources = data
-          } else {
-            sources = data.filter(x => Number(x.id) != Number(this.system.id))
-          }
-          this.otherSystems = sources
-          return sources
+          this.otherSystems = data
+          return data
         })
       )
     } else {
@@ -91,21 +86,21 @@ export class SystemFormComponent implements OnInit {
 
   otherSystemSelected(event: FilterUpdate<System>) {
     if (this.system) {
+      const firstSelection = this.system.otherSystems == undefined
       if (event.values.active.length != 0) {
         this.system.otherSystems = event.values.active[0].id
+        if (firstSelection) {
+          // By default the conformance statements are copied.
+          this.system.copyOptions = { ...noTestSetupCopyOptions(), statements: true }
+        }
+        // Displayed once the options are rendered, so that the animation uses their final height.
+        setTimeout(() => this.copyOptionsVisible = this.system.otherSystems != undefined)
       } else {
         this.system.otherSystems = undefined
+        this.copyOptionsVisible = false
+        // The other options are left as they are while being hidden (they are reset upon the next selection).
+        this.system.copyOptions!.systemProperties = false
       }
-      this.copyChanged()
-    }
-  }
-
-  copyChanged() {
-    if (this.system.otherSystems == undefined) {
-      this.system.copySystemParameters = false
-      this.system.copyStatementParameters = false
-    } else if (this.system.copySystemParameters) {
-      this.propertyData.edit = false
     }
   }
 

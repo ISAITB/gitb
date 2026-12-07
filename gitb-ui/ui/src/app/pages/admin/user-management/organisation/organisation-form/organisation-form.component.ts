@@ -28,6 +28,7 @@ import {OrganisationService} from 'src/app/services/organisation.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {ConfirmationDialogService} from 'src/app/services/confirmation-dialog.service';
 import {Constants} from 'src/app/common/constants';
+import {noTestSetupCopyOptions} from 'src/app/types/test-setup-copy-options';
 
 @Component({
     selector: 'app-organisation-form',
@@ -59,6 +60,7 @@ export class OrganisationFormComponent implements OnInit {
   legalNoticeSelectionConfig!: MultiSelectConfig<CustomContent>
   errorTemplateSelectionConfig!: MultiSelectConfig<CustomContent>
   copySelectionConfig!: MultiSelectConfig<Organisation>
+  copyOptionsVisible = false
   initialLoadComplete = false
   private readonly i18n = inject(I18nService)
 
@@ -70,9 +72,7 @@ export class OrganisationFormComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.organisation.copyOrganisationParameters = false
-    this.organisation.copySystemParameters = false
-    this.organisation.copyStatementParameters = false
+    this.organisation.copyOptions = noTestSetupCopyOptions()
     this.selfRegEnabled = this.dataService.configuration.registrationEnabled
     this.selfRegTokenEnabled = this.selfRegEnabled && (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.selfRegAllowOrganisationTokens === true)
     this.selfRegTokenUpdatable = this.selfRegTokenEnabled && (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || (this.dataService.isVendorAdmin && this.dataService.community?.selfRegAllowOrganisationTokenManagement === true))
@@ -120,7 +120,7 @@ export class OrganisationFormComponent implements OnInit {
       singleSelectionPersistent: true,
       singleSelectionClearable: true,
       showAsFormControl: true,
-      filterLabel: this.i18n.t('admin.organisation.selectSourcePlaceholder'),
+      filterLabel: this.i18n.t('admin.testSetupCopy.selectOrganisation'),
       loader: () => this.loadOtherOrganisations()
     }
   }
@@ -165,14 +165,8 @@ export class OrganisationFormComponent implements OnInit {
     if (this.otherOrganisations == undefined) {
       return this.organisationService.getOrganisationsByCommunity(this.communityId).pipe(
         map((data) => {
-          let sources: Organisation[]
-          if (this.organisation.id == undefined) {
-            sources = data
-          } else {
-            sources = data.filter(x => Number(x.id) != Number(this.organisation.id))
-          }
-          this.otherOrganisations = sources
-          return sources
+          this.otherOrganisations = data
+          return data
         })
       )
     } else {
@@ -250,22 +244,21 @@ export class OrganisationFormComponent implements OnInit {
 
   otherOrganisationSelected(event: FilterUpdate<Organisation>) {
     if (this.organisation) {
+      const firstSelection = this.organisation.otherOrganisations == undefined
       if (event.values.active.length != 0) {
         this.organisation.otherOrganisations = event.values.active[0].id
+        if (firstSelection) {
+          // By default the systems and their conformance statements are copied.
+          this.organisation.copyOptions = { ...noTestSetupCopyOptions(), systems: true, statements: true }
+        }
+        // Displayed once the options are rendered, so that the animation uses their final height.
+        setTimeout(() => this.copyOptionsVisible = this.organisation.otherOrganisations != undefined)
       } else {
         this.organisation.otherOrganisations = undefined
+        this.copyOptionsVisible = false
+        // The other options are left as they are while being hidden (they are reset upon the next selection).
+        this.organisation.copyOptions!.organisationProperties = false
       }
-      this.copyChanged()
-    }
-  }
-
-  copyChanged() {
-    if (this.organisation.otherOrganisations == undefined) {
-      this.organisation.copyOrganisationParameters = false
-      this.organisation.copySystemParameters = false
-      this.organisation.copyStatementParameters = false
-    } else if (this.organisation.copyOrganisationParameters) {
-      this.propertyData.edit = false
     }
   }
 

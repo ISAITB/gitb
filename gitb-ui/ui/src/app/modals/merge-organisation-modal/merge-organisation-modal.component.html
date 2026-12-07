@@ -72,7 +72,12 @@
             }
         </div>
         @if (needsTargetOrganisation()) {
-            <app-multi-select-filter [config]="targetOrganisationConfig" (apply)="targetOrganisationSelected($event)"></app-multi-select-filter>
+            <div class="row">
+                <label class="col-3 col-form-label text-end">* {{ 'mergeOrganisation.targetOrganisation' | t }}</label>
+                <div class="col-9">
+                    <app-multi-select-filter [config]="targetOrganisationConfig" (apply)="targetOrganisationSelected($event)"></app-multi-select-filter>
+                </div>
+            </div>
         }
         @if (showSystems()) {
             <!-- The pending directive wraps its content in an extra div, so the flex container must be nested inside it. -->

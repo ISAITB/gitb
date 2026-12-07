@@ -96,14 +96,19 @@ export class CreateOrganisationComponent extends BaseComponent implements OnInit
     }
   }
 
+  /** Entered property values are only considered if they are not copied from another organisation. */
+  private propertiesEdited() {
+    return this.propertyData.edit && this.organisation.copyOptions?.organisationProperties !== true
+  }
+
   saveDisabled() {
-    return !(this.textProvided(this.organisation.sname) && this.textProvided(this.organisation.fname) && (!this.dataService.configuration.registrationEnabled || (!this.organisation?.template || this.textProvided(this.organisation?.templateName))) && (!this.propertyData.edit || this.dataService.customPropertiesValid(this.propertyData.properties)))
+    return !(this.textProvided(this.organisation.sname) && this.textProvided(this.organisation.fname) && (!this.dataService.configuration.registrationEnabled || (!this.organisation?.template || this.textProvided(this.organisation?.templateName))) && (!this.propertiesEdited() || this.dataService.customPropertiesValid(this.propertyData.properties)))
   }
 
   createOrganisation() {
     this.validation.clearErrors()
     this.savePending = true
-    this.organisationService.createOrganisation(this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.communityId, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
+    this.organisationService.createOrganisation(this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.communityId, this.organisation.template!, this.organisation.templateName, this.propertiesEdited(), this.propertyData.properties, this.organisation.copyOptions!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         this.validation.applyError(result)

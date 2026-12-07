@@ -62,6 +62,8 @@ textarea {
 .checkbox-inline-group {
     display: flex;
     flex-wrap: wrap;
+    // Keeps the lines together if the group is taller than its content (e.g. next to a longer label).
+    align-content: flex-start;
     row-gap: 0.5rem;
 
     // Messages (e.g. validation feedback) take a line of their own.

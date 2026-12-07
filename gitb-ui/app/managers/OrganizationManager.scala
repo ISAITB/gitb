@@ -196,9 +196,26 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     )
   }
 
-  private def copyTestSetup(fromOrganisation: Long, toOrganisation: Long, copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Option[List[SystemCreationDbInfo]]] = {
+  /**
+   * Copies parts of the test setup of one existing organisation to another.
+   */
+  def copyTestSetupToExistingOrganisation(fromOrganisation: Long, toOrganisation: Long, options: TestSetupCopyOptions): Future[Unit] = {
+    val onSuccessCalls = mutable.ListBuffer[() => _]()
+    val dbAction = for {
+      communityId <- getCommunityIdByOrganisationId(toOrganisation)
+      // Copied systems replace the existing ones.
+      _ <- if (options.systems) systemManager.deleteSystemByOrganization(toOrganisation, onSuccessCalls) else DBIO.successful(())
+      createdSystemInfo <- copyTestSetup(fromOrganisation, toOrganisation, options, onSuccessCalls)
+    } yield (communityId, createdSystemInfo)
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map { result =>
+      triggerHelper.publishTriggerEvent(new OrganisationUpdatedEvent(result._1, toOrganisation))
+      triggerHelper.triggersFor(result._1, result._2)
+    }
+  }
+
+  private def copyTestSetup(fromOrganisation: Long, toOrganisation: Long, options: TestSetupCopyOptions, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Option[List[SystemCreationDbInfo]]] = {
     for {
-      systems <- systemManager.getSystemsByOrganizationInternal(fromOrganisation)
+      systems <- if (options.systems) systemManager.getSystemsByOrganizationInternal(fromOrganisation) else DBIO.successful(List.empty[Systems])
       communityId <- PersistenceSchema.organizations.filter(_.id === fromOrganisation).map(x => x.community).result.head
       createdSystemInfo <- {
         val actions = new ListBuffer[DBIO[Option[List[SystemCreationDbInfo]]]]()
@@ -209,7 +226,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
               createdSystemInfo <- {
                 DBIO.successful(Some(List[SystemCreationDbInfo](new SystemCreationDbInfo(newSystemId, None))))
               }
-              linkedActorIds <- systemManager.copyTestSetup(otherSystem.id, newSystemId, copySystemParameters, copyStatementParameters, onSuccessCalls)
+              linkedActorIds <- systemManager.copyTestSetup(otherSystem.id, newSystemId, options, onSuccessCalls)
               _ <- {
                 createdSystemInfo.get.head.linkedActorIds = Some(linkedActorIds)
                 DBIO.successful(())
@@ -225,7 +242,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       _ <- {
         val actions = new ListBuffer[DBIO[_]]()
-        if (copyOrganisationParameters) {
+        if (options.organisationProperties) {
           actions += deleteOrganizationParameterValues(toOrganisation, onSuccessCalls).map(_ => None)
           actions += (for {
             otherValues <- PersistenceSchema.organisationParameterValues.filter(_.organisation === fromOrganisation).result.map(_.toList)
@@ -335,11 +352,11 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def createOrganizationWithRelatedData(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, checkApiKeyUniqueness: Boolean, setDefaultPropertyValues: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[OrganisationCreationDbInfo] = {
+  def createOrganizationWithRelatedData(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOptions: TestSetupCopyOptions, checkApiKeyUniqueness: Boolean, setDefaultPropertyValues: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[OrganisationCreationDbInfo] = {
     for {
       newOrganisationId <- createOrganizationInTrans(organization, checkApiKeyUniqueness)
       _ <- {
-        if (propertyValues.isDefined && (otherOrganisationId.isEmpty || !copyOrganisationParameters)) {
+        if (propertyValues.isDefined && (otherOrganisationId.isEmpty || !copyOptions.organisationProperties)) {
           saveOrganisationParameterValues(newOrganisationId, organization.community, isAdmin = true, propertyValues.get, propertyFiles.get, onSuccessCalls)
         } else {
           DBIO.successful(())
@@ -347,7 +364,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       createdSystemsInfo <- {
         if (otherOrganisationId.isDefined) {
-          copyTestSetup(otherOrganisationId.get, newOrganisationId, copyOrganisationParameters, copySystemParameters, copyStatementParameters, onSuccessCalls)
+          copyTestSetup(otherOrganisationId.get, newOrganisationId, copyOptions, onSuccessCalls)
         } else {
           DBIO.successful(Some(List[SystemCreationDbInfo]()))
         }
@@ -365,10 +382,10 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
   /**
     * Creates new organization
     */
-  def createOrganization(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, translations: FieldTranslations = Map.empty): Future[Long] = {
+  def createOrganization(organization: Organizations, otherOrganisationId: Option[Long], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOptions: TestSetupCopyOptions, translations: FieldTranslations = Map.empty): Future[Long] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
-      orgInfo <- createOrganizationWithRelatedData(organization, otherOrganisationId, propertyValues, propertyFiles, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, setDefaultPropertyValues = true, onSuccessCalls)
+      orgInfo <- createOrganizationWithRelatedData(organization, otherOrganisationId, propertyValues, propertyFiles, copyOptions, checkApiKeyUniqueness = false, setDefaultPropertyValues = true, onSuccessCalls)
       // The name of a template is the only translated text of an organisation.
       _ <- if (organization.template) dataTranslationManager.replaceAction(DataTranslationManager.EntityOrganisationTemplate, orgInfo.organisationId.toString, translations) else DBIO.successful(())
     } yield orgInfo
@@ -458,8 +475,7 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
       // are only editable by administrators are saved only if the user is an administrator.
       isAdmin = userInfo._2 == UserRole.SystemAdmin.id.toShort || userInfo._2 == UserRole.CommunityAdmin.id.toShort
       _ <- updateOrganizationInternal(org, shortName, fullName, landingPageId.getOrElse(org.landingPage), org.legalNotice, org.errorTemplate,
-        None, org.template, org.templateName, None, None, None, propertyValues, propertyFiles, propertiesAsAdmin = isAdmin,
-        copyOrganisationParameters = false, copySystemParameters = false, copyStatementParameters = false,
+        org.template, org.templateName, None, None, None, propertyValues, propertyFiles, propertiesAsAdmin = isAdmin,
         checkApiKeyUniqueness = false, onSuccessCalls
       )
     } yield (org.community, org.id)
@@ -468,18 +484,18 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def updateOrganizationInternal(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], otherOrganisation: Option[Long], template: Boolean, templateName: Option[String], apiKey: Option[Option[String]], selfRegistrationToken: Option[Option[String]], selfRegistrationDefault: Option[Boolean], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Option[List[SystemCreationDbInfo]]] = {
+  def updateOrganizationInternal(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], template: Boolean, templateName: Option[String], apiKey: Option[Option[String]], selfRegistrationToken: Option[Option[String]], selfRegistrationDefault: Option[Boolean], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Unit] = {
     for {
       org <- PersistenceSchema.organizations.filter(_.id === orgId).result.head
-      createdSystemInfo <- updateOrganizationInternal(org, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, template, templateName, apiKey, selfRegistrationToken, selfRegistrationDefault, propertyValues, propertyFiles, propertiesAsAdmin = true, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness, onSuccessCalls)
-    } yield createdSystemInfo
+      _ <- updateOrganizationInternal(org, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, template, templateName, apiKey, selfRegistrationToken, selfRegistrationDefault, propertyValues, propertyFiles, propertiesAsAdmin = true, checkApiKeyUniqueness, onSuccessCalls)
+    } yield ()
   }
 
   /**
    * Updates the provided (already loaded) organisation. The propertiesAsAdmin flag determines whether properties that are
    * only editable by administrators are also saved.
    */
-  def updateOrganizationInternal(org: Organizations, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], otherOrganisation: Option[Long], template: Boolean, templateName: Option[String], apiKey: Option[Option[String]], selfRegistrationToken: Option[Option[String]], selfRegistrationDefault: Option[Boolean], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], propertiesAsAdmin: Boolean, copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Option[List[SystemCreationDbInfo]]] = {
+  def updateOrganizationInternal(org: Organizations, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], template: Boolean, templateName: Option[String], apiKey: Option[Option[String]], selfRegistrationToken: Option[Option[String]], selfRegistrationDefault: Option[Boolean], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], propertiesAsAdmin: Boolean, checkApiKeyUniqueness: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[Unit] = {
     val orgId = org.id
     for {
       _ <- checkCustomContentReferences(landingPageId, legalNoticeId, errorTemplateId)
@@ -519,25 +535,14 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
         }
         toDBIO(actions)
       }
-      createdSystemInfo <- {
-        if (otherOrganisation.isDefined) {
-          for {
-            // Replace the test setup for the organisation with the one from the provided one.
-            _ <- systemManager.deleteSystemByOrganization(orgId, onSuccessCalls)
-            createdSystemInfo <- copyTestSetup(otherOrganisation.get, orgId, copyOrganisationParameters, copySystemParameters, copyStatementParameters, onSuccessCalls)
-          } yield createdSystemInfo
-        } else {
-          DBIO.successful(Some(List[SystemCreationDbInfo]()))
-        }
-      }
       _ <- {
-        if (propertyValues.isDefined && propertyFiles.isDefined && (otherOrganisation.isEmpty || !copyOrganisationParameters)) {
+        if (propertyValues.isDefined && propertyFiles.isDefined) {
           saveOrganisationParameterValues(orgId, org.community, propertiesAsAdmin, propertyValues.get, propertyFiles.get, onSuccessCalls)
         } else {
           DBIO.successful(())
         }
       }
-    } yield createdSystemInfo
+    } yield ()
   }
 
   private def getCommunityIdByOrganisationId(organisationId: Long): DBIO[Long] = {
@@ -564,37 +569,34 @@ class OrganizationManager @Inject() (repositoryUtils: RepositoryUtils,
           }
         } yield organisation.get
       }
-      creationInfo <- updateOrganizationInternal(organisation.id,
+      _ <- updateOrganizationInternal(organisation.id,
         updateRequest.shortName.getOrElse(organisation.shortname),
         updateRequest.fullName.getOrElse(organisation.fullname),
         organisation.landingPage, organisation.legalNotice, organisation.errorTemplate,
-        None, organisation.template, organisation.templateName, None, None, None, None, None,
-        copyOrganisationParameters = false, copySystemParameters = false, copyStatementParameters = false,
+        organisation.template, organisation.templateName, None, None, None, None, None,
         checkApiKeyUniqueness = false, onSuccessCalls
       )
-    } yield (communityId, organisation.id, creationInfo)
+    } yield (communityId, organisation.id)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally).map { result =>
       // Call triggers in separate transactions.
       triggerHelper.publishTriggerEvent(new OrganisationUpdatedEvent(result._1, result._2))
-      triggerHelper.triggersFor(result._1, result._3)
     }
   }
 
-  def updateOrganization(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], otherOrganisation: Option[Long], template: Boolean, templateName: Option[String], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], copyOrganisationParameters: Boolean, copySystemParameters: Boolean, copyStatementParameters: Boolean, translations: FieldTranslations = Map.empty): Future[Unit] = {
+  def updateOrganization(orgId: Long, shortName: String, fullName: String, landingPageId: Option[Long], legalNoticeId: Option[Long], errorTemplateId: Option[Long], template: Boolean, templateName: Option[String], propertyValues: Option[List[OrganisationParameterValues]], propertyFiles: Option[Map[Long, FileInfo]], translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
     val dbAction = for {
       communityId <- getCommunityIdByOrganisationId(orgId)
-      createdSystemInfo <- updateOrganizationInternal(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, template, templateName, None, None, None, propertyValues, propertyFiles, copyOrganisationParameters, copySystemParameters, copyStatementParameters, checkApiKeyUniqueness = false, onSuccessCalls)
+      _ <- updateOrganizationInternal(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, template, templateName, None, None, None, propertyValues, propertyFiles, checkApiKeyUniqueness = false, onSuccessCalls)
       // The name of a template is the only translated text of an organisation (it is dropped if the organisation is no longer a template).
       _ <- if (template) {
         dataTranslationManager.replaceAction(DataTranslationManager.EntityOrganisationTemplate, orgId.toString, translations)
       } else {
         dataTranslationManager.deleteAction(DataTranslationManager.EntityOrganisationTemplate, List(orgId.toString))
       }
-    } yield (communityId, createdSystemInfo)
-    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { result =>
-      triggerHelper.publishTriggerEvent(new OrganisationUpdatedEvent(result._1, orgId))
-      triggerHelper.triggersFor(result._1, result._2)
+    } yield communityId
+    DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).flatMap { communityId =>
+      triggerHelper.publishTriggerEvent(new OrganisationUpdatedEvent(communityId, orgId))
       dataTranslationManager.changed(DataTranslationManager.EntityOrganisationTemplate, Some(orgId.toString))
     }
   }

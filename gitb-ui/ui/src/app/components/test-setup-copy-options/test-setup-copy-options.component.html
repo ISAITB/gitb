@@ -1,0 +1,39 @@
+<div class="checkbox-inline-group">
+    @if (forOrganisation) {
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="copyOrganisationProperties" name="copyOrganisationProperties" [(ngModel)]="options.organisationProperties" [ngModelOptions]="{standalone: true}" (change)="optionChanged()">
+            <label class="form-check-label" for="copyOrganisationProperties">{{ 'admin.testSetupCopy.organisationProperties' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(creating ? 'admin.testSetupCopy.organisationPropertiesCreateTooltip' : 'admin.testSetupCopy.organisationPropertiesTooltip') | t"></div>
+            </label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="copySystems" name="copySystems" [(ngModel)]="options.systems" [ngModelOptions]="{standalone: true}" (change)="optionChanged()">
+            <label class="form-check-label" for="copySystems">{{ 'admin.testSetupCopy.systems' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(creating ? 'admin.testSetupCopy.systemsCreateTooltip' : 'admin.testSetupCopy.systemsTooltip') | t"></div>
+            </label>
+        </div>
+    }
+    <!-- For organisations the system-level options apply to the copied systems. -->
+    @if (!forOrganisation || options.systems) {
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="copySystemProperties" name="copySystemProperties" [(ngModel)]="options.systemProperties" [ngModelOptions]="{standalone: true}" (change)="optionChanged()">
+            <label class="form-check-label" for="copySystemProperties">{{ 'admin.testSetupCopy.systemProperties' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(forOrganisation ? 'admin.testSetupCopy.organisationSystemPropertiesTooltip' : 'admin.testSetupCopy.systemPropertiesTooltip') | t"></div>
+            </label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="copyStatements" name="copyStatements" [(ngModel)]="options.statements" [ngModelOptions]="{standalone: true}" (change)="optionChanged()">
+            <label class="form-check-label" for="copyStatements">{{ 'admin.testSetupCopy.statements' | t }}
+                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="(forOrganisation ? 'admin.testSetupCopy.organisationStatementsTooltip' : 'admin.testSetupCopy.statementsTooltip') | t"></div>
+            </label>
+        </div>
+        @if (options.statements) {
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="copyStatementConfigurations" name="copyStatementConfigurations" [(ngModel)]="options.statementConfigurations" [ngModelOptions]="{standalone: true}" (change)="optionChanged()">
+                <label class="form-check-label" for="copyStatementConfigurations">{{ 'admin.testSetupCopy.statementConfigurations' | t }}
+                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.testSetupCopy.statementConfigurationsTooltip' | t"></div>
+                </label>
+            </div>
+        }
+    }
+</div>

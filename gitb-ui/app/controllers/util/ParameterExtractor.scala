@@ -23,6 +23,7 @@ import controllers.util.ParameterNames
 import models.automation.TestServiceSearchCriteria
 import models.statement.{AvailableStatementsSearchCriteria, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria}
 import models.theme.{Theme, ThemeFiles}
+import models.TestSetupCopyOptions
 import models.{Actor, Badges, I18nMessage, Communities, CommunityLanguages,CommunityReportSettings, CustomContents, CommunityResources, Configs, Constants, Domain, DomainParameter, Endpoints, Enums, FileInfo, NamedFile, OrganisationParameterValues, Organizations, Parameters, PropertyKind, SpecificationGroups, Specifications, SystemParameterValues, Systems, TestFlags, TestService, TestServiceWithParameter, Trigger, TriggerData, TriggerFireExpression, Triggers, UserPreferenceDefaults, UserPreferences, Users}
 import org.apache.commons.lang3.StringUtils
 import play.api.mvc._
@@ -387,6 +388,17 @@ object ParameterExtractor {
 
   def extractUserId(request:RequestHeader):Long = {
     request.attrs(RequestAttributes.UserId)
+  }
+
+  def extractTestSetupCopyOptions(paramMap: Option[Map[String, Seq[String]]]): TestSetupCopyOptions = {
+    def isSet(parameter: String) = optionalBooleanBodyParameter(paramMap, parameter).getOrElse(false)
+    TestSetupCopyOptions(
+      organisationProperties = isSet(ParameterNames.ORGANISATION_PARAMETERS),
+      systems = isSet(ParameterNames.COPY_SYSTEMS),
+      systemProperties = isSet(ParameterNames.SYSTEM_PARAMETERS),
+      statements = isSet(ParameterNames.COPY_STATEMENTS),
+      statementConfigurationsRequested = isSet(ParameterNames.STATEMENT_PARAMETERS)
+    )
   }
 
   def extractOrganizationInfo(paramMap: Option[Map[String, Seq[String]]]): Organizations = {

@@ -45,6 +45,8 @@ import {ApiKeyInfoState} from 'src/app/components/api-key-info/api-key-info-stat
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {MergeOrganisationModalComponent} from 'src/app/modals/merge-organisation-modal/merge-organisation-modal.component';
 import {MergeResult} from 'src/app/modals/merge-organisation-modal/merge-result';
+import {CopyTestSetupModalComponent} from 'src/app/modals/copy-test-setup-modal/copy-test-setup-modal.component';
+import {TestSetupCopyOptions} from 'src/app/types/test-setup-copy-options';
 import {Organisation} from 'src/app/types/organisation.type';
 
 @Component({
@@ -406,6 +408,36 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     })
   }
 
+  /** Copying a test setup is only offered to Test Bed and community administrators in the community management screens. */
+  copyTestSetupVisible() {
+    return this.showAdminInfo && !this.readonly && this.organisation.id != undefined
+  }
+
+  copyTestSetup() {
+    const modal = this.modalService.open(CopyTestSetupModalComponent, { size: 'lg' })
+    const modalInstance = modal.componentInstance as CopyTestSetupModalComponent
+    modalInstance.targetId = this.orgId
+    modalInstance.communityId = this.communityId
+    modal.closed.subscribe((options: TestSetupCopyOptions) => {
+      if (options.organisationProperties) {
+        // Show the copied property values.
+        this.communityService.getOrganisationParameterValues(this.orgId).subscribe((properties) => {
+          this.propertyData.properties = properties
+        })
+      }
+      if (options.systems) {
+        // The organisation's systems (and their API keys) have been replaced.
+        this.systemsStatus.status = Constants.STATUS.NONE
+        if (this.apiKeyState) {
+          // A new state object (without the loaded keys) makes the API keys view reload.
+          const { organisationId, organisationName, adminOrganisation, communityId } = this.apiKeyState
+          this.apiKeyState = { organisationId, organisationName, adminOrganisation, communityId, status: Constants.STATUS.NONE }
+        }
+        this.showTab()
+      }
+    })
+  }
+
   get selfRegInfoKey(): string|undefined {
     // Only in community management (showAdminInfo is false for the user's own organisation).
     if (this.showAdminInfo && this.dataService.configuration.registrationEnabled) {
@@ -426,7 +458,7 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     this.validation.clearErrors()
     this.savePending = true
     const templateToSave = this.organisation.template === true
-    this.organisationService.updateOrganisation(this.orgId, this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.otherOrganisations, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.organisation.copyOrganisationParameters!, this.organisation.copySystemParameters!, this.organisation.copyStatementParameters!, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
+    this.organisationService.updateOrganisation(this.orgId, this.organisation.sname!, this.organisation.fname!, this.organisation.landingPage, this.organisation.legalNotice, this.organisation.errorTemplate, this.organisation.template!, this.organisation.templateName, this.propertyData.edit, this.propertyData.properties, this.dataService.dataTranslationsSupported ? this.organisation.translations : undefined)
     .subscribe((result) => {
       if (this.isErrorDescription(result)) {
         this.validation.applyError(result)
@@ -438,17 +470,6 @@ export class OrganisationDetailsComponent extends BaseTabbedComponent implements
     }).add(() => {
       this.savePending = false
     })
-  }
-
-  updateOrganisation() {
-    if (this.organisation.otherOrganisations != undefined) {
-      this.confirmationDialogService.confirmedDangerous(this.i18n.t('admin.organisation.copyConfirmTitle'), this.i18n.t('admin.organisation.copyConfirmMessage'), this.i18n.t('common.button.copy'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.COPY)
-      .subscribe(() => {
-        this.doUpdate()
-      })
-    } else {
-      this.doUpdate()
-    }
   }
 
   /** Only navigational when row selection is itself allowed (see [allowSelect]="showCreateUser") -

@@ -138,9 +138,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
     val organization = ParameterExtractor.extractOrganizationInfo(paramMap)
     val otherOrganisation = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.OTHER_ORGANISATION)
     authorizationManager.canCreateOrganisation(request, organization, otherOrganisation).flatMap { _ =>
-      val copyOrganisationParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.ORGANISATION_PARAMETERS).getOrElse("false").toBoolean
-      val copySystemParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_PARAMETERS).getOrElse("false").toBoolean
-      val copyStatementParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.STATEMENT_PARAMETERS).getOrElse("false").toBoolean
+      val copyOptions = ParameterExtractor.extractTestSetupCopyOptions(paramMap)
 
       val values = ParameterExtractor.extractOrganisationParameterValues(paramMap, ParameterNames.PROPERTIES, optional = true)
       val files = ParameterExtractor.extractFiles(request).map {
@@ -170,7 +168,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
               ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationTemplate, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
                 case Left(translationError) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(translationError)))
                 case Right(translations) =>
-                  organizationManager.createOrganization(organization, otherOrganisation, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters, translations).map { _ =>
+                  organizationManager.createOrganization(organization, otherOrganisation, values, Some(files), copyOptions, translations).map { _ =>
                     ResponseConstructor.constructEmptyResponse
                   }
               }
@@ -196,10 +194,6 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
       val landingPageId:Option[Long] = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.LANDING_PAGE_ID)
       val legalNoticeId:Option[Long] = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.LEGAL_NOTICE_ID)
       val errorTemplateId:Option[Long] = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.ERROR_TEMPLATE_ID)
-      val otherOrganisation = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.OTHER_ORGANISATION)
-      val copyOrganisationParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.ORGANISATION_PARAMETERS).getOrElse("false").toBoolean
-      val copySystemParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_PARAMETERS).getOrElse("false").toBoolean
-      val copyStatementParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.STATEMENT_PARAMETERS).getOrElse("false").toBoolean
       val values = ParameterExtractor.extractOrganisationParameterValues(paramMap, ParameterNames.PROPERTIES, optional = true)
       val files = ParameterExtractor.extractFiles(request).map {
         case (key, value) => (key.substring(key.indexOf('_')+1).toLong, value)
@@ -239,7 +233,7 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
               ParameterExtractor.extractTranslations(DataTranslationManager.EntityOrganisationTemplate, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
                 case Left(translationError) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(translationError)))
                 case Right(translations) =>
-                  organizationManager.updateOrganization(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, otherOrganisation, templateInfo._1, templateInfo._2, values, Some(files), copyOrganisationParameters, copySystemParameters, copyStatementParameters, translations).map { _ =>
+                  organizationManager.updateOrganization(orgId, shortName, fullName, landingPageId, legalNoticeId, errorTemplateId, templateInfo._1, templateInfo._2, values, Some(files), translations).map { _ =>
                     ResponseConstructor.constructEmptyResponse
                   }
               }
@@ -262,6 +256,21 @@ class OrganizationService @Inject() (repositoryUtils: RepositoryUtils,
       // Executed as a background job (see UserJobManager).
       userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
         organizationManager.deleteOrganizationWrapper(orgId).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
+    }
+  }
+
+  /**
+   * Copies parts of the test setup of another organisation to the organisation.
+   */
+  def copyTestSetup(orgId: Long): Action[AnyContent] = authorizedAction.async { request =>
+    val paramMap = ParameterExtractor.paramMap(request)
+    val sourceOrgId = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.OTHER_ORGANISATION).toLong
+    authorizationManager.canCopyOrganisationTestSetup(request, orgId, sourceOrgId).flatMap { _ =>
+      val copyOptions = ParameterExtractor.extractTestSetupCopyOptions(paramMap)
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        organizationManager.copyTestSetupToExistingOrganisation(sourceOrgId, orgId, copyOptions).map(_ => UserJobManager.EmptyResult)
       }.map(ResponseConstructor.constructJobResponse)
     }
   }

@@ -14,11 +14,11 @@
  */
 
 import { System } from "src/app/types/system";
+import { TestSetupCopyOptions } from "src/app/types/test-setup-copy-options";
 
 export interface SystemFormData extends System {
 
     otherSystems?: number
-    copySystemParameters: boolean
-    copyStatementParameters: boolean
+    copyOptions: TestSetupCopyOptions
 
 }

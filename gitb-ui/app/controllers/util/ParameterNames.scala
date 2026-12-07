@@ -128,6 +128,8 @@ object ParameterNames {
   val ORGANISATION_PARAMETERS = "org_params"
   val SYSTEM_PARAMETERS = "sys_params"
   val STATEMENT_PARAMETERS = "stm_params"
+  val COPY_SYSTEMS = "copy_systems"
+  val COPY_STATEMENTS = "copy_statements"
 
   //System Service parameters
   val SYSTEM    = "system"

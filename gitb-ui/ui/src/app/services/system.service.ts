@@ -22,6 +22,7 @@ import { DataService } from './data.service';
 import { RestService } from './rest.service';
 import { JobService } from './job.service';
 import {SearchResult} from '../types/search-result';
+import {TestSetupCopyOptions, testSetupCopyParameters} from '../types/test-setup-copy-options';
 
 @Injectable({
   providedIn: 'root'
@@ -146,7 +147,18 @@ export class SystemService {
 		})
   }
 
-  updateSystem(systemId: number, sname: string, fname: string, description: string|undefined, version: string|undefined, organisationId: number, otherSystem: number|undefined, processProperties: boolean, properties: SystemParameter[], copySystemParameters: boolean, copyStatementParameters: boolean) {
+  copyTestSetup(systemId: number, sourceSystemId: number, copyOptions: TestSetupCopyOptions) {
+    return this.jobService.postJob<void>({
+      path: ROUTES.controllers.SystemService.copyTestSetup(systemId).url,
+      data: {
+        other_system: sourceSystemId,
+        ...testSetupCopyParameters(copyOptions)
+      },
+      authenticate: true
+    }, JobService.ADMIN_ACTION_JOB)
+  }
+
+  updateSystem(systemId: number, sname: string, fname: string, description: string|undefined, version: string|undefined, organisationId: number, processProperties: boolean, properties: SystemParameter[]) {
     const data: any = {
       system_sname: sname,
       system_fname: fname
@@ -156,11 +168,6 @@ export class SystemService {
     }
     if (description != undefined) {
       data.system_description = description
-    }
-    if (otherSystem) {
-      data.other_system = otherSystem
-      data.sys_params = copySystemParameters
-      data.stm_params = copyStatementParameters
     }
     let files: FileParam[]|undefined
     if (processProperties) {
@@ -177,7 +184,7 @@ export class SystemService {
     })
   }
 
-  registerSystemWithOrganisation(sname: string, fname: string, description: string|undefined, version: string|undefined, orgId: number, otherSystem: number|undefined, processProperties: boolean, properties: SystemParameter[], copySystemParameters: boolean, copyStatementParameters: boolean) {
+  registerSystemWithOrganisation(sname: string, fname: string, description: string|undefined, version: string|undefined, orgId: number, otherSystem: number|undefined, processProperties: boolean, properties: SystemParameter[], copyOptions: TestSetupCopyOptions) {
     const data: any = {
       system_sname: sname,
       system_fname: fname,
@@ -188,8 +195,7 @@ export class SystemService {
     }
     if (otherSystem) {
       data.other_system = otherSystem
-      data.sys_params = copySystemParameters
-      data.stm_params = copyStatementParameters
+      Object.assign(data, testSetupCopyParameters(copyOptions))
     }
     if (description != undefined) {
       data.system_description = description

@@ -21,7 +21,7 @@ import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {RoutingService} from 'src/app/services/routing.service';
 import {SystemService} from 'src/app/services/system.service';
-import {System} from 'src/app/types/system';
+import {SystemFormData} from '../system-form/system-form-data';
 import {Constants} from 'src/app/common/constants';
 import {CommunityService} from 'src/app/services/community.service';
 import {UsageTipService} from 'src/app/services/usage-tip.service';
@@ -39,7 +39,7 @@ export class CreateSystemComponent extends BaseComponent implements OnInit, Afte
   organisationId!: number
   communityId!: number
   fromCommunityManagement!: boolean
-  system: Partial<System> = {}
+  system: Partial<SystemFormData> = {}
   propertyData: OptionalCustomPropertyFormData = {
     properties: [],
     edit: false,
@@ -93,7 +93,9 @@ export class CreateSystemComponent extends BaseComponent implements OnInit, Afte
   create() {
     if (this.saveEnabled()) {
       this.savePending = true
-      this.systemService.registerSystemWithOrganisation(this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.system.otherSystems, this.propertyData.edit, this.propertyData.properties, this.system.copySystemParameters, this.system.copyStatementParameters)
+      // Entered property values are only considered if they are not copied from another system.
+      const propertiesEdited = this.propertyData.edit && this.system.copyOptions?.systemProperties !== true
+      this.systemService.registerSystemWithOrganisation(this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.system.otherSystems, propertiesEdited,this.propertyData.properties, this.system.copyOptions!)
       .subscribe(() => {
         this.cancel()
         this.popupService.success(this.i18n.t('admin.systems.created'))

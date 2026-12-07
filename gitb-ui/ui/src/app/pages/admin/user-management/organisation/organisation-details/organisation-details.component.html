@@ -28,11 +28,14 @@
                 <div class="card-footer button-container">
                     <div class="btn-toolbar">
                         @if (!readonly) {
-                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="updateOrganisation()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">{{ 'common.button.update' | t }}</button>
+                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="doUpdate()" [disable]="!loaded || deletePending || saveDisabled()" [pending]="savePending">{{ 'common.button.update' | t }}</button>
                         }
                         <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MANAGE_TESTS" [navTarget]="manageOrganisationTestsTarget()">{{ 'admin.organisation.manageTests' | t }}</a>
                         @if (mergeVisible()) {
                             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.MERGE" type="button" (click)="mergeOrganisation()" [disable]="!loaded || savePending || deletePending">{{ 'admin.organisation.merge' | t }}</button>
+                        }
+                        @if (copyTestSetupVisible()) {
+                            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.COPY" type="button" (click)="copyTestSetup()" [disable]="!loaded || savePending || deletePending">{{ 'admin.testSetupCopy.button' | t }}</button>
                         }
                         @if (showBackButton) {
                             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK" type="button" (click)="cancelDetailOrganisation()">{{ 'common.button.back' | t }}</button>
@@ -110,7 +113,9 @@
                     <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.API_KEY" [text]="'admin.organisation.apiKeysTab' | t"></app-tab-title></button>
                     <ng-template ngbNavContent>
                         <div class="tabPanel">
-                            <app-api-key-info [state]="apiKeyState"></app-api-key-info>
+                            @for (state of [apiKeyState]; track state) {
+                                <app-api-key-info [state]="state"></app-api-key-info>
+                            }
                         </div>
                     </ng-template>
                 </li>

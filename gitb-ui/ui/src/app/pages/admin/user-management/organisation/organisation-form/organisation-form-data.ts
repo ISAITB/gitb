@@ -14,12 +14,11 @@
  */
 
 import { Organisation } from "src/app/types/organisation.type";
+import { TestSetupCopyOptions } from "src/app/types/test-setup-copy-options";
 
 export interface OrganisationFormData extends Organisation {
 
     otherOrganisations?: number
-    copyOrganisationParameters: boolean
-    copySystemParameters: boolean
-    copyStatementParameters: boolean
+    copyOptions: TestSetupCopyOptions
 
 }

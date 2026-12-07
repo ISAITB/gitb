@@ -28,6 +28,9 @@ import {BreadcrumbType} from 'src/app/types/breadcrumb-type';
 import {forkJoin} from 'rxjs';
 import {NavigationTarget} from 'src/app/types/navigation-target';
 import {CommunityService} from 'src/app/services/community.service';
+import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
+import {CopyTestSetupModalComponent} from 'src/app/modals/copy-test-setup-modal/copy-test-setup-modal.component';
+import {TestSetupCopyOptions} from 'src/app/types/test-setup-copy-options';
 
 @Component({
     selector: 'app-system-details',
@@ -62,7 +65,8 @@ export class SystemDetailsComponent extends BaseComponent implements OnInit {
     private readonly popupService: PopupService,
     public readonly routingService: RoutingService,
     private readonly systemService: SystemService,
-    private readonly communityService: CommunityService
+    private readonly communityService: CommunityService,
+    private readonly modalService: NgbModal
   ) { super() }
 
   ngOnInit(): void {
@@ -108,7 +112,7 @@ export class SystemDetailsComponent extends BaseComponent implements OnInit {
   update() {
     if (this.saveEnabled()) {
       this.savePending = true
-      this.systemService.updateSystem(this.system.id!, this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.system.otherSystems, this.propertyData.edit, this.propertyData.properties, this.system.copySystemParameters!, this.system.copyStatementParameters!)
+      this.systemService.updateSystem(this.system.id!, this.system.sname!, this.system.fname!, this.system.description, this.system.version, this.organisationId, this.propertyData.edit, this.propertyData.properties)
       .subscribe(() => {
         this.cancel()
         this.popupService.success(this.i18n.t('admin.systems.updated'))
@@ -134,6 +138,26 @@ export class SystemDetailsComponent extends BaseComponent implements OnInit {
       }).add(() => {
         this.deletePending = false
       })
+    })
+  }
+
+  /** Copying a test setup is only offered in the community management screens. */
+  copyTestSetupVisible() {
+    return !this.readonly && this.fromCommunityManagement
+  }
+
+  copyTestSetup() {
+    const modal = this.modalService.open(CopyTestSetupModalComponent, { size: 'lg' })
+    const modalInstance = modal.componentInstance as CopyTestSetupModalComponent
+    modalInstance.targetId = this.systemId
+    modalInstance.organisationId = this.organisationId
+    modal.closed.subscribe((options: TestSetupCopyOptions) => {
+      if (options.systemProperties) {
+        // Show the copied property values.
+        this.systemService.getSystemParameterValues(this.systemId).subscribe((properties) => {
+          this.propertyData.properties = properties
+        })
+      }
     })
   }
 

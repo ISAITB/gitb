@@ -3133,7 +3133,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                               getProcessedDbId(data.getLegalNotice, ImportItemType.LegalNotice, ctx),
                               getProcessedDbId(data.getErrorTemplate, ImportItemType.ErrorTemplate, ctx),
                               template = data.isTemplate, Option(data.getTemplateName), Option(data.getApiKey), Option(data.getSelfRegistrationToken), data.isSelfRegDefault, item.parentItem.get.targetKey.get.toLong
-                            ), None, None, None, copyOrganisationParameters = false, copySystemParameters = false, copyStatementParameters = false,
+                            ), None, None, None, TestSetupCopyOptions.Nothing,
                             checkApiKeyUniqueness = true, setDefaultPropertyValues = false, ctx.onSuccessCalls
                           )
                         }
@@ -3148,8 +3148,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                           getProcessedDbId(data.getLandingPage, ImportItemType.LandingPage, ctx),
                           getProcessedDbId(data.getLegalNotice, ImportItemType.LegalNotice, ctx),
                           getProcessedDbId(data.getErrorTemplate, ImportItemType.ErrorTemplate, ctx),
-                          None, data.isTemplate, Option(data.getTemplateName), Some(Option(data.getApiKey)), Some(Option(data.getSelfRegistrationToken)), Some(data.isSelfRegDefault), None, None,
-                          copyOrganisationParameters = false, copySystemParameters = false, copyStatementParameters = false,
+                          data.isTemplate, Option(data.getTemplateName), Some(Option(data.getApiKey)), Some(Option(data.getSelfRegistrationToken)), Some(data.isSelfRegDefault), None, None,
                           checkApiKeyUniqueness = true, ctx.onSuccessCalls
                         )
                       }
@@ -3301,8 +3300,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                         },
                         (data: com.gitb.xml.export.System, _: String, item: ImportItem) => {
                           systemManager.updateSystemProfileInternal(None, targetCommunityId, item.targetKey.get.toLong, data.getShortName, data.getFullName, Option(data.getDescription), Option(data.getVersion), Option(data.getApiKey), Option(data.getBadgeKey),
-                            None, None, None, copySystemParameters = false, copyStatementParameters = false,
-                            checkApiKeyUniqueness = true, ctx.onSuccessCalls
+                            None, None, checkApiKeyUniqueness = true, ctx.onSuccessCalls
                           )
                         }
                       )

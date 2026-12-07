@@ -1542,6 +1542,54 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     check.map(setAuthResult(request, _, "User cannot merge the requested organisation"))
   }
 
+  /**
+   * Copying a test setup to an existing organisation is only for Test Bed and community administrators that manage it,
+   * with the source being another organisation of the same community.
+   */
+  def canCopyOrganisationTestSetup(request: RequestWithAttributes[_], orgId: Long, sourceOrgId: Long): Future[Boolean] = {
+    val check = getUser(getRequestUserId(request)).flatMap { userInfo =>
+      if ((isTestBedAdmin(userInfo) || isCommunityAdmin(userInfo)) && orgId != sourceOrgId) {
+        canManageOrganisationFull(request, userInfo, orgId).flatMap { targetOk =>
+          if (targetOk) {
+            for {
+              organisation <- organizationManager.getById(orgId)
+              sourceOrganisation <- organizationManager.getById(sourceOrgId)
+            } yield organisation.isDefined && sourceOrganisation.exists(_.community == organisation.get.community)
+          } else {
+            Future.successful(false)
+          }
+        }
+      } else {
+        Future.successful(false)
+      }
+    }
+    check.map(setAuthResult(request, _, "User cannot copy the test setup to the requested organisation"))
+  }
+
+  /**
+   * Copying a test setup to an existing system is only for Test Bed and community administrators that manage it, with
+   * the source being another system of the same organisation.
+   */
+  def canCopySystemTestSetup(request: RequestWithAttributes[_], systemId: Long, sourceSystemId: Long): Future[Boolean] = {
+    val check = getUser(getRequestUserId(request)).flatMap { userInfo =>
+      if ((isTestBedAdmin(userInfo) || isCommunityAdmin(userInfo)) && systemId != sourceSystemId) {
+        canManageSystem(request, userInfo, systemId).flatMap { targetOk =>
+          if (targetOk) {
+            for {
+              system <- systemManager.getSystemById(systemId)
+              sourceSystem <- systemManager.getSystemById(sourceSystemId)
+            } yield system.isDefined && sourceSystem.exists(_.owner == system.get.owner)
+          } else {
+            Future.successful(false)
+          }
+        }
+      } else {
+        Future.successful(false)
+      }
+    }
+    check.map(setAuthResult(request, _, "User cannot copy the test setup to the requested system"))
+  }
+
   def canUpdateOrganisation(request: RequestWithAttributes[_], orgId: Long): Future[Boolean] = {
     getUser(getRequestUserId(request)).flatMap { userInfo =>
       canManageOrganisationFull(request, userInfo, orgId)

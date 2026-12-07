@@ -55,8 +55,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
     val system:Systems = ParameterExtractor.extractSystemWithOrganizationInfo(paramMap)
     authorizationManager.canCreateSystem(request, system.owner).flatMap { _ =>
       val otherSystem = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.OTHER_SYSTEM)
-      val copySystemParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_PARAMETERS).getOrElse("false").toBoolean
-      val copyStatementParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.STATEMENT_PARAMETERS).getOrElse("false").toBoolean
+      val copyOptions = ParameterExtractor.extractTestSetupCopyOptions(paramMap)
       val values = ParameterExtractor.extractSystemParameterValues(paramMap, ParameterNames.PROPERTIES, optional = true)
       val files = ParameterExtractor.extractFiles(request).map {
         case (key, value) => (key.substring(key.indexOf('_')+1).toLong, value)
@@ -66,7 +65,7 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
           ResponseConstructor.constructBadRequestResponse(ErrorCodes.VIRUS_FOUND, I18nMessage("error.virusScan.file"))
         }
       } else {
-        systemManager.registerSystemWrapper(userId, system, otherSystem, values, Some(files), copySystemParameters, copyStatementParameters).map { _ =>
+        systemManager.registerSystemWrapper(userId, system, otherSystem, values, Some(files), copyOptions).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }
       }
@@ -85,9 +84,6 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
       val fname = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SYSTEM_FNAME)
       val descr = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_DESC)
       val version = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_VERSION)
-      val otherSystem = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.OTHER_SYSTEM)
-      val copySystemParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.SYSTEM_PARAMETERS).getOrElse("false").toBoolean
-      val copyStatementParameters = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.STATEMENT_PARAMETERS).getOrElse("false").toBoolean
       val values = ParameterExtractor.extractSystemParameterValues(paramMap, ParameterNames.PROPERTIES, optional = true)
       val files = ParameterExtractor.extractFiles(request).map {
         case (key, value) => (key.substring(key.indexOf('_')+1).toLong, value)
@@ -98,12 +94,27 @@ class SystemService @Inject() (repositoryUtils: RepositoryUtils,
         }
       } else {
         val userId = ParameterExtractor.extractUserId(request)
-        systemManager.updateSystemProfile(userId, sutId, sname, fname, descr, version, otherSystem, values, Some(files), copySystemParameters, copyStatementParameters).map { _ =>
+        systemManager.updateSystemProfile(userId, sutId, sname, fname, descr, version, values, Some(files)).map { _ =>
           ResponseConstructor.constructEmptyResponse
         }
       }
     }.andThen { _ =>
       if (request.body.asMultipartFormData.isDefined) request.body.asMultipartFormData.get.files.foreach { file => FileUtils.deleteQuietly(file.ref) }
+    }
+  }
+
+  /**
+   * Copies parts of the test setup of another system to the system.
+   */
+  def copyTestSetup(sutId: Long): Action[AnyContent] = authorizedAction.async { request =>
+    val paramMap = ParameterExtractor.paramMap(request)
+    val sourceSystemId = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.OTHER_SYSTEM).toLong
+    authorizationManager.canCopySystemTestSetup(request, sutId, sourceSystemId).flatMap { _ =>
+      val copyOptions = ParameterExtractor.extractTestSetupCopyOptions(paramMap)
+      // Executed as a background job (see UserJobManager).
+      userJobManager.submit(ParameterExtractor.extractUserId(request), UserJobType.AdminAction) { _ =>
+        systemManager.copyTestSetupToExistingSystem(sourceSystemId, sutId, copyOptions).map(_ => UserJobManager.EmptyResult)
+      }.map(ResponseConstructor.constructJobResponse)
     }
   }
 
