@@ -53,12 +53,12 @@
             </div>
         </div>
         <div class="row">
-            <label class="col-3 col-form-label text-end" for="description">{{ 'common.label.description' | t }}</label>
+            <label class="col-3 col-form-label text-end" for="tagDescription">{{ 'common.label.description' | t }}</label>
             <div class="col-7">
                 @if (translatable) {
-                    <app-translatable-input type="textarea" id="description" name="description" [(value)]="tagToUse.description" [(translations)]="descriptionTranslations"></app-translatable-input>
+                    <app-translatable-input type="textarea" id="tagDescription" name="description" [(value)]="tagToUse.description" [(translations)]="descriptionTranslations"></app-translatable-input>
                 } @else {
-                    <textarea ctrlEnterSubmit id="description" name="description" [(ngModel)]="tagToUse.description" class="form-control"></textarea>
+                    <textarea ctrlEnterSubmit id="tagDescription" name="description" [(ngModel)]="tagToUse.description" class="form-control"></textarea>
                 }
             </div>
             <div app-tooltip class="col-auto" [tbTooltip]="'admin.tags.descriptionTooltip' | t"></div>
