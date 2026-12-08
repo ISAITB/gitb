@@ -15,7 +15,7 @@
 
 package managers
 
-import managers.`export`.ImportCompleteManager
+import managers.`export`.{ImportCompleteManager, SandboxImportOptions}
 import config.Configurations
 import models.{Constants, LanguageSettings}
 import models.health.SoftwareVersionCheckSettings
@@ -66,7 +66,7 @@ class StartupWizardManager @Inject() (systemConfigurationManager: SystemConfigur
           Files.copy(stream, samplesArchive, StandardCopyOption.REPLACE_EXISTING)
         }
         // The samples may be installed again: existing data that is not part of them must be retained.
-        importCompleteManager.importSandboxData(samplesArchive.toFile, "samples", checkArchiveHash = false, deleteUnmatchedData = false).map { result =>
+        importCompleteManager.importSandboxData(samplesArchive.toFile, "samples", checkArchiveHash = false, options = SandboxImportOptions.default.copy(deleteUnmatched = false)).map { result =>
           if (!result.processingComplete) {
             throw new IllegalStateException("Unexpected error occurred while importing the samples")
           }

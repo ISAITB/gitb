@@ -24,5 +24,7 @@ class ImportSettings {
   var shortNameReplacement: Option[String] = None
   var fullNameReplacement: Option[String] = None
   var sandboxImport = false
+  // Whether users that are updated keep their current password.
+  var keepExistingPasswords = false
 
 }

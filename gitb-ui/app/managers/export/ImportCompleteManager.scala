@@ -999,7 +999,18 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     homePageType.id.toShort
   }
 
-  private def toModelUser(data: com.gitb.xml.export.User, userId: Option[Long], userRole: Short, organisationId: Long, importSettings: ImportSettings): models.Users = {
+  /**
+   * The password information with which to update an existing user (none if the current one is to be kept).
+   */
+  private def passwordForUpdate(importSettings: ImportSettings, archivePassword: String, oneTimePassword: Boolean): Option[(String, Boolean)] = {
+    if (importSettings.keepExistingPasswords) {
+      None
+    } else {
+      Some((decrypt(importSettings, archivePassword), oneTimePassword))
+    }
+  }
+
+  private def toModelUser(data: com.gitb.xml.export.User,userId: Option[Long], userRole: Short, organisationId: Long, importSettings: ImportSettings): models.Users = {
     models.Users(userId.getOrElse(0L), data.getName, data.getEmail, decrypt(importSettings, data.getPassword), data.isOnetimePassword, userRole, organisationId, None, None, Enums.UserSSOStatus.NotMigrated.id.toShort)
   }
 
@@ -1519,7 +1530,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                       to be existing). Not updating the email avoids the need to check that the email is unique with respect
                       to other users.
                      */
-                    userManager.updateUserInternal(targetKey.toLong, data.getName, decrypt(ctx.importSettings, data.getPassword), data.isOnetimePassword, None, toModelUserPreferences(data))
+                    userManager.updateUserInternal(targetKey.toLong, data.getName, passwordForUpdate(ctx.importSettings, data.getPassword, data.isOnetimePassword), None, toModelUserPreferences(data))
                   }
                 )
               )
@@ -1773,6 +1784,17 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       domainParameters.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.DomainParameter) += x.toString))
       testServices.foreach(_.foreach(x => ctx.existingIds.map(ImportItemType.TestService) += x.toString))
       ctx
+    }
+  }
+
+  private def recordSkippedActor(exportedActor: com.gitb.xml.export.Actor, ctx: ImportContext): Unit = {
+    ctx.importItemMaps.sourceMap.get(ImportItemType.Actor).flatMap(_.get(exportedActor.getId)).foreach { item =>
+      val skipped = item.itemChoice.contains(ImportItemChoice.Skip) || item.itemChoice.contains(ImportItemChoice.SkipProcessChildren)
+      if (skipped && item.targetKey.exists(ctx.existingIds.map(ImportItemType.Actor).contains)) {
+        item.parentItem.flatMap(_.targetKey).foreach { specificationId =>
+          ctx.savedSpecificationActors.getOrElseUpdate(specificationId.toLong, mutable.Map[String, Long]()) += (exportedActor.getActorId -> item.targetKey.get.toLong)
+        }
+      }
     }
   }
 
@@ -2094,6 +2116,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   ),
                   archiveTranslations(DataTranslationManager.EntityActor, exportedActor.getDataTranslations)
                 )
+                // An existing actor that is not updated is still needed to link test suites to the specification.
+                recordSkippedActor(exportedActor, ctx)
               }
             }
           }
@@ -2218,7 +2242,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                         val sharedTestSuiteInfo = ctx.sharedTestSuiteInfo.get(relatedTestSuiteId.get)
                         if (sharedTestSuiteInfo.isDefined) {
                           testSuiteManager.stepUpdateTestSuiteSpecificationLinks(relatedSpecificationId.get, relatedTestSuiteId.get, sharedTestSuiteInfo.get._1,
-                            ctx.savedSpecificationActors(relatedSpecificationId.get).asJava, // savedActorIds
+                            ctx.savedSpecificationActors.getOrElse(relatedSpecificationId.get, mutable.Map.empty[String, Long]).asJava, // savedActorIds
                             sharedTestSuiteInfo.get._2)
                         } else {
                           DBIO.successful(())
@@ -3103,7 +3127,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                         to be existing). Not updating the email avoids the need to check that the email is unique with respect
                         to other users.
                        */
-                      userManager.updateUserInternal(targetKey.toLong, data.getName, decrypt(ctx.importSettings, data.getPassword), data.isOnetimePassword, None, toModelUserPreferences(data))
+                      userManager.updateUserInternal(targetKey.toLong, data.getName, passwordForUpdate(ctx.importSettings, data.getPassword, data.isOnetimePassword), None, toModelUserPreferences(data))
                     }
                   )
                 )
@@ -3211,7 +3235,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                             to be existing). Not updating the email avoids the need to check that the email is unique with respect
                             to other users.
                            */
-                          userManager.updateUserInternal(targetKey.toLong, data.getName, decrypt(ctx.importSettings, data.getPassword), data.isOnetimePassword, Some(toModelUserRole(data.getRole)), toModelUserPreferences(data))
+                          userManager.updateUserInternal(targetKey.toLong, data.getName, passwordForUpdate(ctx.importSettings, data.getPassword, data.isOnetimePassword), Some(toModelUserRole(data.getRole)), toModelUserPreferences(data))
                         }
                       )
                     )
@@ -3561,7 +3585,26 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
     DB.run(PersistenceSchema.processedArchives.filter(_.hash === archiveHash).result.headOption)
   }
 
-  def importSandboxData(archive: File, archiveKey: String, checkArchiveHash: Boolean = true, deleteUnmatchedData: Boolean = true): Future[SandboxImportResult] = {
+  /**
+   * Whether this instance is yet to receive its data: no data archive has been processed and there is nothing more than
+   * what a new installation contains.
+   */
+  def isFreshInstance(): Future[Boolean] = {
+    DB.run(
+      for {
+        hasProcessedArchives <- PersistenceSchema.processedArchives.exists.result
+        hasDomains <- PersistenceSchema.domains.exists.result
+        hasCommunities <- PersistenceSchema.communities.filter(_.id =!= Constants.DefaultCommunityId).exists.result
+      } yield !hasProcessedArchives && !hasDomains && !hasCommunities
+    )
+  }
+
+  def importSandboxData(archive: File, archiveKey: String, checkArchiveHash: Boolean = true, options: SandboxImportOptions = SandboxImportOptions.default): Future[SandboxImportResult] = {
+    // Set the choices of the preview's items and log what they mean.
+    def approveImportItems(items: List[ImportItem], deletionsArchive: Boolean = false): Unit = {
+      options.approve(items, deletionsArchive)
+      logger.info("Data archive [{}] is being applied as follows: {}", archive.getName, options.summarise(items))
+    }
     val task = for {
       resultWithHash <- {
         if (checkArchiveHash) {
@@ -3589,6 +3632,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
           val importSettings = new ImportSettings()
           importSettings.encryptionKey = Some(archiveKey)
           importSettings.sandboxImport = true
+          importSettings.keepExistingPasswords = options.keepPasswords
           importPreviewManager.prepareImportPreview(archive, importSettings, requireDomain = false, requireCommunity = false, requireSettings = false, requireDeletions = false, importsLanguageSettings = true).flatMap { preparationResult =>
             preparationResult._5.foreach { mismatch =>
               logger.warn("The texts of data archive [{}] are in language [{}] and none are in the default language [{}] of this instance. They are imported as texts of the default language, replacing those of matched entries.", archive.getName, mismatch.archiveLanguage, mismatch.targetLanguage)
@@ -3621,7 +3665,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     }
                     importItems = items.toList
                     // Set the choice of all import items.
-                    approveImportItems(importItems, deleteUnmatchedData)
+                    approveImportItems(importItems)
                     // Step 2 - Import.
                     importSettings.dataFilePath = Some(importPreviewManager.getPendingImportFile(preparationResult._4.get, preparationResult._3.get).get.toPath)
                     completeCommunityImport(exportData, importSettings, importItems, targetCommunityId, canDoAdminOperations = true, None).map { _ =>
@@ -3640,7 +3684,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                   importPreviewManager.previewDomainImport(exportedDomain, targetDomainId, canDoAdminOperations = true, new ImportSettings).flatMap { previewResult =>
                     val importItems = List(previewResult)
                     // Set the choice of all import items.
-                    approveImportItems(importItems, deleteUnmatchedData)
+                    approveImportItems(importItems)
                     // Step 2 - Import.
                     importSettings.dataFilePath = Some(importPreviewManager.getPendingImportFile(preparationResult._4.get, preparationResult._3.get).get.toPath)
                     completeDomainImport(exportedDomain, importSettings, importItems, targetDomainId, canAddOrDeleteDomain = true).map { _ =>
@@ -3656,7 +3700,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 importPreviewManager.previewSystemSettingsImport(exportedSettings).flatMap { previewResult =>
                   val importItems = List(previewResult._1)
                   // Set the choice of all import items.
-                  approveImportItems(importItems, deleteUnmatchedData)
+                  approveImportItems(importItems)
                   // Step 2 - Import.
                   importSettings.dataFilePath = Some(importPreviewManager.getPendingImportFile(preparationResult._4.get, preparationResult._3.get).get.toPath)
                   completeSystemSettingsImport(exportedSettings, importSettings, importItems, canManageSettings = true, None).map { _ =>
@@ -3670,7 +3714,7 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                 // Step 1 - prepare import.
                 importPreviewManager.previewDeletionsImport(exportedDeletions).flatMap { previewResult =>
                   // Set all import items to proceed (deletions are the sole purpose of such an archive).
-                  approveImportItems(previewResult, deleteUnmatchedData = true)
+                  approveImportItems(previewResult, deletionsArchive = true)
                   // Step 2 - Import.
                   importSettings.dataFilePath = Some(importPreviewManager.getPendingImportFile(preparationResult._4.get, preparationResult._3.get).get.toPath)
                   completeDeletionsImport(exportedDeletions, importSettings, previewResult).map { _ =>
@@ -3707,22 +3751,6 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       case e:Exception =>
         logger.warn("Unexpected exception while processing data archive ["+archive.getName+"]", e)
         SandboxImportResult.incomplete()
-    }
-  }
-
-  private def approveImportItems(items: List[ImportItem], deleteUnmatchedData: Boolean): Unit = {
-    items.foreach { item =>
-      if (item.itemChoice.isEmpty) {
-        // Items existing only in the DB are the ones that would be deleted.
-        if (!deleteUnmatchedData && item.itemMatch == ImportItemMatch.DBOnly) {
-          item.itemChoice = Some(ImportItemChoice.Skip)
-        } else {
-          item.itemChoice = Some(ImportItemChoice.Proceed)
-        }
-        if (item.childrenItems.nonEmpty) {
-          approveImportItems(item.childrenItems.toList, deleteUnmatchedData)
-        }
-      }
     }
   }
 

@@ -263,19 +263,25 @@ class UserManager @Inject() (accountManager: AccountManager,
     } yield userId
   }
 
-  private [managers] def updateUserInternal(userId: Long, name: String, password: String, oneTimePassword: Boolean, role: Option[Short], preferences: Option[UserPreferences]): DBIO[Unit] = {
+  /**
+   * @param password The password and its one-time flag, or none to keep the user's current ones.
+   */
+  private [managers] def updateUserInternal(userId: Long, name: String, password: Option[(String, Boolean)], role: Option[Short], preferences: Option[UserPreferences]): DBIO[Unit] = {
+    val user = PersistenceSchema.users.filter(_.id === userId)
     for {
+      _ <- user.map(_.name).update(name)
+      _ <- {
+        if (password.isDefined) {
+          user.map(x => (x.password, x.onetimePassword)).update(password.get)
+        } else {
+          DBIO.successful(0)
+        }
+      }
       _ <- {
         if (role.isDefined) {
-          PersistenceSchema.users
-            .filter(_.id === userId)
-            .map(x => (x.name, x.password, x.onetimePassword, x.role))
-            .update((name, password, oneTimePassword, role.get))
+          user.map(_.role).update(role.get)
         } else {
-          PersistenceSchema.users
-            .filter(_.id === userId)
-            .map(x => (x.name, x.password, x.onetimePassword))
-            .update((name, password, oneTimePassword))
+          DBIO.successful(0)
         }
       }
       _ <- {

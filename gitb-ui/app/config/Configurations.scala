@@ -18,6 +18,7 @@ package config
 import authentication.ecas.AuthenticationLevel
 import com.gitb.utils.HmacUtils
 import com.typesafe.config.{Config, ConfigFactory}
+import managers.export.SandboxImportOptions
 import models.{Constants, I18nMessage, LanguageSettings, ReportSettings, UsageTipsConfiguration, WelcomeTexts}
 import models.Enums.ReportType
 import org.apache.commons.lang3.{StringUtils, Strings}
@@ -218,6 +219,8 @@ object Configurations {
   var INPUT_SANITIZER_PARAMETERS_AS_JSON:Set[String] = _
 
   var DATA_ARCHIVE_KEY = ""
+  // How data archives are applied at startup (the errors of the relevant variables if they cannot be understood).
+  var DATA_ARCHIVE_OPTIONS: Either[List[String], SandboxImportOptions] = Right(SandboxImportOptions.default)
   var DATA_WEB_INIT_ENABLED = false
 
   var TEST_SESSION_ARCHIVE_THRESHOLD = 30
@@ -768,6 +771,7 @@ object Configurations {
       // Input sanitiser - END
 
       DATA_ARCHIVE_KEY = fromEnv("DATA_ARCHIVE_KEY", conf.getString("dataArchive.key"))
+      DATA_ARCHIVE_OPTIONS = SandboxImportOptions.parse(sys.env.get)
       DATA_WEB_INIT_ENABLED = fromEnv("DATA_WEB_INIT_ENABLED", "false").toBoolean
       TEST_SESSION_ARCHIVE_THRESHOLD = fromEnv("TEST_SESSION_ARCHIVE_THRESHOLD", conf.getString("testsession.archive.threshold")).toInt
       TEST_SESSION_EMBEDDED_REPORT_DATA_THRESHOLD = fromEnv("TEST_SESSION_EMBEDDED_REPORT_DATA_THRESHOLD", conf.getString("testsession.embeddedReportData.threshold")).toLong

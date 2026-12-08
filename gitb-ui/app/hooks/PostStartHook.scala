@@ -21,7 +21,7 @@ import config.Configurations.{BUILD_TIMESTAMP, DB_PASSWORD, MASTER_PASSWORD}
 import jakarta.xml.ws.Endpoint
 import jaxws.TestbedService
 import managers._
-import managers.export.ImportCompleteManager
+import managers.export.{ImportCompleteManager, SandboxImportOptions}
 import managers.ratelimit.RateLimitManager
 import models.Enums.UserRole
 import models.{Constants, LanguageSettings, ReportSettings, RestApiLimits, WelcomeTexts}
@@ -665,16 +665,9 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
           logger.warn("No key was provided to open provided data archives. Skipping data import.")
           Future.successful(())
         } else {
-          // We use foldLeft to ensure that the items are processed in sequence producing futures that execute before proceeding to the next one.
           val dataArchives = containedFiles.filter(_.getName.toLowerCase.endsWith(".zip"))
           for {
-            _ <- {
-              dataArchives.foldLeft(Future.successful(())) { (previousFuture, currentArchive) =>
-                previousFuture.flatMap { _ =>
-                  importCompleteManager.importSandboxData(currentArchive, archiveKey).map(_ => ())
-                }
-              }
-            }
+            _ <- importDataArchives(dataArchives.toList, archiveKey)
             _ <- {
               // Make sure we disable the startup configuration wizard if sandbox data archives are present.
               systemConfigurationManager.disableStartupWizard()
@@ -686,6 +679,34 @@ class PostStartHook @Inject() (authenticationManager: AuthenticationManager,
       }
     } else {
       Future.successful(())
+    }
+  }
+
+  private def importDataArchives(dataArchives: List[File], archiveKey: String): Future[Unit] = {
+    Configurations.DATA_ARCHIVE_OPTIONS match {
+      case Left(errors) =>
+        // Never apply an archive with options other than the intended ones.
+        errors.foreach(error => logger.error(error))
+        logger.error("Data archives were not processed due to invalid import options. Correct these and restart.")
+        Future.successful(())
+      case Right(configuredOptions) =>
+        importCompleteManager.isFreshInstance().flatMap { freshInstance =>
+          // A new instance receives its data in full. The configured options concern the updates that follow.
+          val options = if (freshInstance) SandboxImportOptions.default else configuredOptions
+          if (configuredOptions != SandboxImportOptions.default) {
+            if (freshInstance) {
+              logger.info("This instance has no data yet: data archives are imported in full and the configured import options will apply to later updates.")
+            } else {
+              logger.info("Data archive import options - {}", options.describe())
+            }
+          }
+          // We use foldLeft to ensure that the items are processed in sequence producing futures that execute before proceeding to the next one.
+          dataArchives.foldLeft(Future.successful(())) { (previousFuture, currentArchive) =>
+            previousFuture.flatMap { _ =>
+              importCompleteManager.importSandboxData(currentArchive, archiveKey, options = options).map(_ => ())
+            }
+          }
+        }
     }
   }
 
