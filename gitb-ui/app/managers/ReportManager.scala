@@ -1376,8 +1376,13 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       OverviewLevelType.OrganisationLevel
     }
     for {
+      // Archived statements are only included in the overview of an archived specification.
+      archived <- specificationId match {
+        case Some(id) => conformanceManager.isSpecificationArchived(id, snapshotId).map(if (_) ArchivedStatements.Include else ArchivedStatements.Exclude)
+        case None => Future.successful(ArchivedStatements.Exclude)
+      }
       // Load conformance data.
-      conformanceInfoBuilder <- conformanceManager.getConformanceStatementsResultBuilder(domainId.map(List(_)), specificationId.map(List(_)), groupId.map(List(_)), None, None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false)
+      conformanceInfoBuilder <- conformanceManager.getConformanceStatementsResultBuilder(domainId.map(List(_)), specificationId.map(List(_)), groupId.map(List(_)), None, None, None, Some(List(systemId)), None, None, None, None, snapshotId, prefixSpecificationNameWithGroup = false, archived)
       data <- getConformanceDataForOverviewReport(conformanceInfoBuilder, reportLevel, communityId, None, snapshotId, language)
     } yield data
   }

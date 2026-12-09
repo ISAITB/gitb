@@ -15,13 +15,13 @@
 
 package models
 
-case class Specifications(id: Long, shortname:String, fullname:String, description:Option[String], reportMetadata: Option[String], hidden: Boolean, apiKey: String, domain:Long, displayOrder: Short, group: Option[Long]) {
+case class Specifications(id: Long, shortname:String, fullname:String, description:Option[String], reportMetadata: Option[String], hidden: Boolean, apiKey: String, domain:Long, displayOrder: Short, group: Option[Long], archived: Boolean) {
 
   def withGroupNames(groupShortName: String, groupFullName: String): Specifications = {
-    Specifications(this.id, groupShortName + " - " + this.shortname, groupFullName  + " - " + this.fullname, this.description, this.reportMetadata, this.hidden, this.apiKey, this.domain, this.displayOrder, this.group)
+    copy(shortname = groupShortName + " - " + this.shortname, fullname = groupFullName  + " - " + this.fullname)
   }
 
   def withApiKey(apiKey: String): Specifications = {
-    Specifications(this.id, this.shortname, this.fullname, this.description, this.reportMetadata, this.hidden, apiKey, this.domain, this.displayOrder, this.group)
+    copy(apiKey = apiKey)
   }
 }

@@ -202,9 +202,23 @@ class TestCaseManager @Inject() (testResultManager: TestResultManager,
 		}
 	}
 
+	/**
+	 * The IDs of the test cases that can no longer be executed as all their SUT actors are archived.
+	 */
+	def getTestCaseIdsOfArchivedActorsAction(): DBIO[Set[Long]] = {
+		val sutActors = PersistenceSchema.testCaseHasActors
+			.join(PersistenceSchema.actors).on(_.actor === _.id)
+			.filter(_._1.sut === true)
+		for {
+			withArchivedActor <- sutActors.filter(_._2.archived === true).map(_._1.testcase).distinct.result
+			withActiveActor <- sutActors.filter(_._2.archived === false).filter(_._1.testcase inSet withArchivedActor).map(_._1.testcase).distinct.result
+		} yield withArchivedActor.toSet -- withActiveActor
+	}
+
 	def searchTestCases(domainIds: Option[List[Long]], specificationIds: Option[List[Long]], specificationGroupIds: Option[List[Long]], actorIds: Option[List[Long]], testSuiteIds: Option[List[Long]], language: Option[String] = None): Future[List[TestCases]] = {
 		DB.run(
 			for {
+				archivedTestCaseIds <- getTestCaseIdsOfArchivedActorsAction()
 				allowedTestCasesByActor <- {
 					if (actorIds.isDefined) {
 						PersistenceSchema.testCaseHasActors.filter(_.actor inSet actorIds.get).map(x => x.testcase).result.map(x => Some(x.toSet))
@@ -218,6 +232,8 @@ class TestCaseManager @Inject() (testResultManager: TestResultManager,
 						.join(PersistenceSchema.specificationHasTestSuites).on(_._2.testsuite === _.testSuiteId)
 						.join(PersistenceSchema.testSuites).on(_._1._2.testsuite === _.id)
 						.join(PersistenceSchema.specifications).on(_._1._2.specId === _.id)
+						.filter(_._2.archived === false)
+						.filterNot(_._1._1._1._1.id inSet archivedTestCaseIds)
 						.filterOpt(domainIds)((q, ids) => q._1._2.domain inSet ids)
 						.filterOpt(specificationIds)((q, ids) => q._1._1._2.specId inSet ids)
 						.filterOpt(specificationGroupIds)((q, ids) => q._2.group inSet ids)

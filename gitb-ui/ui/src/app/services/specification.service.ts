@@ -41,11 +41,12 @@ export class SpecificationService {
     }, JobService.ADMIN_ACTION_JOB)
   }
 
-  updateSpecification(specId: number, shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations) {
+  updateSpecification(specId: number, shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations, archived?: boolean) {
     const params:any = {
       sname: shortName,
       fname: fullName,
       hidden: false,
+      archived: archived == true,
       group_id: groupId
     }
     if (translations != undefined) {

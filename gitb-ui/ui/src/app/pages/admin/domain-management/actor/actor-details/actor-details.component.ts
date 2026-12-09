@@ -56,6 +56,8 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
     { field: 'parameters', title: this.i18n.t('common.term.parameters') }
   ]
   loaded = false
+  /** Whether the actor is archived (as saved). */
+  archived = false
   savePending = false
   deletePending = false
   parametersLoaded = new EventEmitter<EndpointParameter[]|undefined>()
@@ -90,6 +92,7 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
     }
     this.conformanceService.getActor(this.actorId, this.specificationId).subscribe((data) => {
       this.actor = data
+      this.archived = data.archived == true
       if (this.actor.badges) {
         this.actor.badges.specificationId = this.specificationId
         this.actor.badges.actorId = this.actorId
@@ -155,8 +158,9 @@ export class ActorDetailsComponent extends BaseTabbedComponent implements OnInit
   saveChanges() {
     if (!this.saveDisabled()) {
       this.savePending = true
-      this.actorService.updateActor(this.actorId, this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!, this.dataService.dataTranslationsSupported ? this.actor.translations : undefined)
+      this.actorService.updateActor(this.actorId, this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!, this.dataService.dataTranslationsSupported ? this.actor.translations : undefined, this.actor.actorArchived)
         .subscribe(() => {
+          this.archived = this.actor.specificationArchived == true || this.actor.actorArchived == true
           this.popupService.success(this.i18n.t('admin.domain.actorUpdated'))
           this.dataService.breadcrumbUpdate({id: this.actorId, type: BreadcrumbType.actor, label: this.actor.actorId!})
         }).add(() => {

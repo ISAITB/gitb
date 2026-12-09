@@ -722,6 +722,7 @@
                     <xsd:element name="dataTranslations" type="DataTranslations" minOccurs="0"/>
                 </xsd:sequence>
                 <xsd:attribute name="hidden" type="xsd:boolean" default="false"/>
+                <xsd:attribute name="archived" type="xsd:boolean" default="false"/>
                 <xsd:attribute name="displayOrder" type="xsd:short" default="0"/>
                 <xsd:attribute name="group" type="xsd:IDREF"/>
             </xsd:extension>
@@ -772,6 +773,7 @@
                 <xsd:attribute name="default" type="xsd:boolean" default="false"/>
                 <xsd:attribute name="order" type="xsd:integer"/>
                 <xsd:attribute name="hidden" type="xsd:boolean" default="false"/>
+                <xsd:attribute name="archived" type="xsd:boolean" default="false"/>
             </xsd:extension>
         </xsd:complexContent>
     </xsd:complexType>

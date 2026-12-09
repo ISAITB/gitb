@@ -6,6 +6,11 @@
 		</div>
 		<form (ngSubmit)="saveSpecificationChanges()">
 			<div class="card-body" [pending]="!loaded" focus="shortName">
+				@if (archived) {
+					<div class="alert alert-info rounded">
+						<span>{{ 'admin.domain.specificationArchivedBanner' | t }}</span>
+					</div>
+				}
 				<app-specification-form [specification]="specification" [communityId]="communityId"></app-specification-form>
 			</div>
 			<div class="card-footer button-container">
@@ -28,9 +33,11 @@
                         <div class="tabControls">
                             <div class="btn-toolbar">
                                 <app-text-filter name="testSuiteFilter" [width]="300" [placeholder]="'testSuite.searchPlaceholder' | t" [(ngModel)]="testSuiteFilter" (apply)="applyFilter()"></app-text-filter>
-                                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" (click)="uploadTestSuite()" [disable]="linkPending || unlinkPending">{{ 'testSuite.upload' | t }}</button>
-                                <app-multi-select-filter [config]="linkSharedSelectionConfig" (apply)="linkTestSuite($event)" [pending]="linkPending" [disable]="unlinkPending"></app-multi-select-filter>
-                                <app-multi-select-filter [config]="unlinkSharedSelectionConfig" (apply)="unlinkTestSuite($event)" [pending]="unlinkPending" [disable]="sharedTestSuites.length == 0 || linkPending"></app-multi-select-filter>
+                                @if (loaded && !archived) {
+                                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" (click)="uploadTestSuite()" [disable]="linkPending || unlinkPending">{{ 'testSuite.upload' | t }}</button>
+                                    <app-multi-select-filter [config]="linkSharedSelectionConfig" (apply)="linkTestSuite($event)" [pending]="linkPending" [disable]="unlinkPending"></app-multi-select-filter>
+                                    <app-multi-select-filter [config]="unlinkSharedSelectionConfig" (apply)="unlinkTestSuite($event)" [pending]="unlinkPending" [disable]="sharedTestSuites.length == 0 || linkPending"></app-multi-select-filter>
+                                }
                             </div>
                         </div>
                         <app-alert-display [alerts]="alerts" [outerClass]="'inTab'"></app-alert-display>
@@ -56,7 +63,15 @@
                     <div class="tabPanel">
                         <div class="tabControls">
                             <div class="btn-toolbar">
-                                <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" [navTarget]="routingService.linkToCreateActor(domainId, specificationId)">{{ 'admin.domain.actorCreate' | t }}</a>
+                                @if (loaded && !archived) {
+                                    <a class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.NEW" [navTarget]="routingService.linkToCreateActor(domainId, specificationId)">{{ 'admin.domain.actorCreate' | t }}</a>
+                                }
+                                <app-checkbox-option-panel
+                                    #actorFilter
+                                    [label]="'common.button.showFiltered' | t"
+                                    [labelIcon]="Constants.BUTTON_ICON.FILTER"
+                                    [options]="actorFilterOptions"
+                                    (updated)="filterActors($event)"></app-checkbox-option-panel>
                             </div>
                         </div>
                         <div class="card">

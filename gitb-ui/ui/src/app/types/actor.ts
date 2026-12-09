@@ -26,6 +26,11 @@ export interface Actor extends EntityWithId {
     reportMetadata?: string
     hidden: boolean
     default: boolean
+    // Whether the actor is archived, because of its own setting or that of its specification.
+    archived?: boolean
+    // The actor's own archival setting.
+    actorArchived?: boolean
+    specificationArchived?: boolean
     displayOrder?:number
     specification: number
     apiKey?: string

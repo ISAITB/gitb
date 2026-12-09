@@ -19,5 +19,6 @@ export interface ConformanceStatementSearchCriteria {
   succeeded: boolean
   failed: boolean
   incomplete: boolean
+  archived?: boolean
 
 }

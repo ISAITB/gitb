@@ -16,10 +16,11 @@
 package controllers
 
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
-import managers.{AuthorizationManager, CommunityManager, CsvExportManager, I18nManager, ReportManager, TestResultManager, UserJobManager}
+import exceptions.ErrorCodes
+import managers.{ActorManager, AuthorizationManager, CommunityManager, CsvExportManager, I18nManager, ReportManager, TestResultManager, UserJobManager}
 import models.Enums.UserJobType
 import controllers.dto.ParameterInfo
-import models.{Constants, PagingInfo}
+import models.{Constants, I18nMessage, PagingInfo}
 import play.api.mvc._
 import utils.{CsvUtil, JacksonUtil, JsonUtil}
 
@@ -38,7 +39,8 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
                                communityManager: CommunityManager,
                                csvExportManager: CsvExportManager,
                                userJobManager: UserJobManager,
-                               i18nManager: I18nManager)
+                               i18nManager: I18nManager,
+                               actorManager: ActorManager)
                               (implicit ec: ExecutionContext) extends AbstractController(cc) {
 
   def getSystemActiveTestResults: Action[AnyContent] = authorizedAction.async { request =>
@@ -247,9 +249,15 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
       val actorId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ACTOR_ID).toLong
       val testId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.TEST_ID)
       val locale = i18nManager.resolveLanguage(request)
-      testService.getTestCasePresentationByStatement(testId, Some(sessionId), actorId, systemId, locale).flatMap { response =>
-        reportManager.createTestReport(sessionId, systemId, testId, actorId, response.getTestcase, locale).map { _ =>
-          ResponseConstructor.constructEmptyResponse
+      actorManager.getById(actorId).flatMap { actor =>
+        if (actor.exists(_.archived)) {
+          Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testCase.archived")))
+        } else {
+          testService.getTestCasePresentationByStatement(testId, Some(sessionId), actorId, systemId, locale).flatMap { response =>
+            reportManager.createTestReport(sessionId, systemId, testId, actorId, response.getTestcase, locale).map { _ =>
+              ResponseConstructor.constructEmptyResponse
+            }
+          }
         }
       }
     }

@@ -26,5 +26,6 @@ export interface ConformanceStatementWithResults {
     system: System
     organisation: Organisation
     documentation?: string
+    archived?: boolean
 
 }

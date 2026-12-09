@@ -20,6 +20,7 @@ export interface DomainSpecification {
     fname: string
     description?: string
     hidden: boolean
+    archived?: boolean
     group: boolean
     option: boolean
     groupId?: number

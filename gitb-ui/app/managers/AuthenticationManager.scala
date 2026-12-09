@@ -69,7 +69,7 @@ class AuthenticationManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
   }
 
   def replaceDefaultAdminPasswordIfNeeded(username: String): Future[Option[String]] = {
-    DB.run(for {
+    DB.run((for {
       adminIdToProcess <- PersistenceSchema.users.filter(_.email === username).filter(_.onetimePassword === true).map(_.id).result.headOption
       passwordToUse <- {
         if (adminIdToProcess.isDefined) {
@@ -79,7 +79,7 @@ class AuthenticationManager @Inject()(dbConfigProvider: DatabaseConfigProvider)
           DBIO.successful(None)
         }
       }
-    } yield passwordToUse)
+    } yield passwordToUse).transactionally)
   }
 
   def checkUserByEmail(email:String, passwd:String): Future[Option[Users]] = {

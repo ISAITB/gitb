@@ -15,10 +15,10 @@
 
 package managers
 
-import exceptions.{AutomationApiException, ErrorCodes}
+import exceptions.{AutomationApiException, ErrorCodes, UserException}
 import managers.translations.Translations.FieldTranslations
 import managers.translations.AllowedValueTranslations
-import models.Endpoints
+import models.{Endpoints, I18nMessage}
 import models.Enums.TriggerDataType
 import models.PropertyKind
 import models.automation.CustomPropertyInfo
@@ -50,9 +50,23 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(parameterQuery.exists.result)
   }
 
+  /**
+   * New endpoints and parameters cannot be added to an archived actor.
+   */
+  private def failForArchivedActor(actorId: Long): DBIO[Unit] = {
+    PersistenceSchema.actors.filter(_.id === actorId).map(_.archived).result.headOption.flatMap { archived =>
+      if (archived.contains(true)) {
+        DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.actor.archivedParameters")))
+      } else {
+        DBIO.successful(())
+      }
+    }
+  }
+
   def createParameterAndEndpoint(parameter: models.Parameters, actorId: Long, translations: FieldTranslations = Map.empty): Future[(Long, Long)] = {
     val dbAction = for {
-      endpointId <- PersistenceSchema.endpoints.returning(PersistenceSchema.endpoints.map(_.id)) += Endpoints(0L, "config", None, actorId)
+      _ <- failForArchivedActor(actorId)
+      endpointId <-PersistenceSchema.endpoints.returning(PersistenceSchema.endpoints.map(_.id)) += Endpoints(0L, "config", None, actorId)
       parameterId <- createParameter(parameter.withEndpoint(endpointId, None), translations)
     } yield (endpointId, parameterId)
     DB.run(dbAction.transactionally).flatMap { result =>
@@ -61,7 +75,12 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
   }
 
   def createParameterWrapper(parameter: models.Parameters, translations: FieldTranslations = Map.empty): Future[Long] = {
-    DB.run(createParameter(parameter, translations).transactionally).flatMap { parameterId =>
+    val dbAction = for {
+      actorId <- PersistenceSchema.endpoints.filter(_.id === parameter.endpoint).map(_.actor).result.head
+      _ <- failForArchivedActor(actorId)
+      parameterId <- createParameter(parameter, translations)
+    } yield parameterId
+    DB.run(dbAction.transactionally).flatMap { parameterId =>
       parameterTranslationsChanged(parameterId, translations).map(_ => parameterId)
     }
   }
@@ -140,6 +159,13 @@ class ParameterManager @Inject() (repositoryUtils: RepositoryUtils,
       communityIds <- automationApiHelper.getCommunityIdsByCommunityApiKey(communityApiKey)
       // Load actor and endpoint IDs.
       actorIds <- automationApiHelper.getActorIdsByDomainId(communityIds._2, actorApiKey, endpointRequired = false)
+      // New properties cannot be added to an archived actor.
+      actorArchived <- PersistenceSchema.actors.filter(_.id === actorIds._1).map(_.archived).result.head
+      _ <- if (actorArchived) {
+        DBIO.failed(AutomationApiException(ErrorCodes.API_ACTOR_ARCHIVED, "Properties cannot be created for an archived actor"))
+      } else {
+        DBIO.successful(())
+      }
       // Check for existing property with provided name.
       _ <- checkParameterExistence(actorIds._2, input.key, expectedToExist = false, None)
       // If this depends on another property check that it exists.

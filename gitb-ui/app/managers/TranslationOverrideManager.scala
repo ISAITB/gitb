@@ -189,12 +189,13 @@ class TranslationOverrideManager @Inject() (dbConfigProvider: DatabaseConfigProv
             updatedAt
           ))
         }
+        // The names of a language that is added (in the language itself and in other languages) are saved with the override.
+        val namesAction = names.map(x => dataTranslationManager.replaceAction(DataTranslationManager.EntityLanguage, language, Map(DataTranslationManager.FieldName -> x))).getOrElse(DBIO.successful(()))
         // The status of the language is determined from the validation that was just made.
         for {
-          _ <- DB.run(action)
+          _ <- DB.run(action.andThen(namesAction).transactionally)
           _ <- reload()
-          // The names of a language that is added (in the language itself and in other languages).
-          _ <- names.map(x => dataTranslationManager.replace(DataTranslationManager.EntityLanguage, language, Map(DataTranslationManager.FieldName -> x))).getOrElse(Future.successful(()))
+          _ <- if (names.isDefined) dataTranslationManager.changed(DataTranslationManager.EntityLanguage, Some(language)) else Future.successful(())
           currentNames <- namesOf(language)
         } yield Right(TranslationSaveResult(result, Some(toOverview(language, Some(updatedAt).filter(_ => result.accepted.nonEmpty), result.accepted, result.issues, currentNames))))
       }
@@ -240,11 +241,13 @@ class TranslationOverrideManager @Inject() (dbConfigProvider: DatabaseConfigProv
    * Delete the override of a language.
    */
   def delete(language: String): Future[Option[TranslationLanguageOverview]] = {
+    // The names of a language that is not built in go with the language.
+    val builtIn = i18nManager.isBuiltInLanguage(language)
+    val namesAction = if (builtIn) DBIO.successful(()) else dataTranslationManager.deleteAction(DataTranslationManager.EntityLanguage, List(language))
     for {
-      _ <- DB.run(PersistenceSchema.translationOverrides.filter(_.language === language).delete)
+      _ <- DB.run(PersistenceSchema.translationOverrides.filter(_.language === language).delete.andThen(namesAction).transactionally)
       _ <- reload()
-      // The names of a language that is not built in go with the language.
-      _ <- if (i18nManager.isBuiltInLanguage(language)) Future.successful(()) else dataTranslationManager.deleteFor(DataTranslationManager.EntityLanguage, language)
+      _ <- if (builtIn) Future.successful(()) else dataTranslationManager.changed(DataTranslationManager.EntityLanguage, Some(language))
     } yield {
       // A language that is not built in no longer exists. Otherwise it has no replacements and so nothing to validate.
       Some(language).filter(i18nManager.isBuiltInLanguage).map(x => toOverview(x, None, List.empty, List.empty))

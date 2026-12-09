@@ -6,6 +6,11 @@
 		</div>
 		<form (ngSubmit)="saveChanges()">
 			<div class="card-body" [pending]="!loaded" focus="id">
+				@if (archived) {
+					<div class="alert alert-info rounded">
+						<span>{{ 'admin.domain.actorArchivedBanner' | t }}</span>
+					</div>
+				}
 				<app-actor-form [actor]="actor" [communityId]="communityId"></app-actor-form>
 			</div>
 			<div class="card-footer button-container">
@@ -34,6 +39,7 @@
                                     [parametersLoaded]="parametersLoaded"
                                     [manageEndpoints]="true"
                                     [manageDocumentation]="true"
+                                    [allowCreate]="!archived"
                                     (createEndpoint)="createEndpoint()"></app-endpoint-parameter-tab-content>
                             } @else if (endpoints.length == 1) {
                                 <app-endpoint-parameter-tab-content
@@ -42,13 +48,16 @@
                                     [parametersLoaded]="parametersLoaded"
                                     [manageEndpoints]="true"
                                     [manageDocumentation]="true"
+                                    [allowCreate]="!archived"
                                     (createEndpoint)="createEndpoint()"></app-endpoint-parameter-tab-content>
                             } @else {
-                                <div class="tabControls">
-                                    <div class="btn-toolbar">
-                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateEndpoint(domainId, specificationId, actorId)">{{ 'admin.domain.endpointCreate' | t }}</a>
+                                @if (!archived) {
+                                    <div class="tabControls">
+                                        <div class="btn-toolbar">
+                                            <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateEndpoint(domainId, specificationId, actorId)">{{ 'admin.domain.endpointCreate' | t }}</a>
+                                        </div>
                                     </div>
-                                </div>
+                                }
                                 <div class="card">
                                     <div table-directive
                                          [columns]="endpointTableColumns"

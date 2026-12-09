@@ -2614,6 +2614,11 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     userInfo.exists(u => isTestBedAdmin(u) || isCommunityAdmin(u))
   }
 
+  /** Same as isTestBedOrCommunityAdmin, based on the user of the request. */
+  def isRequestFromTestBedOrCommunityAdmin(request: RequestWithAttributes[_]): Future[Boolean] = {
+    getUser(getRequestUserId(request)).map(user => isTestBedOrCommunityAdmin(Some(user)))
+  }
+
   def canUpdateDomain(request: RequestWithAttributes[_], domainId: Long): Future[Boolean] = {
     canManageDomain(request, domainId)
   }

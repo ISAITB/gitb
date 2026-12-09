@@ -99,7 +99,8 @@ object ParameterExtractor {
       filterText = ParameterExtractor.optionalQueryParameter(request, ParameterNames.FILTER).filter(s => !s.isBlank),
       succeeded = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SUCCEEDED).getOrElse(true),
       failed = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.FAILED).getOrElse(true),
-      incomplete = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.INCOMPLETE).getOrElse(true)
+      incomplete = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.INCOMPLETE).getOrElse(true),
+      archived = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.ARCHIVED).getOrElse(false)
     )
   }
 
@@ -628,7 +629,9 @@ object ParameterExtractor {
 		val domain = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.DOMAIN_ID)
     val group = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.GROUP_ID)
 
-    Specifications(0L, sname, fname, descr, reportMetadata, hidden, CryptoUtil.generateApiKey(), domain.getOrElse(0L), 0, group)
+    val archived = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.ARCHIVED).exists(_.toBoolean)
+
+    Specifications(0L, sname, fname, descr, reportMetadata, hidden, CryptoUtil.generateApiKey(), domain.getOrElse(0L), 0, group, archived)
 	}
 
   def extractSpecificationGroup(request: Request[AnyContent]): SpecificationGroups = {
@@ -663,7 +666,9 @@ object ParameterExtractor {
     if (displayOrderStr.isDefined) {
       displayOrder = Some(displayOrderStr.get.toShort)
     }
-    new Actor(id, actorId, name, description, reportMetadata, default, hidden, displayOrder, None, None, None, None)
+    // The submitted value is the actor's own archival setting.
+    val archived = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.ARCHIVED).exists(_.toBoolean)
+    new Actor(id, actorId, name, description, reportMetadata, default, hidden, displayOrder, None, None, None, None, archived, archived)
 	}
 
   def extractEndpoint(request:Request[AnyContent]):Endpoints = {

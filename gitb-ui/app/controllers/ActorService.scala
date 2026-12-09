@@ -73,7 +73,7 @@ class ActorService @Inject() (authorizedAction: AuthorizedAction,
               ParameterExtractor.extractTranslations(DataTranslationManager.EntityActor, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
                 case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
                 case Right(translations) =>
-                  actorManager.updateActorWrapper(actorId, actor.actorId, actor.name, actor.description, actor.reportMetadata, actor.default, actor.hidden, actor.displayOrder, specificationId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                  actorManager.updateActorWrapper(actorId, actor.actorId, actor.name, actor.description, actor.reportMetadata, actor.default, actor.hidden, actor.actorArchived, actor.displayOrder, specificationId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
                     ResponseConstructor.constructEmptyResponse
                   }
               }

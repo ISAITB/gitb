@@ -49,6 +49,7 @@ export class Constants {
     ACTOR: 'fa-solid fa-circle-user',
     ALL: 'fa-solid fa-check-double',
     API_KEY: 'fa-solid fa-key',
+    ARCHIVE: 'fa-solid fa-box-archive',
     BACK: 'fa-solid fa-arrow-left',
     CANCEL: 'fa-solid fa-xmark',
     CLIPBOARD: 'fa-solid fa-clipboard',
@@ -308,6 +309,7 @@ export class Constants {
     DOMAIN_SPECIFICATIONS: "DomainSpecifications",
     DOMAIN_SHARED_TEST_SUITES: "DomainSharedTestSuites",
     SPECIFICATION_TEST_SUITES: "SpecificationTestSuites",
+    SPECIFICATION_ACTORS: "SpecificationActors",
     TEST_SUITE_TEST_CASES: "TestSuiteTestCases",
     DOMAINS: "Domains",
     COMMUNITIES: "Communities"
@@ -355,6 +357,9 @@ export class Constants {
 		UNDEFINED : "UNDEFINED",
 		WARNING : "WARNING"
 	}
+
+	// The value of the conformance statement status filter through which archived statements are requested.
+	public static readonly ARCHIVED_STATUS = "ARCHIVED"
 
 	public static readonly STATUS = {
 		NONE: 0,

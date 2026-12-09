@@ -1602,7 +1602,8 @@ export class DataService {
             fname: domainSpec.fname + ' - ' +option.fname,
             domain: option.domain,
             order: option.order,
-            hidden: false
+            hidden: false,
+            archived: option.archived == true
           })
         }
       } else if (!domainSpec.group) {
@@ -1612,7 +1613,8 @@ export class DataService {
           fname: domainSpec.fname,
           domain: domainSpec.domain,
           order: domainSpec.order,
-          hidden: false
+          hidden: false,
+          archived: domainSpec.archived == true
         })
       }
     }

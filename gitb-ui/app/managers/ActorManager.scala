@@ -15,7 +15,7 @@
 
 package managers
 
-import exceptions.{AutomationApiException, ErrorCodes}
+import exceptions.{AutomationApiException, ErrorCodes, UserException}
 import managers.translations.Translations.FieldTranslations
 import models.Enums.TestResultStatus
 import models.automation.{CreateActorRequest, UpdateActorRequest}
@@ -113,9 +113,9 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield ()
   }
 
-  def updateActorWrapper(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
+  def updateActorWrapper(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, actorArchived: Boolean, displayOrder: Option[Short], specificationId: Long, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = updateActor(id, actorId, name, description, reportMetadata, default, hidden, displayOrder, specificationId, None, checkApiKeyUniqueness = false, Some(documentation), Some(badges), onSuccessCalls, translations = translations)
+    val dbAction = updateActor(id, actorId, name, description, reportMetadata, default, hidden, actorArchived, displayOrder, specificationId, None, checkApiKeyUniqueness = false, Some(documentation), Some(badges), onSuccessCalls, translations = translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map(_ => ())
   }
 
@@ -158,6 +158,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
         updateRequest.reportMetadata.getOrElse(actorInfo._1.reportMetadata),
         updateRequest.default.getOrElse(actorInfo._1.default),
         updateRequest.hidden.getOrElse(actorInfo._1.hidden),
+        updateRequest.archived.getOrElse(actorInfo._1.actorArchived),
         updateRequest.displayOrder.getOrElse(actorInfo._1.displayOrder),
         actorInfo._2,
         None,
@@ -171,7 +172,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, action).transactionally)
   }
 
-  def updateActor(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, displayOrder: Option[Short], specificationId: Long, apiKey: Option[String], checkApiKeyUniqueness: Boolean, documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[Option[String]] = None, translations: FieldTranslations = Map.empty): DBIO[_] = {
+  def updateActor(id: Long, actorId: String, name: String, description: Option[String], reportMetadata: Option[String], default: Option[Boolean], hidden: Boolean, actorArchived: Boolean, displayOrder: Option[Short], specificationId: Long, apiKey: Option[String], checkApiKeyUniqueness: Boolean, documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], propertyDocumentation: Option[Option[String]] = None, translations: FieldTranslations = Map.empty): DBIO[_] = {
     var defaultToSet: Option[Boolean] = null
     if (default.isEmpty) {
       defaultToSet = Some(false)
@@ -183,6 +184,8 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
         val q1 = for {a <- PersistenceSchema.actors if a.id === id} yield (a.name, a.desc, a.reportMetadata, a.actorId, a.default, a.hidden, a.displayOrder)
         q1.update((name, description, reportMetadata, actorId, defaultToSet, hidden, displayOrder))
       }
+      specificationArchived <- isSpecificationArchived(specificationId)
+      _ <- PersistenceSchema.actors.filter(_.id === id).map(a => (a.actorArchived, a.archived)).update((actorArchived, actorArchived || specificationArchived))
       replaceApiKey <- {
         if (apiKey.isDefined && checkApiKeyUniqueness) {
           PersistenceSchema.actors.filter(_.apiKey === apiKey.get).filter(_.id =!= id).exists.result
@@ -233,6 +236,10 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       _ <- testResultManager.updateForUpdatedActor(id, name)
     } yield()
+  }
+
+  private def isSpecificationArchived(specificationId: Long): DBIO[Boolean] = {
+    PersistenceSchema.specifications.filter(_.id === specificationId).map(_.archived).result.headOption.map(_.getOrElse(false))
   }
 
   private def upsertOrDeleteActorDocumentation(actorId: Long, documentation: Option[String]): DBIO[_] = {
@@ -334,7 +341,16 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
 
   def createActorWrapper(actor: Actors, specificationId: Long, documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Long] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = createActor(actor, specificationId, checkApiKeyUniqueness = false, documentation, Some(badges), onSuccessCalls, translations = translations)
+    val dbAction = for {
+      // New actors cannot be added to an archived specification.
+      specificationArchived <- isSpecificationArchived(specificationId)
+      _ <- if (specificationArchived) {
+        DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.actor.archivedSpecification")))
+      } else {
+        DBIO.successful(())
+      }
+      actorId <- createActor(actor, specificationId, checkApiKeyUniqueness = false, documentation, Some(badges), onSuccessCalls, translations = translations)
+    } yield actorId
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally)
   }
 
@@ -428,6 +444,13 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
           }
         } yield specificationIds.get
       }
+      // New actors cannot be added to an archived specification.
+      specificationArchived <- isSpecificationArchived(specificationIds._1)
+      _ <- if (specificationArchived) {
+        DBIO.failed(AutomationApiException(ErrorCodes.API_SPECIFICATION_ARCHIVED, "Actors cannot be created for an archived specification"))
+      } else {
+        DBIO.successful(())
+      }
       _ <- ensureActorIdentifierIsUnique(specificationIds._1, input.identifier, None)
       apiKeyToUse <- {
         for {
@@ -445,7 +468,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       }
       _ <- {
         createActor(
-          Actors(0L, input.identifier, input.name, input.description, input.reportMetadata, Some(input.default.getOrElse(false)), input.hidden.getOrElse(false), input.displayOrder, apiKeyToUse, specificationIds._2),
+          Actors(0L, input.identifier, input.name, input.description, input.reportMetadata, Some(input.default.getOrElse(false)), input.hidden.getOrElse(false), input.displayOrder, apiKeyToUse, specificationIds._2, input.archived.getOrElse(false), input.archived.getOrElse(false)),
           specificationIds._1,
           checkApiKeyUniqueness = false,
           None, // documentation not supported via automation API
@@ -465,8 +488,10 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       } else {
         DBIO.successful(false)
       }
+      specificationArchived <- isSpecificationArchived(specificationId)
       savedActorId <- {
-        val actorToUse = if (replaceApiKey) actor.withApiKey(CryptoUtil.generateApiKey()) else actor
+        val actorWithArchival = actor.copy(archived = actor.actorArchived || specificationArchived)
+        val actorToUse = if (replaceApiKey) actorWithArchival.withApiKey(CryptoUtil.generateApiKey()) else actorWithArchival
         PersistenceSchema.actors.returning(PersistenceSchema.actors.map(_.id)) += actorToUse
       }
       _ <- {
@@ -526,6 +551,7 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
       PersistenceSchema.conformanceSnapshotResults
         .join(PersistenceSchema.conformanceSnapshotActors).on((q, a) => q.snapshotId === a.snapshotId && q.actorId === a.id)
         .filter(_._1.snapshotId === snapshotId.get)
+        .filter(_._2.archived === false)
         .filterOpt(domainIds)((q, ids) => q._1.domainId inSet ids)
         .filterOpt(specificationIds)((q, ids) => q._1.specificationId inSet ids)
         .filterOpt(specificationGroupIds)((q, ids) => q._1.specificationGroupId inSet ids)
@@ -534,13 +560,14 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
         .result
         .map { results =>
           results.map { x =>
-            new Actor(Actors(x.id, x.actorId, x.name, x.description, x.reportMetadata, None, hidden = false, None, "", -1), null, null, -1)
+            new Actor(Actors(x.id, x.actorId, x.name, x.description, x.reportMetadata, None, hidden = false, None, "", -1, x.archived, x.archived), null, null, -1)
           }
         }
     } else {
       PersistenceSchema.actors
         .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
         .join(PersistenceSchema.specifications).on(_._2.specId === _.id)
+        .filter(_._1._1.archived === false)
         .filterOpt(domainIds)((q, ids) => q._1._1.domain inSet ids)
         .filterOpt(specificationIds)((q, ids) => q._1._2.specId inSet ids)
         .filterOpt(specificationGroupIds)((q, ids) => q._2.group inSet ids)
@@ -598,11 +625,14 @@ class ActorManager @Inject() (repositoryUtils: RepositoryUtils,
     }.flatMap(actors => dataTranslationManager.translateActors(actors, None, language))
   }
 
-  def searchActorsWithSpecificationId(specificationId: Long, page: Long, limit: Long): Future[SearchResult[Actor]] = {
+  def searchActorsWithSpecificationId(specificationId: Long, page: Long, limit: Long, includeHidden: Boolean, includeArchived: Boolean): Future[SearchResult[Actor]] = {
     val queryBuilder = (forCount: Boolean) => {
       val baseQuery = PersistenceSchema.actors
         .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
         .filter(_._2.specId === specificationId)
+        // Archived actors are only considered based on their archived status (not whether they are also hidden).
+        .filterOpt(Option.when(!includeArchived)(false))((x, value) => x._1.archived === value)
+        .filterOpt(Option.when(!includeHidden)(false))((x, value) => x._1.archived === true || x._1.hidden === value)
         .map(x => (x._1, x._2.specId))
       if (!forCount) {
         baseQuery.sortBy(_._1.actorId.asc)

@@ -70,6 +70,8 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
   @Input() initialTestCaseId?: number
   @Input() initialSystemId?: number
   @Input() snapshotId?: number
+  /** Whether the result filter also offers to include archived (conformance statement) entries. */
+  @Input() archivedResultOption = false
   /** The result of a previous currentFilters() call (e.g. saved when leaving this page), used to
    * fully restore the filter selections - including custom properties and dates - on arrival. */
   @Input() initialFilters?: {[key: string]: any}
@@ -236,6 +238,7 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
       const resultIds = (filters[Constants.FILTER_TYPE.RESULT] as string[]).map((code) => {
         if (code == Constants.TEST_CASE_RESULT.SUCCESS) return 0
         else if (code == Constants.TEST_CASE_RESULT.FAILURE) return 1
+        else if (code == Constants.ARCHIVED_STATUS) return 3
         else return 2
       })
       this.filterDropdownSettings[Constants.FILTER_TYPE.RESULT].initialValues = resultIds.map((id) => ({ id: id, label: '' }) as IdLabel)
@@ -608,6 +611,7 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
       filters[Constants.FILTER_TYPE.RESULT] = resultValues.map((value: number) => {
         if (value == 0) return Constants.TEST_CASE_RESULT.SUCCESS
         else if (value == 1) return Constants.TEST_CASE_RESULT.FAILURE
+        else if (value == 3) return Constants.ARCHIVED_STATUS
         else return Constants.TEST_CASE_RESULT.UNDEFINED
       })
     }
@@ -819,11 +823,15 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
   }
 
   private loadTestResults(): Observable<IdLabel[]> {
-    return of([
+    const options = [
       { id: 0, label: this.i18n.t('enum.testResult.success'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.SUCCESS) },
       { id: 1, label: this.i18n.t('enum.testResult.failure'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.FAILURE) },
       { id: 2, label: this.i18n.t('enum.testResult.incomplete'), icon: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED) }
-    ])
+    ]
+    if (this.archivedResultOption) {
+      options.push({ id: 3, label: this.i18n.t('common.term.archived'), icon: Constants.BUTTON_ICON.ARCHIVE })
+    }
+    return of(options)
   }
 
   /** Recomputes flag filter visibility and options for the current applicableCommunityId - called

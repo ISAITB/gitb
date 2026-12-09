@@ -15,8 +15,9 @@
 
 package managers
 
+import exceptions.{ErrorCodes, UserException}
 import javax.inject.{Inject, Singleton}
-import models.{Endpoint, Endpoints}
+import models.{Endpoint, Endpoints, I18nMessage}
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
 
@@ -32,7 +33,17 @@ class EndPointManager @Inject() (parameterManager: ParameterManager,
   import dbConfig.profile.api._
 
   def createEndpointWrapper(endpoint: models.Endpoints): Future[Long] = {
-    DB.run(createEndpoint(endpoint).transactionally)
+    val dbAction = for {
+      // New endpoints (and their parameters) cannot be added to an archived actor.
+      actorArchived <- PersistenceSchema.actors.filter(_.id === endpoint.actor).map(_.archived).result.head
+      _ <- if (actorArchived) {
+        DBIO.failed(UserException(ErrorCodes.INVALID_REQUEST, I18nMessage("error.actor.archivedParameters")))
+      } else {
+        DBIO.successful(())
+      }
+      endpointId <- createEndpoint(endpoint)
+    } yield endpointId
+    DB.run(dbAction.transactionally)
   }
 
   def createEndpoint(endpoint: models.Endpoints): DBIO[Long] = {

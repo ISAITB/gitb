@@ -28,11 +28,11 @@ import scala.jdk.CollectionConverters.MapHasAsScala
 
 object ConformanceStatusBuilder {
 
-  class FilterCriteria[A <: ConformanceStatement](updateTimeStart: Option[Date], updateTimeEnd: Option[Date], status: Option[List[String]]) {
+  class FilterCriteria[A <: ConformanceStatement](updateTimeStart: Option[Date], updateTimeEnd: Option[Date], status: Option[List[String]], archivedActorIds: Set[Long] = Set.empty) {
 
     def check(overview: A): Boolean = {
-      // Check overall status.
-      if (status.isDefined) {
+      // Check overall status (archived statements, if requested, are included regardless of their result).
+      if (status.isDefined && !archivedActorIds.contains(overview.actorId)) {
         if (!status.get.contains(statusFromResultCounts(overview.completedTestsToConsider, overview.failedTestsToConsider, overview.undefinedTestsToConsider))) {
           return false
         }

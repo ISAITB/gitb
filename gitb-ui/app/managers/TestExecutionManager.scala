@@ -362,6 +362,12 @@ class TestExecutionManager @Inject() (testbedClient: managers.TestbedBackendClie
   def processAutomationLaunchRequest(request: TestSessionLaunchRequest, locale: String): Future[Seq[TestSessionLaunchInfo]] = {
     val q = for {
       statementIds <- apiHelper.getStatementIdsForApiKeys(request.organisation, request.system, request.actor, None, Some(request.testSuite), Some(request.testCase))
+      actorArchived <- PersistenceSchema.actors.filter(_.id === statementIds.actorId).map(_.archived).result.head
+      _ <- if (actorArchived) {
+        DBIO.failed(AutomationApiException(ErrorCodes.API_ACTOR_ARCHIVED, "Tests cannot be executed for an archived specification or actor"))
+      } else {
+        DBIO.successful(())
+      }
       testCaseData <- {
         var query = PersistenceSchema.conformanceResults
           .join(PersistenceSchema.testSuites).on(_.testsuite === _.id)

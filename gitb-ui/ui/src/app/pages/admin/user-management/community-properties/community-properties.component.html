@@ -14,7 +14,7 @@
                     <div class="btn-toolbar">
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" class="btn btn-secondary" [pending]="previewOrganisationParametersPending" (click)="previewOrganisationParameters();$event.stopPropagation()">{{ 'common.button.preview' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageOrganisationDocumentation();$event.stopPropagation()">{{ 'admin.properties.manageDocumentation' | t }}</button>
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderOrganisationParametersDisabled" [pending]="orderOrganisationParametersPending" (click)="orderOrganisationParameters();$event.stopPropagation()">{{ 'admin.properties.saveOrder' | t }}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderOrganisationParametersDisabled" [pending]="orderOrganisationParametersPending" (click)="orderOrganisationParameters();$event.stopPropagation()">{{ 'common.button.saveOrder' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addOrganisationParameter();$event.stopPropagation()">{{ 'admin.properties.create' | t }}</button>
                     </div>
                 </div>
@@ -83,7 +83,7 @@
                     <div class="btn-toolbar">
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" class="btn btn-secondary" [pending]="previewSystemParametersPending" (click)="previewSystemParameters();$event.stopPropagation()">{{ 'common.button.preview' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageSystemDocumentation();$event.stopPropagation()">{{ 'admin.properties.manageDocumentation' | t }}</button>
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderSystemParametersDisabled" [pending]="orderSystemParametersPending" (click)="orderSystemParameters();$event.stopPropagation()">{{ 'admin.properties.saveOrder' | t }}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderSystemParametersDisabled" [pending]="orderSystemParametersPending" (click)="orderSystemParameters();$event.stopPropagation()">{{ 'common.button.saveOrder' | t }}</button>
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addSystemParameter();$event.stopPropagation()">{{ 'admin.properties.create' | t }}</button>
                     </div>
                 </div>

@@ -18,7 +18,7 @@ package models.statement
 import models.ConformanceStatementItem
 import models.Enums.TestResultStatus
 
-case class ConformanceStatementSearchCriteria(filterText: Option[String], succeeded: Boolean, failed: Boolean, incomplete: Boolean) {
+case class ConformanceStatementSearchCriteria(filterText: Option[String], succeeded: Boolean, failed: Boolean, incomplete: Boolean, archived: Boolean) {
 
   private val filterTextToApply = filterText.map(_.trim.toLowerCase)
 

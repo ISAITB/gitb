@@ -73,6 +73,7 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
   protected static SHOW_SUCCEEDED = '0'
   protected static SHOW_FAILED = '1'
   protected static SHOW_INCOMPLETE = '2'
+  protected static SHOW_ARCHIVED = '3'
   protected readonly PagingPlacement = PagingPlacement;
 
   readonly Constants = Constants
@@ -142,6 +143,11 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
         {key: BaseConformanceItemDisplayComponent.SHOW_INCOMPLETE, label: this.i18n.t('statements.filter.incomplete'), default: this.searchCriteria.incomplete, iconClass: this.dataService.iconForTestResult(Constants.TEST_CASE_RESULT.UNDEFINED)},
       ]
     ]
+    if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
+      this.statusOptions.push([
+        {key: BaseConformanceItemDisplayComponent.SHOW_ARCHIVED, label: this.i18n.t('statements.filter.archived'), default: this.searchCriteria.archived == true, iconClass: Constants.BUTTON_ICON.ARCHIVE}
+      ])
+    }
   }
 
   resetStatementFilters() {
@@ -149,12 +155,14 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
     this.searchCriteria.succeeded = true
     this.searchCriteria.failed = true
     this.searchCriteria.incomplete = true
+    this.searchCriteria.archived = false
   }
 
   filterByStatus(choices: CheckboxOptionState) {
     this.searchCriteria.succeeded = choices[BaseConformanceItemDisplayComponent.SHOW_SUCCEEDED]
     this.searchCriteria.failed = choices[BaseConformanceItemDisplayComponent.SHOW_FAILED]
     this.searchCriteria.incomplete = choices[BaseConformanceItemDisplayComponent.SHOW_INCOMPLETE]
+    this.searchCriteria.archived = choices[BaseConformanceItemDisplayComponent.SHOW_ARCHIVED] == true
   }
 
   ngOnDestroy() {
@@ -309,6 +317,7 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
       if (existingDisplayState && existingDisplayState.key == this.displayStateDataKey()) {
         if (existingDisplayState.state) {
           this.searchCriteria = existingDisplayState.state
+          this.createStatusOptions()
         }
         this.initialPagingStatus = existingDisplayState.paging
       }
@@ -345,6 +354,7 @@ export abstract class BaseConformanceItemDisplayComponent extends BaseComponent 
       this.saveDisplayState(this.listViewDisplayStateKey(), state)
     } else {
       const activeFiltering = !this.searchCriteria.failed
+        || this.searchCriteria.archived == true
         || !this.searchCriteria.succeeded
         || !this.searchCriteria.incomplete
         || this.textProvided(this.searchCriteria.filterText)

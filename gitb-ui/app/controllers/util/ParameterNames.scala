@@ -233,6 +233,7 @@ object ParameterNames {
   val IN_EXPORTS  = "in_exports"
   val IN_SELFREG  = "in_selfreg"
   val HIDDEN = "hidden"
+  val ARCHIVED = "archived"
   val DEPENDS_ON = "dependsOn"
   val DEPENDS_ON_VALUE = "dependsOnValue"
   val DEFAULT_VALUE = "defaultValue"

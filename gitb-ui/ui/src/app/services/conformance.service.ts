@@ -186,10 +186,12 @@ export class ConformanceService {
     })
   }
 
-  getDomainSpecificationsPaged(domainId: number, page: number, limit: number, filter: string|undefined) {
+  getDomainSpecificationsPaged(domainId: number, page: number, limit: number, filter: string|undefined, includeHidden: boolean, includeArchived: boolean) {
     let params: any = {
       page: page,
-      limit: limit
+      limit: limit,
+      hidden: includeHidden,
+      archived: includeArchived
     }
     if (filter != undefined) params.filter = filter
     return this.restService.get<SearchResult<DomainSpecification>>({
@@ -723,11 +725,12 @@ export class ConformanceService {
     })
   }
 
-  createSpecification(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, domainId: number, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations) {
+  createSpecification(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, hidden: boolean|undefined, domainId: number, groupId: number|undefined, badges: BadgesInfo, translations?: DataTranslations, archived?: boolean) {
     const params:any = {
       sname: shortName,
       fname: fullName,
       hidden: false,
+      archived: archived == true,
       domain_id: domainId
     }
     if (translations != undefined) {
@@ -757,13 +760,15 @@ export class ConformanceService {
     })
   }
 
-  searchActorsWithSpecificationId(specId: number, page: number|undefined, limit: number|undefined) {
+  searchActorsWithSpecificationId(specId: number, page: number|undefined, limit: number|undefined, includeHidden: boolean, includeArchived: boolean) {
     return this.restService.get<SearchResult<Actor>>({
       path: ROUTES.controllers.ConformanceService.searchSpecActors(specId).url,
       authenticate: true,
       params: {
         page: page,
         limit: limit,
+        hidden: includeHidden,
+        archived: includeArchived,
       }
     })
   }
@@ -817,7 +822,7 @@ export class ConformanceService {
     })
   }
 
-  createActor(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined,defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations) {
+  createActor(shortName: string, fullName: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined,defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations, archived?: boolean) {
     if (hiddenActor == undefined) {
       hiddenActor = false
     }
@@ -832,6 +837,7 @@ export class ConformanceService {
         metadata: reportMetadata,
         default: defaultActor,
         hidden: hiddenActor,
+        archived: archived == true,
         domain_id: domainId,
         spec_id: specificationId
     }
@@ -1338,6 +1344,9 @@ export class ConformanceService {
       succeeded: searchCriteria.succeeded,
       failed: searchCriteria.failed,
       incomplete: searchCriteria.incomplete
+    }
+    if (searchCriteria.archived) {
+      payload.archived = true
     }
     if (searchCriteria.filterText != undefined && searchCriteria.filterText.trim().length > 0) {
       payload.filter = searchCriteria.filterText

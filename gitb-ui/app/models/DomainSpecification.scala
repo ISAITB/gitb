@@ -22,14 +22,14 @@ object DomainSpecification {
   def forGroup(group: SpecificationGroups): DomainSpecification = {
     new DomainSpecification(
       group.id, group.shortname, group.fullname, group.description,
-      false, true, group.domain, group.displayOrder, None, Some(ListBuffer())
+      false, true, group.domain, group.displayOrder, None, Some(ListBuffer()), false
     )
   }
 
   def forSpecification(specification: Specifications): DomainSpecification = {
     new DomainSpecification(
       specification.id, specification.shortname, specification.fullname, specification.description,
-      specification.hidden, false, specification.domain, specification.displayOrder, specification.group, None
+      specification.hidden, false, specification.domain, specification.displayOrder, specification.group, None, specification.archived
     )
   }
 
@@ -44,6 +44,7 @@ class DomainSpecification(val id: Long,
                           val domain: Long,
                           val displayOrder: Short,
                           val groupId: Option[Long],
-                          var options: Option[ListBuffer[DomainSpecification]]
+                          var options: Option[ListBuffer[DomainSpecification]],
+                          var archived: Boolean
                          ) {
 }

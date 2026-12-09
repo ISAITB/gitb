@@ -39,23 +39,27 @@
                             <div class="btn-toolbar">
                                 @if (!managingSpecificationOrder) {
                                     <app-text-filter name="specificationFilter" [width]="300" [placeholder]="'admin.domain.specificationSearchPlaceholder' | t" [(ngModel)]="specificationFilter" (apply)="loadSpecifications(true)"></app-text-filter>
-                                    @if (specifications.length > 0) {
-                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="uploadTestSuite()">{{ 'testSuite.upload' | t }}</button>
-                                    }
+                                    <app-checkbox-option-panel
+                                        #specificationVisibilityFilter
+                                        [label]="'common.button.showFiltered' | t"
+                                        [labelIcon]="Constants.BUTTON_ICON.FILTER"
+                                        [options]="specificationFilterOptions"
+                                        (updated)="filterSpecificationVisibility($event)"></app-checkbox-option-panel>
                                     <div class="btn-group" ngbDropdown>
-                                        <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateSpecification(domainId)">{{ 'admin.domain.specificationCreate' | t }}</a>
-                                        <button id="button-create-spec" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
-                                            <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">{{ 'admin.domain.specificationCreate' | t }}</span>
-                                        </button>
+                                        <button id="button-create-spec" [labelIcon]="Constants.BUTTON_ICON.NEW" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-create-spec"><span class="me-2">{{ 'common.button.createMenu' | t }}</span></button>
                                         <div id="dropdown-create-spec" ngbDropdownMenu aria-labelledby="button-create-spec">
-                                            <a ngbDropdownItem [navTarget]="routingService.linkToCreateSpecificationGroup(domainId)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>{{ 'admin.domain.specificationGroupCreate' | t }}</a>
+                                            <a ngbDropdownItem [navTarget]="routingService.linkToCreateSpecification(domainId)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SPECIFICATION"></i>{{ 'admin.domain.createMenuSpecification' | t }}</a>
+                                            <a ngbDropdownItem [navTarget]="routingService.linkToCreateSpecificationGroup(domainId)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SPECIFICATION"></i>{{ 'admin.domain.createMenuSpecificationGroup' | t }}</a>
+                                            @if (specifications.length > 0) {
+                                                <div class="divider dropdown-divider"></div>
+                                                <button ngbDropdownItem type="button" (click)="uploadTestSuite()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.TEST_SUITE"></i>{{ 'common.term.testSuite' | t }}</button>
+                                            }
                                         </div>
                                     </div>
                                 }
                                 @if (specificationGroups.length > 0 && managingSpecificationOrder) {
                                     <div class="btn-group" ngbDropdown>
-                                        <button id="button-option-visibility" [labelIcon]="Constants.BUTTON_ICON.FILTER" (click)="$event.stopPropagation()" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-option-visibility"><span class="me-2">{{ 'admin.domain.specificationInGroupsView' | t }}</span></button>
+                                        <button id="button-option-visibility" [labelIcon]="Constants.BUTTON_ICON.FILTER" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-option-visibility"><span class="me-2">{{ 'admin.domain.specificationInGroupsView' | t }}</span></button>
                                         <div id="dropdown-option-visibility" ngbDropdownMenu aria-labelledby="button-option-visibility">
                                             <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(false)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.SHOW"></i>{{ 'admin.domain.specificationInGroupsShow' | t }}</button>
                                             <button ngbDropdownItem type="button" (click)="toggleSpecificationGroupCollapse(true)"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.HIDE"></i>{{ 'admin.domain.specificationInGroupsHide' | t }}</button>
@@ -65,16 +69,16 @@
                                 @if (hasMultipleSpecifications) {
                                     <div class="btn-group" ngbDropdown>
                                         @if (managingSpecificationOrder) {
-                                            <button [pending]="saveOrderPending" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveOrdering()">{{ 'admin.domain.specificationOrderSave' | t }}</button>
+                                            <button [pending]="saveOrderPending" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveOrdering()">{{ 'common.button.saveOrder' | t }}</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageOrdering()">{{ 'admin.domain.specificationOrderManage' | t }}</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageOrdering()">{{ 'common.button.manageOrder' | t }}</button>
                                         }
                                         <button id="button-order" type="button" ngbDropdownToggle [disabled]="saveOrderPending" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">{{ 'admin.domain.specificationOrderReset' | t }}</span>
+                                            <span class="sr-only visually-hidden">{{ 'common.button.resetOrder' | t }}</span>
                                         </button>
                                         <div id="dropdown-order" ngbDropdownMenu aria-labelledby="button-order">
-                                            <button ngbDropdownItem type="button" (click)="resetOrdering()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'admin.domain.specificationOrderReset' | t }}</button>
+                                            <button ngbDropdownItem type="button" (click)="resetOrdering()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'common.button.resetOrder' | t }}</button>
                                         </div>
                                     </div>
                                     @if (managingSpecificationOrder) {

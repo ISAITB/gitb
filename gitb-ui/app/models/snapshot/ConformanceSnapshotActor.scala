@@ -23,5 +23,6 @@ case class ConformanceSnapshotActor(
   reportMetadata: Option[String],
   visible: Boolean,
   apiKey: String,
-  snapshotId: Long
+  snapshotId: Long,
+  archived: Boolean
 )

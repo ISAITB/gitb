@@ -165,7 +165,8 @@ object PersistenceSchema {
     def domain = column[Long]("domain")
     def displayOrder = column[Short]("display_order")
     def group = column[Option[Long]]("spec_group")
-    def * = (id, shortname, fullname, description, reportMetadata, hidden, apiKey, domain, displayOrder, group) <> (Specifications.tupled, Specifications.unapply)
+    def archived = column[Boolean]("is_archived")
+    def * = (id, shortname, fullname, description, reportMetadata, hidden, apiKey, domain, displayOrder, group, archived) <> (Specifications.tupled, Specifications.unapply)
   }
   val specifications = TableQuery[SpecificationsTable]
   val insertSpecification = specifications returning specifications.map(_.id)
@@ -188,7 +189,11 @@ object PersistenceSchema {
     def displayOrder = column[Option[Short]]("display_order")
     def apiKey = column[String]("api_key")
     def domain  = column[Long]("domain")
-    def * = (id, actorId, name, desc, reportMetadata, default, hidden, displayOrder, apiKey, domain) <> (Actors.tupled, Actors.unapply)
+    // The effective archival status: set on the actor itself or on its specification.
+    def archived = column[Boolean]("is_archived")
+    // The archival status set on the actor itself.
+    def actorArchived = column[Boolean]("is_actor_archived")
+    def * = (id, actorId, name, desc, reportMetadata, default, hidden, displayOrder, apiKey, domain, archived, actorArchived) <> (Actors.tupled, Actors.unapply)
   }
   val actors = TableQuery[ActorsTable]
   val insertActor = actors returning actors.map(_.id)
@@ -941,7 +946,8 @@ object PersistenceSchema {
     def visible = column[Boolean]("visible")
     def apiKey = column[String]("api_key")
     def snapshotId = column[Long]("snapshot_id")
-    def * = (id :: actorId :: name :: description :: reportMetadata :: visible :: apiKey :: snapshotId :: HNil).mapTo[ConformanceSnapshotActor]
+    def archived = column[Boolean]("is_archived")
+    def * = (id :: actorId :: name :: description :: reportMetadata :: visible :: apiKey :: snapshotId :: archived :: HNil).mapTo[ConformanceSnapshotActor]
   }
   val conformanceSnapshotActors = TableQuery[ConformanceSnapshotActorsTable]
 
@@ -954,7 +960,8 @@ object PersistenceSchema {
     def apiKey = column[String]("api_key")
     def displayOrder = column[Short]("display_order")
     def snapshotId = column[Long]("snapshot_id")
-    def * = (id :: shortname :: fullname :: description :: reportMetadata :: apiKey :: displayOrder :: snapshotId :: HNil).mapTo[ConformanceSnapshotSpecification]
+    def archived = column[Boolean]("is_archived")
+    def * = (id :: shortname :: fullname :: description :: reportMetadata :: apiKey :: displayOrder :: snapshotId :: archived :: HNil).mapTo[ConformanceSnapshotSpecification]
   }
   val conformanceSnapshotSpecifications = TableQuery[ConformanceSnapshotSpecificationsTable]
 

@@ -393,10 +393,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         // Load existing specification.
         spec <- PersistenceSchema.specifications.filter(_.id === specificationId).result.head
         // Create copy.
-        newSpecId <- PersistenceSchema.insertSpecification += Specifications(
-          0L, spec.shortname, spec.fullname, spec.description, spec.reportMetadata,
-          spec.hidden, CryptoUtil.generateApiKey(), spec.domain, 0, Some(groupId)
-        )
+        newSpecId <- PersistenceSchema.insertSpecification += spec.copy(id = 0L, apiKey = CryptoUtil.generateApiKey(), displayOrder = 0, group = Some(groupId))
         // Copy the translations (the documentation is not copied, so neither are its translations).
         _ <- dataTranslationManager.copyAction(DataTranslationManager.EntitySpecification, DataTranslationManager.EntitySpecification, Map(specificationId.toString -> newSpecId.toString), Set(DataTranslationManager.FieldDocumentation))
         // Copy actors, endpoints and parameters.
@@ -422,10 +419,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     val oldActorId = actor.id
     for {
       // Actor.
-      newActorId <- PersistenceSchema.insertActor += Actors(
-        0L, actor.actorId, actor.name, actor.description, actor.reportMetadata,
-        actor.default, actor.hidden, actor.displayOrder, CryptoUtil.generateApiKey(), actor.domain
-      )
+      newActorId <- PersistenceSchema.insertActor += actor.copy(id = 0L, apiKey = CryptoUtil.generateApiKey())
       // Specification link.
       _ <- PersistenceSchema.specificationHasActors += (specificationId, newActorId)
       // Translations (the documentation is not copied, so neither are its translations).
@@ -577,14 +571,15 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield idsToReturn)
   }
 
-  def updateSpecificationInternal(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, apiKey: Option[String], checkApiKeyUniqueness: Boolean, groupId: Option[Long], displayOrder: Option[Short], documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
+  def updateSpecificationInternal(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, archived: Boolean, apiKey: Option[String], checkApiKeyUniqueness: Boolean, groupId: Option[Long], displayOrder: Option[Short], documentation: Option[Option[String]], badges: Option[BadgeInfo], onSuccessCalls: mutable.ListBuffer[() => _], translations: FieldTranslations = Map.empty): DBIO[_] = {
     for {
       _ <- {
         for {
           _ <- PersistenceSchema.specifications
             .filter(_.id === specId)
-            .map(s => (s.shortname, s.fullname, s.description, s.reportMetadata, s.hidden, s.group))
-            .update(sname, fname, descr, reportMetadata, hidden, groupId)
+            .map(s => (s.shortname, s.fullname, s.description, s.reportMetadata, s.hidden, s.group, s.archived))
+            .update(sname, fname, descr, reportMetadata, hidden, groupId, archived)
+          _ <- applyArchivalToActors(specId, archived)
           _ <- testResultManager.updateForUpdatedSpecification(specId, sname)
         } yield ()
       }
@@ -629,6 +624,26 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     } yield ()
   }
 
+  /**
+   * Set the effective archival status of a specification's actors. An actor is archived if its specification is
+   * archived or if it was itself set as archived.
+   */
+  private def applyArchivalToActors(specId: Long, specificationArchived: Boolean): DBIO[_] = {
+    for {
+      actorIds <- PersistenceSchema.specificationHasActors.filter(_.specId === specId).map(_.actorId).result
+      _ <- if (specificationArchived) {
+        PersistenceSchema.actors.filter(_.id inSet actorIds).map(_.archived).update(true)
+      } else {
+        PersistenceSchema.actors.filter(_.id inSet actorIds).filter(_.actorArchived === true).map(_.archived).update(true)
+          .andThen(PersistenceSchema.actors.filter(_.id inSet actorIds).filter(_.actorArchived === false).map(_.archived).update(false))
+      }
+    } yield ()
+  }
+
+  def containsArchivedSpecification(specificationIds: Iterable[Long]): Future[Boolean] = {
+    DB.run(PersistenceSchema.specifications.filter(_.id inSet specificationIds).filter(_.archived === true).exists.result)
+  }
+
   def getSpecificationDocumentation(specId: Long): Future[Option[String]] = {
     DB.run(PersistenceSchema.specificationDocumentation.filter(_.id === specId).map(_.documentation).result.headOption)
   }
@@ -666,9 +681,9 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     if (badges.failure.isDefined) repositoryUtils.setSpecificationBadge(specId, badges.failure.get, TestResultStatus.FAILURE.toString, forReport)
   }
 
-  def updateSpecification(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, groupId: Option[Long], documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
+  def updateSpecification(specId: Long, sname: String, fname: String, descr: Option[String], reportMetadata: Option[String], hidden:Boolean, archived: Boolean, groupId: Option[Long], documentation: Option[String], badges: BadgeInfo, translations: FieldTranslations = Map.empty): Future[Unit] = {
     val onSuccessCalls = mutable.ListBuffer[() => _]()
-    val dbAction = updateSpecificationInternal(specId, sname, fname, descr, reportMetadata, hidden, None, checkApiKeyUniqueness = false, groupId, None, Some(documentation), Some(badges), onSuccessCalls, translations)
+    val dbAction = updateSpecificationInternal(specId, sname, fname, descr, reportMetadata, hidden, archived, None, checkApiKeyUniqueness = false, groupId, None, Some(documentation), Some(badges), onSuccessCalls, translations)
     DB.run(dbActionFinalisation(Some(onSuccessCalls), None, dbAction).transactionally).map(_ => ())
   }
 
@@ -706,6 +721,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
             updateRequest.description.getOrElse(specification.get.description),
             updateRequest.reportMetadata.getOrElse(specification.get.reportMetadata),
             updateRequest.hidden.getOrElse(specification.get.hidden),
+            updateRequest.archived.getOrElse(specification.get.archived),
             None,
             checkApiKeyUniqueness = false,
             groupId.getOrElse(specification.get.group),
@@ -792,7 +808,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       if (specData._2.nonEmpty) {
         if (!addedGroups.contains(specData._2.get.id) && groupSpecs.contains(specData._2.get.id)) {
           // Create a placeholder specification with the group's data for the sort
-          specsOrGroups += Specifications(0L, specData._2.get.shortname, specData._2.get.fullname, None, None, hidden = false, specData._2.get.apiKey, specData._2.get.domain, specData._2.get.displayOrder, Some(specData._2.get.id))
+          specsOrGroups += Specifications(0L, specData._2.get.shortname, specData._2.get.fullname, None, None, hidden = false, specData._2.get.apiKey, specData._2.get.domain, specData._2.get.displayOrder, Some(specData._2.get.id), archived = false)
           // Remember we added this group as we want to add it only once
           addedGroups += specData._2.get.id
         }
@@ -823,11 +839,12 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
    * Gets specifications as an action, presented in the given language if one is provided. When including the groups the
    * names of the specifications include those of their groups (without support for conformance snapshots).
    */
-  def getSpecificationsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None): DBIO[Seq[Specifications]] = {
+  def getSpecificationsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None, excludeArchived: Boolean = false): DBIO[Seq[Specifications]] = {
     if (withGroups) {
       for {
         specData <- PersistenceSchema.specifications
           .joinLeft(PersistenceSchema.specificationGroups).on(_.group === _.id)
+          .filterOpt(Option.when(excludeArchived)(false))((q, value) => q._1.archived === value)
           .filterOpt(ids)((q, ids) => q._1.id inSet ids)
           .filterOpt(domainIds)((q, domainIds) => q._1.domain inSet domainIds)
           .filterOpt(groupIds)((q, groupIds) => q._1.group inSet groupIds)
@@ -839,17 +856,18 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       } yield mergedData
     } else {
       for {
-        specifications <- getSpecificationsWithoutGroupsInternal(ids, domainIds, groupIds, snapshotId)
+        specifications <- getSpecificationsWithoutGroupsInternal(ids, domainIds, groupIds, snapshotId, excludeArchived)
         translated <- dataTranslationManager.translateSpecificationsAction(specifications, snapshotId, language)
       } yield translated
     }
   }
 
-  private def getSpecificationsWithoutGroupsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, snapshotId: Option[Long] = None): DBIO[Seq[Specifications]] = {
+  private def getSpecificationsWithoutGroupsInternal(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, snapshotId: Option[Long] = None, excludeArchived: Boolean = false): DBIO[Seq[Specifications]] = {
     if (snapshotId.isDefined) {
       PersistenceSchema.conformanceSnapshotResults
         .join(PersistenceSchema.conformanceSnapshotSpecifications).on((q, s) => q.snapshotId === s.snapshotId && q.specificationId === s.id)
         .filter(_._1.snapshotId === snapshotId.get)
+        .filterOpt(Option.when(excludeArchived)(false))((q, value) => q._2.archived === value)
         .filterOpt(ids)((q, ids) => q._1.specificationId inSet ids)
         .filterOpt(domainIds)((q, ids) => q._1.domainId inSet ids)
         .filterOpt(groupIds)((q, ids) => q._1.specificationGroupId inSet ids)
@@ -858,11 +876,12 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         .result
         .map { results =>
           results.map { x =>
-            Specifications(x.id, x.shortname, x.fullname, x.description, x.reportMetadata, hidden = false, "", -1, x.displayOrder, None)
+            Specifications(x.id, x.shortname, x.fullname, x.description, x.reportMetadata, hidden = false, "", -1, x.displayOrder, None, x.archived)
           }
         }
     } else {
       PersistenceSchema.specifications
+        .filterOpt(Option.when(excludeArchived)(false))((q, value) => q.archived === value)
         .filterOpt(ids)((q, ids) => q.id inSet ids)
         .filterOpt(domainIds)((q, domainIds) => q.domain inSet domainIds)
         .filterOpt(groupIds)((q, groupIds) => q.group inSet groupIds)
@@ -871,8 +890,8 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def getSpecifications(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None): Future[Seq[Specifications]] = {
-    DB.run(getSpecificationsInternal(ids, domainIds, groupIds, withGroups, snapshotId, language))
+  def getSpecifications(ids: Option[Iterable[Long]] = None, domainIds: Option[List[Long]] = None, groupIds: Option[List[Long]] = None, withGroups: Boolean = false, snapshotId: Option[Long] = None, language: Option[String] = None, excludeArchived: Boolean = false): Future[Seq[Specifications]] = {
+    DB.run(getSpecificationsInternal(ids, domainIds, groupIds, withGroups, snapshotId, language, excludeArchived))
   }
 
   def getUnlinkedDomainSpecs(domain: Long, testSuiteId: Long): Future[Seq[Specifications]] = {
@@ -885,6 +904,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         specData <- PersistenceSchema.specifications
           .joinLeft(PersistenceSchema.specificationGroups).on(_.group === _.id)
           .filter(_._1.domain === domain)
+          .filter(_._1.archived === false)
           .filterNot(_._1.id inSet linkedSpecificationsIds)
           .map(x => (x._1, x._2))
           .result
@@ -902,7 +922,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
     }
   }
 
-  def getSpecificationsWithPaging(domain: Long, filter: Option[String], page: Long, limit: Long): Future[SearchResult[DomainSpecification]] = {
+  def getSpecificationsWithPaging(domain: Long, filter: Option[String], page: Long, limit: Long, includeHidden: Boolean, includeArchived: Boolean): Future[SearchResult[DomainSpecification]] = {
     DB.run {
       for {
         groups <- PersistenceSchema.specificationGroups
@@ -933,10 +953,22 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
           groupMap(result.groupId.get).options.get += result
         }
       }
-      // Set visibility for groups.
+      // Set visibility and archival status for groups.
       groupMap.values.foreach { group =>
         group.hidden = !group.options.exists(_.exists(spec => !spec.hidden))
+        group.archived = group.options.exists(options => options.nonEmpty && options.forall(_.archived))
       }
+      // Remove the hidden and archived specifications that were not requested (archived ones are only considered
+      // based on their archived status), as well as any groups that are left empty because of this.
+      val isListed = (spec: DomainSpecification) => if (spec.archived) includeArchived else includeHidden || !spec.hidden
+      val emptiedGroups = mutable.HashSet[Long]()
+      groupMap.values.foreach { group =>
+        group.options.filter(_.nonEmpty).foreach { options =>
+          group.options = Some(options.filter(isListed))
+          if (group.options.get.isEmpty) emptiedGroups += group.id
+        }
+      }
+      results = results.filter(item => if (item.group) !emptiedGroups.contains(item.id) else isListed(item))
       // Apply sorting.
       results = results.sortWith ((a, b) => {
         if (a.displayOrder == b.displayOrder) {
@@ -1048,7 +1080,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
         // For the specifications not including the test suite's identifier, load their data.
         specifications <- {
           val specificationIds = domainSpecifications.toSet.removedAll(specificationsLinkedToTestSuiteIdentifier)
-          getSpecificationsInternal(Some(specificationIds), None, withGroups = true)
+          getSpecificationsInternal(Some(specificationIds), None, withGroups = true, excludeArchived = true)
         }
       } yield specifications
     )
@@ -1126,7 +1158,7 @@ class SpecificationManager @Inject() (repositoryUtils: RepositoryUtils,
       groupIdToUse <- getGroupIdToUseForApiKey(Some(domainId), input.groupApiKey)
       _ <- {
         createSpecificationsInternal(Specifications(0L, input.shortName, input.fullName, input.description, input.reportMetadata,
-          input.hidden.getOrElse(false), apiKeyToUse, domainId, input.displayOrder.getOrElse(0), groupIdToUse
+          input.hidden.getOrElse(false), apiKeyToUse, domainId, input.displayOrder.getOrElse(0), groupIdToUse, input.archived.getOrElse(false)
         ), checkApiKeyUniqueness = false, None, BadgeInfo.noBadges(), onSuccessCalls, input.translations)
       }
     } yield apiKeyToUse

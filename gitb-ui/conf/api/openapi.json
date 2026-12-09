@@ -7210,6 +7210,11 @@
             "type": "boolean",
             "default": false
           },
+          "archived": {
+            "description": "Whether the specification is archived. An archived specification is considered hidden, tests can no longer be executed for it and its test suites cannot be updated.",
+            "type": "boolean",
+            "default": false
+          },
           "displayOrder": {
             "description": "The specification's display order relative to other groups and specifications.",
             "type": "number"
@@ -7251,6 +7256,11 @@
           },
           "hidden": {
             "description": "Whether the specification should be hidden.",
+            "type": "boolean",
+            "default": false
+          },
+          "archived": {
+            "description": "Whether the specification is archived. An archived specification is considered hidden, tests can no longer be executed for it and its test suites cannot be updated.",
             "type": "boolean",
             "default": false
           },
@@ -7305,6 +7315,10 @@
           },
           "hidden": {
             "description": "Whether the specification should be hidden. Skip this if no update should be made.",
+            "type": "boolean"
+          },
+          "archived": {
+            "description": "Whether the specification is archived. Skip this if no update should be made.",
             "type": "boolean"
           },
           "displayOrder": {
@@ -7369,6 +7383,11 @@
             "type": "boolean",
             "default": false
           },
+          "archived": {
+            "description": "Whether the actor is itself archived (an actor of an archived specification is also considered archived). Tests can no longer be executed for an archived actor.",
+            "type": "boolean",
+            "default": false
+          },
           "displayOrder": {
             "description": "The actor's display order relative to other actors when presented in test execution diagrams.",
             "type": "number"
@@ -7415,6 +7434,11 @@
           },
           "hidden": {
             "description": "Whether the actor should be hidden.",
+            "type": "boolean",
+            "default": false
+          },
+          "archived": {
+            "description": "Whether the actor is itself archived (an actor of an archived specification is also considered archived). Tests can no longer be executed for an archived actor.",
             "type": "boolean",
             "default": false
           },
@@ -7467,6 +7491,10 @@
           },
           "hidden": {
             "description": "Whether the actor should be hidden. Skip this if no update should be made.",
+            "type": "boolean"
+          },
+          "archived": {
+            "description": "Whether the actor is itself archived. Skip this if no update should be made.",
             "type": "boolean"
           },
           "translations": {
