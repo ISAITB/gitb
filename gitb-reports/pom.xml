@@ -53,6 +53,10 @@
             <artifactId>commons-io</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.gitb</groupId>
+            <artifactId>gitb-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>eu.europa.ec.itb</groupId>
             <artifactId>gitb-types-jakarta</artifactId>
         </dependency>
