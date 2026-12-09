@@ -26,6 +26,7 @@ export interface Specification extends EntityWithId {
     documentation?: string
     reportMetadata?: string
     hidden: boolean
+    archived: boolean
     domain: number
     apiKey?: string
     group?: number

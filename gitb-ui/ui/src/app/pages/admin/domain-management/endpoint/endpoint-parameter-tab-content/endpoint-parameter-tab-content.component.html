@@ -3,20 +3,22 @@
         @if (manageDocumentation) {
             <button type="button" [labelIcon]="Constants.BUTTON_ICON.DOCUMENTATION" class="btn btn-secondary" (click)="manageActorDocumentation()">{{ 'admin.domain.manageDocumentation' | t }}</button>
         }
-        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderParametersDisabled" [pending]="orderPending" (click)="orderParameters()">{{ 'parameters.saveOrder' | t }}</button>
-        @if (manageEndpoints) {
-            <div class="btn-group create-group" ngbDropdown>
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
-                <button id="button-create" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
-                    <span class="caret"></span>
-                    <span class="sr-only visually-hidden">{{ 'parameters.create' | t }}</span>
-                </button>
-                <div id="dropdown-create" ngbDropdownMenu aria-labelledby="button-create">
-                    <button ngbDropdownItem type="button" (click)="addEndpoint()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>{{ 'admin.domain.endpointCreate' | t }}</button>
+        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="orderParametersDisabled" [pending]="orderPending" (click)="orderParameters()">{{ 'common.button.saveOrder' | t }}</button>
+        @if (allowCreate) {
+            @if (manageEndpoints) {
+                <div class="btn-group create-group" ngbDropdown>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
+                    <button id="button-create" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
+                        <span class="caret"></span>
+                        <span class="sr-only visually-hidden">{{ 'parameters.create' | t }}</span>
+                    </button>
+                    <div id="dropdown-create" ngbDropdownMenu aria-labelledby="button-create">
+                        <button ngbDropdownItem type="button" (click)="addEndpoint()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.NEW"></i>{{ 'admin.domain.endpointCreate' | t }}</button>
+                    </div>
                 </div>
-            </div>
-        } @else {
-            <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
+            } @else {
+                <button type="button" [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" (click)="addParameter()">{{ 'parameters.create' | t }}</button>
+            }
         }
     </div>
 </div>

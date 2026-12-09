@@ -6,8 +6,11 @@
             <div class="spec-description">{{spec.description}}</div>
         }
         <div class="right-container">
-            @if (spec.hidden) {
+            @if (spec.hidden || spec.archived) {
                 <div class="spec-hidden drag-hide"><app-marker-icon [icon]="Constants.BUTTON_ICON.HIDE" [tooltip]="'common.term.hidden' | t"></app-marker-icon></div>
+            }
+            @if (spec.archived) {
+                <div class="spec-hidden drag-hide"><app-marker-icon [icon]="Constants.BUTTON_ICON.ARCHIVE" [tooltip]="'common.term.archived' | t"></app-marker-icon></div>
             }
             @if (!dragEnabled && groups.length > 0) {
                 <div class="btn-toolbar">

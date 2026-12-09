@@ -33,6 +33,11 @@ export class ActorFormComponent {
     public readonly dataService: DataService
   ) { }
 
+  /** Whether the actor is archived, because of its own setting or that of its specification. */
+  get archived(): boolean {
+    return this.actor.specificationArchived == true || this.actor.actorArchived == true
+  }
+
   get nameTranslations(): Record<string, string> {
     return this.actor.translations?.['name'] ?? {}
   }

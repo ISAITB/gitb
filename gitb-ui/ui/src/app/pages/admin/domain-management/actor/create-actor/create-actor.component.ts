@@ -87,7 +87,7 @@ export class CreateActorComponent extends BaseComponent implements OnInit, After
 	createActor() {
 		if (!this.saveDisabled()) {
       this.savePending = true
-      this.conformanceService.createActor(this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!, this.dataService.dataTranslationsSupported ? this.actor.translations : undefined)
+      this.conformanceService.createActor(this.actor.actorId!, this.actor.name!, this.actor.description, this.actor.documentation, this.actor.reportMetadata, this.actor.default, this.actor.hidden, this.actor.displayOrder, this.domainId, this.specificationId, this.actor.badges!, this.dataService.dataTranslationsSupported ? this.actor.translations : undefined, this.actor.actorArchived)
       .subscribe(() => {
         this.cancel()
         this.popupService.success(this.i18n.t('admin.domain.actorCreated'))

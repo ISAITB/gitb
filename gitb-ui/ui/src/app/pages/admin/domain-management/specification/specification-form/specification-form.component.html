@@ -36,12 +36,20 @@
     <div app-tooltip class="col-auto" [tbTooltip]="'admin.domain.specificationReportMetadataTooltip' | t"></div>
 </div>
 <div class="row mt-3 pt-1">
-    <label class="col-3 col-form-label text-end pt-0" for="hidden">{{ 'common.label.hidden' | t }}</label>
+    <label class="col-3 col-form-label text-end pt-0">{{ 'common.term.status' | t }}</label>
     <div class="col-8 col-md-6">
-        <div class="form-check">
-            <input class="form-check-input" id="hidden" name="hidden" [(ngModel)]="specification.hidden" [ngModelOptions]="{standalone: true}" type="checkbox">
-            <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'admin.domain.specificationHiddenTooltip' | t" [inline]="true"></div>
+        <div class="form-check form-check-inline me-4">
+            <input class="form-check-input" id="hidden" name="hidden" [ngModel]="specification.archived || specification.hidden" (ngModelChange)="specification.hidden = $event" [ngModelOptions]="{standalone: true}" [disabled]="specification.archived!" type="checkbox">
+            <label class="form-check-label" for="hidden">{{ 'common.term.hidden' | t }}</label>
+            <div app-tooltip class="d-inline-flex" [tbTooltip]="'admin.domain.specificationHiddenTooltip' | t" [inline]="true"></div>
         </div>
+        @if (specification.id != undefined) {
+            <div class="form-check form-check-inline me-4">
+                <input class="form-check-input" id="archived" name="archived" [(ngModel)]="specification.archived" [ngModelOptions]="{standalone: true}" type="checkbox">
+                <label class="form-check-label" for="archived">{{ 'common.term.archived' | t }}</label>
+                <div app-tooltip class="d-inline-flex" [tbTooltip]="'admin.domain.specificationArchivedTooltip' | t" [inline]="true"></div>
+            </div>
+        }
     </div>
 </div>
 @if (dataService.configuration.automationApiEnabled && specification.id != undefined) {

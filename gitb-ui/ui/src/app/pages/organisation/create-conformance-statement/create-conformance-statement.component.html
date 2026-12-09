@@ -28,7 +28,7 @@
                             <app-text-filter name="statementFilter" [width]="300" [placeholder]="'statements.filter.searchPlaceholder' | t" [(ngModel)]="searchCriteria.filterText" (apply)="loadStatements()"></app-text-filter>
                             <app-checkbox-option-panel
                                 #showStatementFilter
-                                [label]="'statements.filter.showStatements' | t"
+                                [label]="'common.button.showFiltered' | t"
                                 [labelIcon]="Constants.BUTTON_ICON.FILTER"
                                 [options]="statusOptions"
                                 (updated)="filterByStatus($event)"></app-checkbox-option-panel>

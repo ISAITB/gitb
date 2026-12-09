@@ -106,9 +106,13 @@
 					<div class="alert alert-info rounded mb-0">
 						<span>{{ 'statements.detail.snapshotNotUpdatable' | t }}</span>
 					</div>
+				} @else if (archived) {
+					<div class="alert alert-info rounded mb-0">
+						<span>{{ 'statements.detail.archivedNotUpdatable' | t }}</span>
+					</div>
 				}
 				@if (statement) {
-					<div class="statementContainer" [class.latest]="snapshotId == undefined">
+					<div class="statementContainer" [class.latest]="snapshotId == undefined && !archived">
 						<div class="partyContainer">
 							<div class="organisationContainer">
 								<div class="partyContent">

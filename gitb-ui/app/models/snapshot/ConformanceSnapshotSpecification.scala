@@ -23,5 +23,6 @@ case class ConformanceSnapshotSpecification(
   reportMetadata: Option[String],
   apiKey: String,
   displayOrder: Short,
-  snapshotId: Long
+  snapshotId: Long,
+  archived: Boolean
 )

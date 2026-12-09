@@ -243,21 +243,21 @@ class TestResultTextsManager @Inject() (dbConfigProvider: DatabaseConfigProvider
     for {
       referenced <- DB.run(PersistenceSchema.testResults.filter(_.textsId inSet chunk).map(_.textsId).distinct.result)
       referencedIds = referenced.flatten.toSet
-      _ <- {
-        if (referencedIds.nonEmpty) {
-          DB.run(PersistenceSchema.testResultTexts.filter(_.id inSet referencedIds).map(_.lastUsed).update(TimeUtil.getCurrentTimestamp()))
-        } else {
-          Future.successful(0)
-        }
-      }
       unreferencedIds = chunk.filterNot(referencedIds.contains)
-      deleted <- {
-        if (unreferencedIds.nonEmpty) {
-          DB.run(PersistenceSchema.testResultTexts.filter(_.id inSet unreferencedIds).filter(_.lastUsed < cutoff).delete)
+      // Marking the sets that are still used and deleting the others is done in a single transaction (the scan of the
+      // test results above is not, so as not to keep a transaction open while reading a large table).
+      deleted <- DB.run((for {
+        _ <- if (referencedIds.nonEmpty) {
+          PersistenceSchema.testResultTexts.filter(_.id inSet referencedIds).map(_.lastUsed).update(TimeUtil.getCurrentTimestamp())
         } else {
-          Future.successful(0)
+          DBIO.successful(0)
         }
-      }
+        deleted <- if (unreferencedIds.nonEmpty) {
+          PersistenceSchema.testResultTexts.filter(_.id inSet unreferencedIds).filter(_.lastUsed < cutoff).delete
+        } else {
+          DBIO.successful(0)
+        }
+      } yield deleted).transactionally)
     } yield {
       unreferencedIds.foreach(id => textsById.invalidate(Long.box(id)))
       deleted

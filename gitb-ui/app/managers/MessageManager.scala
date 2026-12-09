@@ -306,11 +306,11 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
    */
   def createUnreadStatusRows(messageId: Long, excludeUserId: Long): Future[(Option[String], Set[Long])] = {
     DB.run(
-      for {
+      (for {
         subject <- PersistenceSchema.messages.filter(_.id === messageId).map(_.subject).result.headOption.map(_.flatten)
         recipientRows <- PersistenceSchema.messageRecipients.filter(_.messageId === messageId).map(r => (r.id, r.recipientId)).result
         userIds <- insertUnreadStatusRows(recipientRows, excludeUserId)
-      } yield (subject, userIds)
+      } yield (subject, userIds)).transactionally
     )
   }
 

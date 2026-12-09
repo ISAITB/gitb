@@ -175,6 +175,7 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
   organisationName?: string
   snapshotLabel?: string
   isReadonly!: boolean
+  archived = false
 
   organisationProperties: OrganisationParameter[] = []
   systemProperties: SystemParameter[] = []
@@ -307,6 +308,11 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
       tap((results) => {
         const statementData = results[0]
         const status = statementData.results.data[0]
+        // Statements of archived specifications and actors are presented without the possibility to execute tests.
+        this.archived = statementData.archived == true
+        if (this.archived) {
+          this.isReadonly = true
+        }
         let snapshotLabel: string|undefined
         if (results[1]) {
           snapshotLabel = results[1]

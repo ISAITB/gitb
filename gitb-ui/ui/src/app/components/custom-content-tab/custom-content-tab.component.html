@@ -3,12 +3,12 @@
         <div class="btn-toolbar icon-aligned">
             <app-checkbox-option-panel
                 #showContentFilter
-                [label]="'admin.customContent.showContent' | t"
+                [label]="'common.button.showFiltered' | t"
                 [labelIcon]="Constants.BUTTON_ICON.FILTER"
                 [options]="typeOptions"
                 (updated)="filterByType($event)"></app-checkbox-option-panel>
             <div class="btn-group" ngbDropdown>
-                <button id="button-create-content" [labelIcon]="Constants.BUTTON_ICON.NEW" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-create-content"><span class="me-2">{{ 'admin.customContent.createContent' | t }}</span></button>
+                <button id="button-create-content" [labelIcon]="Constants.BUTTON_ICON.NEW" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-create-content"><span class="me-2">{{ 'common.button.createMenu' | t }}</span></button>
                 <div id="dropdown-create-content" ngbDropdownMenu aria-labelledby="button-create-content">
                     @for (type of CustomContentTypes.ALL; track type) {
                         <button ngbDropdownItem type="button" (click)="create(type)"><i class="dropdown-icon" [class]="CustomContentTypes.icon(type)"></i>{{CustomContentTypes.label(type)}}</button>

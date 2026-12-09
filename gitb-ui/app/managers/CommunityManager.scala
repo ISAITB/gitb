@@ -2175,6 +2175,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         .filterOpt(domainId)((q, domainId) => q._2.domain === domainId)
         .filter(_._1._1._2.apiKey === updateData.system)
         .filter(_._2.apiKey === updateData.actor)
+        .filter(_._2.archived === false) // The configuration of archived statements cannot be updated.
         .map(x => (x._1._1._1.sut, x._1._1._1.actor)) // (system ID, actor ID)
         .result
         .headOption
@@ -2193,7 +2194,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           keyMap.toMap
         }
       } else {
-        warnings += "No conformance statement defined for system [%s] and actor [%s].".formatted(updateData.system, updateData.actor)
+        warnings += "No conformance statement defined for system [%s] and actor [%s] (or the statement is archived and cannot be updated).".formatted(updateData.system, updateData.actor)
         DBIO.successful(new mutable.HashMap[String, (Long, Long, String)]())
       }
       // Load the properties for which the system has existing values

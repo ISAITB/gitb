@@ -115,8 +115,10 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
    */
   private def copyConformanceStatements(fromSystem: Long, toSystem: Long, setDefaultParameterValues: Boolean, onSuccessCalls: mutable.ListBuffer[() => _]): DBIO[List[Long]] = {
     for {
-      sourceStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === fromSystem).map(x => (x.specId, x.actorId)).result
-      targetStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === toSystem).map(x => (x.specId, x.actorId)).result
+      // Archived statements are neither copied nor removed.
+      archivedActorIds <- PersistenceSchema.actors.filter(_.archived === true).map(_.id).result
+      sourceStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === fromSystem).filterNot(_.actorId inSet archivedActorIds).map(x => (x.specId, x.actorId)).result
+      targetStatements <- PersistenceSchema.systemImplementsActors.filter(_.systemId === toSystem).filterNot(_.actorId inSet archivedActorIds).map(x => (x.specId, x.actorId)).result
       removedActorIds = targetStatements.filterNot(sourceStatements.toSet.contains).map(_._2).toList
       addedStatements = sourceStatements.distinct.filterNot(targetStatements.toSet.contains).toList
       _ <- {
@@ -621,6 +623,7 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
               .join(PersistenceSchema.actors).on(_.actorId === _.id)
               .filterOpt(domainId)((q, id) => q._2.domain === id)
               .filter(_._1.actorId inSet actorIdsToProcess)
+              .filter(_._2.archived === false)
               .map(_._1)
               .result
               .map(_.map(x => ActorInfo(x._1, x._2)))
@@ -740,6 +743,12 @@ class SystemManager @Inject() (repositoryUtils: RepositoryUtils,
     DB.run((
       for {
         statementIds <- apiHelper.getStatementIdsForApiKeys(organisationKey, Some(systemKey), Some(actorKey), None, None, None)
+        actorArchived <- PersistenceSchema.actors.filter(_.id === statementIds.actorId).map(_.archived).result.head
+        _ <- if (actorArchived) {
+          DBIO.failed(AutomationApiException(ErrorCodes.API_ACTOR_ARCHIVED, "Conformance statements cannot be created for an archived specification or actor"))
+        } else {
+          DBIO.successful(())
+        }
         // Check to see if statement already exists
         statementExists <- PersistenceSchema.systemImplementsActors
           .filter(_.systemId === statementIds.systemId)

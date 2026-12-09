@@ -30,21 +30,25 @@
     <div app-tooltip class="col-auto" [tbTooltip]="'admin.domain.actorDisplayOrderTooltip' | t"></div>
 </div>
 <div class="row mt-3 pt-1">
-    <label class="col-3 col-form-label text-end pt-0" for="default">{{ 'admin.domain.actorDefaultLabel' | t }}</label>
+    <label class="col-3 col-form-label text-end pt-0">{{ 'common.term.status' | t }}</label>
     <div class="col-8 col-md-6">
-        <div class="form-check">
-            <input class="form-check-input" id="default" name="default" [(ngModel)]="actor.default" [ngModelOptions]="{standalone: true}" type="checkbox">
-            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.domain.actorDefaultTooltip' | t"></div>
+        <div class="form-check form-check-inline me-4">
+            <input class="form-check-input" id="default" name="default" [ngModel]="!archived && actor.default" (ngModelChange)="actor.default = $event" [ngModelOptions]="{standalone: true}" [disabled]="archived" type="checkbox">
+            <label class="form-check-label" for="default">{{ 'common.term.default' | t }}</label>
+            <div app-tooltip class="d-inline-flex" [inline]="true" [tbTooltip]="'admin.domain.actorDefaultTooltip' | t"></div>
         </div>
-    </div>
-</div>
-<div class="row mt-3 pt-1">
-    <label class="col-3 col-form-label text-end pt-0" for="hidden">{{ 'common.label.hidden' | t }}</label>
-    <div class="col-8 col-md-6">
-        <div class="form-check">
-            <input class="form-check-input" id="hidden" name="hidden" [(ngModel)]="actor.hidden" [ngModelOptions]="{standalone: true}" type="checkbox">
-            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" [tbTooltip]="'admin.domain.actorHiddenTooltip' | t"></div>
+        <div class="form-check form-check-inline me-4">
+            <input class="form-check-input" id="hidden" name="hidden" [ngModel]="archived || actor.hidden" (ngModelChange)="actor.hidden = $event" [ngModelOptions]="{standalone: true}" [disabled]="archived" type="checkbox">
+            <label class="form-check-label" for="hidden">{{ 'common.term.hidden' | t }}</label>
+            <div app-tooltip class="d-inline-flex" [inline]="true" [tbTooltip]="'admin.domain.actorHiddenTooltip' | t"></div>
         </div>
+        @if (actor.id != undefined) {
+            <div class="form-check form-check-inline me-4">
+                <input class="form-check-input" id="archived" name="archived" [ngModel]="archived" (ngModelChange)="actor.actorArchived = $event" [ngModelOptions]="{standalone: true}" [disabled]="actor.specificationArchived == true" type="checkbox">
+                <label class="form-check-label" for="archived">{{ 'common.term.archived' | t }}</label>
+                <div app-tooltip class="d-inline-flex" [inline]="true" [tbTooltip]="'admin.domain.actorArchivedTooltip' | t"></div>
+            </div>
+        }
     </div>
 </div>
 @if (dataService.configuration.automationApiEnabled && actor.id != undefined) {

@@ -171,16 +171,16 @@
                                 @if (testFlags.length > 1) {
                                     <div class="btn-group" ngbDropdown>
                                         @if (managingTestFlagOrder) {
-                                            <button [pending]="testFlagOrderSaving" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveTestFlagOrder()">{{ 'admin.testFlags.saveOrder' | t }}</button>
+                                            <button [pending]="testFlagOrderSaving" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveTestFlagOrder()">{{ 'common.button.saveOrder' | t }}</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageTestFlagOrder()">{{ 'admin.testFlags.manageOrder' | t }}</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageTestFlagOrder()">{{ 'common.button.manageOrder' | t }}</button>
                                         }
                                         <button id="button-test-flag-order" type="button" ngbDropdownToggle [disabled]="testFlagOrderSaving" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
-                                            <span class="sr-only visually-hidden">{{ 'admin.testFlags.resetOrder' | t }}</span>
+                                            <span class="sr-only visually-hidden">{{ 'common.button.resetOrder' | t }}</span>
                                         </button>
                                         <div id="dropdown-test-flag-order" ngbDropdownMenu aria-labelledby="button-test-flag-order">
-                                            <button ngbDropdownItem type="button" (click)="resetTestFlagOrder()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'admin.testFlags.resetOrder' | t }}</button>
+                                            <button ngbDropdownItem type="button" (click)="resetTestFlagOrder()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.RESET"></i>{{ 'common.button.resetOrder' | t }}</button>
                                         </div>
                                     </div>
                                     @if (managingTestFlagOrder) {

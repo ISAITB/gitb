@@ -13,7 +13,10 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, ChangeDetectionStrategy, inject} from '@angular/core';
+import {Component, EventEmitter, HostListener, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren, ChangeDetectionStrategy, inject} from '@angular/core';
+import {CheckboxOption} from 'src/app/components/checkbox-option-panel/checkbox-option';
+import {CheckboxOptionState} from 'src/app/components/checkbox-option-panel/checkbox-option-state';
+import {CheckBoxOptionPanelComponentApi} from 'src/app/components/checkbox-option-panel/check-box-option-panel-component-api';
 import {BreadcrumbService} from 'src/app/services/breadcrumb.service';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Constants} from 'src/app/common/constants';
@@ -66,6 +69,8 @@ import {NavigationTarget} from 'src/app/types/navigation-target';
  * returning here (e.g. via Back from a specification's/test suite's detail page). */
 interface DomainListState {
   filter?: string
+  showHidden?: boolean
+  showArchived?: boolean
 }
 
 @Component({
@@ -88,6 +93,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
   @ViewChild("specificationPagingControls") specificationPagingControls?: PagingControlsApi
   @ViewChild("parameterPagingControls") parameterPagingControls?: PagingControlsApi
   @ViewChildren("specificationDisplayComponent") specificationDisplayComponents?: QueryList<DomainSpecificationDisplayComponentApi>
+  @ViewChild("specificationVisibilityFilter") specificationVisibilityFilter?: CheckBoxOptionPanelComponentApi
 
   domain: Partial<Domain> = {}
   currentTags?: TagData[]
@@ -141,6 +147,12 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
   convertParameterSelectionConfig!: MultiSelectConfig<DomainParameter>
   convertPending = false
   specificationFilter?: string
+  showHiddenSpecifications = false
+  showArchivedSpecifications = false
+  specificationFilterOptions: CheckboxOption[][] = [[
+    { key: 'hidden', label: this.i18n.t('admin.domain.showHiddenSpecifications'), default: false, iconClass: Constants.BUTTON_ICON.HIDE },
+    { key: 'archived', label: this.i18n.t('admin.domain.showArchivedSpecifications'), default: false, iconClass: Constants.BUTTON_ICON.ARCHIVE }
+  ]]
   specificationGroupsLoaded = false
   managingSpecificationOrder = false
   hasMultipleSpecifications = false
@@ -176,6 +188,14 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
 
   ngOnInit(): void {
     this.domainId = Number(this.route.snapshot.paramMap.get(Constants.NAVIGATION_PATH_PARAM.DOMAIN_ID))
+    // Restore the specification display options (the remaining state is restored when the specifications are loaded).
+    const specificationState = this.getDisplayState<DomainListState>(Constants.DISPLAY_STATE_KEY.DOMAIN_SPECIFICATIONS)
+    if (specificationState && specificationState.key == String(this.domainId) && specificationState.state) {
+      this.showHiddenSpecifications = specificationState.state.showHidden == true
+      this.showArchivedSpecifications = specificationState.state.showArchived == true
+      this.specificationFilterOptions[0][0].default = this.showHiddenSpecifications
+      this.specificationFilterOptions[0][1].default = this.showArchivedSpecifications
+    }
     this.viewReturnTarget = this.routingService.consumeViewReturnTarget()
     this.showBackButton = this.dataService.isSystemAdmin || (this.dataService.isCommunityAdmin && !this.dataService.community!.domainId) || this.viewReturnTarget != undefined
     this.conformanceService.getDomain(this.domainId)
@@ -208,7 +228,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     if (this.specificationStatus.status != Constants.STATUS.NONE) {
       const state: DisplayState<DomainListState> = {
         key: String(this.domainId),
-        state: { filter: this.specificationFilter },
+        state: { filter: this.specificationFilter, showHidden: this.showHiddenSpecifications, showArchived: this.showArchivedSpecifications },
         paging: this.specificationPagingControls?.getCurrentStatus()
       }
       this.saveDisplayState(Constants.DISPLAY_STATE_KEY.DOMAIN_SPECIFICATIONS, state)
@@ -301,22 +321,26 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     } else {
       this.specificationStatus.status = Constants.STATUS.PENDING
     }
-    const specsObservable = this.conformanceService.getDomainSpecificationsPaged(this.domainId, pagingInfo.targetPage, pagingInfo.targetPageSize, this.specificationFilter)
+    // When managing the ordering the hidden (but not the archived) specifications are also listed.
+    const specsObservable = this.conformanceService.getDomainSpecificationsPaged(this.domainId, pagingInfo.targetPage, pagingInfo.targetPageSize, this.specificationFilter,
+      this.managingSpecificationOrder || this.showHiddenSpecifications, !this.managingSpecificationOrder && this.showArchivedSpecifications)
+    // The specifications for which test suites can be uploaded are all non-archived ones (regardless of what is listed).
+    const uploadableObservable = this.conformanceService.getDomainSpecificationsPaged(this.domainId, 1, 1000000, undefined, true, false)
     let specGroupsObservable: Observable<SpecificationGroup[]>
     if (!this.specificationGroupsLoaded) {
       specGroupsObservable = this.specificationService.getDomainSpecificationGroups(this.domainId)
     } else {
       specGroupsObservable = of(this.specificationGroups)
     }
-    forkJoin([specsObservable, specGroupsObservable]).subscribe((results) => {
+    forkJoin([specsObservable, specGroupsObservable, uploadableObservable]).subscribe((results) => {
       this.specificationGroups = results[1]
       this.hasGroups = this.specificationGroups.length > 0
       this.specificationGroupsLoaded = true
       this.domainSpecifications = results[0].data
-      this.specifications = this.dataService.toSpecifications(this.domainSpecifications)
+      this.specifications = this.dataService.toSpecifications(results[2].data)
       if (this.specificationStatus.status == Constants.STATUS.PENDING) {
         // This was the very first load.
-        this.hasMultipleSpecifications = results[0].count > 1
+        this.hasMultipleSpecifications = results[0].count > 1 || results[2].count > 1
       }
       this.toggleSpecificationGroupCollapse(false)
       this.updateSpecificationPaging(pagingInfo.targetPage, results[0].count)
@@ -672,6 +696,7 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
     }).add(() => {
       this.managingSpecificationOrder = false
       this.saveOrderPending = false
+      this.loadSpecifications(true)
     })
   }
 
@@ -683,7 +708,23 @@ export class DomainDetailsComponent extends BaseTabbedComponent implements OnIni
 
   cancelManageOrdering() {
     this.managingSpecificationOrder = false
-    this.loadSpecifications()
+    this.loadSpecifications(true)
+  }
+
+  filterSpecificationVisibility(choices: CheckboxOptionState) {
+    this.showHiddenSpecifications = choices['hidden']
+    this.showArchivedSpecifications = choices['archived']
+    this.loadSpecifications(true)
+  }
+
+  @HostListener('document:click', ['$event'])
+  clickRegistered(event: Event) {
+    this.specificationVisibilityFilter?.documentClick(event)
+  }
+
+  @HostListener('document:keyup.escape')
+  escapeRegistered() {
+    this.specificationVisibilityFilter?.documentEscape()
   }
 
   resetOrdering() {

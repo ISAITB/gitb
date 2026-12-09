@@ -23,6 +23,7 @@ case class CreateSpecificationRequest(
                                 description: Option[String],
                                 reportMetadata: Option[String],
                                 hidden: Option[Boolean],
+                                archived: Option[Boolean],
                                 displayOrder: Option[Short],
                                 apiKey: Option[String],
                                 domainApiKey: Option[String],

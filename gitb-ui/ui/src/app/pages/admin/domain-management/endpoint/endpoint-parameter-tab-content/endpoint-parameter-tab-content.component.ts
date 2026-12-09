@@ -49,6 +49,8 @@ export class EndpointParameterTabContentComponent implements OnInit {
   @Input() parametersLoaded!: EventEmitter<EndpointParameter[]|undefined>
   @Input() manageEndpoints = false
   @Input() manageDocumentation = false
+  /** Whether new parameters (and endpoints) can be created (not the case for archived actors). */
+  @Input() allowCreate = true
 
   @Output() createEndpoint = new EventEmitter<any>()
 

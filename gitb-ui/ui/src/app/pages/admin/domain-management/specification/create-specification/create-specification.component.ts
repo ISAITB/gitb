@@ -99,7 +99,7 @@ export class CreateSpecificationComponent extends BaseComponent implements OnIni
 	createSpecification() {
 		if (!this.saveDisabled()) {
       this.pending = true
-      this.conformanceService.createSpecification(this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.domainId, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined)
+      this.conformanceService.createSpecification(this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.domainId, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined, this.specification.archived)
       .subscribe(() => {
         void this.routingService.toDomain(this.domainId)
         this.popupService.success(this.i18n.t('admin.domain.specificationCreated'))

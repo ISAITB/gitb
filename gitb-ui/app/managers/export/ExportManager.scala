@@ -539,6 +539,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
               exportedSpecification.setDocumentation(data.specificationDocumentation.flatMap(_.get(specification.id)).orNull)
               exportedSpecification.setApiKey(specification.apiKey)
               exportedSpecification.setHidden(specification.hidden)
+              exportedSpecification.setArchived(specification.archived)
               exportedSpecification.setDisplayOrder(specification.displayOrder)
               ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntitySpecification, specification.id)).foreach(exportedSpecification.setDataTranslations)
               if (specification.group.nonEmpty) {
@@ -580,6 +581,8 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
                     exportedActor.setDefault(false)
                   }
                   exportedActor.setHidden(actor.hidden)
+                  // Only the actor's own setting is exported (the specification's one is recorded on the specification).
+                  exportedActor.setArchived(actor.actorArchived)
                   ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityActor, actor.id)).foreach(exportedActor.setDataTranslations)
                   val actorBadgeFolder = () => files.folder(("actorBadges", actor.id), specificationBadgeFolder(), actor.actorId)
                   exportedActor.setBadges(badgesInfo(

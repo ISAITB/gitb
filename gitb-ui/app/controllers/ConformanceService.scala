@@ -24,19 +24,20 @@ import config.Configurations
 import controllers.ConformanceService.{KeystoreInfo, TestSuiteUploadInfo}
 import controllers.dto.ParameterInfo
 import controllers.util._
-import exceptions.{ErrorCodes, NotFoundException, UnacceptableUriException}
+import exceptions.{ErrorCodes, NotFoundException, UnacceptableUriException, UserException}
 import managers._
 import models.Enums.TestSuiteReplacementChoice.{PROCEED, TestSuiteReplacementChoice}
 import models.Enums.{Result => _, _}
 import models._
 import models.prerequisites.PrerequisiteUtil
+import models.statement.ArchivedStatements
 import org.apache.commons.codec.binary.Base64
 import org.apache.commons.io.{FileUtils, FilenameUtils}
 import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.Source
 import org.slf4j.{Logger, LoggerFactory}
-import play.api.libs.json.{JsString, Json}
+import play.api.libs.json.{JsBoolean, JsString, Json}
 import play.api.mvc._
 import utils._
 import utils.signature.SigUtils
@@ -241,7 +242,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       authorizationManager.canViewSpecifications(request, ids, snapshotId)
     }
     auth.flatMap { _ =>
-      specificationManager.getSpecifications(ids, domainIds, groupIds, withGroups = false, snapshotId, language).map { result =>
+      // This is used to populate filters, which never include archived specifications.
+      specificationManager.getSpecifications(ids, domainIds, groupIds, withGroups = false, snapshotId, language, excludeArchived = true).map { result =>
         val json = JsonUtil.jsSpecifications(result).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -307,6 +309,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         results <- actorManager.getActorsWithSpecificationId(Some(List(actorId)), Some(List(specificationId)))
         documentation <- actorManager.getActorDocumentation(actorId)
         translations <- dataTranslationManager.getAll(DataTranslationManager.EntityActor, actorId.toString)
+        specificationArchived <- conformanceManager.isSpecificationArchived(specificationId, None)
       } yield {
         val result = results.headOption
         if (result.isDefined) {
@@ -328,7 +331,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           )
           // The translations of the properties' documentation are managed separately.
           val actorTranslations = translations.view.filterKeys(_ != DataTranslationManager.FieldPropertyDocumentation).toMap
-          val json = (JsonUtil.jsActor(result.get, Some((badgeStatus, badgeStatusForReport)), documentation) + ("translations" -> JsonUtil.jsDataTranslations(actorTranslations))).toString()
+          val json = (JsonUtil.jsActor(result.get, Some((badgeStatus, badgeStatusForReport)), documentation) + ("translations" -> JsonUtil.jsDataTranslations(actorTranslations)) + ("specificationArchived" -> JsBoolean(specificationArchived))).toString()
           ResponseConstructor.constructJsonResponse(json)
         } else {
           ResponseConstructor.constructEmptyResponse
@@ -407,7 +410,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
       val filter = ParameterExtractor.optionalQueryParameter(request, ParameterNames.FILTER)
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
-      specificationManager.getSpecificationsWithPaging(domainId, filter, page, limit).map { result =>
+      val includeHidden = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.HIDDEN).getOrElse(true)
+      val includeArchived = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.ARCHIVED).getOrElse(true)
+      specificationManager.getSpecificationsWithPaging(domainId, filter, page, limit, includeHidden, includeArchived).map { result =>
         val json = JsonUtil.jsSearchResult(result, JsonUtil.jsDomainSpecifications).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -430,7 +435,9 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     authorizationManager.canManageSpecification(request, specId).flatMap { _ =>
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
-      actorManager.searchActorsWithSpecificationId(specId, page, limit).map { result =>
+      val includeHidden = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.HIDDEN).getOrElse(true)
+      val includeArchived = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.ARCHIVED).getOrElse(true)
+      actorManager.searchActorsWithSpecificationId(specId, page, limit, includeHidden, includeArchived).map { result =>
         val json: String = JsonUtil.jsSearchResult(result, JsonUtil.jsActorsNonCase).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -527,6 +534,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  /**
+   * The response for an expected failure reported by a manager.
+   */
+  private val userExceptionResponse: PartialFunction[Throwable, Result] = {
+    case e: UserException =>
+      e.i18nMessage.map(ResponseConstructor.constructBadRequestResponse(e.errorCode, _)).getOrElse(ResponseConstructor.constructBadRequestResponse(e.errorCode, e.message))
+  }
+
   def createActor(): Action[AnyContent] = authorizedAction.async { request =>
     val paramMap = ParameterExtractor.paramMap(request)
     val specificationId = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.SPECIFICATION_ID).toLong
@@ -556,7 +571,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
                 case Right(translations) =>
                   actorManager.createActorWrapper(actor.toCaseObject(CryptoUtil.generateApiKey(), domainId), specificationId, actorDocumentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
                     ResponseConstructor.constructEmptyResponse
-                  }
+                  }.recover(userExceptionResponse)
               }
             }
           }
@@ -579,7 +594,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         } else{
           endpointManager.createEndpointWrapper(endpoint).map { _ =>
             ResponseConstructor.constructEmptyResponse
-          }
+          }.recover(userExceptionResponse)
         }
       }
     }
@@ -596,7 +611,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
             // New endpoint.
             parameterManager.createParameterAndEndpoint(parameter, actorId, translations).map { createdIds =>
               ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(createdIds._1).toString)
-            }
+            }.recover(userExceptionResponse)
           } else {
             // Existing endpoint.
             parameterManager.checkParameterExistsForEndpoint(parameter.name, parameter.endpoint, None).flatMap { exists =>
@@ -607,7 +622,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
               } else {
                 parameterManager.createParameterWrapper(parameter, translations).map { _ =>
                   ResponseConstructor.constructJsonResponse(JsonUtil.jsEndpointId(parameter.endpoint).toString)
-                }
+                }.recover(userExceptionResponse)
               }
             }
           }
@@ -704,6 +719,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           authorizationManager.canManageDomain(request, domainId)
         }
       }
+      archivedTarget <- specificationManager.containsArchivedSpecification(specificationIds.getOrElse(List.empty))
       // Initial checks and actions.
       uploadInfo <- {
         val overallActionStr = ParameterExtractor.requiredBodyParameter(request, ParameterNames.PENDING_ACTION)
@@ -714,6 +730,10 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         if (overallAction == TestSuiteReplacementChoice.CANCEL) {
           testSuiteManager.cancelPendingTestSuiteActions(pendingFolderId, domainId, sharedTestSuite).map { result =>
             TestSuiteUploadInfo.withResult(result)
+          }
+        } else if (archivedTarget) {
+          Future.successful {
+            TestSuiteUploadInfo.withFailure(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.archivedSpecification")))
           }
         } else {
           val actionsStr = ParameterExtractor.optionalBodyParameter(request, ParameterNames.ACTIONS)
@@ -798,9 +818,12 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           authorizationManager.canManageDomain(request, domainId)
         }
       }
+      archivedTarget <- specificationManager.containsArchivedSpecification(specIds.getOrElse(List.empty))
       archiveOrError <- {
         val testSuiteUri = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TEST_SUITE_URI)
         ParameterExtractor.extractFiles(request).get(ParameterNames.FILE) match {
+          case _ if archivedTarget =>
+            Future.successful(Left(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.archivedSpecification"))))
           case Some(testSuite) =>
             val file = repositoryUtils.newTestSuiteUploadFile()
             Files.move(testSuite.file.toPath, file.toPath, StandardCopyOption.REPLACE_EXISTING)
@@ -915,6 +938,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val csv = CsvUtil.wantsCsv(request)
     for {
       _ <- authorizationManager.canViewConformanceOverviewForOrganisation(request, organisationId, snapshotId)
+      isAdmin <- authorizationManager.isRequestFromTestBedOrCommunityAdmin(request)
       organisationIds <- Future.successful(Some(List(organisationId)))
       systemIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS))
       result <- {
@@ -922,7 +946,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         val specIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS)
         val specGroupIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS)
         val actorIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ACTOR_IDS)
-        val status = ParameterExtractor.optionalListBodyParameter(request, ParameterNames.STATUS)
+        val (archived, status) = ArchivedStatements.fromStatusFilter(ParameterExtractor.optionalListBodyParameter(request, ParameterNames.STATUS), isAdmin)
         val updateTimeBegin = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_BEGIN)
         val updateTimeEnd = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_END)
         val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
@@ -931,7 +955,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           conformanceManager.streamConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             None, organisationIds, systemIds, None, None,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request)
+            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request), archived
           ).flatMap { statements =>
             conformanceCsvResponse(request, statements, None, Some(organisationId), Future.successful(None))
           }
@@ -939,13 +963,13 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           conformanceManager.getConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             None, organisationIds, systemIds, None, None,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId
+            sortColumn, sortOrder, snapshotId, archived
           ).flatMap(conformancePageResponse(request, _, snapshotId))
         } else {
           conformanceManager.getConformanceStatements(domainIds, specIds, specGroupIds, actorIds,
             None, organisationIds, systemIds, None, None,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId
+            sortColumn, sortOrder, snapshotId, archived
           ).flatMap(conformancePageResponse(request, _, snapshotId))
         }
       }
@@ -1002,6 +1026,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val csv = CsvUtil.wantsCsv(request)
     for {
       _ <- authorizationManager.canViewConformanceOverview(request, communityIds)
+      isAdmin <- authorizationManager.isRequestFromTestBedOrCommunityAdmin(request)
       organisationIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ORG_IDS))
       systemIds <- Future.successful(ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS))
       snapshotId <- Future.successful(ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.SNAPSHOT))
@@ -1013,7 +1038,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
         val actorIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ACTOR_IDS)
         val orgParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.ORGANISATION_PARAMETERS))
         val sysParameters = JsonUtil.parseJsIdToValuesMap(ParameterExtractor.optionalBodyParameter(request, ParameterNames.SYSTEM_PARAMETERS))
-        val status = ParameterExtractor.optionalListBodyParameter(request, ParameterNames.STATUS)
+        val (archived, status) = ArchivedStatements.fromStatusFilter(ParameterExtractor.optionalListBodyParameter(request, ParameterNames.STATUS), isAdmin)
         val updateTimeBegin = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_BEGIN)
         val updateTimeEnd = ParameterExtractor.optionalBodyParameter(request, ParameterNames.UPDATE_TIME_END)
         val sortColumn = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SORT_COLUMN)
@@ -1022,7 +1047,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           conformanceManager.streamConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             communityIds, organisationIds, systemIds, orgParameters, sysParameters,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request)
+            sortColumn, sortOrder, snapshotId, i18nManager.resolveLanguage(request), archived
           ).flatMap { statements =>
             conformanceCsvResponse(request, statements, communityId, None, {
               // The organisation and system properties marked for exports are included if the search is for a single community.
@@ -1037,13 +1062,13 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           conformanceManager.getConformanceStatementsFull(domainIds, specIds, specGroupIds, actorIds,
             communityIds, organisationIds, systemIds, orgParameters, sysParameters,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId
+            sortColumn, sortOrder, snapshotId, archived
           ).flatMap(conformancePageResponse(request, _, snapshotId))
         } else {
           conformanceManager.getConformanceStatements(domainIds, specIds, specGroupIds, actorIds,
             communityIds, organisationIds, systemIds, orgParameters, sysParameters,
             status, updateTimeBegin, updateTimeEnd,
-            sortColumn, sortOrder, snapshotId
+            sortColumn, sortOrder, snapshotId, archived
           ).flatMap(conformancePageResponse(request, _, snapshotId))
         }
       }
@@ -1474,7 +1499,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           val userId = ParameterExtractor.extractUserId(request)
           conformanceManager.updateStatementConfiguration(userId, system, actor, organisationParameters, systemParameters, statementParameters, organisationFiles.toMap, systemFiles.toMap, statementFiles.toMap).map { _ =>
             ResponseConstructor.constructEmptyResponse
-          }
+          }.recover(userExceptionResponse)
         }
       }
     } yield result
@@ -1589,8 +1614,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
           ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_PARAM, I18nMessage("error.testSuite.actionsDoNotMatchSpecifications"))
         }
       } else {
-        testSuiteManager.linkSharedTestSuiteWrapper(testSuiteId, actions).map { result =>
-          ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteUploadResult(result).toString())
+        specificationManager.containsArchivedSpecification(specificationIds).flatMap { archivedTarget =>
+          if (archivedTarget) {
+            Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.archivedSpecification")))
+          } else {
+            testSuiteManager.linkSharedTestSuiteWrapper(testSuiteId, actions).map { result =>
+              ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteUploadResult(result).toString())
+            }.recover(userExceptionResponse)
+          }
         }
       }
     }
@@ -1600,8 +1631,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
     val testSuiteId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.TEST_SUITE_ID).toLong
     val specificationIds = ParameterExtractor.requiredLongListBodyParameter(request, ParameterNames.SPEC_IDS)
     authorizationManager.canManageSpecifications(request, specificationIds).flatMap { _ =>
-      testSuiteManager.unlinkSharedTestSuite(testSuiteId, specificationIds).map { _ =>
-        ResponseConstructor.constructEmptyResponse
+      specificationManager.containsArchivedSpecification(specificationIds).flatMap { archivedTarget =>
+        if (archivedTarget) {
+          Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.archivedSpecification")))
+        } else {
+          testSuiteManager.unlinkSharedTestSuite(testSuiteId, specificationIds).map { _ =>
+            ResponseConstructor.constructEmptyResponse
+          }
+        }
       }
     }
   }
@@ -1778,11 +1815,16 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceStatementsForSystem(systemId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
-    authorizationManager.canViewConformanceStatements(request, systemId, snapshotId).flatMap { _ =>
+    (for {
+      _ <- authorizationManager.canViewConformanceStatements(request, systemId, snapshotId)
+      isAdmin <- authorizationManager.isRequestFromTestBedOrCommunityAdmin(request)
+    } yield isAdmin).flatMap { isAdmin =>
       val page = ParameterExtractor.extractPageNumber(request)
       val limit = ParameterExtractor.extractPageLimit(request)
-      val searchCriteria = ParameterExtractor.extractConformanceStatementSearchCriteria(request)
-      conformanceManager.getConformanceStatementsForSystemPaged(page, limit, searchCriteria, systemId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { result =>
+      val requestedCriteria = ParameterExtractor.extractConformanceStatementSearchCriteria(request)
+      // Only administrators can request archived statements.
+      val searchCriteria = requestedCriteria.copy(archived = isAdmin && requestedCriteria.archived)
+      conformanceManager.getConformanceStatementsForSystemPaged(page, limit, searchCriteria, systemId, isAdmin, snapshotId, Some(i18nManager.resolveLanguage(request))).map { result =>
         val json = JsonUtil.jsSearchResult(result, JsonUtil.jsConformanceStatementItems).toString()
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -1791,8 +1833,14 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
 
   def getConformanceStatement(systemId: Long, actorId: Long): Action[AnyContent] = authorizedAction.async { request =>
     val snapshotId = ParameterExtractor.optionalLongQueryParameter(request, ParameterNames.SNAPSHOT)
-    authorizationManager.canViewConformanceStatements(request, systemId, snapshotId).flatMap { _ =>
-      conformanceManager.getConformanceStatementsForSystem(systemId, Some(actorId), snapshotId, withDescriptions = true, withResults = false, language = Some(i18nManager.resolveLanguage(request))).flatMap { result =>
+    (for {
+      _ <- authorizationManager.canViewConformanceStatements(request, systemId, snapshotId)
+      isAdmin <- authorizationManager.isRequestFromTestBedOrCommunityAdmin(request)
+      archived <- conformanceManager.isActorArchived(actorId, snapshotId)
+    } yield (isAdmin, archived)).flatMap { case (isAdmin, archived) =>
+      // Archived statements in snapshots are only visible to administrators.
+      val includeArchived = isAdmin || snapshotId.isEmpty
+      conformanceManager.getConformanceStatementsForSystem(systemId, Some(actorId), snapshotId, withDescriptions = true, withResults = false, language = Some(i18nManager.resolveLanguage(request)), includeArchived = includeArchived).flatMap { result =>
         val conformanceStatement = result.headOption
         if (conformanceStatement.isDefined) {
           val page = ParameterExtractor.extractPageNumber(request)
@@ -1809,7 +1857,7 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
               }
               systemInfoTask.flatMap { systemInfo =>
                 conformanceManager.getConformanceStatementDocumentation(actorId, snapshotId, Some(i18nManager.resolveLanguage(request))).map { documentation =>
-                  val json = JsonUtil.jsConformanceStatement(conformanceStatement.get, results.get, systemInfo, documentation).toString()
+                  val json = JsonUtil.jsConformanceStatement(conformanceStatement.get, results.get, systemInfo, documentation, archived).toString()
                   ResponseConstructor.constructJsonResponse(json)
                 }
               }

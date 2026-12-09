@@ -1128,6 +1128,7 @@ object JsonUtil {
       "description" -> (if(spec.description.isDefined) spec.description.get else JsNull),
       "reportMetadata" -> (if(spec.reportMetadata.isDefined) spec.reportMetadata.get else JsNull),
       "hidden" -> spec.hidden,
+      "archived" -> spec.archived,
       "domain"  -> spec.domain,
       "group" -> spec.group,
       "order" -> spec.displayOrder
@@ -1224,7 +1225,7 @@ object JsonUtil {
       "fname"   -> spec.fname,
       "hidden" -> spec.hidden,
       "group" -> spec.group,
-      "hidden" -> spec.hidden,
+      "archived" -> spec.archived,
       "domain"  -> spec.domain,
       "order" -> spec.displayOrder
     )
@@ -1262,6 +1263,8 @@ object JsonUtil {
       "reportMetadata" -> (if(actor.reportMetadata.isDefined) actor.reportMetadata.get else JsNull),
       "default" -> (if(actor.default.isDefined) actor.default.get else JsNull),
       "hidden" -> actor.hidden,
+      "archived" -> actor.archived,
+      "actorArchived" -> actor.actorArchived,
       "displayOrder" -> (if(actor.displayOrder.isDefined) actor.displayOrder.get else JsNull),
       "domain"  -> actor.domain
     )
@@ -1277,6 +1280,8 @@ object JsonUtil {
       "reportMetadata" -> (if(actor.reportMetadata.isDefined) actor.reportMetadata.get else JsNull),
       "default" -> (if(actor.default.isDefined) actor.default.get else JsNull),
       "hidden" -> actor.hidden,
+      "archived" -> actor.archived,
+      "actorArchived" -> actor.actorArchived,
       "displayOrder" -> (if(actor.displayOrder.isDefined) actor.displayOrder.get else JsNull),
       "domain"  -> (if(actor.domain.isDefined) actor.domain.get.id else JsNull),
       "specification"  -> (if(actor.specificationId.isDefined) actor.specificationId.get else JsNull)
@@ -1596,6 +1601,7 @@ object JsonUtil {
       (json \ "description").asOpt[String],
       (json \ "reportMetadata").asOpt[String],
       (json \ "hidden").asOpt[Boolean],
+      (json \ "archived").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short],
       (json \ "apiKey").asOpt[String],
       (json \ "domain").asOpt[String],
@@ -1613,6 +1619,7 @@ object JsonUtil {
       (json \ "reportMetadata").asOpt[String],
       (json \ "default").asOpt[Boolean],
       (json \ "hidden").asOpt[Boolean],
+      (json \ "archived").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short].flatMap(x => if (x < 0) None else Some(x)),
       (json \ "apiKey").asOpt[String],
       (json \ "specification").as[String],
@@ -1795,6 +1802,7 @@ object JsonUtil {
       (json \ "description").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "reportMetadata").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "hidden").asOpt[Boolean],
+      (json \ "archived").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short],
       (json \ "group").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       communityApiKey,
@@ -1811,6 +1819,7 @@ object JsonUtil {
       (json \ "reportMetadata").asOpt[String].map(x => if (StringUtils.isBlank(x)) None else Some(x)),
       (json \ "default").asOpt[Boolean].map(Some(_)),
       (json \ "hidden").asOpt[Boolean],
+      (json \ "archived").asOpt[Boolean],
       (json \ "displayOrder").asOpt[Short].map(x => if (x < 0) None else Some(x)),
       communityApiKey,
       parseJsDataTranslationsForAutomationApi(json, DataTranslationManager.EntityActor, ActorAutomationApiExcludedTranslationFields)
@@ -3807,8 +3816,9 @@ object JsonUtil {
     json
   }
 
-  def jsConformanceStatement(statement: ConformanceStatementItem, results: SearchResult[models.ConformanceStatus], systemInfo: models.System, documentation: Option[String] = None): JsObject = {
+  def jsConformanceStatement(statement: ConformanceStatementItem, results: SearchResult[models.ConformanceStatus], systemInfo: models.System, documentation: Option[String] = None, archived: Boolean = false): JsObject = {
     var json = Json.obj(
+      "archived" -> archived,
       "statement" -> jsConformanceStatementItem(statement),
       "results" -> jsSearchResult(results, jsConformanceStatusForPaging),
       "system" -> jsSystem(systemInfo.toCaseObject),
@@ -4554,6 +4564,7 @@ object JsonUtil {
       "shortName" -> specification.shortname,
       "fullName" -> specification.fullname,
       "hidden" -> specification.hidden,
+      "archived" -> specification.archived,
       "displayOrder" -> specification.displayOrder
     )
     // The documentation is not supported via the automation API.
@@ -4584,6 +4595,8 @@ object JsonUtil {
       "identifier" -> actor.actorId,
       "name" -> actor.name,
       "hidden" -> actor.hidden,
+      // The actor's own setting (as the one of its specification is reported on the specification).
+      "archived" -> actor.actorArchived,
       "displayOrder" -> actor.displayOrder
     )
     val supportedTranslations = translations.view.filterKeys(!ActorAutomationApiExcludedTranslationFields.contains(_)).toMap

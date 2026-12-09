@@ -18,7 +18,7 @@ package managers
 import com.gitb.core.TestCaseType
 import managers.translations.Translations.FieldTranslations
 import com.gitb.tr.{TAR, TestResultType}
-import exceptions.{ErrorCodes, UserException}
+import exceptions.{AutomationApiException, ErrorCodes, UserException}
 import managers.TestSuiteManager.{TestCaseForTestSuite, TestCasesForTestSuiteWithActorCount, TestSuiteSharedInfo, TestSuiteTestCaseValueTuple, TestSuiteValueTuple}
 import managers.testsuite.{TdlTexts, TestSuitePaths, TestSuiteSaveResult, TestSuiteTdlTexts}
 import models.Enums.TestSuiteReplacementChoice.{PROCEED, TestSuiteReplacementChoice}
@@ -1247,6 +1247,16 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 				.map(_._1)
 				.result
 				.map(_.toList)
+			// Test suites cannot be deployed if they target archived actors.
+			_ <- {
+				val suiteActorIdentifiers = testSuiteActors.getOrElse(List.empty).map(_.actorId).toSet
+				val archivedIdentifiers = specificationActors.filter(actor => actor.archived && suiteActorIdentifiers.contains(actor.actorId)).map(_.actorId)
+				if (archivedIdentifiers.nonEmpty) {
+					DBIO.failed(UserException(ErrorCodes.API_ACTOR_ARCHIVED, I18nMessage.of("error.testSuite.archivedActor", "identifiers" -> archivedIdentifiers.mkString(", "))))
+				} else {
+					DBIO.successful(())
+				}
+			}
 			// Lookup the existing property (endpoint) documentation for these actors.
 			existingActorPropertyDocumentation <- PersistenceSchema.actorPropertyDocumentation
 				.filter(_.actor inSet specificationActors.map(_.id))
@@ -1272,7 +1282,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 							if (sameOtherFields && samePropertyDocumentation) {
 								result += new TestSuiteUploadItemResult(existingActor.get.name, TestSuiteUploadItemResult.ITEM_TYPE_ACTOR, TestSuiteUploadItemResult.ACTION_TYPE_UNCHANGED, specificationId)
 							} else {
-								updateAction = Some(actorManager.updateActor(existingActor.get.id, actorToSave.actorId, actorToSave.name, actorToSave.description, actorToSave.reportMetadata, actorToSave.default, actorToSave.hidden, actorToSave.displayOrder, specificationId, None, checkApiKeyUniqueness = false, None, None, onSuccessCalls, propertyDocumentation = Some(testSuiteActor.propertyDocumentation)))
+								updateAction = Some(actorManager.updateActor(existingActor.get.id, actorToSave.actorId, actorToSave.name, actorToSave.description, actorToSave.reportMetadata, actorToSave.default, actorToSave.hidden, existingActor.get.actorArchived, actorToSave.displayOrder, specificationId, None, checkApiKeyUniqueness = false, None, None, onSuccessCalls, propertyDocumentation = Some(testSuiteActor.propertyDocumentation)))
 								result += new TestSuiteUploadItemResult(existingActor.get.name, TestSuiteUploadItemResult.ITEM_TYPE_ACTOR, TestSuiteUploadItemResult.ACTION_TYPE_UPDATE, specificationId)
 							}
 						}
@@ -1881,6 +1891,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.join(PersistenceSchema.specificationHasTestSuites).on(_.id === _.testSuiteId)
 					.join(PersistenceSchema.specifications).on(_._2.specId === _.id)
 					.filter(_._1._1.hidden === false)
+					.filter(_._2.archived === false)
 					.filterOpt(domainIds)((q, ids) => q._1._1.domain inSet ids)
 					.filterOpt(specIdsToUse)((q, ids) => q._1._2.specId inSet ids)
 					.filterOpt(specificationGroupIds)((q, ids) => q._2.group inSet ids)
@@ -1897,11 +1908,13 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					DBIO.successful(testSuiteToSpecificationMap.values)
 				}
 				// Use the already returned test suite IDs to load their corresponding test cases
+				archivedTestCaseIds <- testCaseManager.getTestCaseIdsOfArchivedActorsAction()
 				testCaseTuplesWithTestSuiteId <- {
 					val testSuiteIds = testSuiteTuplesWithSpecs.map(_._1._1)
 					PersistenceSchema.testCases
 						.join(PersistenceSchema.testSuiteHasTestCases).on(_.id === _.testcase)
 						.filter(_._2.testsuite inSet testSuiteIds)
+						.filterNot(_._1.id inSet archivedTestCaseIds)
 						.map(x => (TestCaseManager.withoutDocumentation(x._1), x._2.testsuite))
 						.result
 				}
@@ -2021,6 +2034,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		val dbAction = for {
 			// Find specifications IDs.
 			specificationMap <- getSpecificationIdsFromApiKeys(domainId, input.specifications.map(_.identifier))
+			_ <- failForArchivedSpecifications(specificationMap.keys)
 			// Specifications already linked to this test suite.
 			specsLinkedToSameTestSuite <- PersistenceSchema.specificationHasTestSuites
 				.filter(_.testSuiteId === testSuiteId)
@@ -2103,21 +2117,31 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 		}
 	}
 
+	private def failForArchivedSpecifications(specificationIds: Iterable[Long]): DBIO[Unit] = {
+		PersistenceSchema.specifications.filter(_.id inSet specificationIds).filter(_.archived === true).exists.result.flatMap { archived =>
+			if (archived) {
+				DBIO.failed(AutomationApiException(ErrorCodes.API_SPECIFICATION_ARCHIVED, "Test suites cannot be linked to or unlinked from an archived specification."))
+			} else {
+				DBIO.successful(())
+			}
+		}
+	}
+
 	def unlinkSharedTestSuiteFromApi(testSuiteId: Long, domainId: Long, input: TestSuiteUnlinkRequest): Future[Unit] = {
-		DB.run(
-			for {
-				// Get the specification IDs corresponding to the specification API keys.
-				specificationMap <- getSpecificationIdsFromApiKeys(domainId, input.specifications)
-				// Get the specification IDs that are actually linked to the test suite.
-				targetSpecificationIds <- PersistenceSchema.specificationHasTestSuites
-					.filter(_.testSuiteId === testSuiteId)
-					.filter(_.specId inSet specificationMap.keys)
-					.map(_.specId)
-					.result
-				// Do the unlinking.
-				_ <- unlinkSharedTestSuiteInternal(testSuiteId, targetSpecificationIds.toList)
-			} yield ()
-		)
+		val dbAction: DBIO[Unit] = for {
+			// Get the specification IDs corresponding to the specification API keys.
+			specificationMap <- getSpecificationIdsFromApiKeys(domainId, input.specifications)
+			_ <- failForArchivedSpecifications(specificationMap.keys)
+			// Get the specification IDs that are actually linked to the test suite.
+			targetSpecificationIds <- PersistenceSchema.specificationHasTestSuites
+				.filter(_.testSuiteId === testSuiteId)
+				.filter(_.specId inSet specificationMap.keys)
+				.map(_.specId)
+				.result
+			// Do the unlinking.
+			_ <- unlinkSharedTestSuiteInternal(testSuiteId, targetSpecificationIds.toList)
+		} yield ()
+		DB.run(dbAction.transactionally)
 	}
 
 	def linkSharedTestSuiteWrapper(testSuiteId: Long, specActions: List[TestSuiteDeploymentAction]): Future[TestSuiteUploadResult] = {
@@ -2184,7 +2208,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	def unlinkSharedTestSuite(testSuiteId: Long, specificationIds: List[Long]): Future[Unit] = {
-		DB.run(unlinkSharedTestSuiteInternal(testSuiteId, specificationIds))
+		DB.run(unlinkSharedTestSuiteInternal(testSuiteId, specificationIds).transactionally)
 	}
 
 	def undeployTestSuiteWrapper(testSuiteId: Long): Future[Unit] = {
@@ -2315,7 +2339,10 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 						val sourceActor = currentSpecificationActors(missingIdentifier)
 						val missingActor = sourceActor.copy(
 							id = 0L,
-							apiKey = CryptoUtil.generateApiKey()
+							apiKey = CryptoUtil.generateApiKey(),
+							// The archival status of the source does not apply to the copy.
+							archived = false,
+							actorArchived = false
 						)
 						actorManager.createActor(missingActor, targetSpecificationId, checkApiKeyUniqueness = false, None, None, onSuccessCalls, propertyDocumentation = currentSpecificationActorPropertyDocumentation.get(sourceActor.id))
 					}
@@ -2421,7 +2448,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 	}
 
 	def convertNonSharedTestSuiteToShared(testSuiteId: Long): Future[Unit] = {
-		DB.run(
+		DB.run((
 			for {
 				// Load target test suite.
 				testSuiteInfo <- PersistenceSchema.testSuites
@@ -2458,7 +2485,7 @@ class TestSuiteManager @Inject() (domainParameterManager: DomainParameterManager
 					.map(_.shared)
 					.update(true)
 			} yield ()
-		)
+		).transactionally)
 	}
 
 	def convertSharedTestSuiteToNonShared(testSuiteId: Long): Future[Long] = {

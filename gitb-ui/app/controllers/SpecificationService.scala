@@ -68,11 +68,12 @@ class SpecificationService @Inject() (authorizedAction: AuthorizedAction,
                 val reportMetadata: Option[String] = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.METADATA)
                 val hidden = ParameterExtractor.requiredBodyParameter(paramMap, ParameterNames.HIDDEN).toBoolean
                 val groupId = ParameterExtractor.optionalLongBodyParameter(paramMap, ParameterNames.GROUP_ID)
+                val archived = ParameterExtractor.optionalBooleanBodyParameter(paramMap, ParameterNames.ARCHIVED).getOrElse(false)
                 val documentation = ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.DOCUMENTATION).map(HtmlUtil.sanitizeEditorContent)
                 ParameterExtractor.extractTranslations(DataTranslationManager.EntitySpecification, ParameterExtractor.optionalBodyParameter(paramMap, ParameterNames.TRANSLATIONS)) match {
                   case Left(error) => Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage(error)))
                   case Right(translations) =>
-                    specificationManager.updateSpecification(specId, sname, fname, descr, reportMetadata, hidden, groupId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
+                    specificationManager.updateSpecification(specId, sname, fname, descr, reportMetadata, hidden, archived, groupId, documentation, BadgeInfo(badgeInfo._1.get, badgeInfoForReport._1.get), translations).map { _ =>
                       ResponseConstructor.constructEmptyResponse
                     }
                 }

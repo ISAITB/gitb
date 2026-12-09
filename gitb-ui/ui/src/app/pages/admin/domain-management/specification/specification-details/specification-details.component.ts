@@ -13,7 +13,10 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {Component, EventEmitter, HostListener, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy, inject} from '@angular/core';
+import {CheckboxOption} from 'src/app/components/checkbox-option-panel/checkbox-option';
+import {CheckboxOptionState} from 'src/app/components/checkbox-option-panel/checkbox-option-state';
+import {CheckBoxOptionPanelComponentApi} from 'src/app/components/checkbox-option-panel/check-box-option-panel-component-api';
 import {BreadcrumbService} from 'src/app/services/breadcrumb.service';
 import {ActivatedRoute, Router} from '@angular/router';
 import {finalize, forkJoin, map, mergeMap, Observable, of, share, Subject, tap} from 'rxjs';
@@ -48,6 +51,12 @@ interface SpecificationListState {
   filter?: string
 }
 
+/** Persisted display options of the Actors tab. */
+interface SpecificationActorListState {
+  showHidden: boolean
+  showArchived: boolean
+}
+
 @Component({
     selector: 'app-specification-details',
     templateUrl: './specification-details.component.html',
@@ -60,6 +69,7 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
 
   @ViewChild("testSuiteTable") testSuiteTable?: TableApi
   @ViewChild("actorTable") actorTable?: TableApi
+  @ViewChild("actorFilter") actorFilter?: CheckBoxOptionPanelComponentApi
 
   sharedTestSuiteId?: number
   specification: Partial<Specification> = {}
@@ -88,8 +98,17 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
     { field: 'name', title: this.i18n.t('common.term.name') },
     { field: 'description', title: this.i18n.t('common.term.description') },
     TableColumns.flag('default', Constants.BUTTON_ICON.DEFAULT, this.i18n.t('admin.domain.defaultActorFlagTooltip')),
-    TableColumns.flag('hidden', Constants.BUTTON_ICON.HIDE, this.i18n.t('common.term.hidden'))
+    TableColumns.flag('hidden', Constants.BUTTON_ICON.HIDE, this.i18n.t('common.term.hidden')),
+    TableColumns.flag('archived', Constants.BUTTON_ICON.ARCHIVE, this.i18n.t('common.term.archived'))
   ]
+  /** Whether the specification is archived (as saved). */
+  archived = false
+  showHiddenActors = false
+  showArchivedActors = false
+  actorFilterOptions: CheckboxOption[][] = [[
+    { key: 'hidden', label: this.i18n.t('admin.domain.showHiddenActors'), default: false, iconClass: Constants.BUTTON_ICON.HIDE },
+    { key: 'archived', label: this.i18n.t('admin.domain.showArchivedActors'), default: false, iconClass: Constants.BUTTON_ICON.ARCHIVE }
+  ]]
   savePending = false
   deletePending = false
   linkPending = false
@@ -132,6 +151,13 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       }
       this.saveDisplayState(Constants.DISPLAY_STATE_KEY.SPECIFICATION_TEST_SUITES, state)
     }
+    if (this.actorStatus.status != Constants.STATUS.NONE) {
+      const actorState: DisplayState<SpecificationActorListState> = {
+        key: String(this.specificationId),
+        state: { showHidden: this.showHiddenActors, showArchived: this.showArchivedActors }
+      }
+      this.saveDisplayState(Constants.DISPLAY_STATE_KEY.SPECIFICATION_ACTORS, actorState)
+    }
   }
 
   ngOnInit(): void {
@@ -142,6 +168,14 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
       this.communityId = this.dataService.vendor?.community
     } else {
       this.communityId = this.route.snapshot.data[Constants.NAVIGATION_DATA.IMPLICIT_COMMUNITY_ID] as number|undefined
+    }
+    // Restore the display options of the actors.
+    const actorState = this.getDisplayState<SpecificationActorListState>(Constants.DISPLAY_STATE_KEY.SPECIFICATION_ACTORS, true)
+    if (actorState && actorState.key == String(this.specificationId) && actorState.state) {
+      this.showHiddenActors = actorState.state.showHidden
+      this.showArchivedActors = actorState.state.showArchived
+      this.actorFilterOptions[0][0].default = this.showHiddenActors
+      this.actorFilterOptions[0][1].default = this.showArchivedActors
     }
     this.linkSharedSelectionConfig = {
       name: 'sharedTestSuitesAvailable',
@@ -175,6 +209,7 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
     .pipe(
       map((data) => {
         this.specification = data
+        this.archived = data.archived == true
         if (!this.specification.group) {
           // Set to undefined to make sure the "undefined" option in the group select is pre-selected.
           this.specification.group = undefined
@@ -268,9 +303,10 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
     } else {
       this.actorStatus.status = Constants.STATUS.PENDING
     }
-    this.conformanceService.searchActorsWithSpecificationId(this.specificationId, pagingInfo.targetPage, pagingInfo.targetPageSize)
+    this.conformanceService.searchActorsWithSpecificationId(this.specificationId, pagingInfo.targetPage, pagingInfo.targetPageSize, this.showHiddenActors, this.showArchivedActors)
       .subscribe((data) => {
-        this.actors = data.data
+        // Archived actors are by definition hidden and never the default.
+        this.actors = data.data.map(actor => actor.archived ? { ...actor, hidden: true, default: false } : actor)
         this.updateActorPaging(pagingInfo.targetPage, data.count)
       }).add(() => {
         this.actorsRefreshing = false
@@ -292,6 +328,22 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
 
   applyFilter() {
     this.refreshTestSuites()
+  }
+
+  filterActors(choices: CheckboxOptionState) {
+    this.showHiddenActors = choices['hidden']
+    this.showArchivedActors = choices['archived']
+    this.loadActorsInternal({ targetPage: 1, targetPageSize: this.dataService.defaultPagingTableSize }, true)
+  }
+
+  @HostListener('document:click', ['$event'])
+  clickRegistered(event: Event) {
+    this.actorFilter?.documentClick(event)
+  }
+
+  @HostListener('document:keyup.escape')
+  escapeRegistered() {
+    this.actorFilter?.documentEscape()
   }
 
   refreshTestSuites() {
@@ -458,8 +510,13 @@ export class SpecificationDetailsComponent extends BaseTabbedComponent implement
 	saveSpecificationChanges() {
     if (!this.saveDisabled()) {
       this.savePending = true
-      this.specificationService.updateSpecification(this.specificationId, this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined)
+      this.specificationService.updateSpecification(this.specificationId, this.specification.sname!, this.specification.fname!, this.specification.description, this.specification.documentation, this.specification.reportMetadata, this.specification.hidden, this.specification.group, this.specification.badges!, this.dataService.dataTranslationsSupported ? this.specification.translations : undefined, this.specification.archived)
         .subscribe(() => {
+          this.archived = this.specification.archived == true
+          // The actors' status depends on that of the specification.
+          if (this.actorStatus.status != Constants.STATUS.NONE) {
+            this.loadActorsInternal({ targetPage: 1, targetPageSize: this.dataService.defaultPagingTableSize }, true)
+          }
           this.popupService.success(this.i18n.t('admin.domain.specificationUpdated'))
           this.breadcrumbService.refreshLabel(BreadcrumbType.specification, this.specificationId)
         }).add(() => {

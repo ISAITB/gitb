@@ -5,6 +5,7 @@
                  [organisationId]="organisationId"
                  [snapshotId]="snapshotId"
                  [initialFilters]="initialFilters"
+                 [archivedResultOption]="dataService.isSystemAdmin || dataService.isCommunityAdmin"
                  (onApply)="getConformanceStatements()"
                  (loadingStatus)="filterLoading.emit($event)"></app-test-filter>
 <div class="table-container rounded">

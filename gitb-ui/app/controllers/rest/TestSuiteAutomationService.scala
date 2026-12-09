@@ -18,7 +18,7 @@ package controllers.rest
 import config.Configurations
 import controllers.rest.BaseAutomationService.{EndpointSignature, PostEndpoint}
 import controllers.util.{AuthorizedAction, ParameterExtractor, ParameterNames, RequestWithAttributes, ResponseConstructor}
-import exceptions.ErrorCodes
+import exceptions.{ErrorCodes, UserException}
 import managers.ratelimit.RateLimitManager
 import managers.{AuthorizationManager, I18nManager, RemoteArchiveFetcher, SpecificationManager, TestSuiteManager}
 import models.TestCaseDeploymentAction
@@ -90,8 +90,16 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
         scanForVirus(testSuiteArchive) match {
           case Some(virusResponse) => Future.successful(virusResponse)
           case None =>
-            testSuiteManager.deployTestSuiteFromApi(ids.get._1, ids.get._2, input, testSuiteArchive, validationLanguage(request)).map { result =>
-              ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteDeployInfo(result, input.showIdentifiers).toString)
+            specificationManager.containsArchivedSpecification(ids.get._2).flatMap { archivedTarget =>
+              if (archivedTarget) {
+                Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.API_SPECIFICATION_ARCHIVED, "Test suites cannot be deployed to an archived specification."))
+              } else {
+                testSuiteManager.deployTestSuiteFromApi(ids.get._1, ids.get._2, input, testSuiteArchive, validationLanguage(request)).map { result =>
+                  ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteDeployInfo(result, input.showIdentifiers).toString)
+                }.recover {
+                  case e: UserException => ResponseConstructor.constructBadRequestResponse(e.errorCode, e.message)
+                }
+              }
             }
         }
       } else {
@@ -309,6 +317,8 @@ class TestSuiteAutomationService @Inject() (authorizedAction: AuthorizedAction,
             if (input.specifications.nonEmpty) {
               testSuiteManager.linkSharedTestSuiteFromApi(testSuiteInfo.get._1, testSuiteInfo.get._2, input).map { result =>
                 ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSuiteLinkResponseSpecifications(result).toString)
+              }.recover {
+                case e: UserException => ResponseConstructor.constructBadRequestResponse(e.errorCode, e.message)
               }
             } else {
               Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, "At least one target specification must be provided."))

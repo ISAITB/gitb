@@ -39,7 +39,7 @@ export class ActorService {
     }, JobService.ADMIN_ACTION_JOB)
   }
 
-  updateActor(id: number, actorId: string, name: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations) {
+  updateActor(id: number, actorId: string, name: string, description: string|undefined, documentation: string|undefined, reportMetadata: string|undefined, defaultActor: boolean|undefined, hiddenActor: boolean|undefined, displayOrder: number|undefined, domainId: number, specificationId: number, badges: BadgesInfo, translations?: DataTranslations, archived?: boolean) {
     if (hiddenActor == undefined) hiddenActor = false
     if (defaultActor == undefined) defaultActor = false
     const data: any = {
@@ -50,6 +50,7 @@ export class ActorService {
       metadata: reportMetadata,
       default: defaultActor,
       hidden: hiddenActor,
+      archived: archived == true,
       domain_id: domainId,
       spec_id: specificationId
     }

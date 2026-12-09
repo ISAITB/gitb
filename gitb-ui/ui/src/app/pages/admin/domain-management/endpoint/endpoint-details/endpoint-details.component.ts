@@ -42,6 +42,8 @@ export class EndpointDetailsComponent extends BaseTabbedComponent implements OnI
   specificationId!: number
   endpoint: Partial<EndpointData> = {}
   loaded = false
+  /** Whether the endpoint's actor is archived (in which case no new parameters can be created). */
+  actorArchived = false
   savePending = false
   deletePending = false
   parametersLoaded = new EventEmitter<EndpointParameter[]|undefined>
@@ -63,6 +65,9 @@ export class EndpointDetailsComponent extends BaseTabbedComponent implements OnI
 		this.domainId = Number(this.route.snapshot.paramMap.get(Constants.NAVIGATION_PATH_PARAM.DOMAIN_ID))
 		this.specificationId = Number(this.route.snapshot.paramMap.get(Constants.NAVIGATION_PATH_PARAM.SPECIFICATION_ID))
     this.loadEndpointData()
+    this.conformanceService.getActor(this.actorId, this.specificationId).subscribe((actor) => {
+      this.actorArchived = actor.archived == true
+    })
   }
 
   loadTab(tabIndex: number): void {

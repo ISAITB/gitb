@@ -333,8 +333,14 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
       val forceSequentialExecution = ParameterExtractor.optionalBodyParameter(request, ParameterNames.SEQUENTIAL).getOrElse("false").toBoolean
       if (testCaseIds.isDefined && testCaseIds.get.nonEmpty) {
         authorizationManager.canExecuteTestCases(request, testCaseIds.get, specId, systemId, actorId).flatMap { _ =>
-          testExecutionManager.startHeadlessTestSessions(testCaseIds.get, systemId, actorId, None, None, forceSequentialExecution, None, i18nManager.resolveLanguage(request)).map { _ =>
-            ResponseConstructor.constructEmptyResponse
+          actorManager.getById(actorId).flatMap { actor =>
+            if (actor.exists(_.archived)) {
+              Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testCase.archived")))
+            } else {
+              testExecutionManager.startHeadlessTestSessions(testCaseIds.get, systemId, actorId, None, None, forceSequentialExecution, None, i18nManager.resolveLanguage(request)).map { _ =>
+                ResponseConstructor.constructEmptyResponse
+              }
+            }
           }
         }
       } else {

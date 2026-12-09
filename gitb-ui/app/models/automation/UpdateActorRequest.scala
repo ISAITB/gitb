@@ -24,6 +24,7 @@ case class UpdateActorRequest(actorApiKey: String,
                               reportMetadata: Option[Option[String]],
                               default: Option[Option[Boolean]],
                               hidden: Option[Boolean],
+                              archived: Option[Boolean],
                               displayOrder: Option[Option[Short]],
                               communityApiKey: String,
                               translations: FieldTranslations = Map.empty) {

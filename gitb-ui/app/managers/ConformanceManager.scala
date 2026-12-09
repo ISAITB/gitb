@@ -18,13 +18,14 @@ package managers
 import actors.events.{ConformanceStatementSucceededEvent, ConformanceStatementUpdatedEvent}
 import com.gitb.tr.TestResultType
 import config.Configurations
+import exceptions.{ErrorCodes, UserException}
 import managers.ConformanceManager._
 import managers.translations.TagTranslations
 import managers.translations.Translations.{EntityTranslations, FieldTranslations}
 import managers.triggers.TriggerHelper
 import models.Enums.{ConformanceStatementItemType, OrganizationType, TestResultStatus, UserRole}
 import models.snapshot._
-import models.statement.{AvailableStatementsSearchCriteria, ConformanceItemTreeData, ConformanceStatementResults, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria, TestCaseTagInfo}
+import models.statement.{ArchivedStatements, AvailableStatementsSearchCriteria, ConformanceItemTreeData, ConformanceStatementResults, ConformanceStatementSearchCriteria, ConformanceStatementTestSearchCriteria, TestCaseTagInfo}
 import models.{FileInfo, PagingStatus, _}
 import org.apache.commons.lang3.Strings
 import org.apache.pekko.NotUsed
@@ -316,14 +317,14 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
         // Load the relevant specifications.
         specifications <- PersistenceSchema.specifications
           .filterOpt(domainId)((q, id) => q.domain === id)
-          .filter(_.hidden === false)
+          .filter(x => x.hidden === false && x.archived === false)
           .map(x => (x.id, x.fullname, x.description, x.group, x.domain, x.displayOrder))
           .sortBy(_._2.asc)
           .result
         // Load the domain's relevant actors.
         actors <- PersistenceSchema.actors
           .join(PersistenceSchema.specificationHasActors).on(_.id === _.actorId)
-          .filter(_._1.hidden === false)
+          .filter(x => x._1.hidden === false && x._1.archived === false)
           .filterOpt(domainId)((q, id) => q._1.domain === id)
           .map(x => (x._1.id, x._1.name, x._1.desc, x._2.specId, x._1.default))
           .sortBy(_._2.asc)
@@ -841,8 +842,9 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																						communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
 																						orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]],
 																						sortColumn: Option[String], sortOrder: Option[String],
-																						snapshotId: Option[Long], prefixSpecificationNameWithGroup: Boolean): Future[ConformanceStatusBuilder[ConformanceStatementFull]] = {
-		getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId)
+																						snapshotId: Option[Long], prefixSpecificationNameWithGroup: Boolean,
+																						archived: ArchivedStatements.Value = ArchivedStatements.Include): Future[ConformanceStatusBuilder[ConformanceStatementFull]] = {
+		getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId, archived)
 			.flatMap(query => DB.run(query.result))
 			.map { results =>
 				val resultBuilder = new ConformanceStatusBuilder[ConformanceStatementFull](recordDetails = true)
@@ -863,17 +865,17 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																			communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
 																			orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]], status: Option[List[String]],
 																			updateTimeStart: Option[String], updateTimeEnd: Option[String], sortColumn: Option[String], sortOrder: Option[String],
-																			snapshotId: Option[Long], language: String): Future[Source[ConformanceStatementFull, NotUsed]] = {
+																			snapshotId: Option[Long], language: String, archived: ArchivedStatements.Value): Future[Source[ConformanceStatementFull, NotUsed]] = {
 		val statementsToInclude: Future[Option[Set[(Long, Long)]]] = if (status.isDefined || updateTimeStart.isDefined || updateTimeEnd.isDefined) {
 			getConformanceStatements(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters,
-				status, updateTimeStart, updateTimeEnd, sortColumn, sortOrder, snapshotId
+				status, updateTimeStart, updateTimeEnd, sortColumn, sortOrder, snapshotId, archived
 			).map(statements => Some(statements.map(statement => (statement.systemId, statement.actorId)).toSet))
 		} else {
 			Future.successful(None)
 		}
 		for {
 			included <- statementsToInclude
-			query <- getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId)
+			query <- getConformanceResultFullQuery(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId, archived)
 		} yield {
 			val action = query.result
 				.withStatementParameters(rsType = ResultSetType.ForwardOnly, rsConcurrency = ResultSetConcurrency.ReadOnly, fetchSize = Int.MinValue)
@@ -894,7 +896,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 	private def getConformanceResultFullQuery(domainIds: Option[List[Long]], specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],
 																						communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
 																						orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]],
-																						sortColumn: Option[String], sortOrder: Option[String], snapshotId: Option[Long]): Future[ConformanceResultFullDbQuery] = {
+																						sortColumn: Option[String], sortOrder: Option[String], snapshotId: Option[Long],
+																						archived: ArchivedStatements.Value): Future[ConformanceResultFullDbQuery] = {
 		communityHelper.memberIdsToUse(organizationIds, systemIds, orgParameters, sysParameters).map { memberIds =>
 			val query: ConformanceResultFullDbQuery = if (snapshotId.isDefined) {
 				PersistenceSchema.conformanceSnapshotResults
@@ -917,6 +920,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.filterOpt(communityIds)((q, ids) => q._1._1._1._1._1._1._1._1._1._1._2.community inSet ids)
 					.filterOpt(memberIds.organisationIds)((q, ids) => q._1._1._1._1._1._1._1._1._1._1._1.organisationId inSet ids)
 					.filterOpt(memberIds.systemIds)((q, ids) => q._1._1._1._1._1._1._1._1._1._1._1.systemId inSet ids)
+					.filterOpt(archivedFlagFilter(archived))((q, value) => q._1._1._1._1._1._1._1._2.archived === value)
 					.map(x => (
 						(x._1._1._1._2.id, x._1._1._1._2.shortname), // 1.1: Community ID, 1.2: Community shortname
 						(x._1._1._1._1._2.id, x._1._1._1._1._2.shortname), // 2.1: Organisation ID, 2.2: Organisation shortname
@@ -949,6 +953,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.filterOpt(communityIds)((q, ids) => q._1._1._1._2.id inSet ids)
 					.filterOpt(memberIds.organisationIds)((q, ids) => q._1._1._1._1._2.id inSet ids)
 					.filterOpt(memberIds.systemIds)((q, ids) => q._1._1._1._1._1._1._1._1._1._1.sut inSet ids)
+					.filterOpt(archivedFlagFilter(archived))((q, value) => q._1._1._1._1._1._1._1._2.archived === value)
 					.map(x => (
 						(x._1._1._1._2.id, x._1._1._1._2.shortname), // 1.1: Community ID, 1.2: Community shortname
 						(x._1._1._1._1._2.id, x._1._1._1._1._2.shortname), // 2.1: Organisation ID, 2.2: Organisation shortname
@@ -1031,23 +1036,68 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																	 communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
 																	 orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]], status: Option[List[String]],
 																	 updateTimeStart: Option[String], updateTimeEnd: Option[String], sortColumn: Option[String], sortOrder: Option[String],
-																	 snapshotId: Option[Long]): Future[List[ConformanceStatementFull]] = {
+																	 snapshotId: Option[Long], archived: ArchivedStatements.Value): Future[List[ConformanceStatementFull]] = {
 		// Collect results and calculate status.
-		getConformanceStatementsResultBuilder(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId, prefixSpecificationNameWithGroup = true).map { resultBuilder =>
+		for {
+			resultBuilder <- getConformanceStatementsResultBuilder(domainIds, specIds, specGroupIds, actorIds, communityIds, organizationIds, systemIds, orgParameters, sysParameters, sortColumn, sortOrder, snapshotId, prefixSpecificationNameWithGroup = true, archived)
+			archivedActorIds <- getArchivedActorIdsForStatusCheck(snapshotId, status, archived)
+		} yield {
 			// Apply non-DB filtering.
 			resultBuilder.getDetails(Some(new ConformanceStatusBuilder.FilterCriteria(
 				dateFromFilterString(updateTimeStart),
 				dateFromFilterString(updateTimeEnd),
-				status))
+				status, archivedActorIds))
 			)
 		}
+	}
+
+	private def archivedFlagFilter(archived: ArchivedStatements.Value): Option[Boolean] = {
+		archived match {
+			case ArchivedStatements.Exclude => Some(false)
+			case ArchivedStatements.Only => Some(true)
+			case _ => None
+		}
+	}
+
+	/**
+	 * The archived actors that need to be known to apply a status filter that also includes archived statements.
+	 */
+	private def getArchivedActorIdsForStatusCheck(snapshotId: Option[Long], status: Option[List[String]], archived: ArchivedStatements.Value): Future[Set[Long]] = {
+		if (status.isDefined && archived == ArchivedStatements.Include) {
+			val query = snapshotId match {
+				case Some(id) => PersistenceSchema.conformanceSnapshotActors.filter(_.snapshotId === id).filter(_.archived === true).map(_.id)
+				case None => PersistenceSchema.actors.filter(_.archived === true).map(_.id)
+			}
+			DB.run(query.result).map(_.toSet)
+		} else {
+			Future.successful(Set.empty)
+		}
+	}
+
+	def isSpecificationArchived(specificationId: Long, snapshotId: Option[Long]): Future[Boolean] = {
+		val query = snapshotId match {
+			case Some(id) => PersistenceSchema.conformanceSnapshotSpecifications.filter(_.snapshotId === id).filter(_.id === specificationId).map(_.archived)
+			case None => PersistenceSchema.specifications.filter(_.id === specificationId).map(_.archived)
+		}
+		DB.run(query.result.headOption).map(_.getOrElse(false))
+	}
+
+	/**
+	 * Whether an actor (and hence its conformance statements) is archived, currently or in a conformance snapshot.
+	 */
+	def isActorArchived(actorId: Long, snapshotId: Option[Long]): Future[Boolean] = {
+		val query = snapshotId match {
+			case Some(id) => PersistenceSchema.conformanceSnapshotActors.filter(_.snapshotId === id).filter(_.id === actorId).map(_.archived)
+			case None => PersistenceSchema.actors.filter(_.id === actorId).map(_.archived)
+		}
+		DB.run(query.result.headOption).map(_.getOrElse(false))
 	}
 
 	def getConformanceStatements(domainIds: Option[List[Long]], specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],
 															 communityIds: Option[List[Long]], organizationIds: Option[List[Long]], systemIds: Option[List[Long]],
 															 orgParameters: Option[Map[Long, Set[String]]], sysParameters: Option[Map[Long, Set[String]]],
 															 status: Option[List[String]], updateTimeStart: Option[String], updateTimeEnd: Option[String],
-															 sortColumn: Option[String], sortOrder: Option[String], snapshotId: Option[Long]): Future[List[ConformanceStatementFull]] = {
+															 sortColumn: Option[String], sortOrder: Option[String], snapshotId: Option[Long], archived: ArchivedStatements.Value): Future[List[ConformanceStatementFull]] = {
 		communityHelper.memberIdsToUse(organizationIds, systemIds, orgParameters, sysParameters).flatMap { memberIds =>
 			val query: ConformanceResultDbQuery = if (snapshotId.isDefined) {
 				PersistenceSchema.conformanceSnapshotResults
@@ -1068,6 +1118,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.filterOpt(communityIds)((q, ids) => q._1._1._1._1._1._1._1._1._2.community inSet ids)
 					.filterOpt(memberIds.organisationIds)((q, ids) => q._1._1._1._1._1._1._1._1._1.organisationId inSet ids)
 					.filterOpt(memberIds.systemIds)((q, ids) => q._1._1._1._1._1._1._1._1._1.systemId inSet ids)
+					.filterOpt(archivedFlagFilter(archived))((q, value) => q._1._1._1._1._1._1._2.archived === value)
 					.map(x => (
 						(x._1._1._2.id, x._1._1._2.shortname), // 1.1: Community ID, 1.2: Community shortname
 						(x._1._1._1._2.id, x._1._1._1._2.shortname), // 2.1: Organisation ID, 2.2: Organisation shortname
@@ -1096,6 +1147,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					.filterOpt(communityIds)((q, ids) => q._1._1._2.id inSet ids)
 					.filterOpt(memberIds.organisationIds)((q, ids) => q._1._1._1._2.id inSet ids)
 					.filterOpt(memberIds.systemIds)((q, ids) => q._1._1._1._1._1._1._1._1.sut inSet ids)
+					.filterOpt(archivedFlagFilter(archived))((q, value) => q._1._1._1._1._1._1._2.archived === value)
 					.map(x => (
 						(x._1._1._2.id, x._1._1._2.shortname), // 1.1: Community ID, 1.2: Community shortname
 						(x._1._1._1._2.id, x._1._1._1._2.shortname), // 2.1: Organisation ID, 2.2: Organisation shortname
@@ -1131,7 +1183,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					})
 					.result.map(_.toList)
 			)
-		}.map { results =>
+		}.zip(getArchivedActorIdsForStatusCheck(snapshotId, status, archived)).map { case (results, archivedActorIds) =>
 			val resultBuilder = new ConformanceStatusBuilder[ConformanceStatementFull](recordDetails = false)
 			results.foreach { result =>
 				var specName = result._6._2
@@ -1162,7 +1214,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 			resultBuilder.getOverview(Some(new ConformanceStatusBuilder.FilterCriteria(
 				dateFromFilterString(updateTimeStart),
 				dateFromFilterString(updateTimeEnd),
-				status))
+				status, archivedActorIds))
 			)
 		}
 	}
@@ -1210,8 +1262,16 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 		}
 	}
 
-  def getConformanceStatementsForSystemPaged(page: Long, limit: Long, searchCriteria: ConformanceStatementSearchCriteria, systemId: Long, snapshotId: Option[Long] = None, language: Option[String] = None): Future[SearchResult[ConformanceStatementItem]] = {
-    getConformanceStatementsForSystem(systemId, None, snapshotId, language = language).map { statements =>
+  def getConformanceStatementsForSystemPaged(page: Long, limit: Long, searchCriteria: ConformanceStatementSearchCriteria, systemId: Long, isAdmin: Boolean, snapshotId: Option[Long] = None, language: Option[String] = None): Future[SearchResult[ConformanceStatementItem]] = {
+    getConformanceStatementsForSystem(systemId, None, snapshotId, language = language, includeArchived = searchCriteria.archived).flatMap { statements =>
+      // Administrators need to also know of archived statements to be able to request their display.
+      val hasStatements = if (statements.isEmpty && isAdmin && !searchCriteria.archived) {
+        getConformanceStatementsForSystem(systemId, None, snapshotId, withResults = false, includeArchived = true).map(_.nonEmpty)
+      } else {
+        Future.successful(statements.nonEmpty)
+      }
+      hasStatements.map((statements, _))
+    }.map { case (statements, hasStatements) =>
       // Apply paging.
       val filteredResults = if (searchCriteria.filteringNeeded()) {
         filterStatements(statements, searchCriteria, onlyCheckStatus = false)
@@ -1223,7 +1283,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
         pageStatements(filteredResults, pagingInfo),
         pagingInfo.count,
         Some(() => {
-          Map("hasStatements" -> JsBoolean(statements.nonEmpty))
+          Map("hasStatements" -> JsBoolean(hasStatements))
         })
       )
     }
@@ -1271,7 +1331,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
     }
   }
 
-  def getConformanceStatementsForSystem(systemId: Long, actorId: Option[Long] = None, snapshotId: Option[Long] = None, withDescriptions: Boolean = false, withResults: Boolean = true, language: Option[String] = None): Future[Iterable[ConformanceStatementItem]] = {
+  def getConformanceStatementsForSystem(systemId: Long, actorId: Option[Long] = None, snapshotId: Option[Long] = None, withDescriptions: Boolean = false, withResults: Boolean = true, language: Option[String] = None, includeArchived: Boolean = true): Future[Iterable[ConformanceStatementItem]] = {
 		DB.run(
 			for {
 				statements <- {
@@ -1285,6 +1345,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 							.joinLeft(PersistenceSchema.specificationGroups).on(_._1._1._1._2.group === _.id)
 							.filter(_._1._1._1._1._1.sut === systemId)
 							.filterOpt(actorId)((q, id) => q._1._1._1._1._1.actor === id)
+							.filterOpt(Option.when(!includeArchived)(false))((q, value) => q._1._1._1._2.archived === value)
 							.map(x => (
 								(x._1._1._2.id, x._1._1._2.fullname, x._1._1._2.description), // 1.1: Domain ID, 1.2: Domain name, 1.3: Description
 								(x._1._1._1._1._2.id, x._1._1._1._1._2.fullname, x._1._1._1._1._2.displayOrder, x._1._1._1._1._2.description), // 2.1: Specification ID, 2.2: Specification name, 2.3: Specification display order, 2.4: Specification description
@@ -1303,6 +1364,7 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 							.filter(_._1._1._1._1._1.snapshotId === snapshotId.get)
 							.filter(_._1._1._1._1._1.systemId === systemId)
 							.filterOpt(actorId)((q, id) => q._1._1._1._1._1.actorId === id)
+							.filterOpt(Option.when(!includeArchived)(false))((q, value) => q._1._1._1._2.archived === value)
 							.map(x => (
 								(x._1._1._2.id, x._1._1._2.fullname, x._1._1._2.description), // 1.1: Domain ID, 1.2: Domain name, 1.3: Description
 								(x._1._1._1._1._2.id, x._1._1._1._1._2.fullname, x._1._1._1._1._2.displayOrder, x._1._1._1._1._2.description), // 2.1: Specification ID, 2.2: Specification name, 2.3: Specification display order, 2.4: Specification description
@@ -1682,6 +1744,13 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 																	): Future[Unit] = {
 		val onSuccessCalls = mutable.ListBuffer[() => _]()
 		val dbAction = for {
+			// The configuration of an archived statement cannot be updated.
+			actorArchived <- PersistenceSchema.actors.filter(_.id === actorId).map(_.archived).result.head
+			_ <- if (actorArchived) {
+				DBIO.failed(UserException(ErrorCodes.API_ACTOR_ARCHIVED, I18nMessage("error.statement.archivedConfiguration")))
+			} else {
+				DBIO.successful(())
+			}
 			// Check if the user is the admin (to see if she can update admin-only properties).
 			isAdmin <- PersistenceSchema.users.filter(_.id === userId).map(x => x.role).result.head.map(x => {
 				x == UserRole.CommunityAdmin.id.toShort || x == UserRole.SystemAdmin.id.toShort
@@ -1937,8 +2006,8 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 						(x._1._1._1._2.id, x._1._1._1._2.shortname, x._1._1._1._2.fullname, x._1._1._1._2.apiKey), // 1. Organisation
 						(x._1._1._1._1._2.id, x._1._1._1._1._2.shortname, x._1._1._1._1._2.fullname, x._1._1._1._1._2.description, x._1._1._1._1._2.apiKey, x._1._1._1._1._2.badgeKey, x._1._1._1._1._2.version), // 2. System
 						(x._1._1._1._1._1._2.id, x._1._1._1._1._1._2.shortname, x._1._1._1._1._1._2.fullname, x._1._1._1._1._1._2.description, x._1._1._1._1._1._2.reportMetadata), // 3. Domain
-						(x._1._1._1._1._1._1._2.id, x._1._1._1._1._1._1._2.actorId, x._1._1._1._1._1._1._2.name, x._1._1._1._1._1._1._2.desc, x._1._1._1._1._1._1._2.apiKey, x._1._1._1._1._1._1._2.reportMetadata), // 4. Actor
-						(x._1._1._1._1._1._1._1._1._2.id, x._1._1._1._1._1._1._1._1._2.shortname, x._1._1._1._1._1._1._1._1._2.fullname, x._1._1._1._1._1._1._1._1._2.description, x._1._1._1._1._1._1._1._1._2.apiKey, x._1._1._1._1._1._1._1._1._2.displayOrder, x._1._1._1._1._1._1._1._1._2.reportMetadata), // 5. Specification
+						(x._1._1._1._1._1._1._2.id, x._1._1._1._1._1._1._2.actorId, x._1._1._1._1._1._1._2.name, x._1._1._1._1._1._1._2.desc, x._1._1._1._1._1._1._2.apiKey, x._1._1._1._1._1._1._2.reportMetadata, x._1._1._1._1._1._1._2.archived), // 4. Actor
+						(x._1._1._1._1._1._1._1._1._2.id, x._1._1._1._1._1._1._1._1._2.shortname, x._1._1._1._1._1._1._1._1._2.fullname, x._1._1._1._1._1._1._1._1._2.description, x._1._1._1._1._1._1._1._1._2.apiKey, x._1._1._1._1._1._1._1._1._2.displayOrder, x._1._1._1._1._1._1._1._1._2.reportMetadata, x._1._1._1._1._1._1._1._1._2.archived), // 5. Specification
 						(x._1._1._1._1._1._1._1._2.map(_.id), x._1._1._1._1._1._1._1._2.map(_.shortname), x._1._1._1._1._1._1._1._2.map(_.fullname), x._1._1._1._1._1._1._1._2.map(_.description), x._1._1._1._1._1._1._1._2.map(_.displayOrder), x._1._1._1._1._1._1._1._2.map(_.reportMetadata)), // 6. Specification group
 						(x._1._2.id, x._1._2.shortname, x._1._2.fullname, x._1._2.description, x._1._2.testSuiteOrder, x._1._2.identifier, x._1._2.isOptional, x._1._2.isDisabled, x._1._2.tags, x._1._2.specReference, x._1._2.specDescription, x._1._2.specLink, x._1._2.version), // 7. Test case
 						(x._1._1._2.id, x._1._1._2.shortname, x._1._1._2.fullname, x._1._1._2.description, x._1._1._2.identifier, x._1._1._2.specReference, x._1._1._2.specDescription, x._1._1._2.specLink, x._1._1._2.version, x._1._1._2.order), // 8. Test suite
@@ -1973,9 +2042,9 @@ class ConformanceManager @Inject() (repositoryUtil: RepositoryUtils,
 					// 3. Domain
 					dbActions += addIfNotProcessed(addedDomains, result._3._1, () => PersistenceSchema.conformanceSnapshotDomains += ConformanceSnapshotDomain(id = result._3._1, shortname = result._3._2, fullname = result._3._3, description = result._3._4, reportMetadata = result._3._5, snapshotId = snapshotId))
 					// 4. Actor
-					dbActions += addIfNotProcessed(addedActors, result._4._1, () => PersistenceSchema.conformanceSnapshotActors += ConformanceSnapshotActor(id = result._4._1, actorId = result._4._2, name = result._4._3, description = result._4._4, reportMetadata = result._4._6, visible = visibleActorsIds.contains(result._4._1), apiKey = result._4._5, snapshotId = snapshotId))
+					dbActions += addIfNotProcessed(addedActors, result._4._1, () => PersistenceSchema.conformanceSnapshotActors += ConformanceSnapshotActor(id = result._4._1, actorId = result._4._2, name = result._4._3, description = result._4._4, reportMetadata = result._4._6, visible = visibleActorsIds.contains(result._4._1), apiKey = result._4._5, snapshotId = snapshotId, archived = result._4._7))
 					// 5. Specification
-					dbActions += addIfNotProcessed(addedSpecifications, result._5._1, () => PersistenceSchema.conformanceSnapshotSpecifications += ConformanceSnapshotSpecification(id = result._5._1, shortname = result._5._2, fullname = result._5._3, description = result._5._4, reportMetadata = result._5._7, apiKey = result._5._5, displayOrder = result._5._6, snapshotId = snapshotId))
+					dbActions += addIfNotProcessed(addedSpecifications, result._5._1, () => PersistenceSchema.conformanceSnapshotSpecifications += ConformanceSnapshotSpecification(id = result._5._1, shortname = result._5._2, fullname = result._5._3, description = result._5._4, reportMetadata = result._5._7, apiKey = result._5._5, displayOrder = result._5._6, snapshotId = snapshotId, archived = result._5._8))
 					// 6. Specification group
 					if (result._6._1.isDefined) {
 						dbActions += addIfNotProcessed(addedSpecificationGroups, result._6._1.get, () => PersistenceSchema.conformanceSnapshotSpecificationGroups += ConformanceSnapshotSpecificationGroup(id = result._6._1.get, shortname = result._6._2.get, fullname = result._6._3.get, description = result._6._4.flatten, reportMetadata = result._6._6.flatten, displayOrder = result._6._5.get, snapshotId = snapshotId))

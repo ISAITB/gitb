@@ -263,8 +263,14 @@ class TestSuiteService @Inject() (authorizedAction: AuthorizedAction,
 	def moveTestSuiteToSpecification(testSuiteId: Long): Action[AnyContent] = authorizedAction.async { request =>
 		val specificationId = ParameterExtractor.requiredBodyParameter(request, ParameterNames.SPECIFICATION_ID).toLong
 		authorizationManager.canMoveTestSuite(request, testSuiteId, specificationId).flatMap { _ =>
-			testSuiteManager.moveTestSuiteToSpecification(testSuiteId, specificationId).map { _ =>
-				ResponseConstructor.constructEmptyResponse
+			specificationManager.containsArchivedSpecification(List(specificationId)).flatMap { archivedTarget =>
+				if (archivedTarget) {
+					Future.successful(ResponseConstructor.constructBadRequestResponse(ErrorCodes.INVALID_REQUEST, I18nMessage("error.testSuite.archivedSpecification")))
+				} else {
+					testSuiteManager.moveTestSuiteToSpecification(testSuiteId, specificationId).map { _ =>
+						ResponseConstructor.constructEmptyResponse
+					}
+				}
 			}.recoverWith {
 				case e: UserException =>
 					e.errorCode match {

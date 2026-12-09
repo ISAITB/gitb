@@ -1027,7 +1027,7 @@ class RepositoryUtils @Inject() (dbConfigProvider: DatabaseConfigProvider)
 				displayOrder = Some(tdlActor.getDisplayOrder)
 			}
 			val actorTexts = collector.actor(tdlActor.getId)
-			new models.Actor(0L, tdlActor.getId, actorTexts.resolve(DataTranslationManager.FieldName, tdlActor.getName), Option(actorTexts.resolve(DataTranslationManager.FieldDescription, tdlActor.getDesc)), Option(tdlActor.getReportMetadata), Option(tdlActor.isDefault), tdlActor.isHidden, displayOrder, None, Some(endpoints), None, None)
+			new models.Actor(0L, tdlActor.getId, actorTexts.resolve(DataTranslationManager.FieldName, tdlActor.getName), Option(actorTexts.resolve(DataTranslationManager.FieldDescription, tdlActor.getDesc)), Option(tdlActor.getReportMetadata), Option(tdlActor.isDefault), tdlActor.isHidden, displayOrder, None, Some(endpoints), None, None, false, false)
 		}
 		actors
 	}
