@@ -319,7 +319,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
   private def generateTestStepPdfReport(xmlFile: Path, pdfReport: Path, language: String): Path = {
     Using.resource(Files.newInputStream(xmlFile)) { fis =>
       Using.resource(Files.newOutputStream(pdfReport)) { fos =>
-        ReportGenerator.getInstance().writeTestStepStatusReport(fis, reportText(language, "report.step.title"), fos, reportHelper.createReportSpecs(None, language))
+        ReportGenerator.getInstance().writeTestStepStatusReport(fis, reportText(language, "report.step.title"), fos, reportHelper.createReportSpecs(None, language).withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(xmlFile.getParent)))
         fos.flush()
       }
     }
@@ -3135,6 +3135,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
                 val sessionFolderInfo = repositoryUtils.getPathForTestSessionObj(info.sessionId.get, Some(testResult._1.startTime), isExpected = true)
                 try {
                   val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile, language)
+                  // The specs are used synchronously here for one session at a time.
+                  specs.withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(sessionFolderInfo.path))
                   for (stepReport <- list) {
                     testCaseOverview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(stepReport.getWrapped, stepReport.getTitle, specs))
                   }

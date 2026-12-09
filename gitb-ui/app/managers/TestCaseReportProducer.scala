@@ -94,7 +94,7 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
         if (sessionData.isDefined) {
           val reportData = contentType match {
             case Some(Constants.MimeTypePDF) => (".report.pdf", (input: ReportGenerationInput) => {
-              generateDetailedTestCaseReportPdf(input, sessionData.get, labelSupplier.getOrElse(() => Future.successful(Map.empty[Short, CommunityLabels])).apply(), reportSpecSupplier.getOrElse(() => reportHelper.createReportSpecs(None, language)).apply(), adminView, language)
+              generateDetailedTestCaseReportPdf(input, sessionData.get, labelSupplier.getOrElse(() => Future.successful(Map.empty[Short, CommunityLabels])).apply(), reportSpecSupplier.getOrElse(() => reportHelper.createReportSpecs(None, language)).apply().withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(sessionFolderInfo.path)), adminView, language)
             })
             case _ => (".report.xml", (input: ReportGenerationInput) => {
               generateDetailedTestCaseReportXml(input, sessionData.get, adminView, language)
@@ -163,13 +163,28 @@ class TestCaseReportProducer @Inject() (reportHelper: ReportHelper,
               // Rewrite the pointers once - the same mutated step reports feed both writers below.
               testSessionDataFileNamer.applyNames(references, fileNames)
               val inlineFileContents = testSessionDataFileNamer.inlineFileContents(references)
+              // The names that now stand for the files, for the content displayed inline in the PDF report. The (small) contents
+              // that were never stored in files are written to temporary files, deleted once the reports are produced.
+              val temporaryFiles = ListBuffer[Path]()
+              val namedFiles: Map[String, Path] = references.map { ref =>
+                val file = ref.inlineContent match {
+                  case Some(content) =>
+                    val temporaryFile = repositoryUtils.getReportTempFile(".data")
+                    Files.createDirectories(temporaryFile.getParent)
+                    temporaryFiles += Files.write(temporaryFile, content)
+                    temporaryFile
+                  case None => dataFolder.resolve(ref.uuid)
+                }
+                s"[${fileNames.getOrElse(ref.uuid, ref.uuid)}]" -> file
+              }.toMap
               val pdfInput = ReportGenerationInput(stepReports, new File(sessionFolderInfo.path.toFile, UUID.randomUUID().toString + ".reportData.pdf"), testCase, sessionId, keepStepContexts = true)
               val xmlInput = pdfInput.copy(exportedReportPath = new File(sessionFolderInfo.path.toFile, UUID.randomUUID().toString + ".reportData.xml"))
-              for {
+              val exportResult = for {
                 labels <- labelSupplier.apply()
-                pdfReportPath <- generateDetailedTestCaseReportPdf(pdfInput, sessionData.get, Future.successful(labels), reportSpecSupplier.apply(), adminView, language)
+                pdfReportPath <- generateDetailedTestCaseReportPdf(pdfInput, sessionData.get, Future.successful(labels), reportSpecSupplier.apply().withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(sessionFolderInfo.path, namedFiles)), adminView, language)
                 xmlReportPath <- generateDetailedTestCaseReportXml(xmlInput, sessionData.get, adminView, language)
               } yield TestSessionDataExport(Some(xmlReportPath), Some(pdfReportPath), fileNames, inlineFileContents, sessionFolderInfo)
+              exportResult.andThen { case _ => temporaryFiles.foreach(Files.deleteIfExists) }
             }
           }
         } else {

@@ -15,7 +15,7 @@
 
 package managers
 
-import com.gitb.reports.ReportSpecs
+import com.gitb.reports.{FileReferenceResolver, ReportSpecs}
 import config.Configurations
 import org.apache.commons.lang3.Strings
 import org.slf4j.{Logger, LoggerFactory}
@@ -23,7 +23,7 @@ import utils.RepositoryUtils
 
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.Await
 import scala.concurrent.duration.{Duration, SECONDS}
@@ -47,6 +47,35 @@ class ReportHelper @Inject()(repositoryUtils: RepositoryUtils, communityResource
   def translator(language: String): java.util.function.BiFunction[String, java.util.Map[String, AnyRef], String] = {
     (key: String, params: java.util.Map[String, AnyRef]) => {
       i18nManager.text(language, key, params.asScala.view.mapValues(x => x: Any).toMap)
+    }
+  }
+
+  /**
+   * Resolves the file references found in the step reports of a test session (needed to display content inline in
+   * reports): the "___[[uuid]]___" pointers to the values stored in the session's data folders (see
+   * [[utils.RepositoryUtils.decoupleLargeData]]) and, optionally, other named references (e.g. the "[file name]"
+   * values of the test session data export).
+   *
+   * @param sessionFolder The folder of the test session.
+   * @param namedFiles The files for given reference values, taking precedence over the pointers.
+   */
+  def sessionFileReferenceResolver(sessionFolder: Path, namedFiles: Map[String, Path] = Map.empty): FileReferenceResolver = {
+    (reference: String) => {
+      namedFiles.get(reference) match {
+        case Some(file) => file
+        case None =>
+          if (reference.startsWith("___[[") && reference.endsWith("]]___")) {
+            val fileName = reference.substring(5, reference.length - 5)
+            Seq(false, true)
+              .map(tempData => repositoryUtils.getPathForTestSessionData(sessionFolder, tempData).normalize())
+              // Never navigate out of the data folder.
+              .map(dataFolder => dataFolder -> dataFolder.resolve(fileName).normalize())
+              .collectFirst { case (dataFolder, file) if file.startsWith(dataFolder) && Files.isRegularFile(file) => file }
+              .orNull
+          } else {
+            null
+          }
+      }
     }
   }
 

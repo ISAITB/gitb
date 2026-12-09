@@ -47,6 +47,19 @@
         font-family: "FreeMono";
         font-size: 12px;
     }
+
+    .context-item-preformatted {
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+
+    .context-item-with-image {
+        page-break-inside: avoid;
+    }
+
+    .context-item-image img {
+        display: block;
+    }
 </#macro>
 <#macro printStep report id subTitle="" subTitleLink="">
     <div class="step-report">
@@ -126,15 +139,22 @@
     </div>
 </#macro>
 <#macro printItem item>
-    <div class="context-item border-normal context-item-background-${item.styleLevel}">
-        <#if !item.value?? && !item.items??>
+    <div class="context-item border-normal context-item-background-${item.styleLevel}<#if item.withImage> context-item-with-image</#if>">
+        <#if item.imageUri??>
+            <#if item.key?? && item.key != "">
+                <div class="context-item-key">${escape(item.key)}</div>
+            </#if>
+            <div class="context-item-value context-item-image background-normal"><img src="${escape(item.imageUri)}" width="${item.imageWidth?c}" height="${item.imageHeight?c}"/></div>
+        <#elseif !item.value?? && !item.items??>
             <div>${escape(item.key)}</div>
         <#else>
             <#if item.key?? && item.key != "">
                 <div class="context-item-key">${escape(item.key)}</div>
             </#if>
             <#if item.value??>
-                <#if item.skipEscape>
+                <#if item.preformatted>
+                    <div class="context-item-value context-item-preformatted background-normal">${escape(item.value)}</div>
+                <#elseif item.skipEscape>
                     <div class="context-item-value background-normal">${item.value}</div>
                 <#else>
                     <div class="context-item-value background-normal">${escape(item.value)}</div>

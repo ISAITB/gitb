@@ -24,6 +24,48 @@ public class ContextItem {
     private final String level;
     private final boolean skipEscape;
     private final List<ContextItem> items;
+    // Content displayed inline (see ReportGenerator): an image (the URI of a file) with its display size, or preformatted text.
+    private String imageUri;
+    private int imageWidth;
+    private int imageHeight;
+    private boolean preformatted;
+
+    public static ContextItem image(String key, String level, String imageUri, int width, int height) {
+        var item = new ContextItem(key, null, level, false, null);
+        item.imageUri = imageUri;
+        item.imageWidth = width;
+        item.imageHeight = height;
+        return item;
+    }
+
+    public static ContextItem text(String key, String value, String level, boolean skipEscape, boolean preformatted) {
+        var item = new ContextItem(key, value, level, skipEscape, null);
+        item.preformatted = preformatted;
+        return item;
+    }
+
+    public String getImageUri() {
+        return imageUri;
+    }
+
+    public int getImageWidth() {
+        return imageWidth;
+    }
+
+    public int getImageHeight() {
+        return imageHeight;
+    }
+
+    /**
+     * Whether this item or one of its descendants is an image displayed inline (used to keep it, and its label, on one page).
+     */
+    public boolean isWithImage() {
+        return imageUri != null || (items != null && items.stream().anyMatch(ContextItem::isWithImage));
+    }
+
+    public boolean isPreformatted() {
+        return preformatted;
+    }
 
     public ContextItem(String key, String value, String level, boolean skipEscape) {
         this(key, value, level, skipEscape, null);

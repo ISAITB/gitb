@@ -17,6 +17,7 @@ package com.gitb.vs.tdl.rules.testcase;
 
 import com.gitb.core.InputRequestInputType;
 import com.gitb.core.ValueEmbeddingEnumeration;
+import com.gitb.tdl.Instruction;
 import com.gitb.tdl.InstructionOrRequest;
 import com.gitb.tdl.UserInteraction;
 import com.gitb.tdl.UserRequest;
@@ -29,6 +30,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class CheckUserInteractionOptions extends AbstractTestCaseObserver {
+
+    // The maximum bounds applied by the report generator (see InlineContentRenderer in gitb-reports).
+    private static final int REPORT_INLINE_MAX_WIDTH = 900;
+    private static final int REPORT_INLINE_MAX_HEIGHT = 560;
+    private static final int REPORT_INLINE_MAX_LINES = 200;
 
     @Override
     public void handleStep(Object step) {
@@ -44,6 +50,7 @@ public class CheckUserInteractionOptions extends AbstractTestCaseObserver {
                 }
                 for (InstructionOrRequest ir : ((UserInteraction) step).getInstructOrRequest()) {
                     checkDependency(ir, requestNames);
+                    checkReportInline(ir);
                     if (ir instanceof UserRequest ur) {
                         hasInputRequests = true;
                         boolean hasNoOptions = StringUtils.isBlank(ur.getOptions());
@@ -107,6 +114,57 @@ public class CheckUserInteractionOptions extends AbstractTestCaseObserver {
                 if (interaction.getHandler() == null) {
                     addReportItem(ErrorCode.INTERACTION_WITHOUT_EXPECTED_HANDLER, currentTestCase.getId());
                 }
+            }
+        }
+    }
+
+    private void checkReportInline(InstructionOrRequest ir) {
+        boolean reportInline;
+        boolean reported;
+        String maxWidth;
+        String maxHeight;
+        String maxLines;
+        if (ir instanceof Instruction instruction) {
+            reportInline = instruction.isReportInline();
+            reported = instruction.isReport();
+            maxWidth = instruction.getReportInlineMaxWidth();
+            maxHeight = instruction.getReportInlineMaxHeight();
+            maxLines = instruction.getReportInlineMaxLines();
+        } else if (ir instanceof UserRequest request) {
+            reportInline = request.isReportInline();
+            reported = request.isReport();
+            maxWidth = request.getReportInlineMaxWidth();
+            maxHeight = request.getReportInlineMaxHeight();
+            maxLines = request.getReportInlineMaxLines();
+        } else {
+            return;
+        }
+        if (reportInline) {
+            if (!reported) {
+                addReportItem(ErrorCode.REPORT_INLINE_WITHOUT_REPORT, currentTestCase.getId());
+            }
+        } else {
+            if (maxWidth != null) addReportItem(ErrorCode.REPORT_INLINE_OPTIONS_WITHOUT_REPORT_INLINE, currentTestCase.getId(), "reportInlineMaxWidth");
+            if (maxHeight != null) addReportItem(ErrorCode.REPORT_INLINE_OPTIONS_WITHOUT_REPORT_INLINE, currentTestCase.getId(), "reportInlineMaxHeight");
+            if (maxLines != null) addReportItem(ErrorCode.REPORT_INLINE_OPTIONS_WITHOUT_REPORT_INLINE, currentTestCase.getId(), "reportInlineMaxLines");
+        }
+        checkReportInlineBound("reportInlineMaxWidth", maxWidth, REPORT_INLINE_MAX_WIDTH);
+        checkReportInlineBound("reportInlineMaxHeight", maxHeight, REPORT_INLINE_MAX_HEIGHT);
+        checkReportInlineBound("reportInlineMaxLines", maxLines, REPORT_INLINE_MAX_LINES);
+    }
+
+    private void checkReportInlineBound(String attribute, String value, int limit) {
+        // Variable references can only be checked at runtime (invalid values are then ignored).
+        if (value != null && !Utils.isVariableExpression(value)) {
+            try {
+                int number = Integer.parseInt(value.trim());
+                if (number <= 0) {
+                    addReportItem(ErrorCode.REPORT_INLINE_INVALID_BOUND, currentTestCase.getId(), attribute, value);
+                } else if (number > limit) {
+                    addReportItem(ErrorCode.REPORT_INLINE_BOUND_OVER_LIMIT, currentTestCase.getId(), attribute, value, String.valueOf(limit));
+                }
+            } catch (NumberFormatException e) {
+                addReportItem(ErrorCode.REPORT_INLINE_INVALID_BOUND, currentTestCase.getId(), attribute, value);
             }
         }
     }

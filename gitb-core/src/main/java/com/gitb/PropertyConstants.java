@@ -89,6 +89,22 @@ public class PropertyConstants {
 
     public static final String SYSTEM_MAP_API_KEY = "apiKey";
 
+    /*
+     * The keys of the metadata tokens ("key=value" pairs separated with ";") of report items (AnyContent), through which the
+     * test engine passes presentation hints to the UI and to the PDF reports.
+     */
+    public static final String REPORT_METADATA_LEVEL = "level";
+    public static final String REPORT_METADATA_SANITIZED = "sanitized";
+    public static final String REPORT_METADATA_SHOW_CONTROLS = "showControls";
+    public static final String REPORT_METADATA_FORCE_DISPLAY = "forceDisplay";
+    /**
+     * Set to "true" for content to display inline in PDF reports.
+     */
+    public static final String REPORT_METADATA_REPORT_INLINE = "reportInline";
+    public static final String REPORT_METADATA_REPORT_INLINE_MAX_WIDTH = "reportInlineMaxWidth";
+    public static final String REPORT_METADATA_REPORT_INLINE_MAX_HEIGHT = "reportInlineMaxHeight";
+    public static final String REPORT_METADATA_REPORT_INLINE_MAX_LINES = "reportInlineMaxLines";
+
     private static final Set<String> BUILT_IN_PROPERTIES = Set.of(ACTOR_MAP, DOMAIN_MAP, ORGANISATION_MAP, SYSTEM_MAP, SESSION_MAP, STEP_STATUS_MAP, STEP_SUCCESS_MAP, TEST_SUCCESS);
 
     public static boolean isBuiltInProperty(String name) {

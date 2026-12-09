@@ -15,6 +15,7 @@
 
 package com.gitb.reports;
 
+import com.gitb.PropertyConstants;
 import com.gitb.core.AnyContent;
 import com.gitb.core.ValueEmbeddingEnumeration;
 import com.gitb.reports.dto.ConformanceOverview;
@@ -310,6 +311,8 @@ public class ReportGenerator {
             if (tempHtmlFile != null) {
                 FileUtils.deleteQuietly(tempHtmlFile);
             }
+            // The files prepared for the report (e.g. images displayed inline) are no longer needed.
+            specsToUse.deleteTemporaryFiles();
         }
     }
 
@@ -458,6 +461,13 @@ public class ReportGenerator {
                         .orElse(null);
                 String value = null;
                 boolean isEscapedHtml = isEscapedHtml(content, metadata);
+                if (metadata != null && "true".equals(metadata.get(PropertyConstants.REPORT_METADATA_REPORT_INLINE)) && StringUtils.isNotBlank(content.getValue())) {
+                    // The test author asked for the content to be displayed inline (if this is not possible the regular rendering applies).
+                    var inlineItem = InlineContentRenderer.render(content, metadata, metadata.get(PropertyConstants.REPORT_METADATA_LEVEL), isEscapedHtml, specs);
+                    if (inlineItem != null) {
+                        return inlineItem;
+                    }
+                }
                 if (StringUtils.isNotBlank(content.getValue())) {
                     if (content.getEmbeddingMethod() == ValueEmbeddingEnumeration.URI) {
                         value = "["+content.getValue()+"]";
@@ -480,7 +490,7 @@ public class ReportGenerator {
                         }
                     }
                 }
-                String level = metadata != null ? metadata.get("level") : null;
+                String level = metadata != null ? metadata.get(PropertyConstants.REPORT_METADATA_LEVEL) : null;
                 item = new ContextItem(StringUtils.defaultString(content.getName()), value, level, isEscapedHtml);
             } else {
                 var children = content.getItem().stream()
@@ -499,7 +509,7 @@ public class ReportGenerator {
 
     private boolean isEscapedHtml(AnyContent content, Map<String, String> metadata) {
         return content.getMimeType() != null && metadata != null
-                && Objects.equals(metadata.get("sanitized"), "true")
+                && Objects.equals(metadata.get(PropertyConstants.REPORT_METADATA_SANITIZED), "true")
                 && content.getMimeType().startsWith("text/html");
     }
 

@@ -15,13 +15,19 @@
 
 package com.gitb.reports;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -50,7 +56,52 @@ public class ReportSpecs {
     // refer to translation keys, so a translator is needed to present any text. Without one, keys are shown as they are.
     private BiFunction<String, Map<String, Object>, String> translator;
 
+    // Resolves references to content stored outside the report context (needed to display content inline).
+    private FileReferenceResolver fileReferenceResolver;
+    // The temporary files created while preparing content for the report (e.g. images displayed inline).
+    private final List<Path> temporaryFiles = Collections.synchronizedList(new ArrayList<>());
+
     private ReportSpecs() {}
+
+    /**
+     * Creates a new (empty) file in the temporary folder, to be deleted once the report is written (see deleteTemporaryFiles).
+     *
+     * @return The file, or null if no temporary folder is configured.
+     */
+    public Path createTemporaryFile(String suffix) throws IOException {
+        if (tempFolderPath == null) {
+            return null;
+        }
+        Files.createDirectories(tempFolderPath);
+        Path file = Files.createFile(tempFolderPath.resolve(UUID.randomUUID() + suffix));
+        temporaryFiles.add(file);
+        return file;
+    }
+
+    /**
+     * Deletes the files created by createTemporaryFile.
+     */
+    public void deleteTemporaryFiles() {
+        synchronized (temporaryFiles) {
+            for (Path file : temporaryFiles) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException e) {
+                    // The folder is also cleaned up by the calling application.
+                }
+            }
+            temporaryFiles.clear();
+        }
+    }
+
+    public ReportSpecs withFileReferenceResolver(FileReferenceResolver resolver) {
+        this.fileReferenceResolver = resolver;
+        return this;
+    }
+
+    public FileReferenceResolver getFileReferenceResolver() {
+        return fileReferenceResolver;
+    }
 
     public static ReportSpecs build() {
         return new ReportSpecs();

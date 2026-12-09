@@ -15,6 +15,7 @@
 
 package com.gitb.engine.actors.processors;
 
+import com.gitb.PropertyConstants;
 import com.gitb.core.*;
 import com.gitb.engine.CallbackManager;
 import com.gitb.engine.TestbedService;
@@ -561,7 +562,7 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
         DataTypeUtils.setContentValueWithDataType(target, computedValue);
         if (instructionCommand.getMimeType() != null && instructionCommand.getMimeType().startsWith("text/html")) {
             target.setMimeType("text/html");
-            addMetadataToken(target, "sanitized", "true");
+            addMetadataToken(target, PropertyConstants.REPORT_METADATA_SANITIZED, "true");
             target.setValue(TestCaseUtils.sanitizeRichTextValue(target.getValue()));
         }
     }
@@ -800,9 +801,10 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                             instructionContent.setMimeType(fixedValueOrVariable(instruction.getMimeType(), expressionHandler.getVariableResolver(), null));
                             setInstructionValue(instructionContent, instruction, expressionHandler);
                             InstructionLevel level = getInstructionLevel(instruction, expressionHandler);
-                            if (level != null) addMetadataToken(instructionContent, "level", level.value());
-                            if (!instruction.isShowControls()) addMetadataToken(instructionContent, "showControls", "false");
-                            if (instruction.isForceDisplay()) addMetadataToken(instructionContent, "forceDisplay", "true");
+                            if (level != null) addMetadataToken(instructionContent, PropertyConstants.REPORT_METADATA_LEVEL, level.value());
+                            if (!instruction.isShowControls()) addMetadataToken(instructionContent, PropertyConstants.REPORT_METADATA_SHOW_CONTROLS, "false");
+                            if (instruction.isForceDisplay()) addMetadataToken(instructionContent, PropertyConstants.REPORT_METADATA_FORCE_DISPLAY, "true");
+                            addInlineReportTokens(instructionContent, instruction.isReportInline(), instruction.getReportInlineMaxWidth(), instruction.getReportInlineMaxHeight(), instruction.getReportInlineMaxLines(), variableResolver);
                             report.getContext().getItem().add(instructionContent);
                         }
                     } else if (instructionOrRequest instanceof UserRequest request) {
@@ -867,6 +869,38 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
                     }
                     return expectedValue.equals(userInput.getValue());
                 });
+    }
+
+    /**
+     * Records the request to display a reported item's content inline in PDF reports (together with the optional bounds
+     * set by the test author). Bounds that are not positive whole numbers are ignored. The report generator always
+     * applies its own maximum bounds, so the values recorded here can only reduce what is displayed.
+     */
+    private void addInlineReportTokens(AnyContent content, boolean reportInline, String maxWidth, String maxHeight, String maxLines, VariableResolver variableResolver) {
+        if (reportInline) {
+            addMetadataToken(content, PropertyConstants.REPORT_METADATA_REPORT_INLINE, "true");
+            addPositiveNumberToken(content, PropertyConstants.REPORT_METADATA_REPORT_INLINE_MAX_WIDTH, maxWidth, variableResolver);
+            addPositiveNumberToken(content, PropertyConstants.REPORT_METADATA_REPORT_INLINE_MAX_HEIGHT, maxHeight, variableResolver);
+            addPositiveNumberToken(content, PropertyConstants.REPORT_METADATA_REPORT_INLINE_MAX_LINES, maxLines, variableResolver);
+        }
+    }
+
+    private void addPositiveNumberToken(AnyContent content, String tokenKey, String value, VariableResolver variableResolver) {
+        if (value != null) {
+            String resolvedValue = fixedValueOrVariable(value, variableResolver, null);
+            if (resolvedValue != null) {
+                try {
+                    int number = (int) Double.parseDouble(resolvedValue.trim());
+                    if (number > 0) {
+                        addMetadataToken(content, tokenKey, String.valueOf(number));
+                        return;
+                    }
+                } catch (NumberFormatException e) {
+                    // Ignore below.
+                }
+                logger.debug("Ignoring invalid value [{}] for [{}]", resolvedValue, tokenKey);
+            }
+        }
     }
 
     private void addMetadataToken(AnyContent content, String tokenKey, String tokenValue) {
@@ -1064,10 +1098,13 @@ public class InteractionStepProcessorActor extends AbstractTestStepActor<UserInt
             // The value has already been sanitized (see processUserInput) - mark it as such so that the UI
             // and PDF/HTML reports render it as HTML rather than escaped text.
             reportItem.setMimeType("text/html");
-            addMetadataToken(reportItem, "sanitized", "true");
-            addMetadataToken(reportItem, "forceDisplay", "true");
+            addMetadataToken(reportItem, PropertyConstants.REPORT_METADATA_SANITIZED, "true");
+            addMetadataToken(reportItem, PropertyConstants.REPORT_METADATA_FORCE_DISPLAY, "true");
         } else {
             reportItem.setMimeType(requestInfo.getMimeType());
+        }
+        if (requestInfo.getInputType() != InputRequestInputType.SECRET) {
+            addInlineReportTokens(reportItem, requestInfo.isReportInline(), requestInfo.getReportInlineMaxWidth(), requestInfo.getReportInlineMaxHeight(), requestInfo.getReportInlineMaxLines(), variableResolver);
         }
         return reportItem;
     }
