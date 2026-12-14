@@ -122,14 +122,15 @@ class Application @Inject() (cc: ControllerComponents,
     }
   }
 
-  def preFlight(all: String): Action[AnyContent] = defaultAction.async {
+  def preFlight(all: String): Action[AnyContent] = defaultAction.async { request =>
     Future.successful {
-      Ok("").withHeaders(
-        ALLOW -> CorsFilter.origin,
-        ACCESS_CONTROL_ALLOW_ORIGIN -> CorsFilter.origin,
-        ACCESS_CONTROL_ALLOW_METHODS -> CorsFilter.methods,
-        ACCESS_CONTROL_ALLOW_HEADERS -> Configurations.HEADERS_FOR_CORS_FILTERING
-      )
+      // Only the REST API and public resources are open to other origins; for anything else no CORS headers are returned
+      val corsHeaders = CorsFilter.headersFor(request.path)
+      if (CorsFilter.policyFor(request.path) == CorsFilter.RestApi) {
+        Ok("").withHeaders(corsHeaders :+ (ALLOW -> CorsFilter.methods): _*)
+      } else {
+        Ok("").withHeaders(corsHeaders: _*)
+      }
     }
   }
 
