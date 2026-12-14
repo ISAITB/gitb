@@ -1,0 +1,76 @@
+<!--
+  ~ Copyright (C) 2026 European Union
+  ~
+  ~ Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+  ~ versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+  ~
+  ~ You may obtain a copy of the Licence at:
+  ~
+  ~ https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+  ~ "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+  ~ the specific language governing permissions and limitations under the Licence.
+  -->
+
+<div class="sb">
+    <div class="sb-index">
+        <div class="sb-index-inner">
+            <div class="sb-search">
+                <app-search-input inputName="settingsSearch"
+                                  [placeholder]="searchPlaceholder ?? ('settingsBrowser.searchPlaceholder' | t)"
+                                  [(ngModel)]="query" [ngModelOptions]="{standalone: true}" (ngModelChange)="applySearch()" (keydown)="searchKeydown($event)"></app-search-input>
+            </div>
+            <nav class="sb-list" [attr.aria-label]="'settingsBrowser.listLabel' | t">
+                @for (group of listGroups; track group.id) {
+                    @if (group.visible) {
+                        <div class="sb-group">
+                            <div class="sb-group-title">{{ group.title }}</div>
+                            @for (item of group.entries; track item.entry.id) {
+                                @if (item.visible) {
+                                    <a href class="sb-item" [class.active]="item.entry.id == selectedId" [attr.aria-current]="item.entry.id == selectedId ? 'page' : null" (click)="$event.preventDefault(); select(item.entry.id)">
+                                        <span class="sb-item-title">{{ item.entry.title }}</span>
+                                    </a>
+                                }
+                            }
+                        </div>
+                    }
+                }
+                @if (visibleCount == 0) {
+                    <div class="sb-empty">{{ 'settingsBrowser.noMatches' | t }}</div>
+                }
+            </nav>
+        </div>
+    </div>
+    <div class="sb-select">
+        <app-multi-select-filter [config]="narrowConfig" (apply)="narrowSelected($event)"></app-multi-select-filter>
+    </div>
+    <section class="sb-details">
+        <div class="sb-panel">
+            @for (entry of orderedEntries; track entry.id) {
+                @if (visited.has(entry.id)) {
+                    <div class="sb-pane" [hidden]="entry.id != selectedId">
+                        <header class="sb-head">
+                            <h2 class="sb-title">{{ entry.title }}</h2>
+                            @if (entry.source?.fromEnv) {
+                                <div class="sb-pills">
+                                    <app-value-pill [text]="'settingsBrowser.sourceEnvironment' | t" variant="info" [tooltip]="'settingsBrowser.sourceEnvironmentTooltip' | t"></app-value-pill>
+                                </div>
+                            }
+                            @if (entry.description) {
+                                <p class="sb-description">{{ entry.description }}</p>
+                            }
+                        </header>
+                        @if (isReady(entry)) {
+                            <div class="sb-body settings-form">
+                                <ng-container [appSettingsPaneOutlet]="templateFor(entry.id)" [appSettingsPaneOutletActive]="entry.id == selectedId"></ng-container>
+                            </div>
+                        } @else {
+                            <div class="sb-loading"><app-pending-block [pending]="true"></app-pending-block></div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </section>
+</div>

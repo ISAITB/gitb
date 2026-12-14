@@ -60,5 +60,8 @@ export interface MultiSelectConfig<T extends EntityWithId> {
   /** Multi-selection only. Ids of items that are always selected: they are displayed as checked and disabled, and cannot be
    *  removed by the user (not even by clearing the selection). They need to be part of the initial or replaced selection. */
   lockedItemIds?: number[]
+  /** Name of the item field with the text of the group the item belongs to. A (non-selectable) heading is shown before the
+   *  first visible item of each group, so items are expected to be ordered by group. */
+  groupField?: string
 
 }

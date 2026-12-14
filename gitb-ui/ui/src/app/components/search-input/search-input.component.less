@@ -1,0 +1,63 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+@import '../../../styles/less/_common.less';
+
+:host {
+    display: block;
+}
+.search-input {
+    position: relative;
+    input {
+        padding-right: 32px;
+    }
+}
+.search-icon {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    color: @gray;
+}
+// The clear button is a square at the end of the field (not only its icon), so it is easy to click.
+.search-clear {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 4px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: @border-radius;
+    background: transparent;
+    color: @gray;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    &:hover {
+        background-color: @gray-light;
+        color: @gray-dark;
+    }
+    &:focus-visible {
+        outline: 2px solid @blue;
+        outline-offset: -2px;
+    }
+}

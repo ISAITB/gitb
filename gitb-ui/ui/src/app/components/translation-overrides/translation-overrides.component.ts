@@ -69,8 +69,15 @@ export class TranslationOverridesComponent extends BaseComponent {
   columnsKey = ''
   refreshRows = new EventEmitter<void>()
   downloadPending = false
-  collapsed = false
-  collapsedFinished = false
+  /** The languages added since the component was created (for which a note suggests making them available). */
+  private addedLanguages: string[] = []
+
+  /** The added languages that are not yet available to users, with their labels. */
+  get addedUnavailableLanguages(): string[] {
+    return this.addedLanguages
+      .filter(language => !this.languageSettings.availableLanguages.includes(language))
+      .map(language => languageLabel(language, currentLanguage()))
+  }
 
   /** The status of the translations of all languages, as loaded by the parent. */
   @Input() set overview(overview: TranslationLanguageOverview[]) {
@@ -161,6 +168,9 @@ export class TranslationOverridesComponent extends BaseComponent {
    * change (already determined by the action that made it), so nothing needs to be loaded or checked again.
    */
   private applyChange(change: TranslationChange) {
+    if (change.overview && !this.rows.some(row => row.language == change.language) && !this.addedLanguages.includes(change.language)) {
+      this.addedLanguages.push(change.language)
+    }
     const rows = this.rows.filter(row => row.language != change.language)
     if (change.overview) {
       rows.push(this.toRow(change.overview))
@@ -172,17 +182,6 @@ export class TranslationOverridesComponent extends BaseComponent {
 
   private notifyLanguages() {
     this.languagesChanged.emit(this.rows.map(row => row.language))
-  }
-
-  headerClicked() {
-    this.collapsed = !this.collapsed
-    if (!this.collapsed) {
-      this.collapsedFinished = false
-    }
-  }
-
-  collapseFinished() {
-    setTimeout(() => this.collapsedFinished = true, 1)
   }
 
   private setPending(row: LanguageRow, pending: boolean) {

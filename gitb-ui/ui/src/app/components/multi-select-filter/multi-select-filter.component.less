@@ -72,7 +72,7 @@
         align-items: center;
         position: relative;
         .clearDiv {
-            margin-left: -8px;
+            margin-left: 4px;
             padding: 4px 10px;
             cursor: pointer;
             border-radius: @border-radius;
@@ -83,16 +83,6 @@
         }
         .inputDiv {
             flex-grow: 1;
-            &.withClear {
-                margin-right: 16px;
-            }
-        }
-        .iconDiv {
-            position: absolute;
-            right: 10px;
-            &.withClear {
-                right: 48px;
-            }
         }
     }
     .formButtons {
@@ -139,6 +129,15 @@
             font-size: 14px;
             margin-right: 8px;
             margin-left: 6px;
+        }
+        .groupHeading {
+            padding: 8px 8px 4px;
+            font-size: small;
+            font-weight: bold;
+            color: @gray;
+            background-color: @gray-light-1;
+            cursor: default;
+            user-select: none;
         }
         .itemSeparator {
             border-top: 1px solid @gray-light-2;

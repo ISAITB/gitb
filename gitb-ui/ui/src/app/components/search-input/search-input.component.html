@@ -1,0 +1,23 @@
+<!--
+  ~ Copyright (C) 2026 European Union
+  ~
+  ~ Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+  ~ versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+  ~
+  ~ You may obtain a copy of the Licence at:
+  ~
+  ~ https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+  ~ "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+  ~ the specific language governing permissions and limitations under the Licence.
+  -->
+
+<div class="search-input">
+    <input #field type="text" class="form-control" autocomplete="off" [attr.name]="inputName" [placeholder]="placeholder" [attr.aria-label]="placeholder" [value]="value" (input)="textEntered($event)" (focus)="inputFocus.emit()" (blur)="fieldBlurred()">
+    @if (value.length > 0) {
+        <button type="button" class="search-clear" (click)="clear($event)" [appButtonTooltip]="'common.button.clear' | t" [attr.aria-label]="'common.button.clear' | t"><i class="fa fa-times" aria-hidden="true"></i></button>
+    } @else {
+        <span class="search-icon" aria-hidden="true"><i class="fa fa-search"></i></span>
+    }
+</div>

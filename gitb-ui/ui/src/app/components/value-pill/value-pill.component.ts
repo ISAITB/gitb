@@ -22,7 +22,7 @@ export type ValuePillVariant = 'neutral'|'info'|'success'|'warning'|'danger'
 
 /**
  * A light pill to present a value from a preset list (service type, user status, role, ...) in header-less
- * table columns.
+ * table columns, or a short state next to a title (e.g. the source of a setting).
  */
 @Component({
   selector: 'app-value-pill',

@@ -1,0 +1,210 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+@import (reference) '../_common.less';
+
+/*
+ * Layout of the forms shown in a settings browser (app-settings-browser). The rows react to the width of the panel
+ * (a container query), not to that of the window, as the panel is narrower than the page.
+ *
+ * <div class="settings-row">
+ *     <label class="col-form-label settings-label" for="x">Label</label>
+ *     <div class="settings-field">
+ *         <div class="settings-control-full"><input id="x" class="form-control"></div>
+ *         <div app-tooltip [tbTooltip]="..."></div>
+ *     </div>
+ * </div>
+ *
+ * A row without a label places its field under the other fields (e.g. for options). Controls are sized as
+ * settings-control-full (texts, selections, keys, editors), settings-control-short (short codes or formats),
+ * settings-control-number (a number with its unit as an input group) or settings-control-auto (sized by the content).
+ * Option checkboxes (label on the right) are placed in a settings-options container. Fields that only apply when a
+ * setting is enabled or overridden are placed in a settings-dependent box, and the buttons in settings-actions.
+ */
+
+@settings-label-width: clamp(200px, 38%, 340px);
+@settings-gap: 1rem;
+@settings-end-gap: 3rem;
+@settings-gap-min-width: 620px;
+
+.settings-form {
+    container-type: inline-size;
+}
+// Blocks revealed by a checkbox (ngbCollapse) form their own block formatting context, so that the margins of their
+// content are part of the height that is animated (otherwise they are not, and the end of the animation is choppy).
+.settings-form .collapse.show,
+.settings-form .collapsing {
+    display: flow-root;
+}
+// The panel's header provides the space above the content: the first element does not add its own.
+.settings-form > :first-child,
+.settings-form > form > :first-child,
+.settings-form > form > :first-child > .settings-row:first-child {
+    margin-top: 0;
+}
+// The master options of a setting (e.g. Enabled?) side by side: further options appear as previous ones are checked.
+.settings-master {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+}
+.settings-row {
+    display: grid;
+    grid-template-columns: @settings-label-width minmax(0, 1fr);
+    column-gap: @settings-gap;
+    align-items: start;
+    margin-top: @settings-gap;
+    // The controls keep a space at the right (instead of reaching the panel's edge) that is given up only when the
+    // panel gets narrower than a minimum width.
+    padding-right: clamp(0px, calc(100cqw - @settings-gap-min-width), @settings-end-gap);
+    & > .settings-field:first-child {
+        grid-column: 2;
+    }
+    // A row with only options (with or without a label): options are closer to each other than to other fields. The
+    // label and the options are both one line high, so they stay aligned without the padding used to align with inputs.
+    &:has(.settings-options) {
+        margin-top: 0.75rem;
+        .settings-options {
+            padding-top: 0;
+        }
+        & > .settings-label {
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+    }
+    // A row whose content (e.g. a rich text editor or a list) uses the full width of the panel.
+    &.settings-row-full {
+        padding-right: 0;
+        & > .settings-field:first-child {
+            grid-column: 1 / -1;
+        }
+    }
+    // A row with a control and a button side by side (e.g. adding an item), wrapping if there is little space.
+    .settings-field-wrap {
+        flex-wrap: wrap;
+        row-gap: 0.5rem;
+    }
+}
+.settings-label {
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+.settings-field {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 0.75rem;
+    min-width: 0;
+}
+.settings-control-full {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 48rem;
+}
+.settings-row-full .settings-control-full {
+    max-width: none;
+}
+.settings-control-short {
+    flex: 0 1 14rem;
+    min-width: 0;
+}
+// A number (with its unit): the input has a fixed width and the unit its natural one.
+.settings-control-number {
+    flex: 0 0 auto;
+    & > .form-control, .input-group > .form-control {
+        flex: 0 0 auto;
+        width: 7.5rem;
+    }
+    .input-group {
+        flex-wrap: nowrap;
+    }
+}
+.settings-control-auto {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+// Several controls side by side in one field (e.g. a host and a port).
+.settings-control-group {
+    display: flex;
+    column-gap: 0.5rem;
+    & > .settings-control-grow {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    & > .settings-control-fixed {
+        flex: 0 0 7rem;
+    }
+}
+// Option checkboxes in the field column, aligned with the text of the labels.
+.settings-options {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+    row-gap: 0.5rem;
+    padding-top: calc(0.375rem + var(--bs-border-width));
+    .form-check {
+        margin-bottom: 0;
+    }
+}
+// The controls above a data screen's table (as in tab panels).
+.settings-form .tabControls {
+    margin-bottom: 10px;
+}
+// The content of data screens (former tab panels) is shown directly on the panel.
+.settings-form .tabPanel {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background-color: transparent;
+}
+.settings-dependent {
+    margin-top: @settings-gap;
+    padding: @settings-gap;
+    border: 1px solid @gray-dark-1;
+    border-radius: @border-radius;
+    & > :first-child {
+        margin-top: 0;
+    }
+}
+.settings-section + .settings-section {
+    margin-top: 1.5rem;
+}
+.settings-actions {
+    margin-top: @settings-gap;
+}
+.settings-note {
+    margin-top: @settings-gap;
+    margin-bottom: 0;
+}
+
+// Narrow panels: the labels are placed above their fields.
+@container (max-width: 560px) {
+    .settings-row {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0.25rem;
+        & > .settings-field:first-child {
+            grid-column: 1;
+        }
+    }
+    .settings-label {
+        text-align: start;
+        padding-bottom: 0;
+    }
+    .settings-options {
+        padding-top: 0;
+    }
+    .settings-row.settings-row-full > .settings-field:first-child {
+        grid-column: 1;
+    }
+}

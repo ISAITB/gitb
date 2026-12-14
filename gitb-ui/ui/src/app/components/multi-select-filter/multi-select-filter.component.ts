@@ -25,6 +25,7 @@ import {map, Observable, of, share, Subscription} from 'rxjs';
 import {Constants} from '../../common/constants';
 import {ControlValueAccessor, NG_VALUE_ACCESSOR} from '@angular/forms';
 import {MultiSelectFilterComponentApi} from './multi-select-filter-component-api';
+import {SearchInputComponent} from '../search-input/search-input.component';
 
 @Component({
   selector: 'app-multi-select-filter',
@@ -48,7 +49,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   @Input() disable = false
   @Output() apply = new EventEmitter<FilterUpdate<any>>()
   @Output() ready = new EventEmitter<string>()
-  @ViewChild('filterText') filterTextElement?: ElementRef
+  @ViewChild('filterText') filterTextElement?: SearchInputComponent
   @ViewChild('filterControl') filterControlElement?: ElementRef
   @ViewChild('filterForm') filterFormElement?: ElementRef
 
@@ -316,7 +317,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
             this.focusedSelectedItemIndex = undefined
             this.focusedAvailableItemIndex = undefined
             if (this.textFieldVisible()) {
-              this.filterTextElement!.nativeElement.focus()
+              this.filterTextElement!.focus()
             }
           } else {
             if (this.typeahead) {
@@ -358,7 +359,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
           event.preventDefault()
           if (this.visibleSelectedItems.length > 0 || this.visibleAvailableItems.length > 0) {
             if (this.textFieldVisible()) {
-              this.filterTextElement!.nativeElement.blur()
+              this.filterTextElement!.blur()
             }
             if (this.focusedSelectedItemIndex != undefined) {
               if (this.focusedSelectedItemIndex + 1 < this.visibleSelectedItems.length) {
@@ -388,7 +389,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
             } else {
               if (this.textFieldVisible()) {
                 this.focusedSelectedItemIndex = undefined
-                this.filterTextElement!.nativeElement.focus()
+                this.filterTextElement!.focus()
               }
             }
           } else if (this.focusedAvailableItemIndex != undefined) {
@@ -400,7 +401,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
             } else {
               this.focusedAvailableItemIndex = undefined
               if (this.textFieldVisible()) {
-                this.filterTextElement!.nativeElement.focus()
+                this.filterTextElement!.focus()
               }
             }
           }
@@ -491,7 +492,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
           if (this.typeahead) {
             setTimeout(() => {
               if (this.filterTextElement) {
-                this.filterTextElement.nativeElement.focus()
+                this.filterTextElement.focus()
               }
             })
           }

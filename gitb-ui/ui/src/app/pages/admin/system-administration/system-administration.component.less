@@ -15,26 +15,7 @@
 
 @import '../../../../styles/less/_common.less';
 
-.configsContainer {
-    padding: 10px;
-    .configContainer {
-        .form-group {
-            margin-right: 10px;
-            .demoSelect {
-                max-width: 350px;
-            }
-        }
-        margin-top: 10px;
-        &:first-child {
-            margin-top: 0;
-        }
-    }
-    .topMargin {
-        margin-top: 10px;
-    }
-}
 .api-limit-container {
-    //margin-top: 5px;
     gap: 5px;
     display: flex;
     flex-direction: column;
@@ -46,10 +27,11 @@
     border-radius: @border-radius;
     background: @gray-light-1;
     padding: 5px 10px;
-    gap: 2px 10px;
+    gap: 5px 10px;
     flex-wrap: wrap;
     .api-limit-path {
         margin-left: 5px;
+        overflow-wrap: anywhere;
     }
     .api-limit-method {
         font-size: smaller;
@@ -93,32 +75,14 @@
         .input-group {
             flex-wrap: nowrap;
         }
+        .form-control {
+            width: 90px;
+            flex-grow: 0;
+        }
     }
-}
-.form-container {
-    border: 1px solid @gray-dark-1;
-    border-radius: @border-radius;
-    padding: 1rem;
 }
 .no-data-container {
     opacity: 0.5;
-}
-.minimum-width-text {
-    min-width: 200px;
-}
-.minimum-width-number {
-    min-width: 90px;
-}
-.minimum-width-number-grouped {
-    .form-control {
-        min-width: 90px;
-    }
-}
-.maximum-width-number-grouped {
-    .form-control {
-        max-width: 90px;
-        flex-grow: 0;
-    }
 }
 ::ng-deep {
     .tb-active, .tb-status, .tb-default {

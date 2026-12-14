@@ -1,12 +1,12 @@
 <div class="page">
-    <div class="card">
-        <div class="card-header clickable" (click)="configsCollapsed = !configsCollapsed; configsCollapsedFinished = false" [class.collapsed]="configsCollapsedFinished">
-            <div class="card-title"><app-collapsing-icon [isCollapsed]="configsCollapsed"></app-collapsing-icon>{{ 'admin.systemSettings.systemConfiguration' | t }}</div>
+    <div class="card mb-0">
+        <div class="card-header">
+            <div class="card-title">{{ 'admin.systemSettings.systemConfiguration' | t }}</div>
             <div class="ms-auto">
-                <div class="btn input-switch" (click)="$event.stopPropagation()">
+                <div class="btn input-switch">
                     <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="viewTypeToggle" [(ngModel)]="prepareForShutdown" (change)="togglePrepareForShutdown()">
-                        <label class="form-check-label" for="viewTypeToggle">
+                        <input class="form-check-input" type="checkbox" role="switch" id="prepareForShutdown" [(ngModel)]="prepareForShutdown" (change)="togglePrepareForShutdown()">
+                        <label class="form-check-label" for="prepareForShutdown">
                             {{ 'admin.systemSettings.prepareForShutdown' | t }}
                             <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.prepareForShutdownTooltip' | t"></div>
                         </label>
@@ -14,982 +14,850 @@
                 </div>
             </div>
         </div>
-        <div [ngbCollapse]="configsCollapsed" [animation]="true" (hidden)="configsCollapsedFinished = true">
-            <div class="configsContainer">
-                @if (configValuesPending) {
-                    <div class="pending-container mx-1 my-2">
-                        <div class="pending-icon"><app-pending-block [pending]="true"></app-pending-block></div>
-                        <div class="pending-message">{{ 'admin.systemSettings.loadingProperties' | t }}</div>
-                    </div>
-                } @else {
-                    <!-- The configuration entries are presented in the (alphabetical) order of their translated titles. -->
-                    <!-- Welcome page. -->
-                    <ng-template #welcomePageTpl>
-                        <app-configuration-entry
-                            #welcomePageEntry
-                            (beforeExpand)="expandingWelcomePage()"
-                            [configTitle]="'admin.systemSettings.welcomePageTitle' | t"
-                            [configDescription]="'admin.systemSettings.welcomePageDescription' | t"
-                            [(status)]="welcomePageStatus"
-                        >
-                            <form>
-                                <div class="row">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="welcomePageOverride" name="welcomePageOverride" [(ngModel)]="welcomePageOverride">
-                                            <label class="form-check-label" for="welcomePageOverride">{{ 'admin.systemSettings.overrideDefaultContent' | t }}</label>
+        @if (configValuesPending) {
+            <div class="pending-container mx-3 my-3">
+                <div class="pending-icon"><app-pending-block [pending]="true"></app-pending-block></div>
+                <div class="pending-message">{{ 'admin.systemSettings.loadingProperties' | t }}</div>
+            </div>
+        } @else {
+            <app-settings-browser [groups]="settingsGroups" [entries]="settingsEntries" [selectedId]="selectedEntryId" (selectedIdChange)="entrySelected($event)">
+                <!-- Custom welcome page content. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.WELCOME_PAGE">
+                    <form>
+                        <div class="settings-master">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="welcomePageOverride" name="welcomePageOverride" [(ngModel)]="welcomePageOverride">
+                                <label class="form-check-label" for="welcomePageOverride">{{ 'admin.systemSettings.overrideDefaultContent' | t }}</label>
+                            </div>
+                            @if (welcomePageOverride) {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeWelcomeMessage" name="includeWelcomeMessage" [(ngModel)]="includeWelcomeMessage">
+                                    <label class="form-check-label" for="includeWelcomeMessage">{{ 'admin.systemSettings.includeWelcomeMessage' | t }}</label>
+                                </div>
+                            }
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!welcomePageOverride" [animation]="true">
+                            <div class="settings-dependent">
+                                <div [ngbCollapse]="!includeWelcomeMessage" [animation]="true">
+                                    <app-form-section [sectionTitle]="'admin.systemSettings.welcomeMessageSection' | t">
+                                        <div class="settings-row settings-row-full">
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><app-placeholder-selector [systemResources]="true"></app-placeholder-selector></div>
+                                            </div>
                                         </div>
-                                    </div>
-                                    @if (welcomePageOverride) {
-                                        <div class="col-auto">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="includeWelcomeMessage" name="includeWelcomeMessage" [(ngModel)]="includeWelcomeMessage">
-                                                <label class="form-check-label" for="includeWelcomeMessage">{{ 'admin.systemSettings.includeWelcomeMessage' | t }}</label>
+                                        <div class="settings-row settings-row-full">
+                                            <div class="settings-field">
+                                                <div class="settings-control-full">
+                                                    <app-translatable-input type="rich" editorType="normal" [editorHeight]="200" id="welcomePageMessage" name="welcomePageMessage" [(value)]="welcomePageMessage" [translations]="welcomeTranslationsOf('message')" (translationsChange)="setWelcomeTranslations('message', $event)"></app-translatable-input>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </app-form-section>
+                                </div>
+                                <app-form-section [sectionTitle]="'admin.systemSettings.sectionTextsSection' | t" [marginBefore]="includeWelcomeMessage">
+                                    @for (info of welcomeTextInfos; track info.key) {
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" [attr.for]="info.id">* {{ 'admin.systemSettings.labelWithColon' | t:{label: info.label} }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full">
+                                                    <app-translatable-input type="text" [id]="info.id" [name]="info.id" [(value)]="welcomePageTexts[info.key]" [translations]="welcomeTranslationsOf(info.key)" (translationsChange)="setWelcomeTranslations(info.key, $event)"></app-translatable-input>
+                                                </div>
+                                                <div app-tooltip [tbTooltip]="info.tooltip"></div>
                                             </div>
                                         </div>
                                     }
-                                </div>
-                                <div [ngbCollapse]="!welcomePageOverride" [animation]="true">
-                                    <div class="pt-3">
-                                        <div class="form-container">
-                                            <div [ngbCollapse]="!includeWelcomeMessage" [animation]="true">
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.welcomeMessageSection' | t">
-                                                    <div class="row pt-3">
-                                                        <div class="col-12">
-                                                            <app-placeholder-selector [systemResources]="true"></app-placeholder-selector>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row py-3">
-                                                        <app-translatable-input type="rich" editorType="normal" [editorHeight]="200" id="welcomePageMessage" name="welcomePageMessage" [(value)]="welcomePageMessage" [translations]="welcomeTranslationsOf('message')" (translationsChange)="setWelcomeTranslations('message', $event)"></app-translatable-input>
-                                                    </div>
-                                                </app-form-section>
-                                            </div>
-                                            <app-form-section [sectionTitle]="'admin.systemSettings.sectionTextsSection' | t">
-                                                @for (info of welcomeTextInfos; track info.key) {
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" [attr.for]="info.id">* {{ 'admin.systemSettings.labelWithColon' | t:{label: info.label} }}</label>
-                                                        <div class="col-8 col-xl-6">
-                                                            <app-translatable-input type="text" [id]="info.id" [name]="info.id" [(value)]="welcomePageTexts[info.key]" [translations]="welcomeTranslationsOf(info.key)" (translationsChange)="setWelcomeTranslations(info.key, $event)"></app-translatable-input>
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="info.tooltip"></div>
-                                                    </div>
-                                                }
-                                            </app-form-section>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row mt-3">
-                                    <div class="col-auto">
-                                        <div class="btn-toolbar">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="welcomePageStatus.pending || (welcomePageOverride && !welcomePageTextsOk())" [pending]="welcomePageStatus.pending" (click)="saveWelcomePage()">{{ 'common.button.save' | t }}</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Demo account. -->
-                    <ng-template #demoAccountTpl>
-                        <app-configuration-entry
-                            #demoAccountEntry
-                            [configTitle]="'admin.systemSettings.demoAccountTitle' | t"
-                            [configDescription]="'admin.systemSettings.demoAccountDescription' | t"
-                            (beforeExpand)="expandingDemoAccount()"
-                            [(status)]="demoAccountStatus"
-                        >
-                            @if (demoAccountDataLoaded) {
-                                <form>
-                                    <div class="row row-cols-auto align-items-center gx-3">
-                                        <div class="col-auto">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="demoAccountEnabled" name="demoAccountEnabled" [(ngModel)]="demoAccountEnabled">
-                                                <label class="form-check-label" for="demoAccountEnabled">{{ 'common.label.enabled' | t }}</label>
-                                            </div>
-                                        </div>
-                                        <div class="col-auto">
+                                </app-form-section>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="welcomePageStatus.pending || (welcomePageOverride && !welcomePageTextsOk())" [pending]="welcomePageStatus.pending" (click)="saveWelcomePage()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Demo account. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.DEMO_ACCOUNT">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="demoAccountEnabled" name="demoAccountEnabled" [(ngModel)]="demoAccountEnabled">
+                            <label class="form-check-label" for="demoAccountEnabled">{{ 'admin.systemSettings.enableDemoAccount' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!demoAccountEnabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label">* {{ 'admin.systemSettings.demoCommunity' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
                                             @if (loadCommunitiesPending) {
-                                                <app-pending-block></app-pending-block>
+                                                <div class="form-control-plaintext"><app-pending-block></app-pending-block></div>
+                                            } @else if (communities.length == 0) {
+                                                <div class="form-control-plaintext no-data-container">{{ 'admin.systemSettings.noCommunitiesAvailable' | t }}</div>
                                             } @else {
-                                                @if (communities.length == 0) {
-                                                    <div class="no-data-container">{{ 'admin.systemSettings.noCommunitiesAvailable' | t }}</div>
-                                                } @else {
-                                                    <app-multi-select-filter [config]="communitySelectConfig" [disable]="!demoAccountEnabled || loadCommunitiesPending || communities.length == 0" (apply)="selectCommunity($event)"></app-multi-select-filter>
-                                                }
+                                                <app-multi-select-filter [config]="communitySelectConfig" (apply)="selectCommunity($event)"></app-multi-select-filter>
                                             }
                                         </div>
-                                        @if (selectedCommunity && !loadCommunitiesPending) {
-                                            <div class="col-auto">
-                                                @if (loadOrganisationsPending) {
-                                                    <app-pending-block></app-pending-block>
-                                                } @else {
-                                                    @if (organisations.length == 0) {
-                                                        <div class="no-data-container">{{ 'admin.systemSettings.noOrganisationsAvailable' | t }}</div>
-                                                    } @else {
-                                                        <app-multi-select-filter [config]="organisationSelectConfig" [disable]="!demoAccountEnabled || loadOrganisationsPending || organisations.length == 0" (apply)="selectCommunityOrganisation($event)"></app-multi-select-filter>
-                                                    }
-                                                }
-                                            </div>
-                                        }
-                                        @if (selectedOrganisation && !loadCommunitiesPending && !loadOrganisationsPending) {
-                                            <div class="col-auto">
-                                                @if (loadUsersPending) {
-                                                    <app-pending-block></app-pending-block>
-                                                } @else {
-                                                    @if (users.length == 0) {
-                                                        <div class="no-data-container">{{ 'admin.systemSettings.noNonAdminUsersAvailable' | t }}</div>
-                                                    } @else {
-                                                        <app-multi-select-filter [config]="userSelectConfig" [disable]="!demoAccountEnabled || loadUsersPending || users.length == 0" (apply)="demoAccount = $event.values.active[0]"></app-multi-select-filter>
-                                                    }
-                                                }
-                                            </div>
-                                        }
-                                        <div class="col-auto">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="demoAccountEnabled && demoAccount == undefined" [pending]="demoAccountStatus.pending" (click)="saveDemoAccount()">{{ 'common.button.save' | t }}</button>
-                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.demoCommunityTooltip' | t"></div>
                                     </div>
-                                </form>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label">* {{ 'admin.systemSettings.demoOrganisation' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
+                                            @if (selectedCommunity && loadOrganisationsPending) {
+                                                <div class="form-control-plaintext"><app-pending-block></app-pending-block></div>
+                                            } @else if (selectedCommunity && organisations.length == 0) {
+                                                <div class="form-control-plaintext no-data-container">{{ 'admin.systemSettings.noOrganisationsAvailable' | t }}</div>
+                                            } @else {
+                                                <app-multi-select-filter [config]="organisationSelectConfig" [disable]="!selectedCommunity || loadCommunitiesPending" (apply)="selectCommunityOrganisation($event)"></app-multi-select-filter>
+                                            }
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.demoOrganisationTooltip' | t"></div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label">* {{ 'admin.systemSettings.demoUser' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
+                                            @if (selectedOrganisation && loadUsersPending) {
+                                                <div class="form-control-plaintext"><app-pending-block></app-pending-block></div>
+                                            } @else if (selectedOrganisation && users.length == 0) {
+                                                <div class="form-control-plaintext no-data-container">{{ 'admin.systemSettings.noNonAdminUsersAvailable' | t }}</div>
+                                            } @else {
+                                                <app-multi-select-filter [config]="userSelectConfig" [disable]="!selectedOrganisation || loadOrganisationsPending" (apply)="demoAccount = $event.values.active[0]"></app-multi-select-filter>
+                                            }
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.demoUserTooltip' | t"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="demoAccountStatus.pending || (demoAccountEnabled && demoAccount == undefined)" [pending]="demoAccountStatus.pending" (click)="saveDemoAccount()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Email settings. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.EMAIL_SETTINGS">
+                    <form>
+                        <div class="settings-master">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="emailEnabled" name="emailEnabled" [(ngModel)]="emailSettings.enabled">
+                                <label class="form-check-label" for="emailEnabled">{{ 'admin.systemSettings.enableEmail' | t }}</label>
+                            </div>
+                            @if (emailSettings.enabled) {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="contactFormEnabled" name="contactFormEnabled" [(ngModel)]="emailSettings.contactFormEnabled">
+                                    <label class="form-check-label" for="contactFormEnabled">{{ 'admin.systemSettings.enableContactForm' | t }}
+                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.enableContactFormTooltip' | t"></div>
+                                    </label>
+                                </div>
                             }
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Email settings. -->
-                    <ng-template #emailSettingsTpl>
-                        <app-configuration-entry
-                            #emailSettingsEntry
-                            [configTitle]="'admin.systemSettings.emailSettingsTitle' | t"
-                            [configDescription]="'admin.systemSettings.emailSettingsDescription' | t"
-                            (beforeExpand)="expandingEmailSettings()"
-                            [(status)]="emailSettingsStatus"
-                        >
-                            @if (emailSettingsDataLoaded) {
-                                <form>
-                                    <div class="row">
-                                        <div class="col-auto">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="emailEnabled" name="emailEnabled" [(ngModel)]="emailSettings.enabled">
-                                                <label class="form-check-label" for="emailEnabled">{{ 'admin.systemSettings.emailsEnabled' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!emailSettings.enabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <app-form-section [sectionTitle]="'admin.systemSettings.basicSettingsSection' | t">
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="smtpHost">* {{ 'admin.systemSettings.smtpServer' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-full settings-control-group">
+                                                <div class="settings-control-grow"><input type="text" class="form-control" [placeholder]="'admin.systemSettings.hostPlaceholder' | t" id="smtpHost" name="smtpHost" [(ngModel)]="emailSettings.host"></div>
+                                                <div class="settings-control-fixed"><input type="number" class="form-control" [placeholder]="'admin.systemSettings.portPlaceholder' | t" id="emailPort" name="emailPort" [attr.aria-label]="'admin.systemSettings.portPlaceholder' | t" [(ngModel)]="emailSettings.port"></div>
+                                            </div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.smtpServerTooltip' | t"></div>
+                                        </div>
+                                    </div>
+                                    <div class="settings-row">
+                                        <div class="settings-field">
+                                            <div class="settings-options">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="emailSslEnabled" name="emailSslEnabled" [(ngModel)]="emailSettings.sslEnabled">
+                                                    <label class="form-check-label" for="emailSslEnabled">{{ 'admin.systemSettings.enableSsl' | t }}
+                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.enableSslTooltip' | t"></div>
+                                                    </label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="emailStartTlsEnabled" name="emailStartTlsEnabled" [(ngModel)]="emailSettings.startTlsEnabled">
+                                                    <label class="form-check-label" for="emailStartTlsEnabled">{{ 'admin.systemSettings.enableStartTls' | t }}
+                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.enableStartTlsTooltip' | t"></div>
+                                                    </label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="emailAuthEnabled" name="emailAuthEnabled" [(ngModel)]="emailSettings.authenticate">
+                                                    <label class="form-check-label" for="emailAuthEnabled">{{ 'admin.systemSettings.authenticate' | t }}
+                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.authenticateTooltip' | t"></div>
+                                                    </label>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                    <div [ngbCollapse]="!emailSettings.enabled" [animation]="true">
-                                        <div class="pt-3">
-                                            <div class="form-container">
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.basicSettingsSection' | t">
-                                                    <div class="row mt-3">
-                                                        <label class="col-3 col-form-label text-end" for="smtpHost">* {{ 'admin.systemSettings.smtpServer' | t }}</label>
-                                                        <div class="col-6 col-md-4 minimum-width-text gx-3"><input type="text" class="form-control" [placeholder]="'admin.systemSettings.hostPlaceholder' | t" id="smtpHost" name="smtpHost" [(ngModel)]="emailSettings.host"></div>
-                                                        <div class="col-1 minimum-width-number gx-3"><input type="number" class="form-control" [placeholder]="'admin.systemSettings.portPlaceholder' | t" id="emailPort" name="emailPort" [(ngModel)]="emailSettings.port"></div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.smtpServerTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row mt-3">
-                                                        <div class="offset-3 col-auto">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" type="checkbox" id="emailSslEnabled" name="emailSslEnabled" [(ngModel)]="emailSettings.sslEnabled">
-                                                                <label class="form-check-label" for="emailSslEnabled">{{ 'admin.systemSettings.enableSsl' | t }}
-                                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.enableSslTooltip' | t"></div>
-                                                                </label>
+                                    <div [ngbCollapse]="!emailSettings.sslEnabled" [animation]="true">
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailSslProtocols">{{ 'admin.systemSettings.sslProtocols' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><app-multi-select-filter [config]="emailSslProtocolsSelectConfig" (apply)="selectEmailSslProtocols($event)"></app-multi-select-filter></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.sslProtocolsTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div [ngbCollapse]="!emailSettings.authenticate" [animation]="true">
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailUsername">* {{ 'common.label.username' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><input id="emailUsername" name="emailUsername" [(ngModel)]="emailSettings.username" class="form-control" type="text"></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.usernameTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailPassword">* {{ 'common.label.password' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full">
+                                                    @if (emailSettings.password == undefined) {
+                                                        <app-secret-input inputId="emailPassword" inputName="emailPassword" name="emailPasswordSecret" [(ngModel)]="emailSettings.newPassword"></app-secret-input>
+                                                    } @else {
+                                                        <div class="d-flex align-items-center gap-3">
+                                                            <div class="form-check flex-shrink-0">
+                                                                <input class="form-check-input" type="checkbox" id="updatePasswordCheck" name="updatePasswordCheck" [(ngModel)]="emailSettings.updatePassword">
+                                                                <label class="form-check-label" for="updatePasswordCheck">{{ 'common.button.update' | t }}</label>
                                                             </div>
-                                                        </div>
-                                                        <div class="col-auto">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" type="checkbox" id="emailStartTlsEnabled" name="emailStartTlsEnabled" [(ngModel)]="emailSettings.startTlsEnabled">
-                                                                <label class="form-check-label" for="emailStartTlsEnabled">{{ 'admin.systemSettings.enableStartTls' | t }}
-                                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.enableStartTlsTooltip' | t"></div>
-                                                                </label>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div [ngbCollapse]="!emailSettings.sslEnabled" [animation]="true">
-                                                        <div class="row pt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailSslProtocols">{{ 'admin.systemSettings.sslProtocols' | t }}</label>
-                                                            <div class="col-8 col-md-5 minimum-width-text">
-                                                                <app-multi-select-filter [config]="emailSslProtocolsSelectConfig" (apply)="selectEmailSslProtocols($event)"></app-multi-select-filter>
-                                                            </div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.sslProtocolsTooltip' | t"></div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row mt-3">
-                                                        <div class="offset-3 col-auto">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" type="checkbox" id="emailAuthEnabled" name="emailAuthEnabled" [(ngModel)]="emailSettings.authenticate">
-                                                                <label class="form-check-label" for="emailAuthEnabled">{{ 'admin.systemSettings.authenticate' | t }}
-                                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.authenticateTooltip' | t"></div>
-                                                                </label>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div [ngbCollapse]="!emailSettings.authenticate" [animation]="true">
-                                                        <div class="row pt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailUsername">* {{ 'common.label.username' | t }}</label>
-                                                            <div class="col-8 col-md-5 minimum-width-text"><input id="emailUsername" name="emailUsername" [(ngModel)]="emailSettings.username" class="form-control" type="text"></div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.usernameTooltip' | t"></div>
-                                                        </div>
-                                                        <div class="row mt-3 align-items-center">
-                                                            <legend class="col-3 col-form-label text-end">* {{ 'common.label.password' | t }}</legend>
-                                                            <div class="col-8 col-md-5 minimum-width-text">
-                                                                @if (emailSettings.password == undefined) {
-                                                                    <app-secret-input inputId="emailPassword" inputName="emailPassword" name="emailPasswordSecret" [(ngModel)]="emailSettings.newPassword"></app-secret-input>
-                                                                } @else {
-                                                                    <div class="row row-cols-auto align-items-center gx-3">
-                                                                        <div class="col-auto">
-                                                                            <div class="form-check">
-                                                                                <input class="form-check-input" type="checkbox" id="updatePasswordCheck" name="updatePasswordCheck" [(ngModel)]="emailSettings.updatePassword">
-                                                                                <label class="form-check-label" for="updatePasswordCheck">{{ 'common.button.update' | t }}</label>
-                                                                            </div>
-                                                                        </div>
-                                                                        <div class="col-auto flex-grow-1">
-                                                                            @if (emailSettings.updatePassword) {
-                                                                                <app-secret-input inputId="updatePassword" inputName="updatePassword" name="updatePasswordSecret" [(ngModel)]="emailSettings.newPassword"></app-secret-input>
-                                                                            }
-                                                                        </div>
-                                                                    </div>
-                                                                }
-                                                            </div>
-                                                            @if (emailSettings.password == undefined || emailSettings.updatePassword) {
-                                                                <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.passwordTooltip' | t"></div>
+                                                            @if (emailSettings.updatePassword) {
+                                                                <div class="flex-grow-1"><app-secret-input inputId="updatePassword" inputName="updatePassword" name="updatePasswordSecret" [(ngModel)]="emailSettings.newPassword"></app-secret-input></div>
                                                             }
                                                         </div>
-                                                    </div>
-                                                    <div class="row mt-3">
-                                                        <label class="col-3 col-form-label text-end" for="emailFrom">* {{ 'admin.systemSettings.testBedEmailAddress' | t }}</label>
-                                                        <div class="col-8 col-md-5 minimum-width-text"><input id="emailFrom" name="emailFrom" [(ngModel)]="emailSettings.from" class="form-control" type="text"></div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.testBedEmailAddressTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row mt-3">
-                                                        <div class="offset-3 col-8 col-md-5 minimum-width-text">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" type="checkbox" id="emailTestActive" name="emailTestActive" [(ngModel)]="emailTestActive">
-                                                                <label class="form-check-label" for="emailTestActive">{{ 'admin.systemSettings.sendTestEmail' | t }}
-                                                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.sendTestEmailTooltip' | t"></div>
-                                                                </label>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div [ngbCollapse]="!emailTestActive" [animation]="true">
-                                                        <div class="row pt-3 gx-3">
-                                                            <div class="offset-3 col-8 col-md-5 minimum-width-text">
-                                                                <div class="input-group">
-                                                                    <input id="emailTestToAddress" [placeholder]="'admin.systemSettings.recipientAddressPlaceholder' | t" name="emailTestToAddress" [(ngModel)]="emailTestToAddress" class="form-control">
-                                                                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.SEND" class="btn btn-secondary" [disable]="!textProvided(emailTestToAddress) || emailTestPending" [pending]="emailTestPending" (click)="testEmailSettings()">{{ 'common.button.send' | t }}</button>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </app-form-section>
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.contactFormSection' | t" [marginBefore]="true">
-                                                    <div class="pt-3 row">
-                                                        <label class="col-3 col-form-label text-end pt-0" for="contactFormEnabled">{{ 'admin.systemSettings.enableContactForm' | t }}</label>
-                                                        <div class="col-7">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" id="contactFormEnabled" name="contactFormEnabled" [(ngModel)]="emailSettings.contactFormEnabled" type="checkbox">
-                                                                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'admin.systemSettings.enableContactFormTooltip' | t" [inline]="true"></div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div [ngbCollapse]="!emailSettings.contactFormEnabled" [animation]="true">
-                                                        <div class="row pt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailDefaultSupportMailbox">* {{ 'admin.systemSettings.defaultSupportMailbox' | t }}</label>
-                                                            <div class="col-8 col-md-5 minimum-width-text"><input id="emailDefaultSupportMailbox" name="emailDefaultSupportMailbox" [(ngModel)]="emailSettings.defaultSupportMailbox" class="form-control" type="text"></div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.defaultSupportMailboxTooltip' | t"></div>
-                                                        </div>
-                                                        <div class="row mt-3">
-                                                            <div class="offset-3 col-auto">
-                                                                <div class="form-check">
-                                                                    <input class="form-check-input" type="checkbox" id="copyDefaultMailbox" name="copyDefaultMailbox" [(ngModel)]="emailSettings.contactFormCopyDefaultMailbox">
-                                                                    <label class="form-check-label" for="copyDefaultMailbox">{{ 'admin.systemSettings.addInCc' | t }}
-                                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.addInCcTooltip' | t"></div>
-                                                                    </label>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailMaxAttachmentCount">* {{ 'admin.systemSettings.maximumAttachments' | t }}</label>
-                                                            <div class="col-1 minimum-width-number"><input min="0" id="emailMaxAttachmentCount" name="emailMaxAttachmentCount" [(ngModel)]="emailSettings.maxAttachmentCount" class="form-control" type="number"></div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.maximumAttachmentsTooltip' | t"></div>
-                                                        </div>
-                                                        <div class="row mt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailMaxAttachmentSize">* {{ 'admin.systemSettings.maximumAttachmentSize' | t }}</label>
-                                                            <div class="col-2 minimum-width-number-grouped">
-                                                                <div class="input-group">
-                                                                    <input min="1" id="emailMaxAttachmentSize" name="emailMaxAttachmentSize" [(ngModel)]="emailSettings.maxAttachmentSize" class="form-control" type="number">
-                                                                    <div class="input-group-text">{{ 'admin.systemSettings.unitMegabytes' | t }}</div>
-                                                                </div>
-                                                            </div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.maximumAttachmentSizeTooltip' | t"></div>
-                                                        </div>
-                                                        <div class="row mt-3">
-                                                            <label class="col-3 col-form-label text-end" for="emailAllowedAttachmentTypes">{{ 'admin.systemSettings.allowedAttachmentTypes' | t }}</label>
-                                                            <div class="col-8 col-md-5 minimum-width-text">
-                                                                <app-multi-select-filter [config]="emailAttachmentTypeSelectConfig" (apply)="selectEmailAttachmentTypes($event)"></app-multi-select-filter>
-                                                            </div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.allowedAttachmentTypesTooltip' | t"></div>
-                                                        </div>
-                                                    </div>
-                                                </app-form-section>
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.notificationSettingsSection' | t" [marginBefore]="true">
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="testInteractionReminder">* {{ 'admin.systemSettings.testInteractionReminders' | t }}</label>
-                                                        <div class="col-auto">
-                                                            <div class="input-group maximum-width-number-grouped minimum-width-number-grouped">
-                                                                <input min="1" id="testInteractionReminder" name="testInteractionReminder" [(ngModel)]="emailSettings.testInteractionReminder" class="form-control" type="number">
-                                                                <div class="input-group-text">{{ 'admin.systemSettings.unitMinutes' | t }}</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.testInteractionRemindersTooltip' | t"></div>
-                                                    </div>
-                                                </app-form-section>
+                                                    }
+                                                </div>
+                                                @if (emailSettings.password == undefined || emailSettings.updatePassword) {
+                                                    <div app-tooltip [tbTooltip]="'admin.systemSettings.passwordTooltip' | t"></div>
+                                                }
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="row mt-3">
-                                        <div class="col-auto">
-                                            <div class="btn-toolbar">
-                                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="emailSettingsStatus.pending || !emailSettingsOk()" [pending]="emailSettingsStatus.pending" (click)="saveEmailSettings()">{{ 'common.button.save' | t }}</button>
-                                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="emailSettingsStatus.fromDefault || emailSettingsStatus.fromEnv || emailSettingsStatus.pending" [pending]="emailResetPending" (click)="resetEmailSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="emailFrom">* {{ 'admin.systemSettings.testBedEmailAddress' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-full"><input id="emailFrom" name="emailFrom" [(ngModel)]="emailSettings.from" class="form-control" type="text"></div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.testBedEmailAddressTooltip' | t"></div>
+                                        </div>
+                                    </div>
+                                    <div class="settings-row">
+                                        <div class="settings-field">
+                                            <div class="settings-options">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="emailTestActive" name="emailTestActive" [(ngModel)]="emailTestActive">
+                                                    <label class="form-check-label" for="emailTestActive">{{ 'admin.systemSettings.sendTestEmail' | t }}
+                                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.sendTestEmailTooltip' | t"></div>
+                                                    </label>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </form>
-                            }
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Language settings. -->
-                    <ng-template #languageSettingsTpl>
-                        <app-configuration-entry
-                            #languageSettingsEntry
-                            [configTitle]="'admin.systemSettings.languageSettingsTitle' | t"
-                            [configDescription]="'admin.systemSettings.languageSettingsDescription' | t"
-                            (beforeExpand)="expandingLanguageSettings()"
-                            [(status)]="languageSettingsStatus"
-                        >
-                            @if (languageSettingsDataLoaded) {
-                            <form>
-                                <app-language-settings-selection
-                                    #languageSelection
-                                    [(defaultLanguage)]="languageSettings.defaultLanguage"
-                                    [(availableLanguages)]="languageSettings.availableLanguages"
-                                    [extraLanguages]="translationLanguages"></app-language-settings-selection>
-                                <div [ngbCollapse]="languageSettings.availableLanguages.length <= 1" [animation]="true">
-                                    <div class="row pt-3">
-                                        <div class="offset-3 col-auto">
+                                    <div [ngbCollapse]="!emailTestActive" [animation]="true">
+                                        <div class="settings-row">
+                                            <div class="settings-field">
+                                                <div class="settings-control-full">
+                                                    <div class="input-group">
+                                                        <input id="emailTestToAddress" [placeholder]="'admin.systemSettings.recipientAddressPlaceholder' | t" [attr.aria-label]="'admin.systemSettings.recipientAddressPlaceholder' | t" name="emailTestToAddress" [(ngModel)]="emailTestToAddress" class="form-control">
+                                                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.SEND" class="btn btn-secondary" [disable]="!textProvided(emailTestToAddress) || emailTestPending" [pending]="emailTestPending" (click)="testEmailSettings()">{{ 'common.button.send' | t }}</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </app-form-section>
+                                <div [ngbCollapse]="!emailSettings.contactFormEnabled" [animation]="true">
+                                    <app-form-section [sectionTitle]="'admin.systemSettings.contactFormSection' | t" [marginBefore]="true">
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailDefaultSupportMailbox">* {{ 'admin.systemSettings.defaultSupportMailbox' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><input id="emailDefaultSupportMailbox" name="emailDefaultSupportMailbox" [(ngModel)]="emailSettings.defaultSupportMailbox" class="form-control" type="text"></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.defaultSupportMailboxTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <div class="settings-field">
+                                                <div class="settings-options">
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" id="copyDefaultMailbox" name="copyDefaultMailbox" [(ngModel)]="emailSettings.contactFormCopyDefaultMailbox">
+                                                        <label class="form-check-label" for="copyDefaultMailbox">{{ 'admin.systemSettings.addInCc' | t }}
+                                                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.addInCcTooltip' | t"></div>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailMaxAttachmentCount">* {{ 'admin.systemSettings.maximumAttachments' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-number"><input min="0" id="emailMaxAttachmentCount" name="emailMaxAttachmentCount" [(ngModel)]="emailSettings.maxAttachmentCount" class="form-control" type="number"></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.maximumAttachmentsTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailMaxAttachmentSize">* {{ 'admin.systemSettings.maximumAttachmentSize' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-number">
+                                                    <div class="input-group">
+                                                        <input min="1" id="emailMaxAttachmentSize" name="emailMaxAttachmentSize" [(ngModel)]="emailSettings.maxAttachmentSize" class="form-control" type="number">
+                                                        <div class="input-group-text">{{ 'admin.systemSettings.unitMegabytes' | t }}</div>
+                                                    </div>
+                                                </div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.maximumAttachmentSizeTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="emailAllowedAttachmentTypes">{{ 'admin.systemSettings.allowedAttachmentTypes' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><app-multi-select-filter [config]="emailAttachmentTypeSelectConfig" (apply)="selectEmailAttachmentTypes($event)"></app-multi-select-filter></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.allowedAttachmentTypesTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                    </app-form-section>
+                                </div>
+                                <app-form-section [sectionTitle]="'admin.systemSettings.notificationSettingsSection' | t" [marginBefore]="true">
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="testInteractionReminder">* {{ 'admin.systemSettings.testInteractionReminders' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-number">
+                                                <div class="input-group">
+                                                    <input min="1" id="testInteractionReminder" name="testInteractionReminder" [(ngModel)]="emailSettings.testInteractionReminder" class="form-control" type="number">
+                                                    <div class="input-group-text">{{ 'admin.systemSettings.unitMinutes' | t }}</div>
+                                                </div>
+                                            </div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.testInteractionRemindersTooltip' | t"></div>
+                                        </div>
+                                    </div>
+                                </app-form-section>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="emailSettingsStatus.pending || !emailSettingsOk()" [pending]="emailSettingsStatus.pending" (click)="saveEmailSettings()">{{ 'common.button.save' | t }}</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="emailSettingsStatus.fromDefault || emailSettingsStatus.fromEnv || emailSettingsStatus.pending" [pending]="emailResetPending" (click)="resetEmailSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Languages. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.LANGUAGE_SETTINGS">
+                    <form>
+                        <app-language-settings-selection
+                            #languageSelection
+                            layout="settings"
+                            [(defaultLanguage)]="languageSettings.defaultLanguage"
+                            [(availableLanguages)]="languageSettings.availableLanguages"
+                            [extraLanguages]="translationLanguages"></app-language-settings-selection>
+                        <div [ngbCollapse]="languageSettings.availableLanguages.length <= 1" [animation]="true">
+                            <div class="settings-row">
+                                <div class="settings-field">
+                                    <div class="settings-control-full">
+                                        <div class="settings-options">
                                             <div class="form-check">
                                                 <input class="form-check-input" type="checkbox" id="supportDataTranslations" name="supportDataTranslations" [(ngModel)]="languageSettings.supportDataTranslations">
                                                 <label class="form-check-label" for="supportDataTranslations">{{ 'admin.systemSettings.supportDataTranslations' | t }}
                                                     <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.supportDataTranslationsTooltip' | t"></div>
                                                 </label>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div [ngbCollapse]="!languageSettings.supportDataTranslations" [animation]="true">
-                                        <div class="row pt-3">
-                                            <div class="offset-3 col-auto">
+                                            @if (languageSettings.supportDataTranslations) {
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" id="highlightMissingTranslations" name="highlightMissingTranslations" [(ngModel)]="languageSettings.highlightMissingTranslations">
                                                     <label class="form-check-label" for="highlightMissingTranslations">{{ 'admin.systemSettings.highlightMissingTranslations' | t }}
                                                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.highlightMissingTranslationsTooltip' | t"></div>
                                                     </label>
                                                 </div>
-                                            </div>
+                                            }
                                         </div>
                                     </div>
                                 </div>
-                                <div class="row mt-3">
-                                    <div class="col-auto">
-                                        <div class="btn-toolbar">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="languageSettingsStatus.pending" [pending]="languageSettingsStatus.pending" (click)="saveLanguageSettings()">{{ 'common.button.save' | t }}</button>
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="languageSettingsStatus.fromDefault || languageSettingsStatus.fromEnv || languageSettingsStatus.pending" [pending]="languageResetPending" (click)="resetLanguageSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="languageSettingsStatus.pending" [pending]="languageSettingsStatus.pending" (click)="saveLanguageSettings()">{{ 'common.button.save' | t }}</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="languageSettingsStatus.fromDefault || languageSettingsStatus.fromEnv || languageSettingsStatus.pending" [pending]="languageResetPending" (click)="resetLanguageSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                    <app-form-section [sectionTitle]="'admin.translations.title' | t" [marginBefore]="true">
+                        <div class="pt-3">
                             <app-translation-overrides [overview]="translationOverview" [settings]="appliedLanguageSettings" (languagesChanged)="translationLanguagesChanged($event)"></app-translation-overrides>
-                            }
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Inactive account retention period. -->
-                    <ng-template #retentionTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.retentionTitle' | t"
-                            [configDescription]="'admin.systemSettings.retentionDescription' | t"
-                            [(status)]="accountRetentionPeriodStatus"
-                        >
-                            <form>
-                                <div class="row row-cols-auto align-items-center gx-3">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="accountRetentionPeriodEnabled" name="accountRetentionPeriodEnabled" (change)="accountRetentionPeriodCheckChanged()" [(ngModel)]="accountRetentionPeriodEnabled">
-                                            <label class="form-check-label" for="accountRetentionPeriodEnabled">{{ 'common.label.enabled' | t }}</label>
+                        </div>
+                    </app-form-section>
+                </ng-template>
+                <!-- Inactive account retention period. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.RETENTION">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="accountRetentionPeriodEnabled" name="accountRetentionPeriodEnabled" (change)="accountRetentionPeriodCheckChanged()" [(ngModel)]="accountRetentionPeriodEnabled">
+                            <label class="form-check-label" for="accountRetentionPeriodEnabled">{{ 'admin.systemSettings.enableAccountRetention' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!accountRetentionPeriodEnabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="accountRetentionPeriodValue">* {{ 'admin.systemSettings.retentionPeriod' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-number">
+                                            <div class="input-group">
+                                                <input type="number" min="1" class="form-control" id="accountRetentionPeriodValue" name="accountRetentionPeriodValue" [(ngModel)]="accountRetentionPeriodValue">
+                                                <div class="input-group-text">{{ 'admin.systemSettings.unitDays' | t }}</div>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <label class="sr-only" for="ttlValue">{{ 'admin.systemSettings.retentionInactiveDays' | t }}</label>
-                                        <div class="input-group">
-                                            <input type="number" min="1" class="form-control" id="accountRetentionPeriodValue" name="accountRetentionPeriodValue" [placeholder]="'admin.systemSettings.retentionPeriodPlaceholder' | t" [disabled]="!accountRetentionPeriodEnabled" [(ngModel)]="accountRetentionPeriodValue">
-                                            <div class="input-group-text">{{ 'admin.systemSettings.unitDays' | t }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="accountRetentionPeriodEnabled && accountRetentionPeriodValue == undefined" [pending]="accountRetentionPeriodStatus.pending" (click)="saveAccountRetentionPeriod()">{{ 'common.button.save' | t }}</button>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.retentionInactiveDays' | t"></div>
                                     </div>
                                 </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Report and display settings -->
-                    <ng-template #reportSettingsTpl>
-                        <app-configuration-entry
-                            #reportSettingsEntry
-                            [configTitle]="'admin.systemSettings.reportSettingsTitle' | t"
-                            [configDescription]="'admin.systemSettings.reportSettingsDescription' | t"
-                            (beforeExpand)="expandingReportSettings()"
-                            [(status)]="reportSettingsStatus"
-                        >
-                            @if (reportSettingsDataLoaded) {
-                                <form>
-                                    <div class="row">
-                                        <div class="col-auto">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="reportSettingsEnabled" name="reportSettingsEnabled" [(ngModel)]="reportSettings.enabled">
-                                                <label class="form-check-label" for="reportSettingsEnabled">{{ 'admin.systemSettings.overrideDefaultSettings' | t }}</label>
-                                            </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="accountRetentionPeriodStatus.pending || (accountRetentionPeriodEnabled && accountRetentionPeriodValue == undefined)" [pending]="accountRetentionPeriodStatus.pending" (click)="saveAccountRetentionPeriod()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Report and display settings. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.REPORT_SETTINGS">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="reportSettingsEnabled" name="reportSettingsEnabled" [(ngModel)]="reportSettings.enabled">
+                            <label class="form-check-label" for="reportSettingsEnabled">{{ 'admin.systemSettings.overrideDefaultSettings' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!reportSettings.enabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <app-form-section [sectionTitle]="'admin.systemSettings.timeZoneSection' | t">
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label">{{ 'admin.systemSettings.timeZone' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-full"><app-multi-select-filter [config]="timeZoneSelectConfig" [(ngModel)]="selectedTimeZone" name="timeZone"></app-multi-select-filter></div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.timeZoneTooltip' | t"></div>
                                         </div>
                                     </div>
-                                    <div [ngbCollapse]="!reportSettings.enabled" [animation]="true">
-                                        <div class="pt-3">
-                                            <div class="form-container">
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.timeZoneSection' | t">
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end">{{ 'admin.systemSettings.timeZone' | t }}</label>
-                                                        <div class="col-8 col-xl-6">
-                                                            <app-multi-select-filter [config]="timeZoneSelectConfig" [(ngModel)]="selectedTimeZone" name="timeZone"></app-multi-select-filter>
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.timeZoneTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="reportDateFormat">* {{ 'admin.systemSettings.dateFormat' | t }}</label>
-                                                        <div class="col-8 col-xl-3">
-                                                            <input type="text" class="form-control" id="reportDateFormat" name="reportDateFormat" [(ngModel)]="reportSettings.dateFormats!.date">
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.dateFormatTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="reportDateTimeFormat">* {{ 'admin.systemSettings.dateTimeFormat' | t }}</label>
-                                                        <div class="col-8 col-xl-3">
-                                                            <input type="text" class="form-control" id="reportDateTimeFormat" name="reportDateTimeFormat" [(ngModel)]="reportSettings.dateFormats!.dateTime">
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.dateTimeFormatTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="reportDateFileFormat">* {{ 'admin.systemSettings.fileNameDateFormat' | t }}</label>
-                                                        <div class="col-8 col-xl-3">
-                                                            <input type="text" class="form-control" id="reportDateFileFormat" name="reportDateFileFormat" [(ngModel)]="reportSettings.dateFormats!.dateFile">
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.fileNameDateFormatTooltip' | t"></div>
-                                                    </div>
-                                                </app-form-section>
-                                                <app-form-section [sectionTitle]="'admin.systemSettings.reportFileNamesSection' | t" [marginBefore]="true">
-                                                    @for (info of reportTypeInfos; track info.type) {
-                                                        <div class="row pt-3">
-                                                            <label class="col-3 col-form-label text-end">* {{ 'admin.systemSettings.labelWithColon' | t:{label: info.label} }}</label>
-                                                            <div class="col-8 col-xl-6">
-                                                                <app-report-file-name-expression [reportType]="info.type" [value]="reportSettings.fileNameExpressions[info.type]" (valueChange)="reportSettings.fileNameExpressions[info.type] = $event"></app-report-file-name-expression>
-                                                            </div>
-                                                            <div class="col-auto" app-tooltip [tbTooltip]="info.fileNameTooltip ?? ('admin.systemSettings.reportFileNameTooltip' | t:{label: info.label.toLowerCase()})"></div>
-                                                        </div>
-                                                    }
-                                                </app-form-section>
-                                            </div>
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="reportDateFormat">* {{ 'admin.systemSettings.dateFormat' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-short"><input type="text" class="form-control" id="reportDateFormat" name="reportDateFormat" [(ngModel)]="reportSettings.dateFormats!.date"></div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.dateFormatTooltip' | t"></div>
                                         </div>
                                     </div>
-                                    <div class="row mt-3">
-                                        <div class="col-auto">
-                                            <div class="btn-toolbar">
-                                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="reportSettingsStatus.pending || !reportSettingsOk()" [pending]="reportSettingsStatus.pending" (click)="saveReportSettings()">{{ 'common.button.save' | t }}</button>
-                                            </div>
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="reportDateTimeFormat">* {{ 'admin.systemSettings.dateTimeFormat' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-short"><input type="text" class="form-control" id="reportDateTimeFormat" name="reportDateTimeFormat" [(ngModel)]="reportSettings.dateFormats!.dateTime"></div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.dateTimeFormatTooltip' | t"></div>
                                         </div>
                                     </div>
-                                </form>
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="reportDateFileFormat">* {{ 'admin.systemSettings.fileNameDateFormat' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-short"><input type="text" class="form-control" id="reportDateFileFormat" name="reportDateFileFormat" [(ngModel)]="reportSettings.dateFormats!.dateFile"></div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.fileNameDateFormatTooltip' | t"></div>
+                                        </div>
+                                    </div>
+                                </app-form-section>
+                                <app-form-section [sectionTitle]="'admin.systemSettings.reportFileNamesSection' | t" [marginBefore]="true">
+                                    @for (info of reportTypeInfos; track info.type) {
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label">* {{ 'admin.systemSettings.labelWithColon' | t:{label: info.label} }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-full"><app-report-file-name-expression [reportType]="info.type" [value]="reportSettings.fileNameExpressions[info.type]" (valueChange)="reportSettings.fileNameExpressions[info.type] = $event"></app-report-file-name-expression></div>
+                                                <div app-tooltip [tbTooltip]="info.fileNameTooltip ?? ('admin.systemSettings.reportFileNameTooltip' | t:{label: info.label})"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                </app-form-section>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="reportSettingsStatus.pending || !reportSettingsOk()" [pending]="reportSettingsStatus.pending" (click)="saveReportSettings()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- REST API. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.REST_API">
+                    <form>
+                        <div class="settings-master">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="restApiEnabled" name="restApiEnabled" [(ngModel)]="restApiEnabled">
+                                <label class="form-check-label" for="restApiEnabled">{{ 'admin.systemSettings.enableRestApi' | t }}</label>
+                            </div>
+                            @if (restApiEnabled) {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="restApiLimitsEnabled" name="restApiLimitsEnabled" [(ngModel)]="restApiLimits!.enabled">
+                                    <label class="form-check-label" for="restApiLimitsEnabled">{{ 'admin.systemSettings.restrictApiUsage' | t }}
+                                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.restrictApiUsageTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                @if (restApiLimits!.enabled) {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="restApiBulkTestsEnabled" name="restApiBulkTestsEnabled" [(ngModel)]="restApiLimits!.enableBulkTestExecution">
+                                        <label class="form-check-label" for="restApiBulkTestsEnabled">{{ 'admin.systemSettings.bulkTestsAllowed' | t }}
+                                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.bulkTestsAllowedTooltip' | t"></div>
+                                        </label>
+                                    </div>
+                                }
                             }
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- REST API. -->
-                    <ng-template #restApiTpl>
-                        <app-configuration-entry
-                            #restApiEntry
-                            [configTitle]="'admin.systemSettings.restApiTitle' | t"
-                            [configDescription]="'admin.systemSettings.restApiDescription' | t"
-                            (beforeExpand)="expandingRestApi()"
-                            [(status)]="restApiStatus"
-                        >
-                            @if (restApiDataLoaded) {
-                                <form>
-                                    <div class="row row-cols-auto align-items-center gx-3">
-                                        <div class="col-auto">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="restApiEnabled" name="restApiEnabled" [(ngModel)]="restApiEnabled">
-                                                <label class="form-check-label" for="restApiEnabled">{{ 'common.label.enabled' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!restApiEnabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <app-form-section [sectionTitle]="'admin.systemSettings.apiKeysSection' | t">
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="restApiAdminKey">{{ 'admin.systemSettings.masterApiKey' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-full">
+                                                <app-api-key-text idName="restApiAdminKey" name="restApiAdminKey"
+                                                                  [key]="restApiAdminKey"
+                                                                  [supportUpdate]="true"
+                                                                  [updatePending]="updateRestApiAdminKeyPending"
+                                                                  (update)="updateRestApiAdminKey()"></app-api-key-text>
                                             </div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.masterApiKeyTooltip' | t"></div>
                                         </div>
                                     </div>
-                                    <div [ngbCollapse]="!restApiEnabled" [animation]="true">
-                                        <div class="pt-3">
-                                            <div class="form-container pb-2">
-                                                <div class="row">
-                                                    <label class="col-3 col-form-label text-end" for="restApiAdminKey">{{ 'admin.systemSettings.masterApiKey' | t }}</label>
-                                                    <div class="col-8 col-md-5">
-                                                        <app-api-key-text idName="restApiAdminKey" name="restApiAdminKey"
-                                                                          [key]="restApiAdminKey"
-                                                                          [supportUpdate]="true"
-                                                                          [updatePending]="updateRestApiAdminKeyPending"
-                                                                          (update)="updateRestApiAdminKey()"></app-api-key-text>
-                                                    </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.masterApiKeyTooltip' | t"></div>
-                                                </div>
-                                                <div class="row pt-3">
-                                                    <label class="col-3 col-form-label text-end" for="restApiDevelopmentKey">{{ 'admin.systemSettings.developmentApiKey' | t }}</label>
-                                                    <div class="col-8 col-md-5">
-                                                        <app-api-key-text idName="restApiDevelopmentKey" name="restApiDevelopmentKey"
-                                                                          [key]="restApiDevelopmentKey"
-                                                                          [supportUpdate]="true"
-                                                                          [updatePending]="updateRestApiDevelopmentKeyPending"
-                                                                          (update)="updateRestApiDevelopmentKey()"></app-api-key-text>
-                                                    </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.developmentApiKeyTooltip' | t"></div>
-                                                </div>
-                                                <div class="row pt-3">
-                                                    <label class="col-3 col-form-label text-end pt-0" for="restApiLimitsEnabled">{{ 'admin.systemSettings.restrictApiUsage' | t }}</label>
-                                                    <div class="col-7">
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" id="restApiLimitsEnabled" name="restApiLimitsEnabled" [(ngModel)]="restApiLimits!.enabled">
-                                                            <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'admin.systemSettings.restrictApiUsageTooltip' | t" [inline]="true"></div>
-                                                        </div>
+                                    <div class="settings-row">
+                                        <label class="col-form-label settings-label" for="restApiDevelopmentKey">{{ 'admin.systemSettings.developmentApiKey' | t }}</label>
+                                        <div class="settings-field">
+                                            <div class="settings-control-full">
+                                                <app-api-key-text idName="restApiDevelopmentKey" name="restApiDevelopmentKey"
+                                                                  [key]="restApiDevelopmentKey"
+                                                                  [supportUpdate]="true"
+                                                                  [updatePending]="updateRestApiDevelopmentKeyPending"
+                                                                  (update)="updateRestApiDevelopmentKey()"></app-api-key-text>
+                                            </div>
+                                            <div app-tooltip [tbTooltip]="'admin.systemSettings.developmentApiKeyTooltip' | t"></div>
+                                        </div>
+                                    </div>
+                                </app-form-section>
+                                <div [ngbCollapse]="!restApiLimits!.enabled" [animation]="true">
+                                    <app-form-section [sectionTitle]="'admin.systemSettings.usageLimitsSection' | t" [marginBefore]="true">
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="globalRateLimit">* {{ 'admin.systemSettings.totalApiUsage' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-number">
+                                                    <div class="input-group">
+                                                        <input id="globalRateLimit" name="globalRateLimit" [(ngModel)]="restApiLimits!.globalLimit" class="form-control" type="number">
+                                                        <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
                                                     </div>
                                                 </div>
-                                                <div [ngbCollapse]="!restApiLimits!.enabled" [animation]="true">
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end pt-0" for="restApiBulkTestsEnabled">{{ 'admin.systemSettings.bulkTestsAllowed' | t }}</label>
-                                                        <div class="col-7">
-                                                            <div class="form-check">
-                                                                <input class="form-check-input" type="checkbox" id="restApiBulkTestsEnabled" name="restApiBulkTestsEnabled" [(ngModel)]="restApiLimits!.enableBulkTestExecution">
-                                                                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'admin.systemSettings.bulkTestsAllowedTooltip' | t" [inline]="true"></div>
-                                                            </div>
-                                                        </div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.totalApiUsageTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <label class="col-form-label settings-label" for="defaultEndpointLimit">* {{ 'admin.systemSettings.usagePerOperation' | t }}</label>
+                                            <div class="settings-field">
+                                                <div class="settings-control-number">
+                                                    <div class="input-group">
+                                                        <input id="defaultEndpointLimit" name="defaultEndpointLimit" [(ngModel)]="restApiLimits!.defaultEndpointLimit" class="form-control" type="number">
+                                                        <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
                                                     </div>
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="globalRateLimit">* {{ 'admin.systemSettings.totalApiUsage' | t }}</label>
-                                                        <div class="col-auto">
-                                                            <div class="input-group minimum-width-number-grouped maximum-width-number-grouped">
-                                                                <input id="globalRateLimit" name="globalRateLimit" [(ngModel)]="restApiLimits!.globalLimit" class="form-control" type="number">
-                                                                <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.totalApiUsageTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row pt-3">
-                                                        <label class="col-3 col-form-label text-end" for="defaultEndpointLimit">* {{ 'admin.systemSettings.usagePerOperation' | t }}</label>
-                                                        <div class="col-auto">
-                                                            <div class="input-group minimum-width-number-grouped maximum-width-number-grouped">
-                                                                <input id="defaultEndpointLimit" name="defaultEndpointLimit" [(ngModel)]="restApiLimits!.defaultEndpointLimit" class="form-control" type="number">
-                                                                <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.usagePerOperationTooltip' | t"></div>
-                                                    </div>
-                                                    <div class="row pt-3">
-                                                        <div class="offset-3 col-auto">
-                                                            <div class="btn-toolbar">
-                                                                <app-multi-select-filter [config]="restApiEndpointSelectConfig" (apply)="selectedRestApiEndpoint($event)"></app-multi-select-filter>
-                                                                @if (restApiLimits!.endpointLimits.length > 0) {
-                                                                    <button type="button" class="btn btn-secondary" (click)="removeAllRestApiEndpoints()">{{ 'admin.systemSettings.removeAllOperationLimits' | t }}</button>
-                                                                }
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-auto">
-                                                            <app-tooltip [tbTooltip]="'admin.systemSettings.addOperationLimitsTooltip' | t"></app-tooltip>
-                                                        </div>
-                                                    </div>
-                                                    <div class="pb-2">
-                                                        @if (restApiLimits!.endpointLimits.length > 0) {
-                                                            <div class="row">
-                                                                <div class="offset-0 col-12 offset-xxl-2 col-xxl-8">
-                                                                    <div class="api-limit-container mt-2"><!-- i18n-ignore -->
-                                                                        @for (limit of restApiLimits!.endpointLimits; track `${limit.path}|${limit.method}`) {
-                                                                            <div class="api-limit" (click)="endpointInput.focus()">
-                                                                                <div class="api-limit-method" [class]="`method-${limit.method}`">{{ limit.method.toUpperCase() }}</div>
-                                                                                <div class="api-limit-path">{{ limit.path }}</div>
-                                                                                <app-tooltip [tbTooltip]="restApiEndpointDescription(limit)"></app-tooltip>
-                                                                                <div class="api-limit-controls">
-                                                                                    <div class="api-limit-value minimum-width-number-grouped maximum-width-number-grouped">
-                                                                                        <div class="input-group">
-                                                                                            <input #endpointInput [attr.id]="`endpoint_${$index}`" [name]="`endpoint_${$index}`" [(ngModel)]="limit.limit" class="form-control" type="number">
-                                                                                            <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                    <div class="api-limit-value-controls">
-                                                                                        <button type="button" class="btn btn-secondary" (click)="removeRestApiEndpoint(limit)" [appButtonTooltip]="'admin.systemSettings.removeLimitTooltip' | t"><span><i [class]="Constants.BUTTON_ICON.DELETE"></i></span></button>
-                                                                                    </div>
-                                                                                </div>
+                                                </div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.usagePerOperationTooltip' | t"></div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-row">
+                                            <div class="settings-field settings-field-wrap">
+                                                <div class="settings-control-auto"><app-multi-select-filter [config]="restApiEndpointSelectConfig" (apply)="selectedRestApiEndpoint($event)"></app-multi-select-filter></div>
+                                                <div app-tooltip [tbTooltip]="'admin.systemSettings.addOperationLimitsTooltip' | t"></div>
+                                                @if (restApiLimits!.endpointLimits.length > 0) {
+                                                    <button type="button" class="btn btn-secondary" (click)="removeAllRestApiEndpoints()">{{ 'admin.systemSettings.removeAllOperationLimits' | t }}</button>
+                                                }
+                                            </div>
+                                        </div>
+                                        @if (restApiLimits!.endpointLimits.length > 0) {
+                                            <div class="settings-row settings-row-full">
+                                                <div class="settings-field">
+                                                    <div class="settings-control-full api-limits">
+                                                        <div class="api-limit-container"><!-- i18n-ignore -->
+                                                            @for (limit of restApiLimits!.endpointLimits; track `${limit.path}|${limit.method}`) {
+                                                                <div class="api-limit" (click)="endpointInput.focus()">
+                                                                    <div class="api-limit-method" [class]="`method-${limit.method}`">{{ limit.method.toUpperCase() }}</div>
+                                                                    <div class="api-limit-path">{{ limit.path }}</div>
+                                                                    <app-tooltip [tbTooltip]="restApiEndpointDescription(limit)"></app-tooltip>
+                                                                    <div class="api-limit-controls">
+                                                                        <div class="api-limit-value">
+                                                                            <div class="input-group">
+                                                                                <input #endpointInput [attr.id]="`endpoint_${$index}`" [name]="`endpoint_${$index}`" [attr.aria-label]="limit.path" [(ngModel)]="limit.limit" class="form-control" type="number">
+                                                                                <div class="input-group-text">{{ 'admin.systemSettings.unitCallsPerMinute' | t }}</div>
                                                                             </div>
-                                                                        }
+                                                                        </div>
+                                                                        <div class="api-limit-value-controls">
+                                                                            <button type="button" class="btn btn-secondary" (click)="removeRestApiEndpoint(limit)" [appButtonTooltip]="'admin.systemSettings.removeLimitTooltip' | t"><span><i [class]="Constants.BUTTON_ICON.DELETE"></i></span></button>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
-                                                            </div>
-                                                        }
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="row mt-3">
-                                        <div class="col-auto">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="restApiStatus.pending || !saveRestApiEnabled()" [pending]="restApiStatus.pending" (click)="saveRestApi()">{{ 'common.button.save' | t }}</button>
-                                        </div>
-                                    </div>
-                                </form>
-                            }
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Self-registration. -->
-                    <ng-template #selfRegistrationTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.selfRegistrationTitle' | t"
-                            [configDescription]="'admin.systemSettings.selfRegistrationDescription' | t"
-                            [(status)]="selfRegistrationStatus"
-                        >
-                            <form>
-                                <div class="row row-cols-auto align-items-center gx-3">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="selfRegistrationEnabled" name="selfRegistrationEnabled" [(ngModel)]="selfRegistrationEnabled">
-                                            <label class="form-check-label" for="selfRegistrationEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [pending]="selfRegistrationStatus.pending" (click)="saveSelfRegistration()">{{ 'common.button.save' | t }}</button>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Startup wizard -->
-                    <ng-template #startupWizardTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.startupWizardTitle' | t"
-                            [configDescription]="'admin.systemSettings.startupWizardDescription' | t"
-                            [(status)]="startupWizardStatus"
-                        >
-                            <form>
-                                <div class="row row-cols-auto align-items-center gx-3">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="startupWizardEnabled" name="startupWizardEnabled" [(ngModel)]="startupWizardEnabled">
-                                            <label class="form-check-label" for="startupWizardEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [pending]="startupWizardStatus.pending" (click)="saveStartupWizardConfig()">{{ 'common.button.save' | t }}</button>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Software version check -->
-                    <ng-template #softwareCheckTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.softwareCheckTitle' | t"
-                            [configDescription]="'admin.systemSettings.softwareCheckDescription' | t"
-                            [(status)]="softwareVersionCheckStatus"
-                        >
-                            <form>
-                                <div class="row">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="softwareCheckEnabled" name="softwareCheckEnabled" [(ngModel)]="softwareVersionCheckSettings.enabled">
-                                            <label class="form-check-label" for="softwareCheckEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div [ngbCollapse]="!softwareVersionCheckSettings.enabled" [animation]="true">
-                                    <div class="pt-3">
-                                        <div class="form-container">
-                                            <div class="row">
-                                                <label class="col-3 col-form-label text-end" for="softwareCheckJws">* {{ 'admin.systemSettings.statusCheckUrl' | t }}</label>
-                                                <div class="col-8 col-md-5 minimum-width-text"><input id="softwareCheckJws" name="softwareCheckJws" [(ngModel)]="softwareVersionCheckSettings.jws" class="form-control" type="text" [invalid]="softwareVersionCheckValidation.get('softwareCheckJws')"></div>
-                                                <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.statusCheckUrlTooltip' | t"></div>
-                                            </div>
-                                            <div class="row mt-3">
-                                                <label class="col-3 col-form-label text-end" for="softwareCheckJwks">* {{ 'admin.systemSettings.signatureKeyUrl' | t }}</label>
-                                                <div class="col-8 col-md-5 minimum-width-text"><input id="softwareCheckJwks" name="softwareCheckJwks" [(ngModel)]="softwareVersionCheckSettings.jwks" class="form-control" type="text" [invalid]="softwareVersionCheckValidation.get('softwareCheckJwks')"></div>
-                                                <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.signatureKeyUrlTooltip' | t"></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row mt-3">
-                                    <div class="col-auto">
-                                        <div class="btn-toolbar">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="softwareVersionCheckStatus.pending || !softwareVersionCheckSettingsOk()" [pending]="softwareVersionCheckStatus.pending" (click)="saveSoftwareVersionCheckSettings()">{{ 'common.button.save' | t }}</button>
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="softwareVersionCheckStatus.fromDefault || softwareVersionCheckStatus.fromEnv || softwareVersionCheckStatus.pending" [pending]="softwareVersionCheckResetPending" (click)="resetSoftwareVersionCheckSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Test service callbacks -->
-                    <ng-template #testServiceCallbacksTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.testServiceCallbacksTitle' | t"
-                            [configDescription]="'admin.systemSettings.testServiceCallbacksDescription' | t"
-                            [(status)]="testServiceCallbacksStatus"
-                        >
-                            <form>
-                                <div class="row">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="testServiceCallbacksEnabled" name="testServiceCallbacksEnabled" [(ngModel)]="testServiceCallbacksSettings.enabled">
-                                            <label class="form-check-label" for="testServiceCallbacksEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div [ngbCollapse]="!testServiceCallbacksSettings.enabled" [animation]="true">
-                                    <div class="pt-3">
-                                        <div class="form-container">
-                                            <div class="row">
-                                                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.systemSettings.enabledCallbackApis' | t }}</legend>
-                                                <div class="col-8">
-                                                    <div class="form-check form-check-inline">
-                                                        <input class="form-check-input" type="checkbox" id="testServiceCallbacksRest" name="testServiceCallbacksRest" [(ngModel)]="testServiceCallbacksSettings.restEnabled" [class.is-invalid]="!testServiceCallbacksSettingsOk()">
-                                                        <label class="form-check-label" for="testServiceCallbacksRest">{{ 'admin.systemSettings.gitbRestApi' | t }}
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.gitbRestApiTooltip' | t"></div>
-                                                        </label>
-                                                    </div>
-                                                    <div class="form-check form-check-inline">
-                                                        <input class="form-check-input" type="checkbox" id="testServiceCallbacksSoap" name="testServiceCallbacksSoap" [(ngModel)]="testServiceCallbacksSettings.soapEnabled" [class.is-invalid]="!testServiceCallbacksSettingsOk()">
-                                                        <label class="form-check-label" for="testServiceCallbacksSoap">{{ 'admin.systemSettings.gitbSoapApi' | t }}
-                                                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.gitbSoapApiTooltip' | t"></div>
-                                                        </label>
-                                                    </div>
-                                                    @if (!testServiceCallbacksSettingsOk()) {
-                                                        <div class="invalid-feedback d-block">{{ 'admin.systemSettings.callbackApiRequired' | t }}</div>
-                                                    }
-                                                </div>
-                                            </div>
-                                            <div class="row pt-3">
-                                                <label class="col-3 col-form-label text-end pt-0" for="testServiceCallbacksApiKeys">{{ 'admin.systemSettings.callbackApiKeys' | t }}</label>
-                                                <div class="col-7">
-                                                    <div class="form-check">
-                                                        <input class="form-check-input" type="checkbox" id="testServiceCallbacksApiKeys" name="testServiceCallbacksApiKeys" [(ngModel)]="testServiceCallbacksSettings.apiKeysEnabled">
-                                                        <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'admin.systemSettings.callbackApiKeysTooltip' | t" [inline]="true"></div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row mt-3">
-                                    <div class="col-auto">
-                                        <div class="btn-toolbar">
-                                            <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="testServiceCallbacksStatus.pending || !testServiceCallbacksSettingsOk()" [pending]="testServiceCallbacksStatus.pending" (click)="saveTestServiceCallbacks()">{{ 'common.button.save' | t }}</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Idle session timeout. -->
-                    <ng-template #sessionTimeoutsTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.sessionTimeoutsTitle' | t"
-                            [configDescription]="'admin.systemSettings.sessionTimeoutsDescription' | t"
-                            [(status)]="sessionTimeoutStatus"
-                        >
-                            <form>
-                                <div class="row">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ttlEnabled" name="ttlEnabled" [(ngModel)]="sessionTimeoutSettings.enabled">
-                                            <label class="form-check-label" for="ttlEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                    <div [ngbCollapse]="!sessionTimeoutSettings.enabled" [animation]="true">
-                                        <div class="pt-3">
-                                            <div class="form-container">
-                                                <div class="row flex-nowrap">
-                                                    <label class="col-4 col-form-label text-end" for="sessionTimeoutAdminInput">* {{ 'admin.systemSettings.sessionsPendingAdminInput' | t }}</label>
-                                                    <div class="col-auto">
-                                                        <div class="input-group minimum-width-number-grouped">
-                                                            <input id="sessionTimeoutAdminInput" name="sessionTimeoutAdminInput" [placeholder]="'common.term.timeout' | t" [(ngModel)]="sessionTimeoutSettings.adminPendingTimeout" class="form-control" type="number">
-                                                            <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
+                                                            }
                                                         </div>
                                                     </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.sessionsPendingAdminInputTooltip' | t"></div>
-                                                </div>
-                                                <div class="row pt-3 flex-nowrap">
-                                                    <label class="col-4 col-form-label text-end" for="sessionTimeoutUserInput">* {{ 'admin.systemSettings.sessionsPendingUserInput' | t }}</label>
-                                                    <div class="col-auto">
-                                                        <div class="input-group minimum-width-number-grouped">
-                                                            <input id="sessionTimeoutUserInput" name="sessionTimeoutUserInput" [placeholder]="'common.term.timeout' | t" [(ngModel)]="sessionTimeoutSettings.userPendingTimeout" class="form-control" type="number">
-                                                            <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.sessionsPendingUserInputTooltip' | t"></div>
-                                                </div>
-                                                <div class="row pt-3 flex-nowrap">
-                                                    <label class="col-4 col-form-label text-end" for="sessionTimeoutDead">* {{ 'admin.systemSettings.deadSessions' | t }}</label>
-                                                    <div class="col-auto">
-                                                        <div class="input-group minimum-width-number-grouped">
-                                                            <input id="sessionTimeoutDead" name="sessionTimeoutDead" [placeholder]="'common.term.timeout' | t" [(ngModel)]="sessionTimeoutSettings.deadTimeout" class="form-control" type="number">
-                                                            <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.deadSessionsTooltip' | t"></div>
-                                                </div>
-                                                <div class="row pt-3 flex-nowrap">
-                                                    <label class="col-4 col-form-label text-end" for="sessionTimeoutOther">* {{ 'admin.systemSettings.otherSessions' | t }}</label>
-                                                    <div class="col-auto">
-                                                        <div class="input-group minimum-width-number-grouped">
-                                                            <input id="sessionTimeoutOther" name="sessionTimeoutOther" [placeholder]="'common.term.timeout' | t" [(ngModel)]="sessionTimeoutSettings.otherTimeout" class="form-control" type="number">
-                                                            <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-auto" app-tooltip [tbTooltip]="'admin.systemSettings.otherSessionsTooltip' | t"></div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="row mt-3">
-                                        <div class="col-auto">
-                                            <div class="btn-toolbar">
-                                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="sessionTimeoutStatus.pending || !sessionTimeoutSettingsOk()" [pending]="sessionTimeoutStatus.pending" (click)="saveSessionTimeoutSettings()">{{ 'common.button.save' | t }}</button>
-                                            </div>
-                                        </div>
-                                    </div>
+                                        }
+                                    </app-form-section>
                                 </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    <!-- Usage tips -->
-                    <ng-template #usageTipsTpl>
-                        <app-configuration-entry
-                            [configTitle]="'admin.systemSettings.usageTipsTitle' | t"
-                            [configDescription]="'admin.systemSettings.usageTipsDescription' | t"
-                            [(status)]="usageTipsStatus"
-                        >
-                            <form>
-                                <div class="row row-cols-auto align-items-center gx-3">
-                                    <div class="col-auto">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="usageTipsEnabled" name="usageTipsEnabled" [(ngModel)]="usageTipsValue.enabled">
-                                            <label class="form-check-label" for="usageTipsEnabled">{{ 'common.label.enabled' | t }}</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [pending]="usageTipsStatus.pending" (click)="saveUsageTipsConfig()">{{ 'common.button.save' | t }}</button>
-                                    </div>
-                                </div>
-                            </form>
-                        </app-configuration-entry>
-                    </ng-template>
-                    @for (entry of configEntries; track entry.id) {
-                        <div class="configContainer">
-                            @switch (entry.id) {
-                                @case ('welcomePage') { <ng-container *ngTemplateOutlet="welcomePageTpl"></ng-container> }
-                                @case ('demoAccount') { <ng-container *ngTemplateOutlet="demoAccountTpl"></ng-container> }
-                                @case ('emailSettings') { <ng-container *ngTemplateOutlet="emailSettingsTpl"></ng-container> }
-                                @case ('languageSettings') { <ng-container *ngTemplateOutlet="languageSettingsTpl"></ng-container> }
-                                @case ('retention') { <ng-container *ngTemplateOutlet="retentionTpl"></ng-container> }
-                                @case ('reportSettings') { <ng-container *ngTemplateOutlet="reportSettingsTpl"></ng-container> }
-                                @case ('restApi') { <ng-container *ngTemplateOutlet="restApiTpl"></ng-container> }
-                                @case ('selfRegistration') { <ng-container *ngTemplateOutlet="selfRegistrationTpl"></ng-container> }
-                                @case ('startupWizard') { <ng-container *ngTemplateOutlet="startupWizardTpl"></ng-container> }
-                                @case ('softwareCheck') { <ng-container *ngTemplateOutlet="softwareCheckTpl"></ng-container> }
-                                @case ('testServiceCallbacks') { <ng-container *ngTemplateOutlet="testServiceCallbacksTpl"></ng-container> }
-                                @case ('sessionTimeouts') { <ng-container *ngTemplateOutlet="sessionTimeoutsTpl"></ng-container> }
-                                @case ('usageTips') { <ng-container *ngTemplateOutlet="usageTipsTpl"></ng-container> }
-                            }
+                            </div>
                         </div>
-                    }
-                }
-            </div>
-        </div>
-    </div>
-    <div>
-        <ul ngbNav #tabs="ngbNav" class="nav-tabs" [(activeId)]="tabIdToShow" (activeIdChange)="showTab()" [animation]="false">
-            <li [ngbNavItem]="Constants.TAB.SYSTEM_ADMINISTRATION.ADMINISTRATORS">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.USER" [text]="'admin.systemSettings.administratorsTab' | t"></app-tab-title></button>
-                <ng-template ngbNavContent>
-                    <!-- Administrators -->
-                    <div class="tabPanel">
-                        <div class="tabControls">
+                        <div class="settings-actions">
                             <div class="btn-toolbar">
-                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateTestBedAdmin()">{{ 'admin.systemSettings.createSystemAdministrator' | t }}</a>
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="restApiStatus.pending || !saveRestApiEnabled()" [pending]="restApiStatus.pending" (click)="saveRestApi()">{{ 'common.button.save' | t }}</button>
                             </div>
                         </div>
-                        <div class="card">
-                            <div #adminsTable table-directive
-                                 [columns]="adminColumns"
-                                 [data]="admins"
-                                 [noDataMessage]="'admin.systemSettings.noAdministratorsFound' | t"
-                                 [loadingStatus]="adminStatus"
-                                 [contentRefreshing]="adminsRefreshing"
-                                 (pageNavigation)="doAdminPaging($event)"
-                                 [allowSelect]="true"
-                                 [rowTarget]="adminRowTarget"
-                                 [supportPaging]="true">
+                    </form>
+                </ng-template>
+                <!-- Self-registration. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.SELF_REGISTRATION">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="selfRegistrationEnabled" name="selfRegistrationEnabled" [(ngModel)]="selfRegistrationEnabled">
+                            <label class="form-check-label" for="selfRegistrationEnabled">{{ 'admin.systemSettings.enableSelfRegistration' | t }}</label>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="selfRegistrationStatus.pending" [pending]="selfRegistrationStatus.pending" (click)="saveSelfRegistration()">{{ 'common.button.save' | t }}</button>
                             </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Startup configuration wizard. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.STARTUP_WIZARD">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="startupWizardEnabled" name="startupWizardEnabled" [(ngModel)]="startupWizardEnabled">
+                            <label class="form-check-label" for="startupWizardEnabled">{{ 'admin.systemSettings.enableStartupWizard' | t }}</label>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="startupWizardStatus.pending" [pending]="startupWizardStatus.pending" (click)="saveStartupWizardConfig()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Software version check. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.SOFTWARE_CHECK">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="softwareCheckEnabled" name="softwareCheckEnabled" [(ngModel)]="softwareVersionCheckSettings.enabled">
+                            <label class="form-check-label" for="softwareCheckEnabled">{{ 'admin.systemSettings.enableSoftwareCheck' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!softwareVersionCheckSettings.enabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="softwareCheckJws">* {{ 'admin.systemSettings.statusCheckUrl' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full"><input id="softwareCheckJws" name="softwareCheckJws" [(ngModel)]="softwareVersionCheckSettings.jws" class="form-control" type="text" [invalid]="softwareVersionCheckValidation.get('softwareCheckJws')"></div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.statusCheckUrlTooltip' | t"></div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="softwareCheckJwks">* {{ 'admin.systemSettings.signatureKeyUrl' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full"><input id="softwareCheckJwks" name="softwareCheckJwks" [(ngModel)]="softwareVersionCheckSettings.jwks" class="form-control" type="text" [invalid]="softwareVersionCheckValidation.get('softwareCheckJwks')"></div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.signatureKeyUrlTooltip' | t"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="softwareVersionCheckStatus.pending || !softwareVersionCheckSettingsOk()" [pending]="softwareVersionCheckStatus.pending" (click)="saveSoftwareVersionCheckSettings()">{{ 'common.button.save' | t }}</button>
+                                <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" [disable]="softwareVersionCheckStatus.fromDefault || softwareVersionCheckStatus.fromEnv || softwareVersionCheckStatus.pending" [pending]="softwareVersionCheckResetPending" (click)="resetSoftwareVersionCheckSettings()">{{ 'admin.systemSettings.resetToDefault' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Test service callbacks. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.TEST_SERVICE_CALLBACKS">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="testServiceCallbacksEnabled" name="testServiceCallbacksEnabled" [(ngModel)]="testServiceCallbacksSettings.enabled">
+                            <label class="form-check-label" for="testServiceCallbacksEnabled">{{ 'admin.systemSettings.enableTestServiceCallbacks' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!testServiceCallbacksSettings.enabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <div class="settings-row">
+                                    <div class="col-form-label settings-label">{{ 'admin.systemSettings.enabledCallbackApis' | t }}</div>
+                                    <div class="settings-field">
+                                        <div class="settings-control-auto">
+                                            <div class="settings-options">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="testServiceCallbacksRest" name="testServiceCallbacksRest" [(ngModel)]="testServiceCallbacksSettings.restEnabled" [class.is-invalid]="!testServiceCallbacksSettingsOk()">
+                                                    <label class="form-check-label" for="testServiceCallbacksRest">{{ 'admin.systemSettings.gitbRestApi' | t }}
+                                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.gitbRestApiTooltip' | t"></div>
+                                                    </label>
+                                                </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="testServiceCallbacksSoap" name="testServiceCallbacksSoap" [(ngModel)]="testServiceCallbacksSettings.soapEnabled" [class.is-invalid]="!testServiceCallbacksSettingsOk()">
+                                                    <label class="form-check-label" for="testServiceCallbacksSoap">{{ 'admin.systemSettings.gitbSoapApi' | t }}
+                                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.gitbSoapApiTooltip' | t"></div>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            @if (!testServiceCallbacksSettingsOk()) {
+                                                <div class="invalid-feedback d-block">{{ 'admin.systemSettings.callbackApiRequired' | t }}</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <div class="col-form-label settings-label">{{ 'admin.systemSettings.callbackAuthentication' | t }}</div>
+                                    <div class="settings-field">
+                                        <div class="settings-options">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="testServiceCallbacksApiKeys" name="testServiceCallbacksApiKeys" [(ngModel)]="testServiceCallbacksSettings.apiKeysEnabled">
+                                                <label class="form-check-label" for="testServiceCallbacksApiKeys">{{ 'admin.systemSettings.callbackApiKeys' | t }}
+                                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.systemSettings.callbackApiKeysTooltip' | t"></div>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="testServiceCallbacksStatus.pending || !testServiceCallbacksSettingsOk()" [pending]="testServiceCallbacksStatus.pending" (click)="saveTestServiceCallbacks()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Test session timeouts. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.SESSION_TIMEOUTS">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="ttlEnabled" name="ttlEnabled" [(ngModel)]="sessionTimeoutSettings.enabled">
+                            <label class="form-check-label" for="ttlEnabled">{{ 'admin.systemSettings.enableSessionTimeouts' | t }}</label>
+                        </div>
+                        <div class="settings-reveal" [ngbCollapse]="!sessionTimeoutSettings.enabled" [animation]="true">
+                            <div class="settings-dependent">
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="sessionTimeoutAdminInput">* {{ 'admin.systemSettings.sessionsPendingAdminInput' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-number">
+                                            <div class="input-group">
+                                                <input id="sessionTimeoutAdminInput" name="sessionTimeoutAdminInput" [(ngModel)]="sessionTimeoutSettings.adminPendingTimeout" class="form-control" type="number">
+                                                <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
+                                            </div>
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.sessionsPendingAdminInputTooltip' | t"></div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="sessionTimeoutUserInput">* {{ 'admin.systemSettings.sessionsPendingUserInput' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-number">
+                                            <div class="input-group">
+                                                <input id="sessionTimeoutUserInput" name="sessionTimeoutUserInput" [(ngModel)]="sessionTimeoutSettings.userPendingTimeout" class="form-control" type="number">
+                                                <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
+                                            </div>
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.sessionsPendingUserInputTooltip' | t"></div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="sessionTimeoutDead">* {{ 'admin.systemSettings.deadSessions' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-number">
+                                            <div class="input-group">
+                                                <input id="sessionTimeoutDead" name="sessionTimeoutDead" [(ngModel)]="sessionTimeoutSettings.deadTimeout" class="form-control" type="number">
+                                                <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
+                                            </div>
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.deadSessionsTooltip' | t"></div>
+                                    </div>
+                                </div>
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="sessionTimeoutOther">* {{ 'admin.systemSettings.otherSessions' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-number">
+                                            <div class="input-group">
+                                                <input id="sessionTimeoutOther" name="sessionTimeoutOther" [(ngModel)]="sessionTimeoutSettings.otherTimeout" class="form-control" type="number">
+                                                <div class="input-group-text">{{ 'admin.systemSettings.unitSeconds' | t }}</div>
+                                            </div>
+                                        </div>
+                                        <div app-tooltip [tbTooltip]="'admin.systemSettings.otherSessionsTooltip' | t"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="sessionTimeoutStatus.pending || !sessionTimeoutSettingsOk()" [pending]="sessionTimeoutStatus.pending" (click)="saveSessionTimeoutSettings()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Usage tips. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.USAGE_TIPS">
+                    <form>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="usageTipsEnabled" name="usageTipsEnabled" [(ngModel)]="usageTipsValue.enabled">
+                            <label class="form-check-label" for="usageTipsEnabled">{{ 'admin.systemSettings.enableUsageTips' | t }}</label>
+                        </div>
+                        <div class="settings-actions">
+                            <div class="btn-toolbar">
+                                <button type="submit" [labelIcon]="Constants.BUTTON_ICON.SAVE" class="btn btn-secondary" [disable]="usageTipsStatus.pending" [pending]="usageTipsStatus.pending" (click)="saveUsageTipsConfig()">{{ 'common.button.save' | t }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </ng-template>
+                <!-- Administrators. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.ADMINISTRATORS">
+                    <div class="tabControls">
+                        <div class="btn-toolbar">
+                            <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="routingService.linkToCreateTestBedAdmin()">{{ 'admin.systemSettings.createSystemAdministrator' | t }}</a>
+                        </div>
+                    </div>
+                    <div class="card mb-0">
+                        <div #adminsTable table-directive
+                             [columns]="adminColumns"
+                             [data]="admins"
+                             [noDataMessage]="'admin.systemSettings.noAdministratorsFound' | t"
+                             [loadingStatus]="adminStatus"
+                             [contentRefreshing]="adminsRefreshing"
+                             (pageNavigation)="doAdminPaging($event)"
+                             [allowSelect]="true"
+                             [rowTarget]="adminRowTarget"
+                             [supportPaging]="true">
                         </div>
                     </div>
                 </ng-template>
-            </li>
-            <li [ngbNavItem]="Constants.TAB.SYSTEM_ADMINISTRATION.CUSTOM_CONTENT">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.CUSTOM_CONTENT" [text]="'admin.systemSettings.customContentDefaultsTab' | t"></app-tab-title></button>
-                <ng-template ngbNavContent>
-                    <!-- Default custom content -->
+                <!-- Default custom content. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.CUSTOM_CONTENT">
                     <app-custom-content-tab
                         [state]="customContentState"
                         [communityId]="Constants.DEFAULT_COMMUNITY_ID"
                         (pageSizeChanged)="customContentTabPageSizeChange()"
                     ></app-custom-content-tab>
                 </ng-template>
-            </li>
-            <li [ngbNavItem]="Constants.TAB.SYSTEM_ADMINISTRATION.THEMES">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.THEME" [text]="'admin.systemSettings.themesTab' | t"></app-tab-title></button>
-                <ng-template ngbNavContent>
-                    <!-- Themes -->
-                    <div class="tabPanel">
-                        <div class="tabControls">
-                            <div class="btn-toolbar">
-                                <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createThemeTarget()">{{ 'admin.systemSettings.createTheme' | t }}</a>
-                            </div>
+                <!-- Themes. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.THEMES">
+                    <div class="tabControls">
+                        <div class="btn-toolbar">
+                            <a [labelIcon]="Constants.BUTTON_ICON.NEW" class="btn btn-secondary" [navTarget]="createThemeTarget()">{{ 'admin.systemSettings.createTheme' | t }}</a>
                         </div>
-                        <div class="card">
-                            <div #themesTable table-directive
-                                 [columns]="themeColumns"
-                                 [data]="themes"
-                                 [noDataMessage]="'admin.systemSettings.noThemesFound' | t"
-                                 [loadingStatus]="themeStatus"
-                                 [contentRefreshing]="themesRefreshing"
-                                 (pageNavigation)="doThemePaging($event)"
-                                 [allowSelect]="true"
-                                 [rowTarget]="themeRowTarget"
-                                 [supportPaging]="true">
-                            </div>
+                    </div>
+                    <div class="card mb-0">
+                        <div #themesTable table-directive
+                             [columns]="themeColumns"
+                             [data]="themes"
+                             [noDataMessage]="'admin.systemSettings.noThemesFound' | t"
+                             [loadingStatus]="themeStatus"
+                             [contentRefreshing]="themesRefreshing"
+                             (pageNavigation)="doThemePaging($event)"
+                             [allowSelect]="true"
+                             [rowTarget]="themeRowTarget"
+                             [supportPaging]="true">
                         </div>
                     </div>
                 </ng-template>
-            </li>
-            <li [ngbNavItem]="Constants.TAB.SYSTEM_ADMINISTRATION.RESOURCES">
-                <button ngbNavLink class="nav-link tabClass"><app-tab-title [icon]="Constants.BUTTON_ICON.RESOURCE" [text]="'admin.systemSettings.resourcesTab' | t"></app-tab-title></button>
-                <ng-template ngbNavContent>
-                    <!-- System-wide resources -->
+                <!-- System-wide resources. -->
+                <ng-template [appSettingsEntry]="Constants.SYSTEM_SETTINGS_ENTRY.RESOURCES">
                     <app-resource-management-tab
                         [state]="resourceState"
                         [actions]="resourceActions"
                         (pageSizeChanged)="resourceTabPageSizeChange()"
                     ></app-resource-management-tab>
                 </ng-template>
-            </li>
-        </ul>
-        <div [ngbNavOutlet]="tabs"></div>
+            </app-settings-browser>
+        }
     </div>
 </div>

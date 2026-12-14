@@ -599,6 +599,35 @@ export class Constants {
     IMPLICIT_COMMUNITY_ID: 'implicitCommunityId'
   }
 
+	/** The entries of the system administration page's settings list (also the value of its "setting" query parameter). */
+	public static readonly SYSTEM_SETTINGS_ENTRY = {
+		ADMINISTRATORS: 'administrators',
+		DEMO_ACCOUNT: 'demoAccount',
+		RETENTION: 'retention',
+		SELF_REGISTRATION: 'selfRegistration',
+		CUSTOM_CONTENT: 'customContent',
+		WELCOME_PAGE: 'welcomePage',
+		LANGUAGE_SETTINGS: 'languageSettings',
+		REPORT_SETTINGS: 'reportSettings',
+		RESOURCES: 'resources',
+		THEMES: 'themes',
+		USAGE_TIPS: 'usageTips',
+		EMAIL_SETTINGS: 'emailSettings',
+		REST_API: 'restApi',
+		SOFTWARE_CHECK: 'softwareCheck',
+		TEST_SERVICE_CALLBACKS: 'testServiceCallbacks',
+		STARTUP_WIZARD: 'startupWizard',
+		SESSION_TIMEOUTS: 'sessionTimeouts'
+	}
+
+	/** The groups of the entries of the system administration page's settings list. */
+	public static readonly SYSTEM_SETTINGS_GROUP = {
+		ACCESS: 'access',
+		CONTENT: 'content',
+		INTEGRATIONS: 'integrations',
+		OPERATION: 'operation'
+	}
+
 	public static readonly SYSTEM_CONFIG = {
 		SESSION_ALIVE_TIME: 'session_alive_time',
 		REST_API_ENABLED: 'rest_api_enabled',

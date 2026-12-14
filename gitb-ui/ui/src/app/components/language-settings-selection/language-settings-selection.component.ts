@@ -47,6 +47,8 @@ export class LanguageSettingsSelectionComponent implements OnInit, OnChanges {
   @Input() extraLanguages: string[] = []
   @Input() labelClass = 'col-3'
   @Input() controlClass = 'col-5'
+  /** 'columns' (rows with labelClass and controlClass) or 'settings' (rows of a settings browser form). */
+  @Input() layout: 'columns'|'settings' = 'columns'
   @Output() defaultLanguageChange = new EventEmitter<string>()
   @Output() availableLanguagesChange = new EventEmitter<string[]>()
 

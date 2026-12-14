@@ -303,6 +303,10 @@ import {StatementOptionsButtonComponent} from './components/statement-options-bu
 import {DataManagementComponent} from './pages/admin/data-management/data-management.component';
 import {StartupWizardModalComponent} from './modals/startup-wizard-modal/startup-wizard-modal.component';
 import {LanguageSettingsSelectionComponent} from './components/language-settings-selection/language-settings-selection.component';
+import {SettingsBrowserComponent} from './components/settings-browser/settings-browser.component';
+import {SearchInputComponent} from './components/search-input/search-input.component';
+import {SettingsEntryDirective} from './components/settings-browser/settings-entry.directive';
+import {SettingsPaneOutletDirective} from './components/settings-browser/settings-pane-outlet.directive';
 import {MergeOrganisationModalComponent} from './modals/merge-organisation-modal/merge-organisation-modal.component';
 import {RadioCardComponent} from './components/radio-card/radio-card.component';
 import {CopyTestSetupModalComponent} from './modals/copy-test-setup-modal/copy-test-setup-modal.component';
@@ -560,6 +564,10 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     DataManagementComponent,
     StartupWizardModalComponent,
     LanguageSettingsSelectionComponent,
+    SettingsBrowserComponent,
+    SearchInputComponent,
+    SettingsEntryDirective,
+    SettingsPaneOutletDirective,
     MergeOrganisationModalComponent,
     CopyTestSetupModalComponent,
     TestSetupCopyOptionsComponent,

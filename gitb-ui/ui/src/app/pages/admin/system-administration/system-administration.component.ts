@@ -14,11 +14,11 @@
 */
 
 import {ChangeDetectionStrategy, Component, EventEmitter, inject, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import {Location} from '@angular/common';
 import {LanguageService} from 'src/app/services/language.service';
 import {LanguageSettingsSelectionComponent} from 'src/app/components/language-settings-selection/language-settings-selection.component';
 import {ActivatedRoute, Router} from '@angular/router';
 import {CustomContentState} from 'src/app/types/custom-content-state';
-import {compareText} from 'src/app/services/i18n.service';
 import {Constants} from 'src/app/common/constants';
 import {UserService} from 'src/app/services/user.service';
 import {DataService} from 'src/app/services/data.service';
@@ -51,7 +51,7 @@ import {FilterUpdate} from 'src/app/components/test-filter/filter-update';
 import {SslProtocol} from 'src/app/types/ssl-protocol';
 import {MimeType} from 'src/app/types/mime-type';
 import {NavigationTarget} from 'src/app/types/navigation-target';
-import {BaseTabbedComponent} from '../../base-tabbed-component';
+import {BaseComponent} from '../../base-component.component';
 import {SoftwareVersionCheckSettings} from 'src/app/types/software-version-check-settings';
 import {TestServiceCallbackSettings} from 'src/app/types/test-service-callback-settings';
 import {ValidationState} from 'src/app/types/validation-state';
@@ -72,7 +72,19 @@ import {WelcomeTexts} from 'src/app/types/welcome-texts';
 import {DataTranslations} from 'src/app/types/data-translations';
 import {ConfigurationValue} from 'src/app/types/configuration-value';
 import {WELCOME_TEXT_INFOS} from 'src/app/types/welcome-text-info';
-import {ConfigurationEntryComponentApi} from './configuration-entry/configuration-entry-component-api';
+import {SettingsEntry, SettingsGroup} from 'src/app/components/settings-browser/settings-entry';
+
+const ENTRY = Constants.SYSTEM_SETTINGS_ENTRY
+const GROUP = Constants.SYSTEM_SETTINGS_GROUP
+
+/** The entries of the settings list: their group, title and description keys, and the keys of their field labels (searched). */
+interface SystemSettingsEntryDefinition {
+  id: string
+  group: string
+  titleKey: string
+  descriptionKey: string
+  searchKeys?: string[]
+}
 
 @Component({
     selector: 'app-system-administration',
@@ -81,35 +93,53 @@ import {ConfigurationEntryComponentApi} from './configuration-entry/configuratio
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class SystemAdministrationComponent extends BaseTabbedComponent implements OnInit, OnDestroy {
+export class SystemAdministrationComponent extends BaseComponent implements OnInit, OnDestroy {
 
   @ViewChild("adminsTable") adminsTable?: TableApi
   @ViewChild("themesTable") themesTable?: TableApi
-  @ViewChild("reportSettingsEntry") reportSettingsEntry?: ConfigurationEntryComponentApi
-  @ViewChild("demoAccountEntry") demoAccountEntry?: ConfigurationEntryComponentApi
-  @ViewChild("welcomePageEntry") welcomePageEntry?: ConfigurationEntryComponentApi
-  @ViewChild("emailSettingsEntry") emailSettingsEntry?: ConfigurationEntryComponentApi
-  @ViewChild("restApiEntry") restApiEntry?: ConfigurationEntryComponentApi
-  @ViewChild("languageSettingsEntry") languageSettingsEntry?: ConfigurationEntryComponentApi
   @ViewChild("languageSelection") languageSelection?: LanguageSettingsSelectionComponent
   private readonly languageService = inject(LanguageService)
+  private readonly location = inject(Location)
 
-  /** The configuration entries, ordered by their translated title (see ngOnInit). */
-  configEntries: {id: string, titleKey: string}[] = [
-    {id: 'welcomePage', titleKey: 'admin.systemSettings.welcomePageTitle'},
-    {id: 'demoAccount', titleKey: 'admin.systemSettings.demoAccountTitle'},
-    {id: 'emailSettings', titleKey: 'admin.systemSettings.emailSettingsTitle'},
-    {id: 'languageSettings', titleKey: 'admin.systemSettings.languageSettingsTitle'},
-    {id: 'retention', titleKey: 'admin.systemSettings.retentionTitle'},
-    {id: 'reportSettings', titleKey: 'admin.systemSettings.reportSettingsTitle'},
-    {id: 'restApi', titleKey: 'admin.systemSettings.restApiTitle'},
-    {id: 'selfRegistration', titleKey: 'admin.systemSettings.selfRegistrationTitle'},
-    {id: 'startupWizard', titleKey: 'admin.systemSettings.startupWizardTitle'},
-    {id: 'softwareCheck', titleKey: 'admin.systemSettings.softwareCheckTitle'},
-    {id: 'testServiceCallbacks', titleKey: 'admin.systemSettings.testServiceCallbacksTitle'},
-    {id: 'sessionTimeouts', titleKey: 'admin.systemSettings.sessionTimeoutsTitle'},
-    {id: 'usageTips', titleKey: 'admin.systemSettings.usageTipsTitle'}
+  /** The query parameter with the id of the selected entry. */
+  private static readonly SETTING_PARAM = 'setting'
+  /** The entries of the former tabs, by the tab numbers still used to navigate to this page (Constants.TAB.SYSTEM_ADMINISTRATION). */
+  private static readonly TAB_ENTRIES: Record<number, string> = {
+    [Constants.TAB.SYSTEM_ADMINISTRATION.ADMINISTRATORS]: ENTRY.ADMINISTRATORS,
+    [Constants.TAB.SYSTEM_ADMINISTRATION.CUSTOM_CONTENT]: ENTRY.CUSTOM_CONTENT,
+    [Constants.TAB.SYSTEM_ADMINISTRATION.THEMES]: ENTRY.THEMES,
+    [Constants.TAB.SYSTEM_ADMINISTRATION.RESOURCES]: ENTRY.RESOURCES
+  }
+
+  private static readonly ENTRY_DEFINITIONS: SystemSettingsEntryDefinition[] = [
+    // Access and accounts.
+    { id: ENTRY.ADMINISTRATORS, group: GROUP.ACCESS, titleKey: 'admin.systemSettings.administratorsTab', descriptionKey: 'admin.systemSettings.administratorsDescription', searchKeys: ['admin.systemSettings.createSystemAdministrator'] },
+    { id: ENTRY.DEMO_ACCOUNT, group: GROUP.ACCESS, titleKey: 'admin.systemSettings.demoAccountTitle', descriptionKey: 'admin.systemSettings.demoAccountDescription', searchKeys: ['admin.systemSettings.demoCommunity', 'admin.systemSettings.demoOrganisation', 'admin.systemSettings.demoUser'] },
+    { id: ENTRY.RETENTION, group: GROUP.ACCESS, titleKey: 'admin.systemSettings.retentionTitle', descriptionKey: 'admin.systemSettings.retentionDescription', searchKeys: ['admin.systemSettings.retentionPeriod'] },
+    { id: ENTRY.SELF_REGISTRATION, group: GROUP.ACCESS, titleKey: 'admin.systemSettings.selfRegistrationTitle', descriptionKey: 'admin.systemSettings.selfRegistrationDescription' },
+    // Content and appearance.
+    { id: ENTRY.CUSTOM_CONTENT, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.customContentDefaultsTab', descriptionKey: 'admin.systemSettings.customContentDefaultsDescription' },
+    { id: ENTRY.WELCOME_PAGE, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.welcomePageTitle', descriptionKey: 'admin.systemSettings.welcomePageDescription', searchKeys: ['admin.systemSettings.overrideDefaultContent', 'admin.systemSettings.includeWelcomeMessage', 'admin.systemSettings.welcomeMessageSection', 'admin.systemSettings.sectionTextsSection'] },
+    { id: ENTRY.LANGUAGE_SETTINGS, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.languageSettingsTitle', descriptionKey: 'admin.systemSettings.languageSettingsDescription', searchKeys: ['admin.systemSettings.defaultLanguage', 'admin.systemSettings.availableLanguages', 'admin.systemSettings.supportDataTranslations', 'admin.systemSettings.highlightMissingTranslations', 'admin.translations.title', 'admin.translations.addLanguage'] },
+    { id: ENTRY.REPORT_SETTINGS, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.reportSettingsTitle', descriptionKey: 'admin.systemSettings.reportSettingsDescription', searchKeys: ['admin.systemSettings.overrideDefaultSettings', 'admin.systemSettings.timeZoneSection', 'admin.systemSettings.timeZone', 'admin.systemSettings.dateFormat', 'admin.systemSettings.dateTimeFormat', 'admin.systemSettings.fileNameDateFormat', 'admin.systemSettings.reportFileNamesSection'] },
+    { id: ENTRY.RESOURCES, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.resourcesTab', descriptionKey: 'admin.systemSettings.resourcesDescription' },
+    { id: ENTRY.THEMES, group: GROUP.CONTENT, titleKey: 'admin.systemSettings.themesTab', descriptionKey: 'admin.systemSettings.themesDescription', searchKeys: ['admin.systemSettings.createTheme'] },
+    // Integrations.
+    { id: ENTRY.EMAIL_SETTINGS, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.emailSettingsTitle', descriptionKey: 'admin.systemSettings.emailSettingsDescription', searchKeys: ['admin.systemSettings.basicSettingsSection', 'admin.systemSettings.smtpServer', 'admin.systemSettings.enableSsl', 'admin.systemSettings.enableStartTls', 'admin.systemSettings.sslProtocols', 'admin.systemSettings.authenticate', 'common.label.username', 'common.label.password', 'admin.systemSettings.testBedEmailAddress', 'admin.systemSettings.sendTestEmail', 'admin.systemSettings.contactFormSection', 'admin.systemSettings.enableContactForm', 'admin.systemSettings.defaultSupportMailbox', 'admin.systemSettings.addInCc', 'admin.systemSettings.maximumAttachments', 'admin.systemSettings.maximumAttachmentSize', 'admin.systemSettings.allowedAttachmentTypes', 'admin.systemSettings.notificationSettingsSection', 'admin.systemSettings.testInteractionReminders'] },
+    { id: ENTRY.REST_API, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.restApiTitle', descriptionKey: 'admin.systemSettings.restApiDescription', searchKeys: ['admin.systemSettings.apiKeysSection', 'admin.systemSettings.masterApiKey', 'admin.systemSettings.developmentApiKey', 'admin.systemSettings.usageLimitsSection', 'admin.systemSettings.restrictApiUsage', 'admin.systemSettings.bulkTestsAllowed', 'admin.systemSettings.totalApiUsage', 'admin.systemSettings.usagePerOperation'] },
+    { id: ENTRY.SOFTWARE_CHECK, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.softwareCheckTitle', descriptionKey: 'admin.systemSettings.softwareCheckDescription', searchKeys: ['admin.systemSettings.statusCheckUrl', 'admin.systemSettings.signatureKeyUrl'] },
+    { id: ENTRY.TEST_SERVICE_CALLBACKS, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.testServiceCallbacksTitle', descriptionKey: 'admin.systemSettings.testServiceCallbacksDescription', searchKeys: ['admin.systemSettings.enabledCallbackApis', 'admin.systemSettings.gitbRestApi', 'admin.systemSettings.gitbSoapApi', 'admin.systemSettings.callbackApiKeys'] },
+    // Operation.
+    { id: ENTRY.STARTUP_WIZARD, group: GROUP.OPERATION, titleKey: 'admin.systemSettings.startupWizardTitle', descriptionKey: 'admin.systemSettings.startupWizardDescription' },
+    { id: ENTRY.SESSION_TIMEOUTS, group: GROUP.OPERATION, titleKey: 'admin.systemSettings.sessionTimeoutsTitle', descriptionKey: 'admin.systemSettings.sessionTimeoutsDescription', searchKeys: ['admin.systemSettings.sessionsPendingAdminInput', 'admin.systemSettings.sessionsPendingUserInput', 'admin.systemSettings.deadSessions', 'admin.systemSettings.otherSessions'] },
+    { id: ENTRY.USAGE_TIPS, group: GROUP.OPERATION, titleKey: 'admin.systemSettings.usageTipsTitle', descriptionKey: 'admin.systemSettings.usageTipsDescription' }
   ]
+
+  settingsGroups: SettingsGroup[] = []
+  settingsEntries: SettingsEntry[] = []
+  selectedEntryId?: string
+  /** The entries whose data has been requested. */
+  private readonly loadedEntries = new Set<string>()
 
   adminStatus = {status: Constants.STATUS.NONE}
   themeStatus = {status: Constants.STATUS.NONE}
@@ -137,8 +167,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   configValuesPending = true
-  configsCollapsed = false
-  configsCollapsedFinished = false
 
   // Account retention period
   accountRetentionPeriodStatus: ConfigStatus = { pending: false, collapsed: true, enabled: false, fromDefault: false, fromEnv: false}
@@ -239,6 +267,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   // The translations of the welcome message and texts (field to language to text).
   welcomeTranslations: DataTranslations = {}
   welcomeTranslationsLoaded = false
+  welcomePageDataLoaded = false
   private readonly noTranslations: Record<string, string> = {}
   // Whether the welcome page form sections are shown and, on Save, whether the current values are
   // persisted (checked) or the persisted settings are deleted (unchecked). Initialised from whether
@@ -300,8 +329,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   preparingForShutdownSubscription?: Subscription
 
   constructor(
-    route: ActivatedRoute,
-    router: Router,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
     private readonly userService: UserService,
     public readonly dataService: DataService,
     public readonly routingService: RoutingService,
@@ -314,18 +343,98 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     private readonly confirmationDialogService: ConfirmationDialogService,
     private readonly modalService: NgbModal
   ) {
-    super(router, route)
+    super()
+    this.selectedEntryId = this.initialEntryId()
   }
 
-  loadTab(tabIndex: number) {
-    if (tabIndex == Constants.TAB.SYSTEM_ADMINISTRATION.ADMINISTRATORS) {
+  /**
+   * The entry to show first: the one requested with the "setting" query parameter or, from pages that navigate back to
+   * one of the former tabs, with the tab number (navigation state or "tab" query parameter).
+   */
+  private initialEntryId(): string|undefined {
+    const params = this.route.snapshot.queryParamMap
+    if (params.has(SystemAdministrationComponent.SETTING_PARAM)) {
+      return params.get(SystemAdministrationComponent.SETTING_PARAM) ?? undefined
+    }
+    let tab: unknown = this.router.currentNavigation()?.extras.state?.['tab']
+    if (tab == undefined && params.has(Constants.NAVIGATION_QUERY_PARAM.TAB)) {
+      tab = params.get(Constants.NAVIGATION_QUERY_PARAM.TAB)
+    }
+    if (tab != undefined) {
+      return SystemAdministrationComponent.TAB_ENTRIES[Number(tab)]
+    }
+    return undefined
+  }
+
+  private buildSettingsEntries() {
+    this.settingsGroups = [
+      { id: GROUP.ACCESS, title: this.i18n.t('admin.systemSettings.groupAccess') },
+      { id: GROUP.CONTENT, title: this.i18n.t('admin.systemSettings.groupContent') },
+      { id: GROUP.INTEGRATIONS, title: this.i18n.t('admin.systemSettings.groupIntegrations') },
+      { id: GROUP.OPERATION, title: this.i18n.t('admin.systemSettings.groupOperation') }
+    ]
+    const sources: Record<string, ConfigStatus> = {
+      [ENTRY.DEMO_ACCOUNT]: this.demoAccountStatus,
+      [ENTRY.RETENTION]: this.accountRetentionPeriodStatus,
+      [ENTRY.SELF_REGISTRATION]: this.selfRegistrationStatus,
+      [ENTRY.WELCOME_PAGE]: this.welcomePageStatus,
+      [ENTRY.LANGUAGE_SETTINGS]: this.languageSettingsStatus,
+      [ENTRY.REPORT_SETTINGS]: this.reportSettingsStatus,
+      [ENTRY.USAGE_TIPS]: this.usageTipsStatus,
+      [ENTRY.EMAIL_SETTINGS]: this.emailSettingsStatus,
+      [ENTRY.REST_API]: this.restApiStatus,
+      [ENTRY.SOFTWARE_CHECK]: this.softwareVersionCheckStatus,
+      [ENTRY.TEST_SERVICE_CALLBACKS]: this.testServiceCallbacksStatus,
+      [ENTRY.STARTUP_WIZARD]: this.startupWizardStatus,
+      [ENTRY.SESSION_TIMEOUTS]: this.sessionTimeoutStatus
+    }
+    const readiness: Record<string, () => boolean> = {
+      [ENTRY.WELCOME_PAGE]: () => this.welcomePageDataLoaded,
+      [ENTRY.DEMO_ACCOUNT]: () => this.demoAccountDataLoaded,
+      [ENTRY.EMAIL_SETTINGS]: () => this.emailSettingsDataLoaded,
+      [ENTRY.LANGUAGE_SETTINGS]: () => this.languageSettingsDataLoaded,
+      [ENTRY.REPORT_SETTINGS]: () => this.reportSettingsDataLoaded,
+      [ENTRY.REST_API]: () => this.restApiDataLoaded
+    }
+    const welcomeTextLabels = this.welcomeTextInfos.map(info => info.label)
+    const reportTypeLabels = this.reportTypeInfos.map(info => info.label)
+    this.settingsEntries = SystemAdministrationComponent.ENTRY_DEFINITIONS.map(definition => {
+      const searchTexts = (definition.searchKeys ?? []).map(key => this.i18n.t(key))
+      if (definition.id == ENTRY.WELCOME_PAGE) searchTexts.push(...welcomeTextLabels)
+      if (definition.id == ENTRY.REPORT_SETTINGS) searchTexts.push(...reportTypeLabels)
+      return {
+        id: definition.id,
+        group: definition.group,
+        title: this.i18n.t(definition.titleKey),
+        description: this.i18n.t(definition.descriptionKey),
+        source: sources[definition.id],
+        ready: readiness[definition.id],
+        searchTexts: searchTexts
+      }
+    })
+  }
+
+  /**
+   * An entry was selected: load what it needs (once) and keep its id in the URL (so that it is kept on refresh).
+   */
+  entrySelected(id: string) {
+    this.selectedEntryId = id
+    const urlTree = this.router.createUrlTree([], { relativeTo: this.route, queryParams: { [SystemAdministrationComponent.SETTING_PARAM]: id } })
+    this.location.replaceState(this.router.serializeUrl(urlTree))
+    if (id == ENTRY.ADMINISTRATORS) {
       this.showAdministrators()
-    } else if (tabIndex == Constants.TAB.SYSTEM_ADMINISTRATION.CUSTOM_CONTENT) {
-      this.showCustomContent()
-    } else if (tabIndex == Constants.TAB.SYSTEM_ADMINISTRATION.THEMES) {
+    } else if (id == ENTRY.THEMES) {
       this.showThemes()
-    } else {
-      this.showResources()
+    } else if (!this.loadedEntries.has(id)) {
+      this.loadedEntries.add(id)
+      switch (id) {
+        case ENTRY.WELCOME_PAGE: this.loadWelcomePageData(); break
+        case ENTRY.DEMO_ACCOUNT: this.loadDemoAccountData(); break
+        case ENTRY.EMAIL_SETTINGS: this.loadEmailSettingsData(); break
+        case ENTRY.LANGUAGE_SETTINGS: this.loadLanguageSettingsData(); break
+        case ENTRY.REPORT_SETTINGS: this.loadReportSettingsData(); break
+        case ENTRY.REST_API: this.loadRestApiData(); break
+      }
     }
   }
 
@@ -334,7 +443,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   }
 
   ngOnInit(): void {
-    this.configEntries.sort((a, b) => compareText(this.i18n.t(a.titleKey), this.i18n.t(b.titleKey)))
     this.prepareForShutdown = this.dataService.configuration.preparingForShutdown
     // Keep the switch in sync if the mode is toggled from elsewhere (another admin, or another tab of this one).
     this.preparingForShutdownSubscription = this.dataService.onPreparingForShutdown$.subscribe(() => {
@@ -465,6 +573,14 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.applyWelcomePageConfigs(welcomeConfigs)
     }).add(() => {
       this.configValuesPending = false
+      // The entries are presented (and their data loaded) once the configuration values are known.
+      this.buildSettingsEntries()
+      if (this.selectedEntryId != undefined && this.settingsEntries.some(entry => entry.id == this.selectedEntryId)) {
+        this.entrySelected(this.selectedEntryId)
+      } else {
+        // The browser selects (and reports) the first entry in display order.
+        this.selectedEntryId = undefined
+      }
     })
     this.routingService.systemConfigurationBreadcrumbs()
   }
@@ -536,17 +652,12 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
   /**
    * Load the status of the translations, so that everything is available before the entry is presented.
    */
-  expandingLanguageSettings() {
-    if (this.languageSettingsDataLoaded) {
-      this.languageSettingsEntry?.expand()
-    } else {
-      this.translationService.getOverview().subscribe(overview => {
-        this.translationOverview = overview
-        this.translationLanguages = overview.map(item => item.language)
-        this.languageSettingsDataLoaded = true
-        this.languageSettingsEntry?.expand()
-      })
-    }
+  private loadLanguageSettingsData() {
+    this.translationService.getOverview().subscribe(overview => {
+      this.translationOverview = overview
+      this.translationLanguages = overview.map(item => item.language)
+      this.languageSettingsDataLoaded = true
+    })
   }
 
   /**
@@ -666,7 +777,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     }
   }
 
-  expandingReportSettings() {
+  private loadReportSettingsData() {
     if (!this.reportSettingsDataLoaded) {
       this.timeZones = this.buildTimeZoneInfos()
       this.selectedTimeZone = this.timeZones.find((zone) => zone.zoneId == this.reportSettings.timeZone)
@@ -686,7 +797,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       }
       this.reportSettingsDataLoaded = true
     }
-    this.reportSettingsEntry?.expand()
   }
 
   private initialiseReportSettings(settings: SystemConfiguration|undefined) {
@@ -910,18 +1020,10 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     return this.routingService.linkToTestBedAdmin(admin.id!)
   }
 
-  showCustomContent() {
-    // No action needed.
-  }
-
   customContentTabPageSizeChange() {
     this.adminStatus.status = Constants.STATUS.NONE
     this.themeStatus.status = Constants.STATUS.NONE
     this.resourceState.status = Constants.STATUS.NONE
-  }
-
-  showResources() {
-    // No action needed.
   }
 
   /**
@@ -999,6 +1101,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SELF_REGISTRATION_ENABLED, "true")
       .subscribe(() => {
         this.selfRegistrationStatus.enabled = true
+        this.selfRegistrationStatus.fromDefault = false
+        this.selfRegistrationStatus.fromEnv = false
         this.dataService.configuration.registrationEnabled = true
         this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationEnabled'))
       }).add(() => {
@@ -1008,6 +1112,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.SELF_REGISTRATION_ENABLED, "false")
       .subscribe(() => {
         this.selfRegistrationStatus.enabled = false
+        this.selfRegistrationStatus.fromDefault = false
+        this.selfRegistrationStatus.fromEnv = false
         this.dataService.configuration.registrationEnabled = false
         this.popupService.success(this.i18n.t('admin.systemSettings.selfRegistrationDisabled'))
       }).add(() => {
@@ -1068,6 +1174,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         { name: Constants.SYSTEM_CONFIG.REST_API_RATE_LIMITS, value: this.restApiLimitsToSave() },
       ]).subscribe(() => {
         this.restApiStatus.enabled = this.restApiEnabled
+        this.restApiStatus.fromDefault = false
+        this.restApiStatus.fromEnv = false
         this.dataService.configuration.automationApiEnabled = this.restApiEnabled
         this.popupService.success(this.i18n.t('admin.systemSettings.restApiUpdated'))
       }).add(() => {
@@ -1185,12 +1293,8 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
     }
   }
 
-  expandingWelcomePage() {
-    if (this.welcomeTranslationsLoaded) {
-      this.welcomePageEntry?.expand()
-    } else {
-      this.loadWelcomeTranslations(() => this.welcomePageEntry?.expand())
-    }
+  private loadWelcomePageData() {
+    this.loadWelcomeTranslations(() => this.welcomePageDataLoaded = true)
   }
 
   welcomePageTextsOk(): boolean {
@@ -1483,25 +1587,29 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
 
   togglePrepareForShutdown() {
     const flagValue = this.prepareForShutdown
-    this.systemConfigurationService.prepareForShutdown(flagValue).subscribe(() => {
-      this.dataService.togglePrepareForShutdown(flagValue)
-      setTimeout(() => {
-        // Show with delay to allow the persistent warning notification to be shown or hidden.
-        this.popupService.success(flagValue ? this.i18n.t('admin.systemSettings.shutdownModeEnabled') : this.i18n.t('admin.systemSettings.shutdownModeDisabled'))
-      }, 500)
+    this.systemConfigurationService.prepareForShutdown(flagValue).subscribe({
+      next: () => {
+        this.dataService.togglePrepareForShutdown(flagValue)
+        setTimeout(() => {
+          // Show with delay to allow the persistent warning notification to be shown or hidden.
+          this.popupService.success(flagValue ? this.i18n.t('admin.systemSettings.shutdownModeEnabled') : this.i18n.t('admin.systemSettings.shutdownModeDisabled'))
+        }, 500)
+      },
+      error: () => {
+        // The mode was not changed: show the switch as it was.
+        this.prepareForShutdown = !flagValue
+      }
     })
   }
 
-  expandingDemoAccount() {
-    if (this.demoAccountDataLoaded) {
-      this.demoAccountEntry?.expand()
-    } else {
-      // Demo account.
+  private loadDemoAccountData() {
+    if (!this.demoAccountDataLoaded) {
       this.communitySelectConfig = {
         name: 'demoCommunity',
         textField: 'fname',
         singleSelection: true,
         singleSelectionPersistent: true,
+        showAsFormControl: true,
         clearItems: new EventEmitter(),
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
@@ -1516,6 +1624,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         textField: 'fname',
         singleSelection: true,
         singleSelectionPersistent: true,
+        showAsFormControl: true,
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
         filterLabel: this.i18n.t('admin.systemSettings.selectOrganisation'),
@@ -1529,6 +1638,7 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         textField: 'email',
         singleSelection: true,
         singleSelectionPersistent: true,
+        showAsFormControl: true,
         replaceItems: new EventEmitter(),
         replaceSelectedItems: new EventEmitter(),
         filterLabel: this.i18n.t('admin.systemSettings.selectUser'),
@@ -1597,13 +1707,12 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         }),
         finalize(() => {
           this.demoAccountDataLoaded = true
-          this.demoAccountEntry?.expand()
         })
       ).subscribe(() => {})
     }
   }
 
-  expandingEmailSettings() {
+  private loadEmailSettingsData() {
     if (!this.emailSettingsDataLoaded) {
       this.emailSslProtocolsSelectConfig = {
         name: 'emailSslProtocols',
@@ -1623,16 +1732,13 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
       }
       this.emailSettingsDataLoaded = true
     }
-    this.emailSettingsEntry?.expand()
   }
 
   restApiEndpointDescriptionsMap?: Map<string, string|undefined>
   restApiEndpoints?: RestApiEndpointDescriptionWithId[]
 
-  expandingRestApi() {
-    if (this.restApiDataLoaded) {
-      this.restApiEntry?.expand()
-    } else {
+  private loadRestApiData() {
+    if (!this.restApiDataLoaded) {
       this.restApiEndpointSelectConfig = {
         name: 'restApiEndpoints',
         textField: 'path',
@@ -1658,7 +1764,6 @@ export class SystemAdministrationComponent extends BaseTabbedComponent implement
         }),
         finalize(() => {
           this.restApiDataLoaded = true
-          this.restApiEntry?.expand()
         })
       ).subscribe(() => {})
     }

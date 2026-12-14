@@ -1,0 +1,219 @@
+/*
+ * Copyright (C) 2026 European Union
+ *
+ * Licensed under the EUPL, Version 1.2 or - as soon they will be approved by the European Commission - subsequent
+ * versions of the EUPL (the "Licence"); You may not use this work except in compliance with the Licence.
+ *
+ * You may obtain a copy of the Licence at:
+ *
+ * https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the Licence is distributed on an
+ * "AS IS" basis, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the Licence for
+ * the specific language governing permissions and limitations under the Licence.
+ */
+
+@import '../../../styles/less/_common.less';
+
+// The list uses the grey of the menu and card headers, the selected entry flows into the (white) panel through
+// rounded (concave) corners, and groups are separated as in the left menu (a label set on a line).
+@sb-list-background: @gray-light-1;
+@sb-panel-background: @white;
+@sb-border: @gray-dark-1;
+@sb-separator: @gray-light;
+@sb-text: @gray;
+@sb-text-selected: @gray-dark;
+@sb-join-radius: 6px; // As the border radius of the app (0.375rem), here in pixels for the drawing of the joins.
+// Group labels and entries are aligned: the text of both starts at this distance from the group's left edge.
+@sb-text-offset: 18px;
+
+// The layout depends on the space available to the component (which also depends on the expanded or collapsed
+// menu), not on the window's width.
+:host {
+    display: block;
+    container-type: inline-size;
+}
+
+.sb {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    min-height: 640px;
+}
+
+// List.
+.sb-index {
+    position: relative;
+    z-index: 2; // The selected entry is painted over the panel's edge.
+    background: @sb-list-background;
+    border-right: 1px solid @sb-border;
+    border-bottom-left-radius: var(--bs-card-inner-border-radius);
+}
+.sb-index-inner {
+    // No overflow here: it would clip the selected entry where it joins the panel.
+    position: sticky;
+    top: 0;
+    padding: 12px 0 16px 12px;
+}
+.sb-search {
+    margin-right: 12px;
+}
+// Group labels are set on the separator line (as menu-group). The 18px margin and padding leave about 16px of clear
+// space between the label (about 16px high, centred on the line) and the texts above and below it.
+.sb-group {
+    position: relative;
+    border-top: 1px solid @sb-separator;
+    margin: 18px 12px 0 0;
+    padding-top: 18px;
+    &:first-child {
+        margin-top: 24px;
+    }
+}
+.sb-group-title {
+    position: absolute;
+    top: -0.75em;
+    left: @sb-text-offset - 8px;
+    padding: 0 8px;
+    background: @sb-list-background;
+    font-size: small;
+    font-weight: bold;
+    color: @sb-text;
+    white-space: nowrap;
+    user-select: none;
+}
+.sb-item {
+    position: relative;
+    display: block;
+    padding: 6px 12px 6px (@sb-text-offset - 1px); // Less the border.
+    margin-right: -12px; // Across the group's right margin, up to the list's border.
+    color: @sb-text;
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-right: 0;
+    border-radius: @border-radius 0 0 @border-radius;
+    line-height: 1.35;
+    // As the highlight of the left menu's items (not applied when selecting, as the joins of the selection are drawn at once).
+    &:not(.active) {
+        transition: background-color 0.2s ease;
+    }
+    &:hover {
+        background: @gray-light;
+        color: @sb-text-selected;
+    }
+    &:focus-visible {
+        outline: 2px solid @blue;
+        outline-offset: -2px;
+    }
+    &.active {
+        background: @sb-panel-background;
+        border-color: @sb-border;
+        color: @sb-text-selected;
+        z-index: 1; // Over the entry below (hovered), which would otherwise cover the rounded join.
+        margin-right: -13px; // Also over the list's border, so that the entry is open towards the panel.
+        // The rounded joins: the top and bottom borders curve into the panel's edge.
+        &::before, &::after {
+            content: "";
+            position: absolute;
+            right: 0;
+            width: @sb-join-radius + 1px;
+            height: @sb-join-radius + 1px;
+            pointer-events: none;
+        }
+        &::before {
+            top: -(@sb-join-radius + 1px);
+            background: radial-gradient(circle at 0 0, transparent (@sb-join-radius - 0.5px), @sb-border (@sb-join-radius - 0.5px), @sb-border (@sb-join-radius + 0.5px), @sb-panel-background (@sb-join-radius + 0.5px));
+        }
+        &::after {
+            bottom: -(@sb-join-radius + 1px);
+            background: radial-gradient(circle at 0 100%, transparent (@sb-join-radius - 0.5px), @sb-border (@sb-join-radius - 0.5px), @sb-border (@sb-join-radius + 0.5px), @sb-panel-background (@sb-join-radius + 0.5px));
+        }
+    }
+}
+.sb-item-title {
+    display: block;
+}
+.sb-empty {
+    padding: 16px 12px 0 @sb-text-offset;
+    opacity: 0.5;
+}
+
+// Panel.
+.sb-details {
+    min-width: 0;
+    display: flex;
+}
+.sb-panel {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: @sb-panel-background;
+    padding: 22px 24px 24px;
+    border-bottom-right-radius: var(--bs-card-inner-border-radius);
+}
+.sb-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid @sb-separator;
+}
+.sb-title {
+    grid-area: 1 / 1;
+    font-size: 1.125rem; // As the card title.
+    font-weight: 600;
+    margin: 0;
+    color: @gray;
+}
+.sb-pills {
+    grid-area: 1 / 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.sb-description {
+    grid-area: 2 / 1 / auto / span 2;
+    margin: 8px 0 0;
+    color: @gray;
+}
+.sb-loading {
+    padding: 8px 0;
+}
+
+// Little space: a dropdown replaces the list.
+.sb-select {
+    display: none;
+}
+@container (max-width: 940px) {
+    .sb {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+    .sb-index {
+        display: none;
+    }
+    .sb-select {
+        display: block;
+        margin: 12px 12px 0;
+    }
+    .sb-details {
+        padding: 12px;
+    }
+    .sb-panel {
+        padding: 16px 14px;
+        border: 1px solid @sb-border;
+        border-radius: @sb-join-radius;
+    }
+    .sb-head {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 8px;
+    }
+    .sb-pills {
+        grid-area: 2 / 1;
+        justify-content: flex-start;
+    }
+    .sb-description {
+        grid-area: 3 / 1;
+        margin-top: 0;
+    }
+}

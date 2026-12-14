@@ -18,8 +18,7 @@
         <div #filterForm [style.top.px]="formTop" [style.width.px]="formWidth" [style.visibility]="formPositioned ? 'visible' : 'hidden'" class="filterForm" [ngClass]="{'leftForm': openToLeft, 'rightForm': !openToLeft}" [class.multiSelection]="!config.singleSelection">
             @if (searchPossible) {
                 <div class="formSearch">
-                    <div class="inputDiv" [class.withClear]="showClearIcon"><input #filterText type="text" class="form-control" [placeholder]="searchPlaceholder" [(ngModel)]="textValue" [ngModelOptions]="{standalone: true}" (ngModelChange)="searchApplied()" (focus)="filterTextFocused()"/></div>
-                    <div class="iconDiv" [class.withClear]="showClearIcon"><span><i class="fa fa-search" aria-hidden="true"></i></span></div>
+                    <div class="inputDiv" [class.withClear]="showClearIcon"><app-search-input #filterText [placeholder]="searchPlaceholder" [(ngModel)]="textValue" [ngModelOptions]="{standalone: true}" (ngModelChange)="searchApplied()" (inputFocus)="filterTextFocused()"></app-search-input></div>
                     @if (showClearIcon) {
                         <div class="clearDiv" (click)="clearSingleSelection()" [appButtonTooltip]="'filter.clearSelectedItem' | t"><span><i class="fa fa-times" aria-hidden="true"></i></span></div>
                     }
@@ -55,6 +54,9 @@
                         <div class="noItems">{{ this.noItemsMessage }}</div>
                     } @else {
                         @for (item of visibleAvailableItems; track item.id) {
+                            @if (config.groupField && ($first || visibleAvailableItems[$index - 1][config.groupField] != item[config.groupField])) {
+                                <div class="groupHeading">{{ item[config.groupField] }}</div>
+                            }
                             <div class="itemContainer" [class]="'available-item-'+$index" [class.focused]="$index == focusedAvailableItemIndex" (click)="availableItemClicked(item)">
                                 @if (config.singleSelection) {
                                     <div>
