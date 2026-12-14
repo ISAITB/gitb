@@ -59,6 +59,7 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
                                             rateLimitManager: RateLimitManager,
                                             actorSystem: ActorSystem,
                                             testbedClient: TestbedBackendClient,
+                                            userManager: UserManager,
                                             dbConfigProvider: DatabaseConfigProvider)
                                            (implicit ec: ExecutionContext) extends BaseManager(dbConfigProvider) {
 
@@ -1036,16 +1037,17 @@ class SystemConfigurationManager @Inject() (testResultManager: TestResultManager
             .filterNot(_.id in PersistenceSchema.testResults.filter(_.organizationId.isDefined).map(_.organizationId).distinct)
             .filter(_.updateTime > minimumStartTime)
             .map(_.id)
-          // Delete the matching users.
-          PersistenceSchema.users
-            .filterNot(_.organization in organisationsWithoutAnyTestsButWithRecentUpdates)
-            .filterNot(_.organization in organisationsWithRecentTests)
-            .filter(_.id =!= Configurations.DEMOS_ACCOUNT)
-            .filter(_.role inSet Set(UserRole.VendorUser.id.toShort, UserRole.VendorAdmin.id.toShort))
-            .delete
-            .flatMap(deletedCount => {
-              DBIO.successful(Some(deletedCount))
-            })
+          // Delete the matching users (along with the records that refer to them).
+          for {
+            userIds <- PersistenceSchema.users
+              .filterNot(_.organization in organisationsWithoutAnyTestsButWithRecentUpdates)
+              .filterNot(_.organization in organisationsWithRecentTests)
+              .filter(_.id =!= Configurations.DEMOS_ACCOUNT)
+              .filter(_.role inSet Set(UserRole.VendorUser.id.toShort, UserRole.VendorAdmin.id.toShort))
+              .map(_.id)
+              .result
+            _ <- if (userIds.isEmpty) DBIO.successful(()) else userManager.deleteUsersInternal(userIds)
+          } yield Some(userIds.size)
         } else {
           DBIO.successful(None)
         }
