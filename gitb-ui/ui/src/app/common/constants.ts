@@ -628,6 +628,30 @@ export class Constants {
 		OPERATION: 'operation'
 	}
 
+	/** The entries of the community report settings page's list (also the value of its "setting" query parameter). */
+	public static readonly COMMUNITY_REPORT_ENTRY = {
+		CONFORMANCE_STATEMENT_CERTIFICATE: 'conformanceStatementCertificate',
+		CONFORMANCE_OVERVIEW_CERTIFICATE: 'conformanceOverviewCertificate',
+		CONFORMANCE_STATEMENT_REPORT: 'conformanceStatementReport',
+		CONFORMANCE_OVERVIEW_REPORT: 'conformanceOverviewReport',
+		CONFORMANCE_STATEMENT_DOCUMENTATION: 'conformanceStatementDocumentation',
+		TEST_SUITE_DOCUMENTATION: 'testSuiteDocumentation',
+		TEST_CASE_DOCUMENTATION: 'testCaseDocumentation',
+		TEST_CASE_REPORT: 'testCaseReport',
+		TEST_STEP_REPORT: 'testStepReport',
+		TEST_DATA_ARCHIVE: 'testDataArchive',
+		ACTIVE_SESSIONS_EXPORT: 'activeSessionsExport',
+		COMPLETED_SESSIONS_EXPORT: 'completedSessionsExport',
+		CONFORMANCE_STATEMENTS_EXPORT: 'conformanceStatementsExport'
+	}
+
+	/** The groups of the entries of the community report settings page's list. */
+	public static readonly COMMUNITY_REPORT_GROUP = {
+		CERTIFICATES: 'certificates',
+		REPORTS: 'reports',
+		EXPORTS: 'exports'
+	}
+
 	public static readonly SYSTEM_CONFIG = {
 		SESSION_ALIVE_TIME: 'session_alive_time',
 		REST_API_ENABLED: 'rest_api_enabled',

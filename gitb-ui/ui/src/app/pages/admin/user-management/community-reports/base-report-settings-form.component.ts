@@ -14,7 +14,7 @@
  */
 
 import {HttpResponse} from '@angular/common/http';
-import {Component, ElementRef, EventEmitter, inject, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, EventEmitter, inject, Input, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {from, Observable} from 'rxjs';
 import {CodeEditorModalComponent} from 'src/app/components/code-editor-modal/code-editor-modal.component';
 import {CommunityKeystoreModalComponent} from 'src/app/modals/community-keystore-modal/community-keystore-modal.component';
@@ -41,10 +41,6 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
   @ViewChild("serviceField") serviceField?: ElementRef;
 
   @Input() communityId!: number
-  @Input() selected!: EventEmitter<boolean>
-  @Input() expanded!: EventEmitter<void>
-  @Output() loaded = new EventEmitter<boolean>()
-  @Output() collapse = new EventEmitter<boolean>()
 
   manageKeystorePending = false
   reportSettings?: CommunityReportSettings
@@ -62,15 +58,9 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
     protected readonly errorService: ErrorService
   ) { super() }
 
+  /** The form is created when its entry is first selected: the settings are loaded then (subclasses prepare what loading needs before calling this). */
   ngOnInit(): void {
-    this.selected.subscribe(() => {
-      this.loadData().subscribe(() => {
-        this.loaded.emit(true)
-      })
-    })
-    this.expanded.subscribe(() => {
-      this.handleExpanded()
-    })
+    this.loadData().subscribe()
   }
 
   protected focusServiceField() {
@@ -80,10 +70,6 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
   }
 
   abstract loadData(): Observable<any>
-
-  handleExpanded() {
-    // Do nothing by default
-  }
 
   /**
    * Called once report settings are loaded to determine the initial state of the "Customise?" check.

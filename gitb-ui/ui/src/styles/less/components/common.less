@@ -542,12 +542,16 @@ div.import-item-root {
 .checkbox-field-group {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	// Top-aligned (not centred) so that the checkbox stays level with the input when the field grows, e.g. when a
+	// translatable input shows its language pills below the input.
+	align-items: flex-start;
 	column-gap: 1rem;
 	row-gap: 0.25rem;
 	& > .form-check {
 		flex: 0 0 auto;
 		margin-bottom: 0;
+		// Centres the checkbox line on the (38px) input
+		padding-top: calc(0.375rem + var(--bs-border-width));
 	}
 	& > .checkbox-field {
 		flex: 1 1 12rem;

@@ -1,328 +1,361 @@
 @if (settings) {
     <form>
-        <div class="row">
-            <label class="col-3 col-form-label text-end">* {{ 'admin.reports.fileName' | t }}</label>
-            <div class="col-8 col-md-6">
-                <div class="checkbox-field-group">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" id="customiseFileName" name="customiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
-                        <label class="form-check-label" for="customiseFileName">{{ 'admin.reports.customise' | t }}</label>
-                    </div>
-                    <div class="checkbox-field">
-                        <app-report-file-name-expression [reportType]="reportType" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+        <div class="settings-row">
+            <label class="col-form-label settings-label">* {{ 'admin.reports.fileName' | t }}</label>
+            <div class="settings-field">
+                <div class="settings-control-full">
+                    <div class="checkbox-field-group">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" id="customiseFileName" name="customiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
+                            <label class="form-check-label" for="customiseFileName">{{ 'admin.reports.customise' | t }}</label>
+                        </div>
+                        <div class="checkbox-field">
+                            <app-report-file-name-expression [reportType]="reportType" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                        </div>
                     </div>
                 </div>
+                <div app-tooltip [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
             </div>
-            <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
         </div>
-        <div class="row pt-3">
-            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.reportEnabledFor' | t }}</legend>
-            <div class="col-9 checkbox-inline-group">
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" id="enableAllLevel" name="enableAllLevel" [(ngModel)]="settings.enableAllLevel" (change)="reportEnabledOptionChanged()">
-                    <label class="form-check-label" for="enableAllLevel">{{ 'admin.reports.aggregateStatus' | t }}
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableAggregateLevelTooltip' | t"></div>
-                    </label>
-                </div>
-                @if (communityDomainId == undefined) {
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="checkbox" id="enableDomainLevel" name="enableDomainLevel" [(ngModel)]="settings.enableDomainLevel" (change)="reportEnabledOptionChanged()">
-                        <label class="form-check-label" for="enableDomainLevel">{{ dataService.labelDomains() }}
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableDomainLevelTooltip' | t"></div>
-                        </label>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">{{ 'admin.reports.reportEnabledFor' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-control-full">
+                    <div class="settings-options">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="enableAllLevel" name="enableAllLevel" [(ngModel)]="settings.enableAllLevel" (change)="reportEnabledOptionChanged()">
+                            <label class="form-check-label" for="enableAllLevel">{{ 'admin.reports.aggregateStatus' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableAggregateLevelTooltip' | t"></div>
+                            </label>
+                        </div>
+                        @if (communityDomainId == undefined) {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="enableDomainLevel" name="enableDomainLevel" [(ngModel)]="settings.enableDomainLevel" (change)="reportEnabledOptionChanged()">
+                                <label class="form-check-label" for="enableDomainLevel">{{ dataService.labelDomains() }}
+                                    <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableDomainLevelTooltip' | t"></div>
+                                </label>
+                            </div>
+                        }
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="enableGroupLevel" name="enableGroupLevel" [(ngModel)]="settings.enableGroupLevel" (change)="reportEnabledOptionChanged()">
+                            <label class="form-check-label" for="enableGroupLevel">{{ dataService.labelSpecificationGroups() }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableGroupLevelTooltip' | t"></div>
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="enableSpecificationLevel" name="enableSpecificationLevel" [(ngModel)]="settings.enableSpecificationLevel" (change)="reportEnabledOptionChanged()">
+                            <label class="form-check-label" for="enableSpecificationLevel">{{ dataService.labelSpecifications() }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableSpecificationLevelTooltip' | t"></div>
+                            </label>
+                        </div>
                     </div>
-                }
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" id="enableGroupLevel" name="enableGroupLevel" [(ngModel)]="settings.enableGroupLevel" (change)="reportEnabledOptionChanged()">
-                    <label class="form-check-label" for="enableGroupLevel">{{ dataService.labelSpecificationGroups() }}
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableGroupLevelTooltip' | t"></div>
-                    </label>
-                </div>
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" id="enableSpecificationLevel" name="enableSpecificationLevel" [(ngModel)]="settings.enableSpecificationLevel" (change)="reportEnabledOptionChanged()">
-                    <label class="form-check-label" for="enableSpecificationLevel">{{ dataService.labelSpecifications() }}
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enableSpecificationLevelTooltip' | t"></div>
-                    </label>
                 </div>
             </div>
         </div>
         <div [ngbCollapse]="!anyLevelEnabled" [animation]="levelAnimated" (shown)="levelBlockExpanded()">
-            <div class="row mt-3 pt-1">
-                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.reportConfiguration' | t }}</legend>
-                <div class="col-8">
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" [(ngModel)]="reportSettings!.customPdfs" name="choice_overview" id="choice_default_overview" [value]="false" (change)="reportConfigurationTypeChanged()">
-                        <label class="form-check-label" for="choice_default_overview">{{ 'admin.reports.configureDefaultReport' | t }}
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.configureDefaultCertificateTooltip' | t"></div>
-                        </label>
-                    </div>
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" [(ngModel)]="reportSettings!.customPdfs" name="choice_cert" id="choice_custom_overview" [value]="true" (change)="reportConfigurationTypeChanged()">
-                        <label class="form-check-label" for="choice_custom_overview">{{ 'admin.reports.useExternalService' | t }}
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.useExternalServiceOverviewCertificateTooltip' | t"></div>
-                        </label>
+            <div class="settings-row">
+                <div class="col-form-label settings-label">{{ 'admin.reports.reportConfiguration' | t }}</div>
+                <div class="settings-field">
+                    <div class="settings-options">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" [(ngModel)]="reportSettings!.customPdfs" name="choice_overview" id="choice_default_overview" [value]="false" (change)="reportConfigurationTypeChanged()">
+                            <label class="form-check-label" for="choice_default_overview">{{ 'admin.reports.configureDefaultReport' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.configureDefaultCertificateTooltip' | t"></div>
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" [(ngModel)]="reportSettings!.customPdfs" name="choice_cert" id="choice_custom_overview" [value]="true" (change)="reportConfigurationTypeChanged()">
+                            <label class="form-check-label" for="choice_custom_overview">{{ 'admin.reports.useExternalService' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.useExternalServiceOverviewCertificateTooltip' | t"></div>
+                            </label>
+                        </div>
                     </div>
                 </div>
             </div>
             <div [ngbCollapse]="!reportSettings!.customPdfs" [animation]="false">
-                <div class="row pt-3">
-                    <label class="col-3 col-form-label text-end" for="customPdfServiceOverview">* {{ 'admin.reports.serviceAddress' | t }}</label>
-                    <div class="col-8 col-md-6">
-                        <input #serviceField type="text" id="customPdfServiceOverview" name="customPdfServiceOverview" [(ngModel)]="reportSettings!.customPdfService" class="form-control"/>
-                    </div>
-                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.serviceAddressOverviewTooltip' | t"></div>
-                </div>
-                <div class="row mt-3 pt-0">
-                    <div class="col-8 offset-3">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="signCertificateOverview" name="signCertificateOverview" [(ngModel)]="reportSettings!.signPdfs">
-                            <label class="form-check-label" for="signCertificateOverview">{{ 'admin.reports.addSignatureReport' | t }}
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignatureReportTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <label class="col-form-label settings-label" for="customPdfServiceOverview">* {{ 'admin.reports.serviceAddress' | t }}</label>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <input #serviceField type="text" id="customPdfServiceOverview" name="customPdfServiceOverview" [(ngModel)]="reportSettings!.customPdfService" class="form-control"/>
                         </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="useCustomCertificateXmlOverview" name="useCustomCertificateXmlOverview" [(ngModel)]="reportSettings!.customPdfsWithCustomXml">
-                            <label class="form-check-label" for="useCustomCertificateXmlOverview">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
-                            </label>
+                        <div app-tooltip [tbTooltip]="'admin.reports.serviceAddressOverviewTooltip' | t"></div>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-field">
+                        <div class="settings-options">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="signCertificateOverview" name="signCertificateOverview" [(ngModel)]="reportSettings!.signPdfs">
+                                <label class="form-check-label" for="signCertificateOverview">{{ 'admin.reports.addSignatureReport' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignatureReportTooltip' | t"></div>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="useCustomCertificateXmlOverview" name="useCustomCertificateXmlOverview" [(ngModel)]="reportSettings!.customPdfsWithCustomXml">
+                                <label class="form-check-label" for="useCustomCertificateXmlOverview">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div [ngbCollapse]="!reportSettings!.customPdfsWithCustomXml" [animation]="true">
-                    <div class="row pt-3">
-                        <legend class="col-3 col-form-label text-end">* {{ 'admin.reports.stylesheetLabel' | t }}</legend>
-                        <div class="col-8 col-md-6">
-                            <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
-                                @if (reportSettings!.stylesheetExists) {
-                                    <button type="button" class="btn btn-secondary" (click)="viewStylesheet(reportType)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
-                                }
-                            </app-file-select>
+                    <div class="settings-row">
+                        <label class="col-form-label settings-label">* {{ 'admin.reports.stylesheetLabel' | t }}</label>
+                        <div class="settings-field">
+                            <div class="settings-control-full">
+                                <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
+                                    @if (reportSettings!.stylesheetExists) {
+                                        <button type="button" class="btn btn-secondary" (click)="viewStylesheet(reportType)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
+                                    }
+                                </app-file-select>
+                            </div>
+                            <div app-tooltip [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
                         </div>
-                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
                     </div>
                 </div>
             </div>
             <div [ngbCollapse]="reportSettings!.customPdfs" [animation]="false">
-                <div class="row pt-3">
-                    <label class="col-3 col-form-label text-end">{{ 'common.label.title' | t }}</label>
-                    <div class="col-8 col-md-6">
-                        <div class="row row-cols-auto align-items-start">
-                            <div class="col-auto">
-                                <div class="form-check mb-0 pt-2">
+                <div class="settings-row">
+                    <label class="col-form-label settings-label">{{ 'common.label.title' | t }}</label>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <div class="checkbox-field-group">
+                                <div class="form-check mb-0">
                                     <input class="form-check-input" type="checkbox" id="includeTitleOverview" name="includeTitleOverview" (change)="includeTitleChanged()" [(ngModel)]="settings.includeTitle">
                                     <label class="form-check-label" for="includeTitleOverview">{{ 'admin.reports.included' | t }}</label>
                                 </div>
-                            </div>
-                            <div class="col-auto flex-grow-1">
-                                <app-translatable-input #titleField type="text" id="titleOverview" name="titleOverview" [(value)]="settings.title" [readonly]="!settings.includeTitle" [translations]="translationsOf('title')" (translationsChange)="setTranslations('title', $event)"></app-translatable-input>
+                                <div class="checkbox-field">
+                                    <app-translatable-input #titleField type="text" id="titleOverview" name="titleOverview" [(value)]="settings.title" [readonly]="!settings.includeTitle" [translations]="translationsOf('title')" (translationsChange)="setTranslations('title', $event)"></app-translatable-input>
+                                </div>
                             </div>
                         </div>
+                        <div app-tooltip [tbTooltip]="'admin.reports.overviewCertificateTitleTooltip' | t"></div>
                     </div>
-                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.overviewCertificateTitleTooltip' | t"></div>
                 </div>
-                <div class="row mt-3 pt-1">
-                    <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedSections' | t }}</legend>
-                    <div class="col-9 checkbox-inline-group">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeDetailsOverview" name="includeDetailsOverview" [(ngModel)]="settings.includeDetails">
-                            <label class="form-check-label" for="includeDetailsOverview">{{ 'common.term.details' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.overviewDetailsTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestStatusOverview" name="includeTestStatusOverview" [(ngModel)]="settings.includeTestStatus">
-                            <label class="form-check-label" for="includeTestStatusOverview">{{ 'admin.reports.resultOverview' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.resultOverviewOverviewTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestCasesOverview" name="includeTestCasesOverview" [(ngModel)]="settings.includeTestCases">
-                            <label class="form-check-label" for="includeTestCasesOverview">{{ 'admin.reports.statementList' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.statementListTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestCaseDetailsOverview" name="includeTestCaseDetailsOverview" [(ngModel)]="settings.includeTestCaseDetails">
-                            <label class="form-check-label" for="includeTestCaseDetailsOverview">{{ 'admin.reports.statementDetails' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.statementDetailsTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeOptionalTestsOverview" name="includeOptionalTestsOverview" [(ngModel)]="settings.includeOptionalTests">
-                            <label class="form-check-label" for="includeOptionalTestsOverview">{{ 'admin.reports.optionalTests' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.optionalTestsOverviewTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeMessageOverview" name="includeMessageOverview" [(ngModel)]="settings.includeMessage" (change)="includeMessageChanged()">
-                            <label class="form-check-label" for="includeMessageOverview">{{ 'common.term.message' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.messageTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeSignatureOverview" name="includeSignatureOverview" [(ngModel)]="settings.includeSignature">
-                            <label class="form-check-label" for="includeSignatureOverview">{{ 'common.term.signature' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.signatureTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includePageNumbersOverview" name="includePageNumbersOverview" [(ngModel)]="settings.includePageNumbers">
-                            <label class="form-check-label" for="includePageNumbersOverview">{{ 'admin.reports.pageNumbers' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.pageNumbersTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <div class="col-form-label settings-label">{{ 'admin.reports.includedSections' | t }}</div>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <div class="settings-options">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeDetailsOverview" name="includeDetailsOverview" [(ngModel)]="settings.includeDetails">
+                                    <label class="form-check-label" for="includeDetailsOverview">{{ 'common.term.details' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.overviewDetailsTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestStatusOverview" name="includeTestStatusOverview" [(ngModel)]="settings.includeTestStatus">
+                                    <label class="form-check-label" for="includeTestStatusOverview">{{ 'admin.reports.resultOverview' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.resultOverviewOverviewTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestCasesOverview" name="includeTestCasesOverview" [(ngModel)]="settings.includeTestCases">
+                                    <label class="form-check-label" for="includeTestCasesOverview">{{ 'admin.reports.statementList' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.statementListTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestCaseDetailsOverview" name="includeTestCaseDetailsOverview" [(ngModel)]="settings.includeTestCaseDetails">
+                                    <label class="form-check-label" for="includeTestCaseDetailsOverview">{{ 'admin.reports.statementDetails' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.statementDetailsTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeOptionalTestsOverview" name="includeOptionalTestsOverview" [(ngModel)]="settings.includeOptionalTests">
+                                    <label class="form-check-label" for="includeOptionalTestsOverview">{{ 'admin.reports.optionalTests' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.optionalTestsOverviewTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeMessageOverview" name="includeMessageOverview" [(ngModel)]="settings.includeMessage" (change)="includeMessageChanged()">
+                                    <label class="form-check-label" for="includeMessageOverview">{{ 'common.term.message' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.messageTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeSignatureOverview" name="includeSignatureOverview" [(ngModel)]="settings.includeSignature">
+                                    <label class="form-check-label" for="includeSignatureOverview">{{ 'common.term.signature' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.signatureTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includePageNumbersOverview" name="includePageNumbersOverview" [(ngModel)]="settings.includePageNumbers">
+                                    <label class="form-check-label" for="includePageNumbersOverview">{{ 'admin.reports.pageNumbers' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.pageNumbersTooltip' | t"></div>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div [ngbCollapse]="!settings.includeMessage || (!settings.enableAllLevel && !settings.enableDomainLevel && !settings.enableGroupLevel && !settings.enableSpecificationLevel)" [animation]="messageBlockAnimated">
                     <app-form-section [sectionTitle]="'admin.reports.messageConfiguration' | t" [marginBefore]="true">
-                        <div class="row pt-3">
-                            <label class="col-3 col-form-label text-end" for="messageLevel">{{ 'admin.reports.reportLevel' | t }}</label>
-                            <div class="col-4 col-md-3">
-                                @if ((settings.enableAllLevel && !(settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
-                                    (settings.enableDomainLevel && !(settings.enableAllLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
-                                    (settings.enableGroupLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableSpecificationLevel)) ||
-                                    (settings.enableSpecificationLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableGroupLevel)) ||
-                                    (!settings.enableAllLevel && !settings.enableDomainLevel && !settings.enableGroupLevel && !settings.enableSpecificationLevel)) {
-                                    @if (settings.enableAllLevel) {
-                                        <input type="text" [value]="'admin.reports.aggregateStatus' | t" readonly="readonly" class="form-control">
-                                    } @else if (settings.enableDomainLevel) {
-                                        <input type="text" [value]="dataService.labelDomain()" readonly="readonly" class="form-control">
-                                    } @else if (settings.enableGroupLevel) {
-                                        <input type="text" [value]="dataService.labelSpecificationGroup()" readonly="readonly" class="form-control">
-                                    } @else if (settings.enableSpecificationLevel) {
-                                        <input type="text" [value]="dataService.labelSpecification()" readonly="readonly" class="form-control">
-                                    } @else {
-                                        <input type="text" value="" readonly="readonly" class="form-control">
-                                    }
-                                } @else {
-                                    <select id="messageLevel" class="form-select" name="messageLevel" (change)="messageLevelChanged()" [(ngModel)]="messageLevel">
-                                        @if (settings.enableAllLevel) {
-                                            <option value="all">{{ 'admin.reports.aggregateStatus' | t }}</option>
+                        <div class="settings-row">
+                            <label class="col-form-label settings-label" for="messageLevel">{{ 'admin.reports.reportLevel' | t }}</label>
+                            <div class="settings-field">
+                                <div class="settings-control-group settings-control-full">
+                                    <div class="settings-control-grow">
+                                        @if ((settings.enableAllLevel && !(settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
+                                            (settings.enableDomainLevel && !(settings.enableAllLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
+                                            (settings.enableGroupLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableSpecificationLevel)) ||
+                                            (settings.enableSpecificationLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableGroupLevel)) ||
+                                            (!settings.enableAllLevel && !settings.enableDomainLevel && !settings.enableGroupLevel && !settings.enableSpecificationLevel)) {
+                                            @if (settings.enableAllLevel) {
+                                                <input type="text" [value]="'admin.reports.aggregateStatus' | t" readonly="readonly" class="form-control">
+                                            } @else if (settings.enableDomainLevel) {
+                                                <input type="text" [value]="dataService.labelDomain()" readonly="readonly" class="form-control">
+                                            } @else if (settings.enableGroupLevel) {
+                                                <input type="text" [value]="dataService.labelSpecificationGroup()" readonly="readonly" class="form-control">
+                                            } @else if (settings.enableSpecificationLevel) {
+                                                <input type="text" [value]="dataService.labelSpecification()" readonly="readonly" class="form-control">
+                                            } @else {
+                                                <input type="text" value="" readonly="readonly" class="form-control">
+                                            }
+                                        } @else {
+                                            <select id="messageLevel" class="form-select" name="messageLevel" (change)="messageLevelChanged()" [(ngModel)]="messageLevel">
+                                                @if (settings.enableAllLevel) {
+                                                    <option value="all">{{ 'admin.reports.aggregateStatus' | t }}</option>
+                                                }
+                                                @if (settings.enableDomainLevel) {
+                                                    <option value="domain">{{ dataService.labelDomain() }}</option>
+                                                }
+                                                @if (settings.enableGroupLevel) {
+                                                    <option value="group">{{ dataService.labelSpecificationGroup() }}</option>
+                                                }
+                                                @if (settings.enableSpecificationLevel) {
+                                                    <option value="specification">{{ dataService.labelSpecification() }}</option>
+                                                }
+                                            </select>
                                         }
-                                        @if (settings.enableDomainLevel) {
-                                            <option value="domain">{{ dataService.labelDomain() }}</option>
-                                        }
-                                        @if (settings.enableGroupLevel) {
-                                            <option value="group">{{ dataService.labelSpecificationGroup() }}</option>
-                                        }
-                                        @if (settings.enableSpecificationLevel) {
-                                            <option value="specification">{{ dataService.labelSpecification() }}</option>
-                                        }
-                                    </select>
-                                }
-                            </div>
-                            @if (messageLevel != "all" && (settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) {
-                                <div class="col-4 col-md-3">
-                                    @if ((messageLevel == "domain" && allDomains && allDomains.length > 0) ||
-                                    (messageLevel == "group" && allGroups && allGroups.length > 0) ||
-                                    (messageLevel == "specification" && allSpecifications && allSpecifications.length > 0)) {
-                                        <select class="form-select" id="specificMessageSetting" name="specificMessageSetting" [(ngModel)]="specificMessageSetting" (change)="toggleSpecificMessageSetting()">
-                                            <option [ngValue]="false">{{ 'admin.reports.defaultMessage' | t }}</option>
-                                            <option [ngValue]="true">{{ 'admin.reports.specificMessage' | t }}</option>
-                                        </select>
-                                    } @else {
-                                        <input type="text" [value]="'admin.reports.defaultMessage' | t" readonly="readonly" class="form-control">
+                                    </div>
+                                    @if (messageLevel != "all" && (settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) {
+                                        <div class="settings-control-grow">
+                                            @if ((messageLevel == "domain" && allDomains && allDomains.length > 0) ||
+                                            (messageLevel == "group" && allGroups && allGroups.length > 0) ||
+                                            (messageLevel == "specification" && allSpecifications && allSpecifications.length > 0)) {
+                                                <select class="form-select" id="specificMessageSetting" name="specificMessageSetting" [(ngModel)]="specificMessageSetting" (change)="toggleSpecificMessageSetting()">
+                                                    <option [ngValue]="false">{{ 'admin.reports.defaultMessage' | t }}</option>
+                                                    <option [ngValue]="true">{{ 'admin.reports.specificMessage' | t }}</option>
+                                                </select>
+                                            } @else {
+                                                <input type="text" [value]="'admin.reports.defaultMessage' | t" readonly="readonly" class="form-control">
+                                            }
+                                        </div>
                                     }
                                 </div>
-                            }
+                            </div>
                         </div>
                         @if (messageLevel != "all" && specificMessageSetting) {
                             @if (communityDomainId == undefined && domains) {
-                                <div class="row mt-3">
-                                    <label class="col-3 col-form-label text-end" for="domainMessage">{{ 'admin.reports.domainLabel' | t }}</label>
-                                    <div class="col-8 col-md-6">
-                                        @if (domains.length > 1) {
-                                            <app-multi-select-filter name="selectedDomain" [(ngModel)]="selectedDomain" [config]="domainSelectionConfig" (apply)="domainChanged()"></app-multi-select-filter>
-                                        } @else if (domains.length == 1) {
-                                            <input type="text" [value]="domains[0].fname" readonly="readonly" class="form-control">
-                                        }
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="domainMessage">{{ 'admin.reports.domainLabel' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
+                                            @if (domains.length > 1) {
+                                                <app-multi-select-filter name="selectedDomain" [(ngModel)]="selectedDomain" [config]="domainSelectionConfig" (apply)="domainChanged()"></app-multi-select-filter>
+                                            } @else if (domains.length == 1) {
+                                                <input type="text" [value]="domains[0].fname" readonly="readonly" class="form-control">
+                                            }
+                                        </div>
                                     </div>
                                 </div>
                             }
                             @if (selectedDomain != undefined && groups && (messageLevel == "group" || (messageLevel == "specification" && groups.length > 0)) && groups) {
-                                <div class="row mt-3">
-                                    <label class="col-3 col-form-label text-end" for="groupMessage">{{ 'admin.reports.specificationGroupLabel' | t }}</label>
-                                    <div class="col-8 col-md-6">
-                                        @if (groups.length > 1 || (messageLevel == "specification" && groups.length == 1 && specsPerDomain.has(selectedDomain.id))) {
-                                            <app-multi-select-filter name="selectedGroup" [(ngModel)]="selectedGroup" [config]="groupSelectionConfig" (apply)="groupChanged()"></app-multi-select-filter>
-                                        } @else if (groups.length == 1) {
-                                            <input type="text" [value]="groups[0].fname" readonly="readonly" class="form-control">
-                                        }
+                                <div class="settings-row">
+                                    <label class="col-form-label settings-label" for="groupMessage">{{ 'admin.reports.specificationGroupLabel' | t }}</label>
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
+                                            @if (groups.length > 1 || (messageLevel == "specification" && groups.length == 1 && specsPerDomain.has(selectedDomain.id))) {
+                                                <app-multi-select-filter name="selectedGroup" [(ngModel)]="selectedGroup" [config]="groupSelectionConfig" (apply)="groupChanged()"></app-multi-select-filter>
+                                            } @else if (groups.length == 1) {
+                                                <input type="text" [value]="groups[0].fname" readonly="readonly" class="form-control">
+                                            }
+                                        </div>
                                     </div>
                                 </div>
                             }
                             @if (messageLevel == "specification" && specifications) {
-                                <div class="row mt-3">
+                                <div class="settings-row">
                                     @if (selectedGroup == undefined || selectedGroup.id == noGroupEntry.id) {
-                                        <label class="col-3 col-form-label text-end" for="specMessage">{{ 'admin.reports.specificationLabel' | t }}</label>
+                                        <label class="col-form-label settings-label" for="specMessage">{{ 'admin.reports.specificationLabel' | t }}</label>
                                     } @else {
-                                        <label class="col-3 col-form-label text-end" for="specMessage">{{ 'admin.reports.specificationInGroupLabel' | t }}</label>
+                                        <label class="col-form-label settings-label" for="specMessage">{{ 'admin.reports.specificationInGroupLabel' | t }}</label>
                                     }
-                                    <div class="col-8 col-md-6">
-                                        @if (specifications.length > 1) {
-                                            <app-multi-select-filter name="selectedSpecification" [(ngModel)]="selectedSpecification" [config]="specificationSelectionConfig" (apply)="specificationChanged()"></app-multi-select-filter>
-                                        } @else if (specifications.length == 1) {
-                                            <input type="text" [value]="specifications[0].fname" readonly="readonly" class="form-control">
-                                        }
+                                    <div class="settings-field">
+                                        <div class="settings-control-full">
+                                            @if (specifications.length > 1) {
+                                                <app-multi-select-filter name="selectedSpecification" [(ngModel)]="selectedSpecification" [config]="specificationSelectionConfig" (apply)="specificationChanged()"></app-multi-select-filter>
+                                            } @else if (specifications.length == 1) {
+                                                <input type="text" [value]="specifications[0].fname" readonly="readonly" class="form-control">
+                                            }
+                                        </div>
                                     </div>
                                 </div>
                             }
                         }
-                        <div class="row mt-3 gap-1">
-                            <div class="col-auto">
-                                <app-placeholder-selector [placeholders]="placeholders" [domainParameters]="true" [domainChanged]="domainChangedEmitter" [organisationParameters]="true" [systemParameters]="true" [resources]="true" [systemResources]="dataService.isSystemAdmin" [community]="communityId" [domainId]="selectedDomain?.id"></app-placeholder-selector>
-                            </div>
-                            <div class="col-auto">
-                                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="clearCurrentMessage()" [disable]="!textProvided(currentMessageContent)">{{ 'admin.reports.removeMessage' | t }}</button>
+                        <div class="settings-row settings-row-full">
+                            <div class="settings-field">
+                                <app-placeholder-selector [placeholders]="placeholders" [domainParameters]="true" [domainChanged]="domainChangedEmitter" [organisationParameters]="true" [systemParameters]="true" [resources]="true" [systemResources]="dataService.isSystemAdmin" [community]="communityId" [domainId]="selectedDomain?.id">
+                                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="clearCurrentMessage()" [disable]="!textProvided(currentMessageContent)">{{ 'admin.reports.removeMessage' | t }}</button>
+                                </app-placeholder-selector>
                             </div>
                         </div>
-                        <div class="row mt-3">
-                            <div class="col-12">
-                                <app-translatable-input type="rich" editorType="pdf" name="messageOverview" [(value)]="currentMessageContent" [(translations)]="currentMessageTranslations"></app-translatable-input>
+                        <div class="settings-row settings-row-full">
+                            <div class="settings-field">
+                                <div class="settings-control-full">
+                                    <app-translatable-input type="rich" editorType="pdf" name="messageOverview" [(value)]="currentMessageContent" [(translations)]="currentMessageTranslations"></app-translatable-input>
+                                </div>
                             </div>
                         </div>
                     </app-form-section>
                 </div>
             </div>
         </div>
-        <div class="btn-toolbar mt-3">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE"  type="submit" (click)="update()" [disable]="exportPending || !previewEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
-            @if ((settings.enableAllLevel && !(settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
-                (settings.enableDomainLevel && !(settings.enableAllLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
-                (settings.enableGroupLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableSpecificationLevel)) ||
-                (settings.enableSpecificationLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableGroupLevel)) ||
-                (!settings.enableAllLevel && !settings.enableDomainLevel && !settings.enableGroupLevel && !settings.enableSpecificationLevel)) {
-                @if (settings.enableAllLevel) {
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('all')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
-                } @else if (settings.enableDomainLevel) {
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('domain')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
-                } @else if (settings.enableGroupLevel) {
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('group')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
-                } @else if (settings.enableSpecificationLevel) {
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('specification')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
+        <div class="settings-actions">
+            <div class="btn-toolbar">
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE"  type="submit" (click)="update()" [disable]="exportPending || !previewEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
+                @if ((settings.enableAllLevel && !(settings.enableDomainLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
+                    (settings.enableDomainLevel && !(settings.enableAllLevel || settings.enableGroupLevel || settings.enableSpecificationLevel)) ||
+                    (settings.enableGroupLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableSpecificationLevel)) ||
+                    (settings.enableSpecificationLevel && !(settings.enableAllLevel || settings.enableDomainLevel || settings.enableGroupLevel)) ||
+                    (!settings.enableAllLevel && !settings.enableDomainLevel && !settings.enableGroupLevel && !settings.enableSpecificationLevel)) {
+                    @if (settings.enableAllLevel) {
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('all')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
+                    } @else if (settings.enableDomainLevel) {
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('domain')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
+                    } @else if (settings.enableGroupLevel) {
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('group')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
+                    } @else if (settings.enableSpecificationLevel) {
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview('specification')" [disable]="exportPending || !previewEnabled()" [pending]="exportPending">{{ 'common.button.generatePreview' | t }}</button>
+                    } @else {
+                        <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" [disable]="true">{{ 'common.button.generatePreview' | t }}</button>
+                    }
                 } @else {
-                    <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" [disable]="true">{{ 'common.button.generatePreview' | t }}</button>
-                }
-            } @else {
-                <div class="btn-group" ngbDropdown>
-                    <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !previewEnabled()" [pending]="exportPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">{{ 'common.button.generatePreview' | t }}</span></button>
-                    <div id="dropdown-preview" ngbDropdownMenu aria-labelledby="button-preview">
-                        @if (settings.enableAllLevel) {
-                            <button ngbDropdownItem type="button" (click)="preview('all')">{{ 'admin.reports.aggregateLevel' | t }}</button>
-                        }
-                        @if (settings.enableDomainLevel) {
-                            <button ngbDropdownItem type="button" (click)="preview('domain')">{{ 'admin.reports.domainLevel' | t }}</button>
-                        }
-                        @if (settings.enableGroupLevel) {
-                            <button ngbDropdownItem type="button" (click)="preview('group')">{{ 'admin.reports.specificationGroupLevel' | t }}</button>
-                        }
-                        @if (settings.enableSpecificationLevel) {
-                            <button ngbDropdownItem type="button" (click)="preview('specification')">{{ 'admin.reports.specificationLevel' | t }}</button>
-                        }
+                    <div class="btn-group" ngbDropdown>
+                        <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !previewEnabled()" [pending]="exportPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">{{ 'common.button.generatePreview' | t }}</span></button>
+                        <div id="dropdown-preview" ngbDropdownMenu aria-labelledby="button-preview">
+                            @if (settings.enableAllLevel) {
+                                <button ngbDropdownItem type="button" (click)="preview('all')">{{ 'admin.reports.aggregateLevel' | t }}</button>
+                            }
+                            @if (settings.enableDomainLevel) {
+                                <button ngbDropdownItem type="button" (click)="preview('domain')">{{ 'admin.reports.domainLevel' | t }}</button>
+                            }
+                            @if (settings.enableGroupLevel) {
+                                <button ngbDropdownItem type="button" (click)="preview('group')">{{ 'admin.reports.specificationGroupLevel' | t }}</button>
+                            }
+                            @if (settings.enableSpecificationLevel) {
+                                <button ngbDropdownItem type="button" (click)="preview('specification')">{{ 'admin.reports.specificationLevel' | t }}</button>
+                            }
+                        </div>
                     </div>
-                </div>
-            }
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE"  (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
+                }
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE"  (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
+            </div>
         </div>
     </form>
+} @else {
+    <div class="settings-loading"><app-pending-block [pending]="true"></app-pending-block></div>
 }

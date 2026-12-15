@@ -16,10 +16,10 @@
 .root {
     display: flex;
     flex-wrap: wrap;
+    // The same spacing between all controls (also those projected by the caller, e.g. a "Remove" button).
+    column-gap: 34px;
+    row-gap: 0.25rem;
     .buttonContainer {
-        &:last-of-type {
-            margin-right: -20px;
-        }
         display: flex;
         .button {
             display: inline-flex;
@@ -27,7 +27,6 @@
         .help {
             display: inline-flex;
             align-items: center;
-            margin-right: 30px;
         }
     }
 }

@@ -79,6 +79,8 @@ export class SettingsBrowserComponent implements OnChanges, AfterViewInit {
   @Input() selectedId?: string
   /** The (translated) placeholder of the search box. */
   @Input() searchPlaceholder?: string
+  /** Whether a footer follows the component in its card (then the bottom corners of the list and panel are not rounded). */
+  @Input() hasFooter = false
   @Output() selectedIdChange = new EventEmitter<string>()
 
   @ContentChildren(SettingsEntryDirective) templates?: QueryList<SettingsEntryDirective>

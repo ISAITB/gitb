@@ -1,118 +1,138 @@
 @if (reportSettings) {
     <form>
-        <div class="row">
-            <label class="col-3 col-form-label text-end">* {{ 'admin.reports.fileName' | t }}</label>
-            <div class="col-8 col-md-6">
-                <div class="checkbox-field-group">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
-                        <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
+        <div class="settings-row">
+            <label class="col-form-label settings-label">* {{ 'admin.reports.fileName' | t }}</label>
+            <div class="settings-field">
+                <div class="settings-control-full">
+                    <div class="checkbox-field-group">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomiseFileName" [name]="idValueCustomiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
+                            <label class="form-check-label" [attr.for]="idValueCustomiseFileName">{{ 'admin.reports.customise' | t }}</label>
+                        </div>
+                        <div class="checkbox-field">
+                            <app-report-file-name-expression [reportType]="config.reportType" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                        </div>
                     </div>
-                    <div class="checkbox-field">
-                        <app-report-file-name-expression [reportType]="config.reportType" [value]="customiseFileName ? reportSettings!.fileNameExpression : reportSettings!.defaultFileNameExpression" (valueChange)="reportSettings!.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                </div>
+                <div app-tooltip [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">{{ 'admin.reports.customXmlReports' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-options">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" [attr.id]="idValueStylesheet" [name]="idValueStylesheet" [(ngModel)]="useStylesheet">
+                        <label class="form-check-label" [attr.for]="idValueStylesheet">{{ 'admin.reports.applyStylesheet' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetTooltip' | t"></div>
+                        </label>
                     </div>
                 </div>
             </div>
-            <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
         </div>
-        <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.customXmlReports' | t }}</legend>
-            <div class="col-8 col-md-6">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" [attr.id]="idValueStylesheet" [name]="idValueStylesheet" [(ngModel)]="useStylesheet">
-                    <label class="form-check-label" [attr.for]="idValueStylesheet">{{ 'admin.reports.applyStylesheet' | t }}
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetTooltip' | t"></div>
-                    </label>
+        <div [ngbCollapse]="!useStylesheet" [animation]="true">
+            <div class="settings-row">
+                <label class="col-form-label settings-label">* {{ 'admin.reports.stylesheetLabel' | t }}</label>
+                <div class="settings-field">
+                    <div class="settings-control-full">
+                        <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
+                            @if (reportSettings!.stylesheetExists) {
+                                <button type="button" class="btn btn-secondary" (click)="viewStylesheet(config.reportType)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
+                            }
+                        </app-file-select>
+                    </div>
+                    <div app-tooltip [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
                 </div>
             </div>
         </div>
-        <div [ngbCollapse]="!useStylesheet" [animation]="animated">
-            <div class="row pt-3">
-                <legend class="col-3 col-form-label text-end">* {{ 'admin.reports.stylesheetLabel' | t }}</legend>
-                <div class="col-8 col-md-6">
-                    <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings!.stylesheetExists">
-                        @if (reportSettings!.stylesheetExists) {
-                            <button type="button" class="btn btn-secondary" (click)="viewStylesheet(config.reportType)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.PREVIEW"></i></button>
-                        }
-                    </app-file-select>
-                </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
-            </div>
-        </div>
-        <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.customPdfReports' | t }}</legend>
-            <div class="col-8">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdf" [name]="idValueCustomPdf" [(ngModel)]="reportSettings!.customPdfs">
-                    <label class="form-check-label" [attr.for]="idValueCustomPdf">{{ 'admin.reports.delegatePdf' | t }}
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.delegatePdfTooltip' | t"></div>
-                    </label>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">{{ 'admin.reports.customPdfReports' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-options">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdf" [name]="idValueCustomPdf" [(ngModel)]="reportSettings!.customPdfs">
+                        <label class="form-check-label" [attr.for]="idValueCustomPdf">{{ 'admin.reports.delegatePdf' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.delegatePdfTooltip' | t"></div>
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
-        <div [ngbCollapse]="!reportSettings!.customPdfs" [animation]="animated" (shown)="serviceBlockExpanded()">
-            <div class="row pt-3">
-                <label class="col-3 col-form-label text-end" for="customPdfService">* {{ 'admin.reports.serviceAddress' | t }}</label>
-                <div class="col-8 col-md-6">
-                    <input #serviceField type="text" id="customPdfService" name="customPdfService" [(ngModel)]="reportSettings!.customPdfService" class="form-control"/>
+        <div [ngbCollapse]="!reportSettings!.customPdfs" [animation]="true" (shown)="serviceBlockExpanded()">
+            <div class="settings-row">
+                <label class="col-form-label settings-label" for="customPdfService">* {{ 'admin.reports.serviceAddress' | t }}</label>
+                <div class="settings-field">
+                    <div class="settings-control-full">
+                        <input #serviceField type="text" id="customPdfService" name="customPdfService" [(ngModel)]="reportSettings!.customPdfService" class="form-control"/>
+                    </div>
+                    <div app-tooltip [tbTooltip]="'admin.reports.serviceAddressTooltip' | t"></div>
                 </div>
-                <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.serviceAddressTooltip' | t"></div>
             </div>
             <div [ngbCollapse]="!useStylesheet" [animation]="true">
-                <div class="row pt-3">
-                    <div class="col-8 col-md-6 offset-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdfWithCustomXml" [name]="idValueCustomPdfWithCustomXml" [(ngModel)]="reportSettings!.customPdfsWithCustomXml">
-                            <label class="form-check-label" [attr.for]="idValueCustomPdfWithCustomXml">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <div class="settings-field">
+                        <div class="settings-options">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" [attr.id]="idValueCustomPdfWithCustomXml" [name]="idValueCustomPdfWithCustomXml" [(ngModel)]="reportSettings!.customPdfsWithCustomXml">
+                                <label class="form-check-label" [attr.for]="idValueCustomPdfWithCustomXml">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="row mt-3 pt-1">
-            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.pdfSignatures' | t }}</legend>
-            <div class="col-8 col-md-6">
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" [attr.id]="idValueSign" [name]="idValueSign" [(ngModel)]="reportSettings!.signPdfs">
-                    <label class="form-check-label" [attr.for]="idValueSign">{{ 'admin.reports.addSignaturePdfs' | t }}
-                        <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignaturePdfsTooltip' | t"></div>
-                    </label>
-                </div>
-            </div>
-        </div>
-        @if (config.supportsOptionalTests) {
-            <div class="row mt-3 pt-1">
-                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedTests' | t }}</legend>
-                <div class="col-8 col-md-6">
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="checkbox" [attr.id]="idValueOptionalTests" [name]="idValueOptionalTests" [(ngModel)]="reportSettings!.includeOptionalTests">
-                        <label class="form-check-label" [attr.for]="idValueOptionalTests">{{ 'admin.reports.includeOptionalTestsPdf' | t }}
-                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeOptionalTestsPdfTooltip' | t"></div>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">{{ 'admin.reports.pdfSignatures' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-options">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" [attr.id]="idValueSign" [name]="idValueSign" [(ngModel)]="reportSettings!.signPdfs">
+                        <label class="form-check-label" [attr.for]="idValueSign">{{ 'admin.reports.addSignaturePdfs' | t }}
+                            <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignaturePdfsTooltip' | t"></div>
                         </label>
                     </div>
                 </div>
             </div>
-        }
-        <div class="btn-toolbar mt-3">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !updateEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
-            @if (config.previewOptions.length > 0) {
-                <div class="btn-group" ngbDropdown>
-                    <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !updateEnabled()" [pending]="previewPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">{{ 'common.button.generatePreview' | t }}</span></button>
-                    <div id="dropdown-preview" ngbDropdownMenu aria-labelledby="button-preview">
-                        @for (optionGroup of config.previewOptions; track $index) {
-                            @for (option of optionGroup; track $index) {
-                                <button ngbDropdownItem type="button" (click)="preview(option)">{{option.label}}</button>
-                            }
-                            @if (!$last) {
-                                <div class="divider dropdown-divider"></div>
-                            }
-                        }
+        </div>
+        @if (config.supportsOptionalTests) {
+            <div class="settings-row">
+                <div class="col-form-label settings-label">{{ 'admin.reports.includedTests' | t }}</div>
+                <div class="settings-field">
+                    <div class="settings-options">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" [attr.id]="idValueOptionalTests" [name]="idValueOptionalTests" [(ngModel)]="reportSettings!.includeOptionalTests">
+                            <label class="form-check-label" [attr.for]="idValueOptionalTests">{{ 'admin.reports.includeOptionalTestsPdf' | t }}
+                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeOptionalTestsPdfTooltip' | t"></div>
+                            </label>
+                        </div>
                     </div>
                 </div>
-            }
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
+            </div>
+        }
+        <div class="settings-actions">
+            <div class="btn-toolbar">
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !updateEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
+                @if (config.previewOptions.length > 0) {
+                    <div class="btn-group" ngbDropdown>
+                        <button id="button-preview" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" ngbDropdownToggle type="button" [disable]="updatePending || !updateEnabled()" [pending]="previewPending" aria-controls="dropdown-preview" class="btn btn-secondary dropdown-toggle"><span class="me-2">{{ 'common.button.generatePreview' | t }}</span></button>
+                        <div id="dropdown-preview" ngbDropdownMenu aria-labelledby="button-preview">
+                            @for (optionGroup of config.previewOptions; track $index) {
+                                @for (option of optionGroup; track $index) {
+                                    <button ngbDropdownItem type="button" (click)="preview(option)">{{option.label}}</button>
+                                }
+                                @if (!$last) {
+                                    <div class="divider dropdown-divider"></div>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
+            </div>
         </div>
     </form>
+} @else {
+    <div class="settings-loading"><app-pending-block [pending]="true"></app-pending-block></div>
 }

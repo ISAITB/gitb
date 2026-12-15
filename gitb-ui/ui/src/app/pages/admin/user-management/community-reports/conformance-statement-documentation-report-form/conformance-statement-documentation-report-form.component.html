@@ -1,154 +1,178 @@
 @if (settings && reportSettings) {
     <form>
-        <div class="row">
-            <label class="col-3 col-form-label text-end">* {{ 'admin.reports.fileName' | t }}</label>
-            <div class="col-8 col-md-6">
-                <div class="checkbox-field-group">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" id="customiseFileName" name="customiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
-                        <label class="form-check-label" for="customiseFileName">{{ 'admin.reports.customise' | t }}</label>
+        <div class="settings-row">
+            <label class="col-form-label settings-label">* {{ 'admin.reports.fileName' | t }}</label>
+            <div class="settings-field">
+                <div class="settings-control-full">
+                    <div class="checkbox-field-group">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" id="customiseFileName" name="customiseFileName" [(ngModel)]="customiseFileName" (change)="onCustomiseFileNameChange()">
+                            <label class="form-check-label" for="customiseFileName">{{ 'admin.reports.customise' | t }}</label>
+                        </div>
+                        <div class="checkbox-field">
+                            <app-report-file-name-expression [reportType]="Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT" [value]="customiseFileName ? reportSettings.fileNameExpression : reportSettings.defaultFileNameExpression" (valueChange)="reportSettings.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                        </div>
                     </div>
-                    <div class="checkbox-field">
-                        <app-report-file-name-expression [reportType]="Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT" [value]="customiseFileName ? reportSettings.fileNameExpression : reportSettings.defaultFileNameExpression" (valueChange)="reportSettings.fileNameExpression = $event" [readonly]="!customiseFileName"></app-report-file-name-expression>
+                </div>
+                <div app-tooltip [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">{{ 'admin.reports.reportEnabled' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-options">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="statementDocumentationEnabled" name="statementDocumentationEnabled" [(ngModel)]="settings.enabled">
+                        <label class="form-check-label" for="statementDocumentationEnabled">{{ 'common.term.enabled' | t }}
+                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enabledStatementDocumentationTooltip' | t"></div>
+                        </label>
                     </div>
                 </div>
             </div>
-            <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.fileNameTooltip' | t"></div>
         </div>
-        <div class="row pt-3">
-            <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.reportEnabled' | t }}</legend>
-            <div class="col-9">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="statementDocumentationEnabled" name="statementDocumentationEnabled" [(ngModel)]="settings.enabled">
-                    <label class="form-check-label" for="statementDocumentationEnabled">{{ 'common.term.enabled' | t }}
-                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.enabledStatementDocumentationTooltip' | t"></div>
-                    </label>
-                </div>
-            </div>
-        </div>
-        <div [ngbCollapse]="!settings.enabled" [animation]="animated">
-            <div class="row pt-3">
-                <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.reportConfiguration' | t }}</legend>
-                <div class="col-8">
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" [(ngModel)]="reportSettings.customPdfs" name="choice_statement_documentation" id="choice_default_statement_documentation" [value]="false" (change)="reportConfigurationTypeChanged()">
-                        <label class="form-check-label" for="choice_default_statement_documentation">{{ 'admin.reports.configureDefaultReport' | t }}
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.configureDefaultReportTooltip' | t"></div>
-                        </label>
-                    </div>
-                    <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" [(ngModel)]="reportSettings.customPdfs" name="choice_statement_documentation" id="choice_custom_statement_documentation" [value]="true" (change)="reportConfigurationTypeChanged()">
-                        <label class="form-check-label" for="choice_custom_statement_documentation">{{ 'admin.reports.useExternalService' | t }}
-                            <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.useExternalServiceStatementDocumentationTooltip' | t"></div>
-                        </label>
+        <div [ngbCollapse]="!settings.enabled" [animation]="true">
+            <div class="settings-row">
+                <div class="col-form-label settings-label">{{ 'admin.reports.reportConfiguration' | t }}</div>
+                <div class="settings-field">
+                    <div class="settings-options">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" [(ngModel)]="reportSettings.customPdfs" name="choice_statement_documentation" id="choice_default_statement_documentation" [value]="false" (change)="reportConfigurationTypeChanged()">
+                            <label class="form-check-label" for="choice_default_statement_documentation">{{ 'admin.reports.configureDefaultReport' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.configureDefaultReportTooltip' | t"></div>
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" [(ngModel)]="reportSettings.customPdfs" name="choice_statement_documentation" id="choice_custom_statement_documentation" [value]="true" (change)="reportConfigurationTypeChanged()">
+                            <label class="form-check-label" for="choice_custom_statement_documentation">{{ 'admin.reports.useExternalService' | t }}
+                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.useExternalServiceStatementDocumentationTooltip' | t"></div>
+                            </label>
+                        </div>
                     </div>
                 </div>
             </div>
             <div [ngbCollapse]="!reportSettings.customPdfs" [animation]="false">
-                <div class="row pt-3">
-                    <label class="col-3 col-form-label text-end" for="customPdfServiceStatementDocumentation">* {{ 'admin.reports.serviceAddress' | t }}</label>
-                    <div class="col-8 col-md-6">
-                        <input #serviceField type="text" id="customPdfServiceStatementDocumentation" name="customPdfServiceStatementDocumentation" [(ngModel)]="reportSettings.customPdfService" class="form-control"/>
-                    </div>
-                    <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.serviceAddressStatementDocumentationTooltip' | t"></div>
-                </div>
-                <div class="row pt-3">
-                    <div class="col-8 offset-3">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="signStatementDocumentation" name="signStatementDocumentation" [(ngModel)]="reportSettings.signPdfs">
-                            <label class="form-check-label" for="signStatementDocumentation">{{ 'admin.reports.addSignatureReport' | t }}
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignatureReportTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <label class="col-form-label settings-label" for="customPdfServiceStatementDocumentation">* {{ 'admin.reports.serviceAddress' | t }}</label>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <input #serviceField type="text" id="customPdfServiceStatementDocumentation" name="customPdfServiceStatementDocumentation" [(ngModel)]="reportSettings.customPdfService" class="form-control"/>
                         </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="useCustomStatementDocumentationXml" name="useCustomStatementDocumentationXml" [(ngModel)]="reportSettings.customPdfsWithCustomXml">
-                            <label class="form-check-label" for="useCustomStatementDocumentationXml">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
-                                <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
-                            </label>
+                        <div app-tooltip [tbTooltip]="'admin.reports.serviceAddressStatementDocumentationTooltip' | t"></div>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div class="settings-field">
+                        <div class="settings-options">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="signStatementDocumentation" name="signStatementDocumentation" [(ngModel)]="reportSettings.signPdfs">
+                                <label class="form-check-label" for="signStatementDocumentation">{{ 'admin.reports.addSignatureReport' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.addSignatureReportTooltip' | t"></div>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="useCustomStatementDocumentationXml" name="useCustomStatementDocumentationXml" [(ngModel)]="reportSettings.customPdfsWithCustomXml">
+                                <label class="form-check-label" for="useCustomStatementDocumentationXml">{{ 'admin.reports.applyStylesheetBeforeService' | t }}
+                                    <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.applyStylesheetBeforeServiceTooltip' | t"></div>
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div [ngbCollapse]="!reportSettings.customPdfsWithCustomXml" [animation]="true">
-                    <div class="row pt-3">
-                        <legend class="col-3 col-form-label text-end">* {{ 'admin.reports.stylesheetLabel' | t }}</legend>
-                        <div class="col-8 col-md-6">
-                            <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings.stylesheetExists">
-                                @if (reportSettings.stylesheetExists) {
-                                    <button type="button" class="btn btn-secondary" (click)="viewStylesheet(Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
-                                }
-                            </app-file-select>
+                    <div class="settings-row">
+                        <label class="col-form-label settings-label">* {{ 'admin.reports.stylesheetLabel' | t }}</label>
+                        <div class="settings-field">
+                            <div class="settings-control-full">
+                                <app-file-select [fileName]="stylesheetNameToShow" [reset]="resetStylesheet" (onUpload)="selectStylesheet($event)" [placeholder]="'admin.reports.stylesheetPlaceholder' | t" [accepts]="acceptedStylesheetTypes" [extraActions]="reportSettings.stylesheetExists">
+                                    @if (reportSettings.stylesheetExists) {
+                                        <button type="button" class="btn btn-secondary" (click)="viewStylesheet(Constants.REPORT_TYPE.CONFORMANCE_STATEMENT_DOCUMENTATION_REPORT)" [appButtonTooltip]="'common.button.view' | t"><i [class]="Constants.BUTTON_ICON.VIEW"></i></button>
+                                    }
+                                </app-file-select>
+                            </div>
+                            <div app-tooltip [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
                         </div>
-                        <div app-tooltip class="col-auto" [tbTooltip]="'admin.reports.stylesheetTooltip' | t"></div>
                     </div>
                 </div>
             </div>
             <div [ngbCollapse]="reportSettings.customPdfs" [animation]="false">
-                <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.includedDocumentation' | t }}</legend>
-                    <div class="col-9 checkbox-inline-group">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeStatementDocumentationStatementDocumentation" name="includeStatementDocumentationStatementDocumentation" [(ngModel)]="settings.includeStatementDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
-                            <label class="form-check-label" for="includeStatementDocumentationStatementDocumentation">{{ 'admin.reports.includeStatementDocumentation' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeStatementDocumentationTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <div class="col-form-label settings-label">{{ 'admin.reports.includedDocumentation' | t }}</div>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <div class="settings-options">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeStatementDocumentationStatementDocumentation" name="includeStatementDocumentationStatementDocumentation" [(ngModel)]="settings.includeStatementDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
+                                    <label class="form-check-label" for="includeStatementDocumentationStatementDocumentation">{{ 'admin.reports.includeStatementDocumentation' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeStatementDocumentationTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestSuiteDocumentationStatementDocumentation" name="includeTestSuiteDocumentationStatementDocumentation" [(ngModel)]="settings.includeTestSuiteDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
+                                    <label class="form-check-label" for="includeTestSuiteDocumentationStatementDocumentation">{{ 'admin.reports.includeTestSuiteDocumentation' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeTestSuiteDocumentationTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestCaseDocumentationStatementDocumentation" name="includeTestCaseDocumentationStatementDocumentation" [(ngModel)]="settings.includeTestCaseDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
+                                    <label class="form-check-label" for="includeTestCaseDocumentationStatementDocumentation">{{ 'admin.reports.includeTestCaseDocumentation' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeTestCaseDocumentationTooltip' | t"></div>
+                                    </label>
+                                </div>
+                            </div>
+                            @if (!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation) {
+                                <div class="invalid-feedback d-block">{{ 'admin.reports.documentationRequired' | t }}</div>
+                            }
                         </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestSuiteDocumentationStatementDocumentation" name="includeTestSuiteDocumentationStatementDocumentation" [(ngModel)]="settings.includeTestSuiteDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
-                            <label class="form-check-label" for="includeTestSuiteDocumentationStatementDocumentation">{{ 'admin.reports.includeTestSuiteDocumentation' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeTestSuiteDocumentationTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestCaseDocumentationStatementDocumentation" name="includeTestCaseDocumentationStatementDocumentation" [(ngModel)]="settings.includeTestCaseDocumentation" [class.is-invalid]="!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation">
-                            <label class="form-check-label" for="includeTestCaseDocumentationStatementDocumentation">{{ 'admin.reports.includeTestCaseDocumentation' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.includeTestCaseDocumentationTooltip' | t"></div>
-                            </label>
-                        </div>
-                        @if (!settings.includeStatementDocumentation && !settings.includeTestSuiteDocumentation && !settings.includeTestCaseDocumentation) {
-                            <div class="invalid-feedback d-block">{{ 'admin.reports.documentationRequired' | t }}</div>
-                        }
                     </div>
                 </div>
-                <div class="row pt-3">
-                    <legend class="col-3 col-form-label text-end pt-0">{{ 'admin.reports.additionalInformation' | t }}</legend>
-                    <div class="col-9 checkbox-inline-group">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeOverviewStatementDocumentation" name="includeOverviewStatementDocumentation" [(ngModel)]="settings.includeOverview">
-                            <label class="form-check-label" for="includeOverviewStatementDocumentation">{{ 'admin.reports.overview' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.overviewTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeTestCaseListingStatementDocumentation" name="includeTestCaseListingStatementDocumentation" [(ngModel)]="settings.includeTestCaseListing">
-                            <label class="form-check-label" for="includeTestCaseListingStatementDocumentation">{{ 'admin.reports.testCaseListing' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.testCaseListingTooltip' | t"></div>
-                            </label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="includeSignatureStatementDocumentation" name="includeSignatureStatementDocumentation" [(ngModel)]="settings.includeSignature">
-                            <label class="form-check-label" for="includeSignatureStatementDocumentation">{{ 'common.term.signature' | t }}
-                                <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.signatureTooltip' | t"></div>
-                            </label>
+                <div class="settings-row">
+                    <div class="col-form-label settings-label">{{ 'admin.reports.additionalInformation' | t }}</div>
+                    <div class="settings-field">
+                        <div class="settings-control-full">
+                            <div class="settings-options">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeOverviewStatementDocumentation" name="includeOverviewStatementDocumentation" [(ngModel)]="settings.includeOverview">
+                                    <label class="form-check-label" for="includeOverviewStatementDocumentation">{{ 'admin.reports.overview' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.overviewTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeTestCaseListingStatementDocumentation" name="includeTestCaseListingStatementDocumentation" [(ngModel)]="settings.includeTestCaseListing">
+                                    <label class="form-check-label" for="includeTestCaseListingStatementDocumentation">{{ 'admin.reports.testCaseListing' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.testCaseListingTooltip' | t"></div>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="includeSignatureStatementDocumentation" name="includeSignatureStatementDocumentation" [(ngModel)]="settings.includeSignature">
+                                    <label class="form-check-label" for="includeSignatureStatementDocumentation">{{ 'common.term.signature' | t }}
+                                        <div app-tooltip class="col-auto d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.signatureTooltip' | t"></div>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="btn-toolbar pt-3">
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !previewEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
-            <div class="btn-group" ngbDropdown>
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" [disable]="updatePending || !previewEnabled() || !settings.enabled" [pending]="previewPending" class="btn btn-secondary" (click)="previewPdf()">{{ 'common.button.generatePreview' | t }}</button>
-                <button id="button-preview-statement-documentation" type="button" [disabled]="updatePending || !previewEnabled() || !settings.enabled || previewPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
-                    <span class="caret"></span>
-                    <span class="sr-only visually-hidden">{{ 'admin.reports.xmlReport' | t }}</span>
-                </button>
-                <div ngbDropdownMenu aria-labelledby="button-preview-statement-documentation">
-                    <button ngbDropdownItem type="button" (click)="previewXml()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'admin.reports.xmlReport' | t }}
-                        <div app-tooltip class="d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.xmlReportPreviewTooltip' | t"></div>
+        <div class="settings-actions">
+            <div class="btn-toolbar">
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !previewEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
+                <div class="btn-group" ngbDropdown>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" [disable]="updatePending || !previewEnabled() || !settings.enabled" [pending]="previewPending" class="btn btn-secondary" (click)="previewPdf()">{{ 'common.button.generatePreview' | t }}</button>
+                    <button id="button-preview-statement-documentation" type="button" [disabled]="updatePending || !previewEnabled() || !settings.enabled || previewPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
+                        <span class="caret"></span>
+                        <span class="sr-only visually-hidden">{{ 'admin.reports.xmlReport' | t }}</span>
                     </button>
+                    <div ngbDropdownMenu aria-labelledby="button-preview-statement-documentation">
+                        <button ngbDropdownItem type="button" (click)="previewXml()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'admin.reports.xmlReport' | t }}
+                            <div app-tooltip class="d-inline-flex" [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.reports.xmlReportPreviewTooltip' | t"></div>
+                        </button>
+                    </div>
                 </div>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
             </div>
-            <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
         </div>
     </form>
+} @else {
+    <div class="settings-loading"><app-pending-block [pending]="true"></app-pending-block></div>
 }

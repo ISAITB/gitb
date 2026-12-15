@@ -1,4 +1,4 @@
-<div class="root gap-1">
+<div class="root">
     @if ((placeholders && placeholders.length > 0) || (domainParameterPlaceholders && domainParameterPlaceholders.length > 0) || (organisationParameterPlaceholders && organisationParameterPlaceholders.length > 0) || (systemParameterPlaceholders && systemParameterPlaceholders.length > 0)) {
         <div class="buttonContainer">
             <div class="button">
@@ -54,4 +54,5 @@
             </div>
         </div>
     }
+    <ng-content></ng-content>
 </div>

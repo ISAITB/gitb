@@ -51,14 +51,25 @@
 // The panel's header provides the space above the content: the first element does not add its own.
 .settings-form > :first-child,
 .settings-form > form > :first-child,
-.settings-form > form > :first-child > .settings-row:first-child {
+.settings-form > form > :first-child > .settings-row:first-child,
+.settings-form > :first-child > form > :first-child { // A form inside a component's element.
     margin-top: 0;
+}
+// An entry's form while its data is loaded.
+.settings-loading {
+    padding: 8px 0;
 }
 // The master options of a setting (e.g. Enabled?) side by side: further options appear as previous ones are checked.
 .settings-master {
     display: flex;
     flex-wrap: wrap;
     column-gap: 1.5rem;
+}
+// The master checkbox of a setting (alone or in a settings-master row) adds no margin of its own: in a flex row its
+// margin does not collapse with the next element's, so the spacing would differ between settings.
+.settings-master > .form-check,
+.settings-form > form > .form-check {
+    margin-bottom: 0;
 }
 .settings-row {
     display: grid;
@@ -71,18 +82,6 @@
     padding-right: clamp(0px, calc(100cqw - @settings-gap-min-width), @settings-end-gap);
     & > .settings-field:first-child {
         grid-column: 2;
-    }
-    // A row with only options (with or without a label): options are closer to each other than to other fields. The
-    // label and the options are both one line high, so they stay aligned without the padding used to align with inputs.
-    &:has(.settings-options) {
-        margin-top: 0.75rem;
-        .settings-options {
-            padding-top: 0;
-        }
-        & > .settings-label {
-            padding-top: 0;
-            padding-bottom: 0;
-        }
     }
     // A row whose content (e.g. a rich text editor or a list) uses the full width of the panel.
     &.settings-row-full {
@@ -181,7 +180,9 @@
     margin-top: 1.5rem;
 }
 .settings-actions {
-    margin-top: @settings-gap;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid @gray-light;
 }
 .settings-note {
     margin-top: @settings-gap;

@@ -50,7 +50,6 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
 
   updatePending = false
   previewPending = false
-  animated = false
 
   constructor(
     conformanceService: ConformanceService,
@@ -62,7 +61,7 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
   ) { super(conformanceService, modalService, reportService, errorService) }
 
   ngOnInit(): void {
-    super.ngOnInit()
+    // The configuration is needed to load the settings (done by the parent).
     this.config = this.getPreviewConfig()
     this.idValueSign = this.config.baseIdValue + 'Sign'
     this.idValueCustomPdf = this.config.baseIdValue + 'UseCustomPdf'
@@ -70,6 +69,7 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
     this.idValueCustomPdfWithCustomXml = this.config.baseIdValue + 'UseCustomOdfWithCustomXml'
     this.idValueCustomiseFileName = this.config.baseIdValue + 'CustomiseFileName'
     this.idValueOptionalTests = this.config.baseIdValue + 'IncludeOptionalTests'
+    super.ngOnInit()
   }
 
   loadData(): Observable<any> {
@@ -88,13 +88,6 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
 
   updateEnabled() {
     return this.reportSettings && (!this.useStylesheet || this.reportSettings.stylesheetExists) && (!this.reportSettings.customPdfs || this.textProvided(this.reportSettings.customPdfService)) && this.fileNameExpressionOk()
-  }
-
-  handleExpanded(): void {
-    this.animated = true
-    if (this.reportSettings && this.reportSettings.customPdfs) {
-      this.focusServiceField()
-    }
   }
 
   serviceBlockExpanded() {

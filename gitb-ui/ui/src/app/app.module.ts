@@ -211,7 +211,6 @@ import {TagsDisplayComponent} from './components/tags-display/tags-display.compo
 import {CreateEditTagComponent} from './modals/create-edit-tag/create-edit-tag.component';
 import {DomainSpecificationDisplayComponent} from './components/domain-specification-display/domain-specification-display.component';
 import {SystemAdministrationComponent} from './pages/admin/system-administration/system-administration.component';
-import {ConfigurationEntryComponent} from './pages/admin/system-administration/configuration-entry/configuration-entry.component';
 import {TabTitleComponent} from './components/tab-title/tab-title.component';
 import {ConformanceSnapshotsModalComponent} from './modals/conformance-snapshots-modal/conformance-snapshots-modal.component';
 import {ManageBadgesComponent} from './components/manage-badges/manage-badges.component';
@@ -503,7 +502,6 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     CreateEditTagComponent,
     DomainSpecificationDisplayComponent,
     SystemAdministrationComponent,
-    ConfigurationEntryComponent,
     TabTitleComponent,
     ConformanceSnapshotsModalComponent,
     ManageBadgesComponent,

@@ -53,10 +53,6 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
     return (this.reportSettings?.customPdfs == false || (this.textProvided(this.reportSettings?.customPdfService) && (!this.reportSettings?.customPdfsWithCustomXml || this.reportSettings?.stylesheetExists))) && this.fileNameExpressionOk()
   }
 
-  handleExpanded(): void {
-    this.focusFirstTextField()
-  }
-
   reportConfigurationTypeChanged() {
     this.focusFirstTextField()
   }

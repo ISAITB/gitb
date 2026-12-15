@@ -52,9 +52,9 @@ export abstract class SimpleDocumentationReportFormComponent extends BaseReportS
   ) { super(conformanceService, modalService, reportService, errorService) }
 
   ngOnInit(): void {
-    super.ngOnInit()
     this.idValueSign = this.baseIdValue() + 'Sign'
     this.idValueCustomiseFileName = this.baseIdValue() + 'CustomiseFileName'
+    super.ngOnInit()
   }
 
   loadData(): Observable<any> {

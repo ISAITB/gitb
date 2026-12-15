@@ -39,7 +39,6 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
   settings?: ConformanceStatementDocumentationReportSettings
   updatePending = false
   previewPending = false
-  animated = false
 
   constructor(
     conformanceService: ConformanceService,
@@ -63,13 +62,6 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
         }
       }), share()
     )
-  }
-
-  handleExpanded(): void {
-    this.animated = true
-    if (this.reportSettings?.customPdfs) {
-      this.focusServiceField()
-    }
   }
 
   reportConfigurationTypeChanged() {
