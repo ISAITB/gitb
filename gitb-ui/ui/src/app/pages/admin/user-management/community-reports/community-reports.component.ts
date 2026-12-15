@@ -37,7 +37,8 @@ interface CommunityReportEntryDefinition {
 const FILE_NAME = ['admin.reports.fileName', 'admin.reports.customise']
 const CUSTOM_PDF = ['admin.reports.customPdfReports', 'admin.reports.delegatePdf', 'admin.reports.serviceAddress', 'admin.reports.applyStylesheetBeforeService']
 const STYLESHEET = ['admin.reports.stylesheetLabel']
-const SIGNATURES = ['admin.reports.pdfSignatures', 'admin.reports.addSignaturePdfs', 'admin.reports.manageSignatureSettings']
+const SIGNATURES = ['admin.reports.pdfSignatures', 'admin.reports.addSignaturePdfs']
+const KEYSTORE = [...SIGNATURES, 'admin.keystore.keystoreLabel', 'admin.keystore.typeLabel', 'admin.keystore.passwordsLabel', 'admin.keystore.updatePasswords', 'admin.keystore.keystorePasswordLabel', 'admin.keystore.keyPasswordLabel']
 const XML_REPORT = [...FILE_NAME, 'admin.reports.customXmlReports', 'admin.reports.applyStylesheet', ...STYLESHEET, ...CUSTOM_PDF, ...SIGNATURES]
 const CERTIFICATE = [...FILE_NAME, 'admin.reports.reportConfiguration', 'admin.reports.configureDefaultReport', 'admin.reports.useExternalService', 'admin.reports.serviceAddress', ...STYLESHEET, 'common.label.title', 'admin.reports.includedSections', 'admin.reports.messageConfiguration', ...SIGNATURES]
 
@@ -71,7 +72,8 @@ export class CommunityReportsComponent implements OnInit {
     { id: ENTRY.TEST_DATA_ARCHIVE, group: GROUP.EXPORTS, titleKey: 'admin.reports.testDataArchiveTitle', descriptionKey: 'admin.reports.testDataArchiveDescription', searchKeys: FILE_NAME },
     { id: ENTRY.ACTIVE_SESSIONS_EXPORT, group: GROUP.EXPORTS, titleKey: 'admin.reports.activeSessionsExportTitle', descriptionKey: 'admin.reports.activeSessionsExportDescription', searchKeys: FILE_NAME },
     { id: ENTRY.COMPLETED_SESSIONS_EXPORT, group: GROUP.EXPORTS, titleKey: 'admin.reports.completedSessionsExportTitle', descriptionKey: 'admin.reports.completedSessionsExportDescription', searchKeys: FILE_NAME },
-    { id: ENTRY.CONFORMANCE_STATEMENTS_EXPORT, group: GROUP.EXPORTS, titleKey: 'admin.reports.conformanceStatementsExportTitle', descriptionKey: 'admin.reports.conformanceStatementsExportDescription', searchKeys: FILE_NAME }
+    { id: ENTRY.CONFORMANCE_STATEMENTS_EXPORT, group: GROUP.EXPORTS, titleKey: 'admin.reports.conformanceStatementsExportTitle', descriptionKey: 'admin.reports.conformanceStatementsExportDescription', searchKeys: FILE_NAME },
+    { id: ENTRY.DIGITAL_SIGNATURES, group: GROUP.GENERAL, titleKey: 'admin.keystore.entryTitle', descriptionKey: 'admin.keystore.entryDescription', searchKeys: KEYSTORE }
   ]
 
   communityId!: number
@@ -85,7 +87,8 @@ export class CommunityReportsComponent implements OnInit {
     this.settingsGroups = [
       { id: GROUP.CERTIFICATES, title: this.i18n.t('admin.reports.groupCertificates') },
       { id: GROUP.REPORTS, title: this.i18n.t('admin.reports.groupReports') },
-      { id: GROUP.EXPORTS, title: this.i18n.t('admin.reports.groupExports') }
+      { id: GROUP.EXPORTS, title: this.i18n.t('admin.reports.groupExports') },
+      { id: GROUP.GENERAL, title: this.i18n.t('admin.reports.groupGeneral') }
     ]
     this.settingsEntries = CommunityReportsComponent.ENTRY_DEFINITIONS.map(definition => ({
       id: definition.id,

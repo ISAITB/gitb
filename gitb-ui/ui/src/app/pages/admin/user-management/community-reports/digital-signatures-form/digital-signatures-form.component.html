@@ -1,0 +1,83 @@
+@if (loaded) {
+    <app-alert-display [alerts]="alerts" innerClass="col-12"></app-alert-display>
+    <form appFileDropTarget>
+        <div class="settings-row">
+            <label class="col-form-label settings-label">* {{ 'admin.keystore.keystoreLabel' | t }}</label>
+            <div class="settings-field">
+                <div class="settings-control-full">
+                    <app-file-select
+                        [fileName]="getKeystoreName()"
+                        (onUpload)="uploadKeystore($event)"
+                        [placeholder]="'admin.keystore.keystorePlaceholder' | t"></app-file-select>
+                </div>
+                <div app-tooltip [tbTooltip]="'admin.keystore.keystoreTooltip' | t"></div>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div class="col-form-label settings-label">* {{ 'admin.keystore.typeLabel' | t }}</div>
+            <div class="settings-field">
+                <div class="settings-options">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" [(ngModel)]="settings.keystoreType" name="keystoreTypes" id="type_1" [value]="'JCEKS'">
+                        <label class="form-check-label" for="type_1">JCEKS</label> <!-- i18n-ignore -->
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" [(ngModel)]="settings.keystoreType" name="keystoreTypes" id="type_2" [value]="'JKS'">
+                        <label class="form-check-label" for="type_2">JKS</label> <!-- i18n-ignore -->
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" [(ngModel)]="settings.keystoreType" name="keystoreTypes" id="type_3" [value]="'PKCS12'">
+                        <label class="form-check-label" for="type_3">PKCS #12</label> <!-- i18n-ignore -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if (keystoreExists) {
+            <div class="settings-row">
+                <div class="col-form-label settings-label">{{ 'admin.keystore.passwordsLabel' | t }}</div>
+                <div class="settings-field">
+                    <div class="settings-options">
+                        <div class="form-check">
+                            <input class="form-check-input" id="update-passwords" name="update-passwords" [(ngModel)]="updatePasswords" type="checkbox"/>
+                            <label class="form-check-label" for="update-passwords">{{ 'admin.keystore.updatePasswords' | t }}</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        <div [ngbCollapse]="!updatePasswords" [animation]="true">
+            <div class="settings-row">
+                <label class="col-form-label settings-label" for="keystorePassword">* {{ 'admin.keystore.keystorePasswordLabel' | t }}</label>
+                <div class="settings-field">
+                    <div class="settings-control-full">
+                        <app-secret-input inputId="keystorePassword" inputName="keystorePassword" name="keystorePasswordSecret" [(ngModel)]="settings.keystorePassword"></app-secret-input>
+                    </div>
+                    <div app-tooltip [tbTooltip]="'admin.keystore.keystorePasswordTooltip' | t"></div>
+                </div>
+            </div>
+            <div class="settings-row">
+                <label class="col-form-label settings-label" for="keyPassword">* {{ 'admin.keystore.keyPasswordLabel' | t }}</label>
+                <div class="settings-field">
+                    <div class="settings-control-full">
+                        <app-secret-input inputId="keyPassword" inputName="keyPassword" name="keyPasswordSecret" [(ngModel)]="settings.keyPassword"></app-secret-input>
+                    </div>
+                    <div app-tooltip [tbTooltip]="'admin.keystore.keyPasswordTooltip' | t"></div>
+                </div>
+            </div>
+        </div>
+        <div class="settings-actions button-container">
+            <div class="btn-toolbar">
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="save()" [disable]="deletePending || downloadPending || testPending || !keystoreSettingsOk()" [pending]="savePending">{{ 'common.button.save' | t }}</button>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.TEST" type="button" (click)="testKeystore()" [disable]="deletePending || savePending || downloadPending || !keystoreSettingsOk()" [pending]="testPending">{{ 'admin.keystore.testSettings' | t }}</button>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" type="button" (click)="downloadKeystore()" [disable]="deletePending || savePending || testPending || !keystoreDefined" [pending]="downloadPending">{{ 'common.button.download' | t }}</button>
+            </div>
+            @if (keystoreExists) {
+                <div class="btn-toolbar btn-toolbar-delete">
+                    <button class="btn btn-outline-danger" [labelIcon]="Constants.BUTTON_ICON.DELETE" type="button" (click)="deleteKeystore()" [disable]="savePending || downloadPending || testPending" [pending]="deletePending">{{ 'common.button.delete' | t }}</button>
+                </div>
+            }
+        </div>
+    </form>
+} @else {
+    <div class="settings-loading"><app-pending-block [pending]="true"></app-pending-block></div>
+}

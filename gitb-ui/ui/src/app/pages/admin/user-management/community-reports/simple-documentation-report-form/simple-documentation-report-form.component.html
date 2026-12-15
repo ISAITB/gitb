@@ -1,4 +1,5 @@
 @if (reportSettings) {
+    <app-signature-warning [communityId]="communityId" [signing]="savedSigning"></app-signature-warning>
     <form>
         <div class="settings-row">
             <label class="col-form-label settings-label">* {{ 'admin.reports.fileName' | t }}</label>
@@ -33,9 +34,7 @@
         <div class="settings-actions">
             <div class="btn-toolbar">
                 <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="submit" (click)="update()" [disable]="previewPending || !updateEnabled()" [pending]="updatePending">{{ 'common.button.update' | t }}</button>
-                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview()" [disable]="updatePending || !updateEnabled()" [pending]="previewPending">{{ 'common.button.generatePreview' | t }}</button>
-                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE" (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
-            </div>
+                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" (click)="preview()" [disable]="updatePending || !updateEnabled()" [pending]="previewPending">{{ 'common.button.generatePreview' | t }}</button>            </div>
         </div>
     </form>
 } @else {

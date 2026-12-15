@@ -49,6 +49,11 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
     errorService: ErrorService
   ) { super(conformanceService, modalService, reportService, errorService) }
 
+  /** The default certificate is signed by its "Signature" option, one produced by an external service by "Add signature". */
+  protected override signingEnabled(): boolean {
+    return this.delegatedToService() ? this.reportSettings?.signPdfs == true : this.settings?.includeSignature == true
+  }
+
   previewEnabled() {
     return (this.reportSettings?.customPdfs == false || (this.textProvided(this.reportSettings?.customPdfService) && (!this.reportSettings?.customPdfsWithCustomXml || this.reportSettings?.stylesheetExists))) && this.fileNameExpressionOk()
   }
@@ -114,6 +119,7 @@ export abstract class BaseCertificateSettingsFormComponent<T extends Certificate
     this.updatePending = true
     this.updateSettings()
     .subscribe(() => {
+       this.rememberSavedSigning()
        this.popupService.success(this.i18n.t('admin.reports.certificateSettingsUpdated'))
     }).add(() => {
       this.updatePending = false

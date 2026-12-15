@@ -13,29 +13,34 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {ChangeDetectionStrategy, Component, inject, Input, OnInit} from '@angular/core';
+import {saveAs} from 'file-saver';
+import {Constants} from 'src/app/common/constants';
 import {BaseComponent} from 'src/app/pages/base-component.component';
+import {CommunityKeystoreStatusService} from 'src/app/services/community-keystore-status.service';
+import {ConfirmationDialogService} from 'src/app/services/confirmation-dialog.service';
+import {ConformanceService} from 'src/app/services/conformance.service';
+import {PopupService} from 'src/app/services/popup.service';
 import {CommunityKeystore} from 'src/app/types/community-keystore';
 import {FileData} from 'src/app/types/file-data.type';
-import {saveAs} from 'file-saver';
-import {ConformanceService} from 'src/app/services/conformance.service';
-import {ConfirmationDialogService} from 'src/app/services/confirmation-dialog.service';
-import {PopupService} from 'src/app/services/popup.service';
-import {Constants} from '../../common/constants';
-import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 
+/** The keystore with the signing certificate used to sign the PDF reports of a community. */
 @Component({
-    selector: 'app-community-keystore-modal',
-    templateUrl: './community-keystore-modal.component.html',
-    styleUrl: './community-keystore-modal.component.less',
+    selector: 'app-digital-signatures-form',
+    templateUrl: './digital-signatures-form.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class CommunityKeystoreModalComponent extends BaseComponent implements OnInit {
+export class DigitalSignaturesFormComponent extends BaseComponent implements OnInit {
 
   @Input() communityId!: number
-  @Input() communityKeystore?: CommunityKeystore
 
+  private readonly confirmationDialogService = inject(ConfirmationDialogService)
+  private readonly conformanceService = inject(ConformanceService)
+  private readonly popupService = inject(PopupService)
+  private readonly keystoreStatus = inject(CommunityKeystoreStatusService)
+
+  loaded = false
   settings: Partial<CommunityKeystore> = {}
   keystoreExists = false
   keystoreDefined = false
@@ -45,25 +50,33 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
   downloadPending = false
   updatePasswords = false
 
-  constructor(
-    private readonly modalInstance: NgbActiveModal,
-    private readonly confirmationDialogService: ConfirmationDialogService,
-    private readonly conformanceService: ConformanceService,
-    private readonly popupService: PopupService
-  ) { super() }
-
+  /** The form is created when its entry is first selected: the keystore information is loaded then. */
   ngOnInit(): void {
-    if (this.communityKeystore) {
-      this.settings = this.communityKeystore
+    this.conformanceService.getCommunityKeystoreInfo(this.communityId).subscribe((data) => {
+      this.applyKeystore(data)
+    }).add(() => {
+      this.loaded = true
+    })
+  }
+
+  private applyKeystore(keystore?: CommunityKeystore) {
+    this.clearAlerts()
+    if (keystore) {
+      this.settings = keystore
       this.keystoreDefined = true
       this.keystoreExists = true
+      this.updatePasswords = false
     } else {
+      this.settings = {}
+      this.keystoreDefined = false
+      this.keystoreExists = false
       this.updatePasswords = true
     }
+    this.keystoreStatus.set(this.communityId, this.keystoreExists)
   }
 
   keystoreSettingsOk() {
-    return this.settings != undefined && this.settings.keystoreType != undefined && (!this.updatePasswords || (this.textProvided(this.settings.keystorePassword) && this.textProvided(this.settings.keyPassword)))
+    return this.settings != undefined && this.settings.keystoreType != undefined && this.keystoreDefined && (!this.updatePasswords || (this.textProvided(this.settings.keystorePassword) && this.textProvided(this.settings.keyPassword)))
   }
 
   getKeystoreName() {
@@ -73,9 +86,9 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
       let fileName = 'keystore'
       if (this.settings.keystoreType == 'JKS') {
         fileName += '.jks'
-      } else if (this.settings!.keystoreType == 'JCEKS') {
+      } else if (this.settings.keystoreType == 'JCEKS') {
         fileName += '.jceks'
-      } else if (this.settings!.keystoreType == 'PKCS12') {
+      } else if (this.settings.keystoreType == 'PKCS12') {
         fileName += '.p12'
       }
       return fileName
@@ -115,10 +128,10 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
     this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), this.i18n.t('admin.keystore.deleteConfirmMessage'), this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
       this.deletePending = true
       this.conformanceService.deleteCommunityKeystore(this.communityId).subscribe(() => {
-        this.modalInstance.dismiss()
+        this.applyKeystore(undefined)
         this.popupService.success(this.i18n.t('admin.keystore.deleted'))
       }).add(() => {
-        this.deletePending = true
+        this.deletePending = false
       })
     })
   }
@@ -144,15 +157,17 @@ export class CommunityKeystoreModalComponent extends BaseComponent implements On
     this.clearAlerts()
     this.savePending = true
     this.conformanceService.saveCommunityKeystore(this.communityId, this.settings).subscribe(() => {
-      this.modalInstance.dismiss()
+      // Reload to show the saved state (the uploaded file and the passwords are no longer pending).
+      this.keystoreStatus.set(this.communityId, true)
       this.popupService.success(this.i18n.t('admin.keystore.updated'))
+      this.conformanceService.getCommunityKeystoreInfo(this.communityId).subscribe((data) => {
+        this.applyKeystore(data)
+      })
     }).add(() => {
       this.savePending = false
     })
   }
 
-  close() {
-    this.modalInstance.dismiss()
-  }
+  protected readonly Constants = Constants;
 
 }

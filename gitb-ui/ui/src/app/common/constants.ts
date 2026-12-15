@@ -642,14 +642,16 @@ export class Constants {
 		TEST_DATA_ARCHIVE: 'testDataArchive',
 		ACTIVE_SESSIONS_EXPORT: 'activeSessionsExport',
 		COMPLETED_SESSIONS_EXPORT: 'completedSessionsExport',
-		CONFORMANCE_STATEMENTS_EXPORT: 'conformanceStatementsExport'
+		CONFORMANCE_STATEMENTS_EXPORT: 'conformanceStatementsExport',
+		DIGITAL_SIGNATURES: 'digitalSignatures'
 	}
 
 	/** The groups of the entries of the community report settings page's list. */
 	public static readonly COMMUNITY_REPORT_GROUP = {
 		CERTIFICATES: 'certificates',
 		REPORTS: 'reports',
-		EXPORTS: 'exports'
+		EXPORTS: 'exports',
+		GENERAL: 'general'
 	}
 
 	public static readonly SYSTEM_CONFIG = {

@@ -115,6 +115,7 @@ export abstract class CommunityXmlReportFormComponent extends BaseReportSettings
               this.reportSettings!.stylesheetExists = false
               this.resetStylesheet.emit()
             }
+            this.rememberSavedSigning()
             this.popupService.success(this.i18n.t('admin.reports.settingsUpdated'))
           }).add(() => {
             this.updatePending = false

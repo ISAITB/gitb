@@ -64,6 +64,11 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
     )
   }
 
+  /** The default report is signed by its "Signature" option, one produced by an external service by "Add signature". */
+  protected override signingEnabled(): boolean {
+    return this.delegatedToService() ? this.reportSettings?.signPdfs == true : this.settings?.includeSignature == true
+  }
+
   reportConfigurationTypeChanged() {
     if (this.reportSettings?.customPdfs) {
       this.focusServiceField()
@@ -90,6 +95,7 @@ export class ConformanceStatementDocumentationReportFormComponent extends BaseRe
           // ensure that the community admin can see the report option immediately.
           this.dataService.community.statementDocumentationReportEnabled = this.settings?.enabled === true
         }
+        this.rememberSavedSigning()
         this.popupService.success(this.i18n.t('admin.reports.settingsUpdated'))
       }).add(() => {
         this.updatePending = false

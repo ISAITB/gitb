@@ -1,0 +1,5 @@
+@if (visible()) {
+    <ngb-alert type="warning" [dismissible]="false">
+        <app-t-rich key="admin.reports.signatureNotConfigured"><ng-template tTag="link" let-text><a href="#" (click)="open($event)">{{ text }}</a></ng-template></app-t-rich>
+    </ngb-alert>
+}

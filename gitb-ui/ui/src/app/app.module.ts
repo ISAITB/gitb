@@ -252,7 +252,8 @@ import {
 import {
   TestStepReportFormComponent
 } from './pages/admin/user-management/community-reports/test-step-report-form/test-step-report-form.component';
-import {CommunityKeystoreModalComponent} from './modals/community-keystore-modal/community-keystore-modal.component';
+import {DigitalSignaturesFormComponent} from './pages/admin/user-management/community-reports/digital-signatures-form/digital-signatures-form.component';
+import {SignatureWarningComponent} from './pages/admin/user-management/community-reports/signature-warning/signature-warning.component';
 import {
   ConformanceOverviewCertificateFormComponent
 } from './pages/admin/user-management/community-reports/conformance-overview-certificate-form/conformance-overview-certificate-form.component';
@@ -531,7 +532,8 @@ import { MessageItemComponent } from './components/message-item/message-item.com
     ConformanceOverviewReportFormComponent,
     TestCaseReportFormComponent,
     TestStepReportFormComponent,
-    CommunityKeystoreModalComponent,
+    DigitalSignaturesFormComponent,
+    SignatureWarningComponent,
     ConformanceOverviewCertificateFormComponent,
     ConformanceOverviewCertificateModalComponent,
     ConformanceStatementDocumentationReportFormComponent,

@@ -44,6 +44,9 @@
             <ng-template [appSettingsEntry]="Constants.COMMUNITY_REPORT_ENTRY.CONFORMANCE_STATEMENTS_EXPORT">
                 <app-export-report-form [communityId]="communityId" [reportType]="Constants.REPORT_TYPE.CONFORMANCE_STATEMENTS_EXPORT"></app-export-report-form>
             </ng-template>
+            <ng-template [appSettingsEntry]="Constants.COMMUNITY_REPORT_ENTRY.DIGITAL_SIGNATURES">
+                <app-digital-signatures-form [communityId]="communityId"></app-digital-signatures-form>
+            </ng-template>
         </app-settings-browser>
         <div class="card-footer">
             <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.BACK"  type="button" (click)="back()">{{ 'common.button.back' | t }}</button>

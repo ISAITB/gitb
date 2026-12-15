@@ -1,4 +1,5 @@
 @if (settings) {
+    <app-signature-warning [communityId]="communityId" [signing]="savedSigning"></app-signature-warning>
     <form>
         <div class="settings-row">
             <label class="col-form-label settings-label">* {{ 'admin.reports.fileName' | t }}</label>
@@ -351,9 +352,7 @@
                             }
                         </div>
                     </div>
-                }
-                <button class="btn btn-secondary" [labelIcon]="Constants.BUTTON_ICON.SIGNATURE"  (click)="manageKeystore()" [pending]="manageKeystorePending">{{ 'admin.reports.manageSignatureSettings' | t }}</button>
-            </div>
+                }            </div>
         </div>
     </form>
 } @else {

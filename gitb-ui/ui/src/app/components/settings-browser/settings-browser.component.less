@@ -61,11 +61,14 @@
 }
 // Group labels are set on the separator line (as menu-group). The 18px margin and padding leave about 16px of clear
 // space between the label (about 16px high, centred on the line) and the texts above and below it.
+// The vertical sizes of the entries and groups (36px: item height; 18 + 1 + 17: group separator) are multiples of 4px,
+// so that they are whole device pixels at the common display scales (125%, 150%, 175%, 200%). Otherwise every other
+// entry falls on a half pixel and is painted a pixel higher or lower than its neighbours (e.g. when hovered).
 .sb-group {
     position: relative;
     border-top: 1px solid @sb-separator;
     margin: 18px 12px 0 0;
-    padding-top: 18px;
+    padding-top: 17px;
     &:first-child {
         margin-top: 24px;
     }
@@ -86,7 +89,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 35px;
+    min-height: 36px;
     padding: 7px 14px 7px (@sb-text-offset - 1px); // Less the border.
     margin-right: -12px; // Across the group's right margin, up to the list's border.
     color: @sb-text;

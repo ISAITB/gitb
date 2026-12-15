@@ -17,7 +17,6 @@ import {HttpResponse} from '@angular/common/http';
 import {Component, ElementRef, EventEmitter, inject, Input, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {from, Observable} from 'rxjs';
 import {CodeEditorModalComponent} from 'src/app/components/code-editor-modal/code-editor-modal.component';
-import {CommunityKeystoreModalComponent} from 'src/app/modals/community-keystore-modal/community-keystore-modal.component';
 import {BaseComponent} from 'src/app/pages/base-component.component';
 import {ConformanceService} from 'src/app/services/conformance.service';
 import {ReportService} from 'src/app/services/report.service';
@@ -42,8 +41,9 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
 
   @Input() communityId!: number
 
-  manageKeystorePending = false
   reportSettings?: CommunityReportSettings
+  // Whether signing is enabled in the saved settings (the warning that no signing certificate is configured is based on it).
+  savedSigning = false
   uploadedStylesheet?: FileData
   resetStylesheet = new EventEmitter<void>()
   acceptedStylesheetTypes: string[] = ['application/xml', 'text/xml', 'text/xsl', 'application/xslt+xml' ]
@@ -60,7 +60,7 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
 
   /** The form is created when its entry is first selected: the settings are loaded then (subclasses prepare what loading needs before calling this). */
   ngOnInit(): void {
-    this.loadData().subscribe()
+    this.loadData().subscribe(() => this.rememberSavedSigning())
   }
 
   protected focusServiceField() {
@@ -102,16 +102,22 @@ export abstract class BaseReportSettingsFormComponent extends BaseComponent impl
     return !this.customiseFileName || this.textProvided(this.reportSettings?.fileNameExpression)
   }
 
-  manageKeystore() {
-    this.manageKeystorePending = true
-    this.conformanceService.getCommunityKeystoreInfo(this.communityId).subscribe((data) => {
-      const modal = this.modalService.open(CommunityKeystoreModalComponent, { size: 'lg' })
-      const modalInstance = modal.componentInstance as CommunityKeystoreModalComponent
-      modalInstance.communityId = this.communityId
-      modalInstance.communityKeystore = data
-    }).add(() => {
-      this.manageKeystorePending = false
-    })
+  /** Called when the settings are loaded or saved, to base the signature warning on the saved settings. */
+  protected rememberSavedSigning() {
+    this.savedSigning = this.signingEnabled()
+  }
+
+  /**
+   * Whether the current settings sign the report: "Add signature" of the report. Forms of reports that are signed by
+   * their own "Signature" option unless an external service produces them override this.
+   */
+  protected signingEnabled(): boolean {
+    return this.reportSettings?.signPdfs == true
+  }
+
+  /** Whether the report is produced by an external service (as opposed to the default report). */
+  protected delegatedToService(): boolean {
+    return this.reportSettings?.customPdfs == true && this.textProvided(this.reportSettings?.customPdfService)
   }
 
   selectStylesheet(file: FileData) {

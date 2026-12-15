@@ -77,6 +77,7 @@ export abstract class SimpleDocumentationReportFormComponent extends BaseReportS
       this.updatePending = true
       this.reportService.updateReportSettings(this.communityId, this.reportType(), false, undefined, this.reportSettings)
       .subscribe(() => {
+        this.rememberSavedSigning()
         this.popupService.success(this.i18n.t('admin.reports.settingsUpdated'))
       }).add(() => {
         this.updatePending = false
