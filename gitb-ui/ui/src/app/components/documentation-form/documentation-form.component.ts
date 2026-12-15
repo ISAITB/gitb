@@ -43,6 +43,8 @@ export class DocumentationFormComponent {
   @Input() previewTitle = 'Documentation'
   @Input() tooltipText: string = ''
   @Output() previewPdf = new EventEmitter<void>()
+  /** Whether the PDF preview (handled by the parent via previewPdf) is pending. */
+  @Input() previewPdfPending = false
 
   pending = false
 

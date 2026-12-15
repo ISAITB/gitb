@@ -248,7 +248,7 @@
                                         @if (managingTestFlagOrder) {
                                             <button [pending]="testFlagOrderSaving" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveTestFlagOrder()">Save test flag order</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageTestFlagOrder()">Manage flag order</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" [pending]="testFlagOrderSaving" class="btn btn-secondary" (click)="manageTestFlagOrder()">Manage flag order</button>
                                         }
                                         <button id="button-test-flag-order" type="button" ngbDropdownToggle [disabled]="testFlagOrderSaving" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
