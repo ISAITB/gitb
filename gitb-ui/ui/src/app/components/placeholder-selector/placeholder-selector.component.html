@@ -34,23 +34,13 @@
             </div>
         </div>
     }
-    @if (communityResourceConfig) {
+    @if (resourceConfig) {
         <div class="buttonContainer">
             <div class="communityResourceControl">
-                <app-multi-select-filter [config]="communityResourceConfig" (apply)="resourceSelected($event)"></app-multi-select-filter>
+                <app-multi-select-filter [config]="resourceConfig" (apply)="resourceSelected($event)"></app-multi-select-filter>
             </div>
             <div class="help">
-                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.communityResourcesTooltip' | t" [inline]="true"></div>
-            </div>
-        </div>
-    }
-    @if (systemResourceConfig) {
-        <div class="buttonContainer">
-            <div class="communityResourceControl">
-                <app-multi-select-filter [config]="systemResourceConfig" (apply)="systemResourceSelected($event)"></app-multi-select-filter>
-            </div>
-            <div class="help">
-                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.systemResourcesTooltip' | t" [inline]="true"></div>
+                <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="resourceTooltipKey | t" [inline]="true"></div>
             </div>
         </div>
     }

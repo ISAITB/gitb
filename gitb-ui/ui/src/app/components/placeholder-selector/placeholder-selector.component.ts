@@ -14,8 +14,8 @@
  */
 
 import {Component, EventEmitter, inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
-import {I18nService} from 'src/app/services/i18n.service';
-import {forkJoin, mergeMap, Observable, of, share} from 'rxjs';
+import {compareText, I18nService} from 'src/app/services/i18n.service';
+import {forkJoin, map, mergeMap, Observable, of, share} from 'rxjs';
 import {CommunityService} from 'src/app/services/community.service';
 import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
@@ -55,8 +55,8 @@ export class PlaceholderSelectorComponent implements OnInit {
   domainParameterPlaceholders?: KeyValue[]
   organisationParameterPlaceholders?: KeyValue[]
   systemParameterPlaceholders?: KeyValue[]
-  communityResourceConfig?: MultiSelectConfig<CommunityResource>
-  systemResourceConfig?: MultiSelectConfig<CommunityResource>
+  resourceConfig?: MultiSelectConfig<CommunityResource>
+  resourceTooltipKey = 'placeholders.communityResourcesTooltip'
 
   constructor(
     private readonly dataService: DataService,
@@ -119,31 +119,36 @@ export class PlaceholderSelectorComponent implements OnInit {
         }
       }
     })
-    // Community resources
-    if (this.resources) {
-      if (communityIdToUse) {
-        this.communityResourceConfig = {
-          name: 'resources',
-          textField: 'name',
-          filterLabel: this.i18n.t('placeholders.copyResourceReference'),
-          filterLabelIcon: Constants.BUTTON_ICON.CLIPBOARD,
-          singleSelection: true,
-          loader: () => {
-            return this.communityResourceService.getCommunityResources(communityIdToUse!)
-          }
-        }
+    // Resources (community and/or system-wide) in a single control
+    const withCommunityResources = this.resources && communityIdToUse != undefined
+    const withSystemResources = this.systemResources
+    if (withCommunityResources || withSystemResources) {
+      const both = withCommunityResources && withSystemResources
+      if (both) {
+        this.resourceTooltipKey = 'placeholders.resourcesTooltip'
+      } else if (withCommunityResources) {
+        this.resourceTooltipKey = 'placeholders.communityResourcesTooltip'
+      } else {
+        this.resourceTooltipKey = 'placeholders.systemResourcesTooltip'
       }
-    }
-    // System resources
-    if (this.systemResources) {
-      this.systemResourceConfig = {
-        name: 'systemResources',
+      this.resourceConfig = {
+        name: 'resources',
         textField: 'name',
-        filterLabel: this.i18n.t('placeholders.copySystemResourceReference'),
+        filterLabel: this.i18n.t('placeholders.copyResourceReference'),
         filterLabelIcon: Constants.BUTTON_ICON.CLIPBOARD,
         singleSelection: true,
+        // The hint distinguishes system-wide resources only when both kinds are listed.
+        textDecorator: both ? (item) => item.community == Constants.DEFAULT_COMMUNITY_ID ? this.i18n.t('placeholders.systemWideHint') : '' : undefined,
         loader: () => {
-          return this.communityResourceService.getSystemResources()
+          return forkJoin([
+            withCommunityResources ? this.communityResourceService.getCommunityResources(communityIdToUse!) : of([] as CommunityResource[]),
+            withSystemResources ? this.communityResourceService.getSystemResources() : of([] as CommunityResource[])
+          ]).pipe(
+            map(([communityResources, systemResources]) => {
+              // Community resources are listed first so that they come first when names are equal (the sort is stable).
+              return [...communityResources, ...systemResources].sort((a, b) => compareText(a.name, b.name))
+            })
+          )
         }
       }
     }
@@ -209,12 +214,7 @@ export class PlaceholderSelectorComponent implements OnInit {
 
   resourceSelected(update: FilterUpdate<CommunityResource>) {
     if (update.values.active.length > 0) {
-      this.copyValue(update.values.active[0].reference, this.i18n.t('placeholders.resourceReferenceCopied'))
-    }
-  }
-
-  systemResourceSelected(update: FilterUpdate<CommunityResource>) {
-    if (update.values.active.length > 0) {
+      // The reference (resources/... or systemResources/...) is determined by the server according to the resource's type.
       this.copyValue(update.values.active[0].reference, this.i18n.t('placeholders.resourceReferenceCopied'))
     }
   }
