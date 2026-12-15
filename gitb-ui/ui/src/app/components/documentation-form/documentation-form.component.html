@@ -22,8 +22,8 @@
                 <div class="btn-toolbar">
                     @if (showPdfPreview) {
                         <div class="btn-group" ngbDropdown>
-                            <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || documentation == undefined || documentation.length == 0" [pending]="pending" id="button-preview">{{ 'documentation.preview' | t }}</button>
-                            <button id="button-preview-pdf" type="button" [disabled]="pending || documentation == undefined || documentation.length == 0" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
+                            <button (click)="previewDocumentation()" [labelIcon]="Constants.BUTTON_ICON.PREVIEW" type="button" class="btn btn-secondary" [disable]="pending || previewPdfPending || documentation == undefined || documentation.length == 0" [pending]="pending || previewPdfPending" id="button-preview">{{ 'documentation.preview' | t }}</button>
+                            <button id="button-preview-pdf" type="button" [disabled]="pending || previewPdfPending || documentation == undefined || documentation.length == 0" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                 <span class="caret"></span>
                                 <span class="sr-only visually-hidden">{{ 'documentation.previewPdf' | t }}</span>
                             </button>

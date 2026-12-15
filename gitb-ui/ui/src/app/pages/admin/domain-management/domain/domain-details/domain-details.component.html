@@ -71,7 +71,7 @@
                                         @if (managingSpecificationOrder) {
                                             <button [pending]="saveOrderPending" [labelIcon]="Constants.BUTTON_ICON.SAVE" type="button" class="btn btn-secondary" (click)="saveOrdering()">{{ 'common.button.saveOrder' | t }}</button>
                                         } @else {
-                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" class="btn btn-secondary" (click)="manageOrdering()">{{ 'common.button.manageOrder' | t }}</button>
+                                            <button type="button" [labelIcon]="Constants.BUTTON_ICON.SORT" [pending]="saveOrderPending" class="btn btn-secondary" (click)="manageOrdering()">{{ 'common.button.manageOrder' | t }}</button>
                                         }
                                         <button id="button-order" type="button" ngbDropdownToggle [disabled]="saveOrderPending" class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
                                             <span class="caret"></span>
