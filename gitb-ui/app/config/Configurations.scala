@@ -291,6 +291,7 @@ object Configurations {
   var TEST_SERVICE_CALLBACKS_SOAP_ENABLED: Boolean = true
   var TEST_SERVICE_CALLBACKS_REST_ENABLED: Boolean = true
   var TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED: Boolean = false
+  var TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL: Boolean = false
 
   // Built-in default naming expressions per report type. These always apply when no system-wide
   // or community-specific override is in effect for the relevant report type.
@@ -801,6 +802,7 @@ object Configurations {
       TEST_SERVICE_CALLBACKS_SOAP_ENABLED = fromEnv("TEST_SERVICE_CALLBACKS_SOAP_ENABLED", "true").toBoolean && TEST_SERVICE_CALLBACKS_ENABLED
       TEST_SERVICE_CALLBACKS_REST_ENABLED = fromEnv("TEST_SERVICE_CALLBACKS_REST_ENABLED", "true").toBoolean && TEST_SERVICE_CALLBACKS_ENABLED
       TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED = fromEnv("TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED", "false").toBoolean && TEST_SERVICE_CALLBACKS_ENABLED
+      TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL = fromEnv("TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL", "false").toBoolean && TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED
       // Test service callbacks - END
       // Test suite deploy from URI - allowed base URIs whitelist (overrides the SSRF blacklist for internal hosts)
       TESTSUITE_DEPLOY_ALLOWED_URIS = Option(fromEnv(TESTSUITE_DEPLOY_ALLOWED_URIS_NAME, null))

@@ -19,5 +19,6 @@ export interface TestServiceCallbackSettings {
   soapEnabled: boolean
   restEnabled: boolean
   apiKeysEnabled: boolean
+  apiKeysOptional: boolean
 
 }

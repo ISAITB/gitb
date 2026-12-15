@@ -4266,7 +4266,8 @@ object JsonUtil {
       "enabled" -> JsBoolean(settings.enabled),
       "soapEnabled" -> JsBoolean(settings.soapEnabled),
       "restEnabled" -> JsBoolean(settings.restEnabled),
-      "apiKeysEnabled" -> JsBoolean(settings.apiKeysEnabled)
+      "apiKeysEnabled" -> JsBoolean(settings.apiKeysEnabled),
+      "apiKeysOptional" -> JsBoolean(settings.apiKeysOptional)
     )
   }
 
@@ -4276,7 +4277,8 @@ object JsonUtil {
       enabled = (json \ "enabled").as[Boolean],
       soapEnabled = (json \ "soapEnabled").as[Boolean],
       restEnabled = (json \ "restEnabled").as[Boolean],
-      apiKeysEnabled = (json \ "apiKeysEnabled").as[Boolean]
+      apiKeysEnabled = (json \ "apiKeysEnabled").as[Boolean],
+      apiKeysOptional = (json \ "apiKeysOptional").asOpt[Boolean].getOrElse(false)
     )
   }
 

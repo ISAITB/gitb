@@ -40,7 +40,8 @@ object TypedActorConfiguration {
     val configs = List(
       TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_REST_ENABLED, settings.restEnabled), PropertyKind.SIMPLE),
       TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_SOAP_ENABLED, settings.soapEnabled), PropertyKind.SIMPLE),
-      TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED, settings.apiKeysEnabled), PropertyKind.SIMPLE)
+      TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED, settings.apiKeysEnabled), PropertyKind.SIMPLE),
+      TypedConfiguration(createBooleanConfig(PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL, settings.apiKeysOptional), PropertyKind.SIMPLE)
     ) ++ locale.map { value =>
       val config = new Configuration()
       config.setName(PropertyConstants.LOCALE)

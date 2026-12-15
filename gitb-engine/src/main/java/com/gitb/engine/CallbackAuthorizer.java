@@ -35,6 +35,7 @@ public class CallbackAuthorizer {
     private volatile boolean soapCallbacksEnabled = true;
     private volatile boolean restCallbacksEnabled = true;
     private volatile boolean callbackApiKeysEnabled = false;
+    private volatile boolean callbackApiKeysOptional = false;
 
     public static CallbackAuthorizer getInstance() {
         return INSTANCE;
@@ -44,12 +45,17 @@ public class CallbackAuthorizer {
         return callbackApiKeysEnabled;
     }
 
+    public boolean areCallbackApiKeysOptional() {
+        return callbackApiKeysOptional;
+    }
+
     public void updateSettings(ActorConfiguration settings) {
         if (settings != null) {
             boolean allowRestCallbacks = settings.getConfig().stream().filter(x -> PropertyConstants.TEST_SERVICE_CALLBACKS_REST_ENABLED.equals(x.getName())).findAny().map(x -> Boolean.parseBoolean(x.getValue())).orElse(true);
             boolean allowSoapCallbacks = settings.getConfig().stream().filter(x -> PropertyConstants.TEST_SERVICE_CALLBACKS_SOAP_ENABLED.equals(x.getName())).findAny().map(x -> Boolean.parseBoolean(x.getValue())).orElse(true);
             boolean requireCallbackApiKeys = settings.getConfig().stream().filter(x -> PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED.equals(x.getName())).findAny().map(x -> Boolean.parseBoolean(x.getValue())).orElse(false);
-            updateSettings(allowSoapCallbacks, allowRestCallbacks, requireCallbackApiKeys);
+            boolean callbackApiKeysOptional = settings.getConfig().stream().filter(x -> PropertyConstants.TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL.equals(x.getName())).findAny().map(x -> Boolean.parseBoolean(x.getValue())).orElse(false);
+            updateSettings(allowSoapCallbacks, allowRestCallbacks, requireCallbackApiKeys, callbackApiKeysOptional);
         }
     }
 
@@ -59,11 +65,14 @@ public class CallbackAuthorizer {
      * @param soapCallbacksEnabled Whether the SOAP API is enabled.
      * @param restCallbacksEnabled Whether the REST API is enabled.
      * @param callbackApiKeysEnabled  Whether callback API keys are enabled.
+     * @param callbackApiKeysOptional Whether callback API keys are optional (transitional phase): a provided API key is
+     *                                always verified but a missing one is accepted. Applies only if API keys are enabled.
      */
-    public void updateSettings(boolean soapCallbacksEnabled, boolean restCallbacksEnabled, boolean callbackApiKeysEnabled) {
+    public void updateSettings(boolean soapCallbacksEnabled, boolean restCallbacksEnabled, boolean callbackApiKeysEnabled, boolean callbackApiKeysOptional) {
         this.soapCallbacksEnabled = soapCallbacksEnabled;
         this.restCallbacksEnabled = restCallbacksEnabled;
         this.callbackApiKeysEnabled = callbackApiKeysEnabled;
+        this.callbackApiKeysOptional = callbackApiKeysEnabled && callbackApiKeysOptional;
     }
 
     private String getApiKey(HttpServletRequest request) {
@@ -98,7 +107,10 @@ public class CallbackAuthorizer {
             String apiKey = getApiKey(request);
             if (apiKey == null) {
                 // No API key header was provided.
-                raiseError("Callback rejected due to missing %s header.".formatted(HEADER_NAME));
+                if (!callbackApiKeysOptional) {
+                    raiseError("Callback rejected due to missing %s header.".formatted(HEADER_NAME));
+                }
+                // Otherwise API keys are optional (transitional phase) and the callback is accepted.
             } else if (!SessionManager.getInstance().isApiKeyExpectedForAnyTestSession(apiKey)) {
                 // The provided API key is related to *one* of the actively running test sessions.
                 // We do this check here to catch an invalid API key early, without needing to process
@@ -122,8 +134,17 @@ public class CallbackAuthorizer {
             // API keys are required.
             String apiKey = getApiKey(request);
             if (apiKey == null) {
-                // No API key header was provided. This is a sanity check as this should have already been checked.
-                raiseError("Callback rejected due to missing %s header.".formatted(HEADER_NAME));
+                if (callbackApiKeysOptional) {
+                    // API keys are optional (transitional phase): accept, but report once per session and caller
+                    // in the test engine log (never in the test session log that is visible to end users).
+                    TestCaseContext context = SessionManager.getInstance().getContext(testSessionId);
+                    if (context != null && context.markCallbackWithoutApiKey(request.getRemoteAddr())) {
+                        LOG.warn("Callback without {} header accepted for test session {} from {} as API keys are optional. Test services should be updated to provide their API key.", HEADER_NAME, testSessionId, request.getRemoteAddr());
+                    }
+                } else {
+                    // No API key header was provided. This is a sanity check as this should have already been checked.
+                    raiseError("Callback rejected due to missing %s header.".formatted(HEADER_NAME));
+                }
             } else {
                 TestCaseContext context = SessionManager.getInstance().getContext(testSessionId);
                 if (context == null) {

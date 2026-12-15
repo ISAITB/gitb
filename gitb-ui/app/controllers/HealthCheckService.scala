@@ -511,6 +511,11 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           text(language, "testServiceCallbacks.summary.disabled"),
           markdown(language, "health/testServiceCallbacks/ok_disabled.md")
         )
+      } else if (Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED && Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL) {
+        ServiceHealthInfo(if (Configurations.TESTBED_MODE == Constants.DevelopmentMode) ServiceHealthStatusType.Info else ServiceHealthStatusType.Warning,
+          text(language, "testServiceCallbacks.summary.enabledWithOptionalKeys"),
+          markdown(language, "health/testServiceCallbacks/optional.md").formatted(restStatus, soapStatus)
+        )
       } else if (Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED) {
         ServiceHealthInfo(ServiceHealthStatusType.Ok,
           text(language, "testServiceCallbacks.summary.enabledWithKeys"),

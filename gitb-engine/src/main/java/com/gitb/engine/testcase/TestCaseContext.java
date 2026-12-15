@@ -196,6 +196,7 @@ public class TestCaseContext {
 	private Path dataFolder;
     private boolean requiresPersistentReports = false;
 	private final Set<String> registeredCallbackApiKeys = new HashSet<>();
+	private final Set<String> callersWarnedForMissingApiKey = ConcurrentHashMap.newKeySet();
 	/**
 	 * The API key of the SUT system under test, as set on the SYSTEM map configuration. Used to correlate
 	 * incoming asynchronous calls (e.g. HTTP/SOAP callbacks) to this test session.
@@ -885,6 +886,16 @@ public class TestCaseContext {
 			return registeredCallbackApiKeys.contains(apiKey);
 		}
 		return false;
+	}
+
+	/**
+	 * Record that a callback without an API key was accepted for this session from the given caller.
+	 *
+	 * @param caller The caller (e.g. its remote address).
+	 * @return True if this is the first such callback from the caller for this session (i.e. it should be reported).
+	 */
+	public boolean markCallbackWithoutApiKey(String caller) {
+		return callersWarnedForMissingApiKey.add(caller == null ? "" : caller);
 	}
 
 	private static class MessagingContextBuilder {

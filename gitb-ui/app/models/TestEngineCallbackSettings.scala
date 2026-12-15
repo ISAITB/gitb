@@ -24,19 +24,21 @@ object TestEngineCallbackSettings {
             Configurations.TEST_SERVICE_CALLBACKS_ENABLED,
             Configurations.TEST_SERVICE_CALLBACKS_SOAP_ENABLED,
             Configurations.TEST_SERVICE_CALLBACKS_REST_ENABLED,
-            Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED
+            Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED,
+            Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL
         )
     }
 
 }
 
-case class TestEngineCallbackSettings(enabled: Boolean, soapEnabled: Boolean, restEnabled: Boolean, apiKeysEnabled: Boolean) {
+case class TestEngineCallbackSettings(enabled: Boolean, soapEnabled: Boolean, restEnabled: Boolean, apiKeysEnabled: Boolean, apiKeysOptional: Boolean = false) {
 
     def toEnvironment(): Unit = {
         Configurations.TEST_SERVICE_CALLBACKS_ENABLED = enabled
         Configurations.TEST_SERVICE_CALLBACKS_SOAP_ENABLED = enabled && soapEnabled
         Configurations.TEST_SERVICE_CALLBACKS_REST_ENABLED = enabled && restEnabled
         Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_ENABLED = enabled && apiKeysEnabled
+        Configurations.TEST_SERVICE_CALLBACKS_API_KEYS_OPTIONAL = enabled && apiKeysEnabled && apiKeysOptional
     }
 
 }

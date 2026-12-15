@@ -128,7 +128,7 @@ export class SystemAdministrationComponent extends BaseComponent implements OnIn
     { id: ENTRY.EMAIL_SETTINGS, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.emailSettingsTitle', descriptionKey: 'admin.systemSettings.emailSettingsDescription', searchKeys: ['admin.systemSettings.basicSettingsSection', 'admin.systemSettings.smtpServer', 'admin.systemSettings.enableSsl', 'admin.systemSettings.enableStartTls', 'admin.systemSettings.sslProtocols', 'admin.systemSettings.authenticate', 'common.label.username', 'common.label.password', 'admin.systemSettings.testBedEmailAddress', 'admin.systemSettings.sendTestEmail', 'admin.systemSettings.contactFormSection', 'admin.systemSettings.enableContactForm', 'admin.systemSettings.defaultSupportMailbox', 'admin.systemSettings.addInCc', 'admin.systemSettings.maximumAttachments', 'admin.systemSettings.maximumAttachmentSize', 'admin.systemSettings.allowedAttachmentTypes', 'admin.systemSettings.notificationSettingsSection', 'admin.systemSettings.testInteractionReminders'] },
     { id: ENTRY.REST_API, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.restApiTitle', descriptionKey: 'admin.systemSettings.restApiDescription', searchKeys: ['admin.systemSettings.apiKeysSection', 'admin.systemSettings.masterApiKey', 'admin.systemSettings.developmentApiKey', 'admin.systemSettings.usageLimitsSection', 'admin.systemSettings.restrictApiUsage', 'admin.systemSettings.bulkTestsAllowed', 'admin.systemSettings.totalApiUsage', 'admin.systemSettings.usagePerOperation'] },
     { id: ENTRY.SOFTWARE_CHECK, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.softwareCheckTitle', descriptionKey: 'admin.systemSettings.softwareCheckDescription', searchKeys: ['admin.systemSettings.statusCheckUrl', 'admin.systemSettings.signatureKeyUrl'] },
-    { id: ENTRY.TEST_SERVICE_CALLBACKS, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.testServiceCallbacksTitle', descriptionKey: 'admin.systemSettings.testServiceCallbacksDescription', searchKeys: ['admin.systemSettings.enabledCallbackApis', 'admin.systemSettings.gitbRestApi', 'admin.systemSettings.gitbSoapApi', 'admin.systemSettings.callbackApiKeys'] },
+    { id: ENTRY.TEST_SERVICE_CALLBACKS, group: GROUP.INTEGRATIONS, titleKey: 'admin.systemSettings.testServiceCallbacksTitle', descriptionKey: 'admin.systemSettings.testServiceCallbacksDescription', searchKeys: ['admin.systemSettings.enabledCallbackApis', 'admin.systemSettings.gitbRestApi', 'admin.systemSettings.gitbSoapApi', 'admin.systemSettings.callbackApiKeys', 'admin.systemSettings.callbackApiKeysOptional'] },
     // Operation.
     { id: ENTRY.STARTUP_WIZARD, group: GROUP.OPERATION, titleKey: 'admin.systemSettings.startupWizardTitle', descriptionKey: 'admin.systemSettings.startupWizardDescription' },
     { id: ENTRY.SESSION_TIMEOUTS, group: GROUP.OPERATION, titleKey: 'admin.systemSettings.sessionTimeoutsTitle', descriptionKey: 'admin.systemSettings.sessionTimeoutsDescription', searchKeys: ['admin.systemSettings.sessionsPendingAdminInput', 'admin.systemSettings.sessionsPendingUserInput', 'admin.systemSettings.deadSessions', 'admin.systemSettings.otherSessions'] },
@@ -201,7 +201,8 @@ export class SystemAdministrationComponent extends BaseComponent implements OnIn
     enabled: true,
     soapEnabled: true,
     restEnabled: true,
-    apiKeysEnabled: false
+    apiKeysEnabled: false,
+    apiKeysOptional: false
   }
 
   // TTL
@@ -768,6 +769,7 @@ export class SystemAdministrationComponent extends BaseComponent implements OnIn
     if (settings != undefined) {
       if (settings.parameter != undefined) {
         this.testServiceCallbacksSettings = JSON.parse(settings.parameter)
+        this.testServiceCallbacksSettings.apiKeysOptional = this.testServiceCallbacksSettings.apiKeysOptional == true
         this.testServiceCallbacksStatus.enabled = this.testServiceCallbacksSettings.enabled
       } else {
         this.testServiceCallbacksStatus.enabled = false
@@ -1491,7 +1493,11 @@ export class SystemAdministrationComponent extends BaseComponent implements OnIn
   saveTestServiceCallbacks() {
     if (this.testServiceCallbacksSettingsOk()) {
       this.testServiceCallbacksStatus.pending = true
-      this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.TEST_SERVICE_CALLBACKS, JSON.stringify(this.testServiceCallbacksSettings))
+      const settingsToSave: TestServiceCallbackSettings = {
+        ...this.testServiceCallbacksSettings,
+        apiKeysOptional: this.testServiceCallbacksSettings.apiKeysEnabled && this.testServiceCallbacksSettings.apiKeysOptional
+      }
+      this.systemConfigurationService.updateConfigurationValue(Constants.SYSTEM_CONFIG.TEST_SERVICE_CALLBACKS, JSON.stringify(settingsToSave))
         .subscribe((appliedValue) => {
           this.initialiseTestServiceCallbacksSettings(appliedValue)
           this.dataService.configuration.testServiceCallbacksApiKeysEnabled = this.testServiceCallbacksSettings.apiKeysEnabled
