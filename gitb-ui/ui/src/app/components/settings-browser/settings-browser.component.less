@@ -24,8 +24,15 @@
 @sb-text: @gray;
 @sb-text-selected: @gray-dark;
 @sb-join-radius: 6px; // As the border radius of the app (0.375rem), here in pixels for the drawing of the joins.
-// Group labels and entries are aligned: the text of both starts at this distance from the group's left edge.
-@sb-text-offset: 18px;
+// The text of the group labels and of the entries starts at this distance from the group's left edge (the left edge of the
+// search field); for the entries it also leaves room for their highlight. The separator lines end at the same distance
+// before the right end of the search field.
+@sb-text-offset: 8px;
+// The space around the search field (top, left and right of the list), as the app menu.
+@sb-inner-space: 10px;
+// The separator lines end this distance before the right end of the search field (as the text of the labels starts after
+// the left end of it), and the entries extend across this space up to the list's border.
+@sb-group-right: @sb-inner-space + @sb-text-offset;
 
 // The layout depends on the space available to the component (which also depends on the expanded or collapsed
 // menu), not on the window's width.
@@ -54,10 +61,10 @@
     // No overflow here: it would clip the selected entry where it joins the panel.
     position: sticky;
     top: 0;
-    padding: 12px 0 16px 12px;
+    padding: @sb-inner-space 0 16px @sb-inner-space;
 }
 .sb-search {
-    margin-right: 12px;
+    margin-right: @sb-inner-space;
 }
 // Group labels are set on the separator line (as menu-group). The 18px margin and padding leave about 16px of clear
 // space between the label (about 16px high, centred on the line) and the texts above and below it.
@@ -67,7 +74,7 @@
 .sb-group {
     position: relative;
     border-top: 1px solid @sb-separator;
-    margin: 18px 12px 0 0;
+    margin: 18px @sb-group-right 0 0;
     padding-top: 17px;
     &:first-child {
         margin-top: 24px;
@@ -76,8 +83,9 @@
 .sb-group-title {
     position: absolute;
     top: -0.75em;
-    left: @sb-text-offset - 8px;
-    padding: 0 8px;
+    left: 0;
+    // The label's background hides the separator to its left: the line only continues to the right of the text.
+    padding: 0 8px 0 @sb-text-offset;
     background: @sb-list-background;
     font-size: small;
     font-weight: bold;
@@ -91,7 +99,7 @@
     align-items: center;
     min-height: 36px;
     padding: 7px 14px 7px (@sb-text-offset - 1px); // Less the border.
-    margin-right: -12px; // Across the group's right margin, up to the list's border.
+    margin-right: -@sb-group-right; // Across the group's right margin, up to the list's border.
     color: @sb-text;
     text-decoration: none;
     border: 1px solid transparent;
@@ -117,7 +125,7 @@
         border-color: @sb-border;
         color: @sb-text-selected;
         z-index: 1; // Over the entry below (hovered), which would otherwise cover the rounded join.
-        margin-right: -13px; // Also over the list's border, so that the entry is open towards the panel.
+        margin-right: -(@sb-group-right + 1px); // Also over the list's border, so that the entry is open towards the panel.
         // The rounded joins: the top and bottom borders curve into the panel's edge.
         &::before, &::after {
             content: "";
@@ -144,7 +152,7 @@
     text-overflow: ellipsis;
 }
 .sb-empty {
-    padding: 16px 12px 0 @sb-text-offset;
+    padding: 16px @sb-inner-space 0 @sb-text-offset; // Aligned with the group labels.
     opacity: 0.5;
 }
 
