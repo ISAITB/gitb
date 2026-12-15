@@ -497,6 +497,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
       _ <- PersistenceSchema.testStepReports.filter(_.testSessionId === testSession.sessionId).delete
       // Delete test interactions
       _ <- deleteTestInteractions(testSession.sessionId, None)
+      // Delete test session comments (foreign key to the test result)
+      _ <- PersistenceSchema.testResultComments.filter(_.testSessionId === testSession.sessionId).delete
       // Delete test result
       _ <- PersistenceSchema.testResults.filter(_.testSessionId === testSession.sessionId).delete
     } yield ()
