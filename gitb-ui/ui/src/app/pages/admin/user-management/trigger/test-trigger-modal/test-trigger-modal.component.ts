@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, Input, OnInit} from '@angular/core';
+import {Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {DataService} from 'src/app/services/data.service';
 import {PopupService} from 'src/app/services/popup.service';
 import {EditorOptions} from 'src/app/components/code-editor-modal/code-editor-options';
@@ -30,7 +30,7 @@ import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
     styles: [],
     standalone: false
 })
-export class TestTriggerModalComponent extends BaseComponent implements OnInit {
+export class TestTriggerModalComponent extends BaseComponent implements OnInit, OnDestroy {
 
   @Input() request!: string
   @Input() communityId!: number
@@ -138,10 +138,14 @@ export class TestTriggerModalComponent extends BaseComponent implements OnInit {
   }
 
   close() {
+    this.modalRef.dismiss()
+  }
+
+  ngOnDestroy(): void {
+    // Also covers dismissal by Escape or backdrop click, which do not go through close()
     if (this.callSubscription) {
       this.callSubscription.unsubscribe()
     }
-    this.modalRef.dismiss()
   }
 
   requestEditorLoaded(editor: CodemirrorComponent) {

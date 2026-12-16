@@ -34,7 +34,8 @@ export class UsageTipService {
 
   showUsageTip(tip: number) {
     if (this.dataService.configuration.usageTipsEnabled && !this.dataService.configuration.usageTipsDisabledForScreens.includes(tip)) {
-      const modal = this.modalService.open(UsageTipModalComponent, { size: 'lg', backdrop: 'static' });
+      // Escape is routed through the modal's close operation (saves the "don't show again" choice).
+      const modal = this.modalService.open(UsageTipModalComponent, { size: 'lg', backdrop: 'static', beforeDismiss: () => modalInstance == undefined || modalInstance.beforeDismiss() });
       const modalInstance = modal.componentInstance as UsageTipModalComponent
       modalInstance.tip = tip
     }
