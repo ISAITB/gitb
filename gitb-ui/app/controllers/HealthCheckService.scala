@@ -303,7 +303,7 @@ class HealthCheckService @Inject()(authorizedAction: AuthorizedAction,
           case e: Exception =>
             val errors = errorsToString(systemConfigurationManager.extractFailureDetails(e))
             ServiceHealthInfo(ServiceHealthStatusType.Error,
-              "The trusted timestamp service is not working correctly.",
+              "The trusted timestamp service is not working correctly. PDF signatures are created without trusted timestamps.",
               readClasspathResource("health/tsa/error.md").formatted(errors, Configurations.TSA_SERVER_URL)
             )
         }

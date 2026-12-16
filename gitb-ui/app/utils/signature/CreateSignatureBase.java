@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
 import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
@@ -123,11 +124,12 @@ public abstract class CreateSignatureBase implements SignatureInterface {
             gen.addCertificates(new JcaCertStore(Arrays.asList(certificateChain)));
             CMSProcessableInputStream msg = new CMSProcessableInputStream(content);
             CMSSignedData signedData = gen.generate(msg, false);
-            if (tsaUrl != null && tsaUrl.length() > 0) {
-                ValidationTimeStamp validation = new ValidationTimeStamp(tsaUrl);
+            if (tsaUrl != null && !tsaUrl.isEmpty()) {
                 try {
+                    // Also creating the client may fail (e.g. malformed URL). Never let this block signing.
+                    ValidationTimeStamp validation = new ValidationTimeStamp(tsaUrl);
                     signedData = validation.addSignedTimeStamp(signedData);
-                } catch (TimestampingException e) {
+                } catch (TimestampingException | NoSuchAlgorithmException | MalformedURLException | IllegalArgumentException e) {
                     logger.warn("Could not add signed timestamp. Reverting to using system clock.", e);
                 }
             }
