@@ -156,7 +156,8 @@ export class MessageComposeService {
   }
 
   private openModal() {
-    const modalRef = this.modalService.open(ComposeMessageModalComponent, { size: 'lg', backdrop: 'static' })
+    // Escape is routed through the modal's cancel operation (discard confirmation and cleanup).
+    const modalRef = this.modalService.open(ComposeMessageModalComponent, { size: 'lg', backdrop: 'static', beforeDismiss: () => instance == undefined || instance.beforeDismiss() })
     const instance = modalRef.componentInstance as ComposeMessageModalComponent
     instance.draft = this.draft!
     this.openModalInstance = instance
