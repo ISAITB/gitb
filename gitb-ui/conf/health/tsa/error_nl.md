@@ -10,12 +10,12 @@ Een ingeschakelde maar niet-werkende service voor betrouwbare tijdstempels betek
 * Conformiteitsrapporten en -certificaten.
 * Rapporten van testgevallen en teststappen.
 
-Zolang dit probleem blijft bestaan, heeft dit geen invloed op het uitvoeren van tests en andere administratieve acties.
+Zolang dit probleem blijft bestaan, heeft dit geen invloed op het uitvoeren van tests, andere administratieve acties of het genereren van PDF-rapporten. Elke mislukte tijdstempelaanvraag wordt door het onderdeel `gitb-ui` als waarschuwing gelogd.
 
 #### Hoe lost u dit op?
 
 De service voor betrouwbare tijdstempels is ingeschakeld omdat de omgevingsvariabele `TSA_SERVER_ENABLED` op `true` is ingesteld.
-Een snelle tijdelijke oplossing is deze op `false` te zetten, zodat de tijdstempelaanvragen tijdelijk worden uitgeschakeld.
+Een snelle tijdelijke oplossing is deze op `false` te zetten, zodat de tijdstempelaanvragen tijdelijk worden uitgeschakeld (rapporten worden dan ook zonder tijdstempels ondertekend).
 
 Om dit volledig op te lossen, moet u onderzoeken waarom de geconfigureerde service niet toegankelijk is voor het onderdeel `gitb-ui` of haar aanvragen niet accepteert. De service is momenteel als volgt geconfigureerd (alle instellingen zijn omgevingsvariabelen van het onderdeel `gitb-ui`):
 

@@ -10,12 +10,12 @@ En aktiverad men icke fungerande tjänst för betrodda tidsstämplar innebär at
 * Överensstämmelserapporter och certifikat.
 * Rapporter för testfall och teststeg.
 
-Så länge problemet kvarstår påverkas inte körning av tester och andra administrativa åtgärder.
+Så länge problemet kvarstår påverkas inte körning av tester, andra administrativa åtgärder eller skapandet av PDF-rapporter. Varje misslyckad förfrågan om tidsstämpel loggas som en varning av komponenten `gitb-ui`.
 
 #### Hur åtgärdas detta?
 
 Tjänsten för betrodda tidsstämplar är aktiverad eftersom miljövariabeln `TSA_SERVER_ENABLED` är satt till `true`.
-En snabb lösning är att sätta den till `false` för att tillfälligt inaktivera tidsstämpelförfrågningarna.
+En snabb lösning är att sätta den till `false` för att tillfälligt inaktivera tidsstämpelförfrågningarna (rapporter signeras då även utan tidsstämplar).
 
 För en fullständig åtgärd bör man dock undersöka varför den konfigurerade tjänsten inte är åtkomlig för komponenten `gitb-ui` eller inte accepterar dess förfrågningar. Tjänsten är för närvarande konfigurerad på följande sätt (alla inställningar är miljövariabler för komponenten `gitb-ui`):
 

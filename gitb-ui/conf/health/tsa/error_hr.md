@@ -12,12 +12,13 @@ dugoročnu validaciju (ako je postavljen `SIGNATURE_LT_ENABLED`) ne mogu dodati 
 * Izvješća i potvrde o sukladnosti.
 * Izvješća o testnim slučajevima i koracima testa.
 
-Dok problem traje, neće biti utjecaja na izvršavanje testova i ostale administrativne radnje.
+Dok problem traje, neće biti utjecaja na izvršavanje testova, ostale administrativne radnje ni izradu PDF izvješća.
+Svaki neuspješan zahtjev za vremenski žig komponenta `gitb-ui` bilježi kao upozorenje.
 
 #### Kako to riješiti?
 
 Usluga pouzdanog vremenskog žiga omogućena je jer je varijabla okruženja `TSA_SERVER_ENABLED` postavljena na `true`.
-Brzo privremeno rješenje je postaviti je na `false` radi privremene deaktivacije zahtjeva za vremenski žig.
+Brzo privremeno rješenje je postaviti je na `false` radi privremene deaktivacije zahtjeva za vremenski žig (izvješća će se tada također potpisivati bez vremenskih žigova).
 
 Za potpuno rješenje trebate istražiti zašto konfigurirana usluga nije dostupna komponenti `gitb-ui` ili ne prihvaća njezine zahtjeve.
 Usluga je trenutno konfigurirana na sljedeći način (sve postavke su varijable okruženja komponente `gitb-ui`):

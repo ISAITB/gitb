@@ -10,12 +10,13 @@ Povolená, ale nefunkční služba důvěryhodných časových razítek znamená
 * Sestav a certifikátů shody.
 * Sestav testovacích případů a kroků testů.
 
-Dokud tento problém přetrvává, nebude to mít vliv na provádění testů ani na další administrativní úkony.
+Dokud tento problém přetrvává, nebude to mít vliv na provádění testů, na jiné administrativní úkony ani na generování PDF sestav.
+Každý neúspěšný požadavek na časové razítko je komponentou `gitb-ui` zaznamenán jako varování.
 
 #### Jak to opravit?
 
 Služba důvěryhodných časových razítek je povolena, protože proměnná prostředí `TSA_SERVER_ENABLED` je nastavena na `true`.
-Rychlým řešením je nastavit ji na `false`, čímž se dočasně vypnou žádosti o časová razítka.
+Rychlým řešením je nastavit ji na `false`, čímž se dočasně vypnou žádosti o časová razítka (sestavy pak budou podepisovány také bez časových razítek).
 
 Pro úplné vyřešení však zjistěte, proč nakonfigurovaná služba není komponentě `gitb-ui` dostupná nebo nepřijímá její žádosti. Služba je aktuálně nakonfigurována takto (všechna nastavení jsou proměnné prostředí komponenty `gitb-ui`):
 

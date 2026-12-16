@@ -10,12 +10,13 @@ Povolená, ale nefunkčná dôveryhodná služba časových pečiatok znamená, 
 * Správ a certifikátov zhody.
 * Správ o testovacích prípadoch a testovacích krokoch.
 
-Kým tento problém pretrváva, nebude to mať vplyv na vykonávanie testov ani na ostatné administratívne úkony.
+Kým tento problém pretrváva, nebude to mať vplyv na vykonávanie testov, na ostatné administratívne úkony ani na generovanie PDF správ.
+Každá neúspešná žiadosť o časovú pečiatku je komponentom `gitb-ui` zaznamenaná ako varovanie.
 
 #### Ako to opraviť?
 
 Dôveryhodná služba časových pečiatok je povolená, pretože premenná prostredia `TSA_SERVER_ENABLED` je nastavená na `true`.
-Rýchlym dočasným riešením je nastaviť ju na `false`, čím sa žiadosti o časové pečiatky dočasne vypnú.
+Rýchlym dočasným riešením je nastaviť ju na `false`, čím sa žiadosti o časové pečiatky dočasne vypnú (správy sa potom budú podpisovať aj bez časových pečiatok).
 
 Na úplné vyriešenie však musíte zistiť, prečo nakonfigurovaná služba nie je komponentu `gitb-ui` dostupná alebo neprijíma jeho žiadosti. Služba je aktuálne nakonfigurovaná takto (všetky nastavenia sú premenné prostredia komponentu `gitb-ui`):
 

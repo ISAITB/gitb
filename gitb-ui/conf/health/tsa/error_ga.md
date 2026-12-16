@@ -10,11 +10,11 @@ Ciallaíonn seirbhís iontaofa stampaí ama atá cumasaithe ach nach bhfeidhmío
 * Tuarascálacha agus teastais chomhréireachta.
 * Tuarascálacha cásanna tástála agus céimeanna tástála.
 
-Fad a mhaireann an fhadhb seo, ní bheidh aon tionchar ar thástálacha a rith ná ar ghníomhartha riaracháin eile.
+Fad a mhaireann an fhadhb seo, ní bheidh aon tionchar ar thástálacha a rith, ar ghníomhartha riaracháin eile ná ar thuarascálacha PDF a ghiniúint. Déantar gach iarratas stampa ama a theip a logáil mar rabhadh ag an gcomhpháirt `gitb-ui`.
 
 #### Conas é seo a réiteach?
 
-Tá an tseirbhís iontaofa stampaí ama cumasaithe toisc go bhfuil an athróg timpeallachta `TSA_SERVER_ENABLED` socraithe go `true`. Réiteach tapa is ea é seo a shocrú go `false` chun na hiarratais stampa ama a dhíghníomhachtú go sealadach.
+Tá an tseirbhís iontaofa stampaí ama cumasaithe toisc go bhfuil an athróg timpeallachta `TSA_SERVER_ENABLED` socraithe go `true`. Réiteach tapa is ea é seo a shocrú go `false` chun na hiarratais stampa ama a dhíghníomhachtú go sealadach (sínítear tuarascálacha ansin gan stampaí ama freisin).
 
 Chun an fhadhb seo a réiteach go hiomlán, ba cheart imscrúdú a dhéanamh ar an gcúis nach bhfuil an tseirbhís chumraithe inrochtana don chomhpháirt `gitb-ui` nó nach nglacann sí a hiarratais. Tá an tseirbhís cumraithe mar seo a leanas (is athróga timpeallachta de chomhpháirt `gitb-ui` na socruithe go léir):
 

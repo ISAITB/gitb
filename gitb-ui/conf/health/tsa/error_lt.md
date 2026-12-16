@@ -10,11 +10,11 @@ Patikima laiko žymų paslauga įjungta, bet veikia netinkamai. Paslaugos patikr
 * Atitikties ataskaitas ir sertifikatus.
 * Testavimo atvejų ir testo žingsnių ataskaitas.
 
-Kol ši problema išlieka, testų vykdymas ir kiti administraciniai veiksmai nebus paveikti.
+Kol ši problema išlieka, testų vykdymas, kiti administraciniai veiksmai ar PDF ataskaitų generavimas nebus paveikti. Kiekviena nepavykusi laiko žymos užklausa registruojama kaip įspėjimas `gitb-ui` komponente.
 
 #### Kaip tai ištaisyti?
 
-Patikima laiko žymų paslauga įjungta, nes aplinkos kintamasis `TSA_SERVER_ENABLED` nustatytas į `true`. Greitas sprendimas – nustatyti jį į `false`, kad laiko žymų užklausos būtų laikinai išjungtos.
+Patikima laiko žymų paslauga įjungta, nes aplinkos kintamasis `TSA_SERVER_ENABLED` nustatytas į `true`. Greitas sprendimas – nustatyti jį į `false`, kad laiko žymų užklausos būtų laikinai išjungtos (tada ataskaitos bus pasirašomos ir be laiko žymų).
 
 Tačiau norėdami problemą išspręsti visiškai, turėtumėte išsiaiškinti, kodėl sukonfigūruota paslauga nepasiekiama `gitb-ui` komponentui arba nepriima jo užklausų. Paslauga sukonfigūruota taip (visi nustatymai yra `gitb-ui` komponento aplinkos kintamieji):
 

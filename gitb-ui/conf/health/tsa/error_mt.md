@@ -10,12 +10,12 @@ Servizz tat-timestamp fdat attivat iżda li ma jiffunzjonax ifisser li r-rapport
 * Ir-rapporti u ċ-ċertifikati tal-konformità.
 * Ir-rapporti tal-każijiet tat-test u tal-passi tat-test.
 
-Sakemm tippersisti din il-problema ma jkun hemm ebda impatt fuq it-twettiq tat-testijiet u fuq azzjonijiet amministrattivi oħra.
+Sakemm tippersisti din il-problema ma jkun hemm ebda impatt fuq it-twettiq tat-testijiet, fuq azzjonijiet amministrattivi oħra jew fuq il-ġenerazzjoni tar-rapporti PDF. Kull talba tat-timestamp li tfalli tiġi rreġistrata bħala twissija mill-komponent `gitb-ui`.
 
 #### Kif jissolva dan?
 
 Is-servizz tat-timestamp fdat huwa attivat minħabba li l-varjabbli tal-ambjent `TSA_SERVER_ENABLED` hija stabbilita fuq `true`.
-Soluzzjoni rapida hija li tistabbilixxu din fuq `false` biex tiddiżattiva temporanjament it-talbiet tat-timestamp.
+Soluzzjoni rapida hija li tistabbilixxu din fuq `false` biex tiddiżattiva temporanjament it-talbiet tat-timestamp (ir-rapporti se jiġu ffirmati wkoll mingħajr timestamp).
 
 Biex dan jissolva b'mod sħiħ, madankollu, għandkom tinvestigaw għaliex is-servizz ikkonfigurat mhuwiex aċċessibbli mill-komponent `gitb-ui` jew ma jaċċettax it-talbiet tiegħu. Is-servizz huwa kkonfigurat bħalissa kif ġej (is-settings kollha huma varjabbli tal-ambjent tal-komponent `gitb-ui`):
 

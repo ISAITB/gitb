@@ -12,12 +12,12 @@ lisada pikaajalise valideerimise andmeid (kui `SIGNATURE_LT_ENABLED` on seatud).
 * Vastavusaruandeid ja -sertifikaate.
 * Testjuhtumi ja testisammu aruandeid.
 
-Kuni probleem püsib, ei mõjuta see testide täitmist ega muid haldustoiminguid.
+Kuni probleem püsib, ei mõjuta see testide täitmist, muid haldustoiminguid ega PDF-aruannete koostamist. Iga ebaõnnestunud ajatemplipäring logitakse komponendi `gitb-ui` poolt hoiatusena.
 
 #### Kuidas seda lahendada?
 
 Usaldusväärne ajatempliteenus on lubatud, kuna keskkonnamuutuja `TSA_SERVER_ENABLED` on seatud väärtusele `true`.
-Kiire lahendus on seada see väärtusele `false`, et ajatemplipäringud ajutiselt välja lülitada.
+Kiire lahendus on seada see väärtusele `false`, et ajatemplipäringud ajutiselt välja lülitada (aruandeid allkirjastatakse siis ka ilma ajatemplita).
 
 Täielikuks lahendamiseks tuleks aga uurida, miks seadistatud teenus on komponendile `gitb-ui` kättesaamatu või miks see ei aktsepteeri selle päringuid.
 Teenus on praegu seadistatud järgmiselt (kõik seaded on komponendi `gitb-ui` keskkonnamuutujad):

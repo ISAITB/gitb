@@ -10,12 +10,12 @@ Un servizio di marcatura temporale attendibile abilitato ma non funzionante fa s
 * I rapporti e i certificati di conformità.
 * I rapporti dei casi di test e dei passi di test.
 
-Finché il problema persiste, non vi sarà alcun impatto sull'esecuzione dei test e sulle altre azioni amministrative.
+Finché il problema persiste, non vi sarà alcun impatto sull'esecuzione dei test, sulle altre azioni amministrative o sulla generazione dei rapporti PDF. Ogni richiesta di marcatura temporale non riuscita viene registrata come avviso dal componente `gitb-ui`.
 
 #### Come risolvere il problema?
 
 Il servizio di marcatura temporale attendibile è abilitato perché la variabile d'ambiente `TSA_SERVER_ENABLED` è impostata a `true`.
-Una soluzione temporanea rapida consiste nell'impostarla a `false`, così da disattivare temporaneamente le richieste di marcatura temporale.
+Una soluzione temporanea rapida consiste nell'impostarla a `false`, così da disattivare temporaneamente le richieste di marcatura temporale (i rapporti verranno quindi firmati anche senza marcature temporali).
 
 Per risolvere il problema in modo completo, occorre però verificare perché il servizio configurato non è accessibile dal componente `gitb-ui` o non accetta le sue richieste. Il servizio è attualmente configurato come segue (tutte le impostazioni sono variabili d'ambiente del componente `gitb-ui`):
 

@@ -12,12 +12,12 @@ allekirjoituksiin ei voi lisätä pitkäaikaisen validoinnin tietoja (jos `SIGNA
 * Vaatimustenmukaisuusraportteja ja -todistuksia.
 * Testitapaus- ja testivaiheraportteja.
 
-Vaikka ongelma jatkuu, sillä ei ole vaikutusta testien suoritukseen ja muihin hallintatoimiin.
+Vaikka ongelma jatkuu, sillä ei ole vaikutusta testien suoritukseen, muihin hallintatoimiin tai PDF-raporttien luontiin. Jokainen epäonnistunut aikaleimapyyntö kirjataan `gitb-ui`-komponentin varoitukseksi.
 
 #### Miten tämä korjataan?
 
 Luotettu aikaleimapalvelu on käytössä, koska ympäristömuuttujan `TSA_SERVER_ENABLED` arvo on `true`.
-Nopea väliaikainen ratkaisu on asettaa arvoksi `false`, jolloin aikaleimapyynnöt poistetaan tilapäisesti käytöstä.
+Nopea väliaikainen ratkaisu on asettaa arvoksi `false`, jolloin aikaleimapyynnöt poistetaan tilapäisesti käytöstä (PDF-raportit allekirjoitetaan silloin myös ilman aikaleimoja).
 
 Täydellinen korjaus edellyttää selvittämään, miksi `gitb-ui`-komponentti ei tavoita määritettyä palvelua tai miksi palvelu ei hyväksy sen pyyntöjä.
 Palvelu on tällä hetkellä määritetty seuraavasti (kaikki asetukset ovat `gitb-ui`-komponentin ympäristömuuttujia):

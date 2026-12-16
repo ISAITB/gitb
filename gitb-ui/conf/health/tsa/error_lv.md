@@ -10,11 +10,11 @@ Iespējots, bet nedarbojošs uzticamais laikspiedolu pakalpojums nozīmē, ka PD
 * Atbilstības ziņojumus un sertifikātus.
 * Testa gadījumu un testa soļu ziņojumus.
 
-Kamēr šī problēma saglabājas, testu izpilde un citas administratīvās darbības netiks ietekmētas.
+Kamēr šī problēma saglabājas, testu izpilde, citas administratīvās darbības un PDF ziņojumu ģenerēšana netiks ietekmētas. Katrs neizdevies laikspiedola pieprasījums tiek reģistrēts kā brīdinājums komponentā `gitb-ui`.
 
 #### Kā to novērst?
 
-Uzticamais laikspiedolu pakalpojums ir iespējots, jo vides mainīgais `TSA_SERVER_ENABLED` ir iestatīts uz `true`. Ātrs risinājums ir iestatīt to uz `false`, lai īslaicīgi deaktivizētu laikspiedolu pieprasījumus.
+Uzticamais laikspiedolu pakalpojums ir iespējots, jo vides mainīgais `TSA_SERVER_ENABLED` ir iestatīts uz `true`. Ātrs risinājums ir iestatīt to uz `false`, lai īslaicīgi deaktivizētu laikspiedolu pieprasījumus (tad ziņojumi tiks parakstīti arī bez laikspiedoliem).
 
 Lai problēmu novērstu pilnībā, jums jānoskaidro, kāpēc konfigurētais pakalpojums nav pieejams komponentam `gitb-ui` vai nepieņem tā pieprasījumus. Pakalpojums ir konfigurēts šādi (visi iestatījumi ir komponenta `gitb-ui` vides mainīgie):
 

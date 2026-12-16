@@ -10,12 +10,13 @@ Omogočena, a nedelujoča storitev zaupanja vrednih časovnih žigov pomeni, da 
 * Poročila in potrdila o skladnosti.
 * Poročila o testnih primerih in korakih testa.
 
-Dokler težava traja, ni vpliva na izvajanje testov in druga administrativna dejanja.
+Dokler težava traja, ni vpliva na izvajanje testov, druga administrativna dejanja ali ustvarjanje poročil PDF.
+Vsak neuspešen zahtevek za časovni žig komponenta `gitb-ui` zabeleži kot opozorilo.
 
 #### Kako to odpraviti?
 
 Storitev zaupanja vrednih časovnih žigov je omogočena, ker je spremenljivka okolja `TSA_SERVER_ENABLED` nastavljena na `true`.
-Hitra začasna rešitev je, da jo nastavite na `false`, s čimer začasno onemogočite zahtevke za časovne žige.
+Hitra začasna rešitev je, da jo nastavite na `false`, s čimer začasno onemogočite zahtevke za časovne žige (poročila bodo nato podpisana tudi brez časovnih žigov).
 
 Za popolno odpravo težave pa preverite, zakaj konfigurirane storitve komponenta `gitb-ui` ne more doseči ali zakaj je ne sprejema. Storitev je trenutno konfigurirana na naslednji način (vse nastavitve so spremenljivke okolja komponente `gitb-ui`):
 

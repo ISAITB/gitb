@@ -12,12 +12,13 @@ zostaną wygenerowane **bez zaufanego znacznika czasu** w ich podpisach. Oznacza
 * Raportów zgodności i certyfikatów.
 * Raportów przypadków testowych i kroków testowych.
 
-Dopóki problem będzie występował, nie wpłynie to na wykonywanie testów ani inne czynności administracyjne.
+Dopóki problem będzie występował, nie wpłynie to na wykonywanie testów, inne czynności administracyjne ani generowanie raportów PDF.
+Każde nieudane żądanie znacznika czasu jest zapisywane jako ostrzeżenie przez komponent `gitb-ui`.
 
 #### Jak to naprawić?
 
 Usługa zaufanego znacznika czasu jest włączona, ponieważ zmienna środowiskowa `TSA_SERVER_ENABLED` ma wartość `true`.
-Szybkim obejściem jest ustawienie jej na `false`, co tymczasowo wyłączy żądania znaczników czasu.
+Szybkim obejściem jest ustawienie jej na `false`, co tymczasowo wyłączy żądania znaczników czasu (raporty PDF będą wtedy również podpisywane bez znaczników czasu).
 
 Aby rozwiązać problem w pełni, należy jednak sprawdzić, dlaczego skonfigurowana usługa nie jest dostępna dla komponentu
 `gitb-ui` lub nie przyjmuje jego żądań. Usługa jest obecnie skonfigurowana w następujący sposób (wszystkie ustawienia to

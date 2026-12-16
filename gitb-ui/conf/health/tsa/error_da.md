@@ -10,11 +10,11 @@ En aktiveret, men ikke-fungerende tjeneste til tillidsfulde tidsstempler betyder
 * Overensstemmelsesrapporter og -certifikater.
 * Rapporter for testcases og testtrin.
 
-Så længe problemet består, påvirkes udførelsen af tests og andre administrative handlinger ikke.
+Så længe problemet består, påvirkes udførelsen af tests, andre administrative handlinger og generering af PDF-rapporter ikke. Hver mislykket anmodning om tidsstempel logges som en advarsel af komponenten `gitb-ui`.
 
 #### Hvordan løses dette?
 
-Tjenesten til tidsstempler med tillid er aktiveret, fordi miljøvariablen `TSA_SERVER_ENABLED` er sat til `true`. En hurtig midlertidig løsning er at sætte denne til `false` for midlertidigt at deaktivere anmodninger om tidsstempler.
+Tjenesten til tidsstempler med tillid er aktiveret, fordi miljøvariablen `TSA_SERVER_ENABLED` er sat til `true`. En hurtig midlertidig løsning er at sætte denne til `false` for midlertidigt at deaktivere anmodninger om tidsstempler (PDF-rapporter vil så også blive signeret uden tidsstempler).
 
 For at løse problemet fuldt ud bør det dog undersøges, hvorfor den konfigurerede tjeneste ikke er tilgængelig for komponenten `gitb-ui` eller ikke accepterer dens anmodninger. Tjenesten er i øjeblikket konfigureret som følger (alle indstillinger er miljøvariabler for komponenten `gitb-ui`):
 
