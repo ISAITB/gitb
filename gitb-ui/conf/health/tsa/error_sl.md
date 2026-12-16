@@ -5,7 +5,7 @@ Storitev zaupanja vrednih časovnih žigov je omogočena, vendar ne deluje pravi
 
 #### Kakšen je vpliv?
 
-Omogočena, a nedelujoča storitev zaupanja vrednih časovnih žigov pomeni, da bo ustvarjanje poročil PDF, konfiguriranih za vključitev digitalnih podpisov, **neuspešno**, saj bodo podpisi nastali **brez zaupanja vrednega časovnega žiga**. To pomeni tudi, da podatkov za dolgoročno validacijo (če je nastavljeno `SIGNATURE_LT_ENABLED`) ni mogoče dodati tem podpisom. To vpliva na:
+Omogočena, a nedelujoča storitev zaupanja vrednih časovnih žigov pomeni, da bodo poročila PDF, konfigurirana za vključitev digitalnih podpisov, ustvarjena **brez zaupanja vrednega časovnega žiga** v svojih podpisih. To pomeni tudi, da podatkov za dolgoročno validacijo (če je nastavljeno `SIGNATURE_LT_ENABLED`) ni mogoče dodati tem podpisom. To vpliva na:
 
 * Poročila in potrdila o skladnosti.
 * Poročila o testnih primerih in korakih testa.

@@ -5,8 +5,8 @@ Usluga pouzdanog vremenskog žiga je omogućena, ali ne radi ispravno. Provjera 
 
 #### Kakav je utjecaj?
 
-Omogućena, ali neispravna usluga pouzdanog vremenskog žiga znači da će izrada PDF izvješća konfiguriranih za uključivanje
-digitalnih potpisa **biti neuspješna**, a potpisi će nastati **bez pouzdanog vremenskog žiga**. To znači i da se podaci za
+Omogućena, ali neispravna usluga pouzdanog vremenskog žiga znači da će PDF izvješća konfigurirana za uključivanje
+digitalnih potpisa biti izrađena **bez pouzdanog vremenskog žiga** u svojim potpisima. To znači i da se podaci za
 dugoročnu validaciju (ako je postavljen `SIGNATURE_LT_ENABLED`) ne mogu dodati tim potpisima. To utječe na:
 
 * Izvješća i potvrde o sukladnosti.
