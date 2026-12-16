@@ -93,6 +93,19 @@ export class EditorComponent implements OnInit, ControlValueAccessor {
       // and CheckboxOptionPanelComponent already close themselves on it.
       setup: (editor: any) => {
         editor.on('click focus', () => this.zone.run(() => this.dataService.signalButtonPopup(this)))
+        // Likewise, a keydown inside the iframe never reaches the window of a modal containing the editor, so
+        // Escape would do nothing while the focus is in the editor body. Forward it to the editor container (in
+        // the outer document), so that the modal handles it as it does for any other field (e.g. through its
+        // beforeDismiss cancel operation). Not done in fullscreen mode, where Escape is used to leave it.
+        editor.on('keydown', (event: KeyboardEvent) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            const container: HTMLElement|undefined = editor.getContainer?.()
+            const fullscreen = editor.plugins?.fullscreen?.isFullscreen?.()
+            if (container && !fullscreen && container.closest('.modal')) {
+              container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+            }
+          }
+        })
         if (this.focusOnInit) {
           editor.on('init', () => editor.focus())
         }

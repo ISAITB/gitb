@@ -12,12 +12,14 @@ validation data (if `SIGNATURE_LT_ENABLED` is set) cannot be added to these sign
 * Conformance reports and certificates.
 * Test case and test step reports.
 
-While this problem persists there will be no impact regarding executing tests and other administrative actions.
+While this problem persists there will be no impact regarding executing tests, other administrative actions or the
+generation of PDF reports. Each failed timestamp request is logged as a warning by the `gitb-ui` component.
 
 #### How to fix this?
 
 The trusted timestamp service is enabled because the environment variable `TSA_SERVER_ENABLED` is set to `true`.
-A quick workaround is to set this to `false` to temporarily deactivate the timestamp requests.
+A quick workaround is to set this to `false` to temporarily deactivate the timestamp requests (reports will then
+also be signed without timestamps).
 
 To address this in full however, you should investigate why the configured service is not accessible by the `gitb-ui`
 component or does not accept its requests. The service is currently configured as follows (all settings are

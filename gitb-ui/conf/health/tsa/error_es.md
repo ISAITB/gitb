@@ -10,11 +10,11 @@ Un servicio de sellado de tiempo de confianza activado pero que no funciona hace
 * Informes y certificados de conformidad.
 * Informes de casos de prueba y de pasos de prueba.
 
-Mientras persista este problema, no habrá impacto en la ejecución de pruebas ni en otras acciones administrativas.
+Mientras persista este problema, no habrá impacto en la ejecución de pruebas, en otras acciones administrativas ni en la generación de informes PDF. Cada solicitud de sellado de tiempo fallida se registra como advertencia por el componente `gitb-ui`.
 
 #### ¿Cómo solucionarlo?
 
-El servicio de sellado de tiempo de confianza está activado porque la variable de entorno `TSA_SERVER_ENABLED` tiene el valor `true`. Una solución temporal rápida consiste en establecer este valor en `false` para desactivar temporalmente las solicitudes de sellado de tiempo.
+El servicio de sellado de tiempo de confianza está activado porque la variable de entorno `TSA_SERVER_ENABLED` tiene el valor `true`. Una solución temporal rápida consiste en establecer este valor en `false` para desactivar temporalmente las solicitudes de sellado de tiempo (los informes se firmarán entonces también sin sello de tiempo).
 
 Para solucionarlo por completo, debe investigar por qué el componente `gitb-ui` no puede acceder al servicio configurado o por qué este no acepta sus solicitudes. El servicio está configurado actualmente de la siguiente manera (todos los ajustes son variables de entorno del componente `gitb-ui`):
 

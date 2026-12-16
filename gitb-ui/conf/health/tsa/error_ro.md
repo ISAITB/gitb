@@ -10,12 +10,12 @@ Un serviciu de marcaj temporal de încredere activat, dar care nu funcționează
 * Rapoartele și certificatele de conformitate.
 * Rapoartele cazurilor de testare și ale pașilor de testare.
 
-Atâta timp cât această problemă persistă, nu va exista niciun impact asupra executării testelor și a altor acțiuni administrative.
+Atâta timp cât această problemă persistă, nu va exista niciun impact asupra executării testelor, a altor acțiuni administrative sau a generării rapoartelor PDF. Fiecare cerere de marcaj temporal eșuată este înregistrată ca avertisment de componenta `gitb-ui`.
 
 #### Cum se remediază?
 
 Serviciul de marcaj temporal de încredere este activat deoarece variabila de mediu `TSA_SERVER_ENABLED` este setată la `true`.
-O soluție rapidă este setarea acesteia la `false`, pentru a dezactiva temporar cererile de marcaje temporale.
+O soluție rapidă este setarea acesteia la `false`, pentru a dezactiva temporar cererile de marcaje temporale (rapoartele vor fi atunci semnate și fără marcaje temporale).
 
 Pentru o rezolvare completă, însă, investigați de ce serviciul configurat nu este accesibil de componenta `gitb-ui` sau nu acceptă cererile sale. Serviciul este configurat în prezent astfel (toate setările sunt variabile de mediu ale componentei `gitb-ui`):
 

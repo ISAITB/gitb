@@ -10,11 +10,11 @@ Egy engedélyezett, de nem működő megbízható időbélyeg-szolgáltatás azt
 * A megfelelőségi jelentéseket és tanúsítványokat.
 * A tesztesetek és tesztlépések jelentéseit.
 
-Amíg a probléma fennáll, a tesztek végrehajtására és az egyéb adminisztratív műveletekre nincs hatással.
+Amíg a probléma fennáll, a tesztek végrehajtására, az egyéb adminisztratív műveletekre és a PDF-jelentések létrehozására nincs hatással. Minden sikertelen időbélyeg-kérést a `gitb-ui` összetevő figyelmeztetésként naplóz.
 
 #### Hogyan javítható?
 
-A megbízható időbélyeg-szolgáltatás azért van engedélyezve, mert a `TSA_SERVER_ENABLED` környezeti változó értéke `true`. Gyors megoldásként ezt `false` értékre állíthatja, így az időbélyeg-kérések ideiglenesen kikapcsolhatók.
+A megbízható időbélyeg-szolgáltatás azért van engedélyezve, mert a `TSA_SERVER_ENABLED` környezeti változó értéke `true`. Gyors megoldásként ezt `false` értékre állíthatja, így az időbélyeg-kérések ideiglenesen kikapcsolhatók (a jelentések ekkor időbélyegek nélkül lesznek aláírva).
 
 A teljes megoldáshoz azonban ki kell vizsgálnia, miért nem éri el a `gitb-ui` összetevő a beállított szolgáltatást, vagy miért nem fogadja el a kéréseit. A szolgáltatás jelenlegi beállításai a következők (mindegyik a `gitb-ui` összetevő környezeti változója):
 

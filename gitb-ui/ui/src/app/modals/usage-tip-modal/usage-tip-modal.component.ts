@@ -35,6 +35,7 @@ export class UsageTipModalComponent {
   disableUsageTip = false
   disableUsageTips = false
   closePending = false
+  private dismissing = false
   goToCommunityManagementPending = false
   goToSystemAdministrationPending = false
   protected readonly Constants = Constants;
@@ -58,7 +59,7 @@ export class UsageTipModalComponent {
       }
       close$ = close$.pipe(
         mergeMap(() => {
-          this.modal.dismiss()
+          this.dismissModal()
           if (this.disableUsageTips) {
             this.popupService.success(this.i18n.t('usageTip.disabled'))
           }
@@ -69,10 +70,29 @@ export class UsageTipModalComponent {
         })
       )
     } else {
-      this.modal.dismiss()
+      this.dismissModal()
       close$ = of(true)
     }
     return close$
+  }
+
+  private dismissModal() {
+    this.dismissing = true
+    this.modal.dismiss()
+  }
+
+  /**
+   * Dismissal requested through the modal framework (Escape key). Routed through the close operation so
+   * that a chosen "don't show again" option is saved. Dismissals initiated by this component are let through.
+   */
+  beforeDismiss(): boolean {
+    if (this.dismissing) {
+      return true
+    }
+    if (!this.closePending && !this.goToCommunityManagementPending && !this.goToSystemAdministrationPending) {
+      this.close()
+    }
+    return false
   }
 
   toCommunityManagement() {

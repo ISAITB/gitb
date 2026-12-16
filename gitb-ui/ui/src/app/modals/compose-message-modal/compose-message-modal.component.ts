@@ -13,7 +13,7 @@
  * the specific language governing permissions and limitations under the Licence.
  */
 
-import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
+import {Component, EventEmitter, HostListener, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { compareText } from 'src/app/services/i18n.service';
 import { map, shareReplay } from 'rxjs/operators';
@@ -52,6 +52,7 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
   @Output() minimiseRequested = new EventEmitter<void>()
 
   sendPending = false
+  private dismissing = false
   isReply = false
   chain: MessageChainItem[] = []
 
@@ -462,19 +463,50 @@ export class ComposeMessageModalComponent extends BaseComponent implements OnIni
 
   minimise() {
     this.minimiseRequested.emit()
-    this.modalInstance.dismiss()
+    this.dismissModal()
   }
 
   cancel() {
     if (this.messageComposeService.hasNonDefaultState()) {
       this.confirmationDialogService.confirmedDangerous(this.i18n.t('messages.compose.discardTitle'), this.i18n.t('messages.compose.discardMessage'), this.i18n.t('common.button.discard'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE, Constants.BUTTON_ICON.CANCEL).subscribe(() => {
         this.cancelled.emit()
-        this.modalInstance.dismiss()
+        this.dismissModal()
       })
     } else {
       this.cancelled.emit()
-      this.modalInstance.dismiss()
+      this.dismissModal()
     }
+  }
+
+  /**
+   * The modal framework only sees Escape when the focus is within the modal window. If nothing has the focus
+   * (the page body does) the key never reaches the modal, so it is handled here. Not applied if the key was
+   * already handled, or if another dialog (e.g. the discard confirmation) is displayed on top of this one.
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  escapePressedWithoutFocus(event: Event) {
+    if (!event.defaultPrevented && event.target === document.body && document.querySelectorAll('ngb-modal-window').length == 1) {
+      event.preventDefault()
+      this.cancel()
+    }
+  }
+
+  /**
+   * Dismissal requested through the modal framework (Escape key). Routed through the cancel operation
+   * so that the discard confirmation and the cleanup it triggers are not skipped. Dismissals initiated
+   * by this component (dismissModal) are let through.
+   */
+  beforeDismiss(): boolean {
+    if (this.dismissing) {
+      return true
+    }
+    this.cancel()
+    return false
+  }
+
+  private dismissModal() {
+    this.dismissing = true
+    this.modalInstance.dismiss()
   }
 
 }

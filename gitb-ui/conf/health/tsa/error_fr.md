@@ -10,12 +10,12 @@ Un service d'horodatage de confiance activé mais non fonctionnel signifie que l
 * Les rapports et certificats de conformité.
 * Les rapports de cas de test et d'étape de test.
 
-Tant que ce problème persiste, l'exécution des tests et les autres actions d'administration ne sont pas affectées.
+Tant que ce problème persiste, l'exécution des tests, les autres actions d'administration et la génération des rapports PDF ne sont pas affectées. Chaque demande d'horodatage échouée est journalisée comme avertissement par le composant `gitb-ui`.
 
 #### Comment corriger ce problème ?
 
 Le service d'horodatage de confiance est activé parce que la variable d'environnement `TSA_SERVER_ENABLED` est définie à `true`.
-Une solution de contournement rapide consiste à la définir à `false` pour désactiver temporairement les demandes d'horodatage.
+Une solution de contournement rapide consiste à la définir à `false` pour désactiver temporairement les demandes d'horodatage (les rapports seront alors aussi signés sans horodatage).
 
 Pour résoudre le problème définitivement, vous devez cependant déterminer pourquoi le service configuré n'est pas accessible par le composant `gitb-ui` ou n'accepte pas ses demandes. Le service est actuellement configuré comme suit (tous les paramètres sont des variables d'environnement du composant `gitb-ui`) :
 

@@ -10,12 +10,12 @@ Ein aktivierter, aber nicht funktionierender Dienst für vertrauenswürdige Zeit
 * Konformitätsberichte und Zertifikate.
 * Berichte zu Testfällen und Testschritten.
 
-Solange dieses Problem besteht, hat dies keine Auswirkungen auf die Ausführung von Tests und andere Verwaltungsaktionen.
+Solange dieses Problem besteht, hat dies keine Auswirkungen auf die Ausführung von Tests, andere Verwaltungsaktionen oder die Erzeugung von PDF-Berichten. Jede fehlgeschlagene Zeitstempelanfrage wird von der Komponente `gitb-ui` als Warnung protokolliert.
 
 #### Wie lässt sich das beheben?
 
 Der Dienst für vertrauenswürdige Zeitstempel ist aktiviert, weil die Umgebungsvariable `TSA_SERVER_ENABLED` auf `true` gesetzt ist.
-Als schnelle Abhilfe können Sie diese auf `false` setzen, um die Zeitstempelanfragen vorübergehend zu deaktivieren.
+Als schnelle Abhilfe können Sie diese auf `false` setzen, um die Zeitstempelanfragen vorübergehend zu deaktivieren (Berichte werden dann auch ohne Zeitstempel signiert).
 
 Um das Problem vollständig zu lösen, sollten Sie jedoch prüfen, warum der konfigurierte Dienst von der Komponente `gitb-ui` nicht erreichbar ist oder seine Anfragen nicht annimmt. Der Dienst ist derzeit wie folgt konfiguriert (alle Einstellungen sind Umgebungsvariablen der Komponente `gitb-ui`):
 

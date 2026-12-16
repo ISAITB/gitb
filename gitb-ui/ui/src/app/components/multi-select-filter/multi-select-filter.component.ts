@@ -103,6 +103,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   ) { }
 
   ngOnInit(): void {
+    document.addEventListener('keydown', this.escapeCaptureListener, true)
     if (this.config.singleSelection == undefined) {
       this.config.singleSelection = false
     }
@@ -267,6 +268,7 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('keydown', this.escapeCaptureListener, true)
     if (this.replaceItemsSubscription) this.replaceItemsSubscription.unsubscribe()
     if (this.replaceSelectedItemsSubscription) this.replaceSelectedItemsSubscription.unsubscribe()
     if (this.clearItemsSubscription) this.clearItemsSubscription.unsubscribe()
@@ -308,31 +310,44 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
     return this.searchPossible && this.filterTextElement != undefined
   }
 
+  /**
+   * Escape is handled in the capture phase (registered in ngOnInit) and the event is stopped, so that while the panel
+   * is open Escape only closes (or steps back in) the panel, and is not also seen by a modal containing this control
+   * (whose window handles the key before it would reach a bubbling listener on the document).
+   */
+  private readonly escapeCaptureListener = (event: KeyboardEvent) => {
+    if (this.formVisible && event.key === 'Escape') {
+      event.stopPropagation()
+      event.preventDefault()
+      this.escapePressed()
+    }
+  }
+
+  private escapePressed() {
+    if (this.focusedSelectedItemIndex != undefined || this.focusedAvailableItemIndex != undefined) {
+      this.focusedSelectedItemIndex = undefined
+      this.focusedAvailableItemIndex = undefined
+      if (this.textFieldVisible()) {
+        this.filterTextElement!.focus()
+      }
+    } else {
+      if (this.typeahead) {
+        if (this.textValue == '') {
+          this.close()
+        } else {
+          this.textValue = ''
+        }
+        this.searchApplied()
+      } else {
+        this.close()
+      }
+    }
+  }
+
   @HostListener('document:keydown', ['$event'])
   keyUpRegistered(event: KeyboardEvent) {
     if (this.formVisible) {
       switch (event.key) {
-        case 'Escape': {
-          if (this.focusedSelectedItemIndex != undefined || this.focusedAvailableItemIndex != undefined) {
-            this.focusedSelectedItemIndex = undefined
-            this.focusedAvailableItemIndex = undefined
-            if (this.textFieldVisible()) {
-              this.filterTextElement!.focus()
-            }
-          } else {
-            if (this.typeahead) {
-              if (this.textValue == '') {
-                this.close()
-              } else {
-                this.textValue = ''
-              }
-              this.searchApplied()
-            } else {
-              this.close()
-            }
-          }
-          break;
-        }
         case 'Enter': {
           if (this.config.singleSelection) {
             if (this.focusedAvailableItemIndex != undefined) {
