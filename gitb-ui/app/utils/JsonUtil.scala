@@ -910,6 +910,7 @@ object JsonUtil {
       "allowOrganisationSenderNames" -> community.allowOrganisationSenderNames,
       "allowInternalMessages" -> community.allowInternalMessages,
       "allowSessionComments" -> community.allowSessionComments,
+      "allowOrganisationMessages" -> community.allowOrganisationMessages,
       "domainId" -> community.domain,
       // The additional (non-default) languages enabled for the community.
       "languages" -> CommunityLanguages.parse(community.languages)
@@ -3117,10 +3118,26 @@ object JsonUtil {
       list ::= MessageTarget(
         (jsonTarget \ "targetType").as[Short],
         (jsonTarget \ "communityId").asOpt[Long],
-        (jsonTarget \ "organisationId").asOpt[Long]
+        (jsonTarget \ "organisationId").asOpt[Long],
+        (jsonTarget \ "userIds").asOpt[List[Long]].getOrElse(Nil)
       )
     }
     list
+  }
+
+  def jsMessageRecipientUsers(users: Iterable[MessageRecipientUser]): JsArray = {
+    var json = Json.arr()
+    users.foreach { user =>
+      json = json.append(Json.obj(
+        "id" -> user.id,
+        "name" -> (if (user.name.isDefined) user.name.get else JsNull),
+        "targetType" -> user.targetType,
+        "organisationId" -> user.organisationId,
+        "organisationName" -> user.organisationName,
+        "identifier" -> (if (user.identifier.isDefined) user.identifier.get else JsNull)
+      ))
+    }
+    json
   }
 
   def jsReceivedMessage(message: ReceivedMessageListItem): JsObject = {
@@ -3132,7 +3149,9 @@ object JsonUtil {
       "date" -> TimeUtil.serializeTimestamp(message.date),
       "important" -> message.important,
       "read" -> message.read,
-      "parentMessageId" -> (if (message.parentMessageId.isDefined) message.parentMessageId.get else JsNull)
+      "parentMessageId" -> (if (message.parentMessageId.isDefined) message.parentMessageId.get else JsNull),
+      "personal" -> message.personal,
+      "canReply" -> message.canReply
     )
   }
 
@@ -3175,6 +3194,8 @@ object JsonUtil {
       "date" -> TimeUtil.serializeTimestamp(message.date),
       "important" -> message.important,
       "parentMessageId" -> (if (message.parentMessageId.isDefined) message.parentMessageId.get else JsNull),
+      "personal" -> message.personal,
+      "canReply" -> message.canReply,
       "chain" -> jsMessageChain(chain)
     )
   }
@@ -3185,7 +3206,7 @@ object JsonUtil {
       "subject" -> (if (message.subject.isDefined) message.subject.get else JsNull),
       "body" -> (if (message.body.isDefined) message.body.get else JsNull),
       "recipientCount" -> message.recipientCount,
-      "singleRecipientName" -> (if (message.singleRecipientName.isDefined) message.singleRecipientName.get else JsNull),
+      "singleRecipient" -> (if (message.singleRecipient.isDefined) jsMessageRecipientName(message.singleRecipient.get) else JsNull),
       "date" -> TimeUtil.serializeTimestamp(message.date),
       "important" -> message.important,
       "parentMessageId" -> (if (message.parentMessageId.isDefined) message.parentMessageId.get else JsNull),
@@ -3193,10 +3214,17 @@ object JsonUtil {
     )
   }
 
-  def jsMessageRecipientNames(names: Iterable[String]): JsArray = {
+  private def jsMessageRecipientName(recipient: MessageRecipientName): JsObject = {
+    Json.obj(
+      "name" -> recipient.name,
+      "userName" -> (if (recipient.userName.isDefined) recipient.userName.get else JsNull)
+    )
+  }
+
+  def jsMessageRecipientNames(recipients: Iterable[MessageRecipientName]): JsArray = {
     var json = Json.arr()
-    names.foreach { name =>
-      json = json.append(JsString(name))
+    recipients.foreach { recipient =>
+      json = json.append(jsMessageRecipientName(recipient))
     }
     json
   }
@@ -3210,7 +3238,7 @@ object JsonUtil {
       "important" -> item.important,
       "senderName" -> item.senderName,
       "senderUserName" -> (if (item.senderUserName.isDefined) item.senderUserName.get else JsNull),
-      "viewerIsSender" -> item.viewerIsSender,
+      "canReply" -> item.canReply,
     )
   }
 
@@ -3228,7 +3256,9 @@ object JsonUtil {
       "communityId" -> (if (info.communityId.isDefined) info.communityId.get else JsNull),
       "communityName" -> (if (info.communityName.isDefined) info.communityName.get else JsNull),
       "organisationId" -> (if (info.organisationId.isDefined) info.organisationId.get else JsNull),
-      "organisationName" -> (if (info.organisationName.isDefined) info.organisationName.get else JsNull)
+      "organisationName" -> (if (info.organisationName.isDefined) info.organisationName.get else JsNull),
+      "senderUserId" -> (if (info.senderUserId.isDefined) info.senderUserId.get else JsNull),
+      "senderUserName" -> (if (info.senderUserName.isDefined) info.senderUserName.get else JsNull)
     )
   }
 

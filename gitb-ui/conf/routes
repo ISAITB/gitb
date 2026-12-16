@@ -265,6 +265,7 @@ GET     /api/messages/received                  @controllers.MessageService.getR
 GET     /api/messages/sent                      @controllers.MessageService.getSentMessages()
 GET     /api/messages/unread                    @controllers.MessageService.hasUnreadMessages()
 POST    /api/messages/create                    @controllers.MessageService.createMessage()
+GET     /api/messages/recipient-users           @controllers.MessageService.getRecipientUsers()
 POST    /api/messages/read                      @controllers.MessageService.updateMessageReadStatus()
 POST    /api/messages/delete                    @controllers.MessageService.deleteMessages()
 GET     /api/messages/:id/recipients            @controllers.MessageService.getMessageRecipients(id: Long)

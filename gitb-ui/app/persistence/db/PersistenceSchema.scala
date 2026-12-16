@@ -68,7 +68,8 @@ object PersistenceSchema {
     def tags = column[Option[String]]("tags", O.SqlType("TEXT"))
     def domain = column[Option[Long]] ("domain")
     def languages = column[Option[String]]("languages")
-    def * = (id :: shortname :: fullname :: supportEmail :: selfRegType :: selfRegToken :: selfRegTokenHelpText :: selfRegNotification :: interactionNotification :: description :: selfRegRestriction :: selfRegForceTemplateSelection :: selfRegForceRequiredProperties :: selfRegAllowOrganisationTokens :: selfRegAllowOrganisationTokenManagement :: selfRegForceOrganisationTokenInput :: selfRegJoinExisting :: selfRegJoinAsAdmin :: allowCertificateDownload :: allowStatementManagement :: allowSystemManagement :: allowPostTestOrganisationUpdates :: allowPostTestSystemUpdates :: allowPostTestStatementUpdates :: allowAutomationApi :: allowCommunityView :: allowUserManagement :: allowXmlReports :: allowObsoleteSessionDeletion :: allowAdminSenderNames :: allowOrganisationSenderNames :: allowInternalMessages :: allowSessionComments :: apiKey :: latestStatusLabel :: tags :: domain :: languages :: HNil).mapTo[Communities]
+    def allowOrganisationMessages = column[Boolean]("allow_organisation_messages")
+    def * = (id :: shortname :: fullname :: supportEmail :: selfRegType :: selfRegToken :: selfRegTokenHelpText :: selfRegNotification :: interactionNotification :: description :: selfRegRestriction :: selfRegForceTemplateSelection :: selfRegForceRequiredProperties :: selfRegAllowOrganisationTokens :: selfRegAllowOrganisationTokenManagement :: selfRegForceOrganisationTokenInput :: selfRegJoinExisting :: selfRegJoinAsAdmin :: allowCertificateDownload :: allowStatementManagement :: allowSystemManagement :: allowPostTestOrganisationUpdates :: allowPostTestSystemUpdates :: allowPostTestStatementUpdates :: allowAutomationApi :: allowCommunityView :: allowUserManagement :: allowXmlReports :: allowObsoleteSessionDeletion :: allowAdminSenderNames :: allowOrganisationSenderNames :: allowInternalMessages :: allowSessionComments :: apiKey :: latestStatusLabel :: tags :: domain :: languages :: allowOrganisationMessages :: HNil).mapTo[Communities]
   }
   val communities = TableQuery[CommunitiesTable]
   val insertCommunity = communities returning communities.map(_.id)
@@ -776,7 +777,8 @@ object PersistenceSchema {
     def singleRecipientNameSnapshot = column[Option[String]]("single_recipient_name_snapshot")
     def recipientCount = column[Int]("recipient_count")
     def important = column[Boolean]("important")
-    def * = (id :: subject :: body :: bodyText :: createdAt :: deletedBySenderAt :: parentMessageId :: threadId :: senderId :: senderNameSnapshot :: senderUserId :: senderUserNameSnapshot :: important :: senderType :: singleRecipientType :: singleRecipientNameSnapshot :: recipientCount :: HNil).mapTo[Messages]
+    def singleRecipientUserNameSnapshot = column[Option[String]]("single_recipient_user_name_snapshot")
+    def * = (id :: subject :: body :: bodyText :: createdAt :: deletedBySenderAt :: parentMessageId :: threadId :: senderId :: senderNameSnapshot :: senderUserId :: senderUserNameSnapshot :: important :: senderType :: singleRecipientType :: singleRecipientNameSnapshot :: recipientCount :: singleRecipientUserNameSnapshot :: HNil).mapTo[Messages]
   }
   val messages = TableQuery[MessagesTable]
   val insertMessage = messages returning messages.map(_.id)
@@ -789,7 +791,10 @@ object PersistenceSchema {
     def deliveredAt = column[Timestamp]("delivered_at", O.SqlType("TIMESTAMP"))
     def deletedByRecipientAt = column[Option[Timestamp]]("deleted_by_recipient_at", O.SqlType("TIMESTAMP"))
     def recipientType = column[Short]("recipient_type")
-    def * = (id, messageId, recipientId, recipientNameSnapshot, deliveredAt, deletedByRecipientAt, recipientType) <> (MessageRecipients.tupled, MessageRecipients.unapply)
+    def personal = column[Boolean]("personal")
+    def recipientUserId = column[Option[Long]]("recipient_user_id")
+    def recipientUserNameSnapshot = column[Option[String]]("recipient_user_name_snapshot")
+    def * = (id, messageId, recipientId, recipientNameSnapshot, deliveredAt, deletedByRecipientAt, recipientType, personal, recipientUserId, recipientUserNameSnapshot) <> (MessageRecipients.tupled, MessageRecipients.unapply)
   }
   val messageRecipients = TableQuery[MessageRecipientsTable]
   val insertMessageRecipient = messageRecipients returning messageRecipients.map(_.id)

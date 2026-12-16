@@ -37,6 +37,7 @@ import {ServerEventService} from '../../services/server-event.service';
 import {PopupNotificationAction} from '../../types/popup-notification-action';
 import {LanguageService} from '../../services/language.service';
 import {JobService} from '../../services/job.service';
+import {Router} from '@angular/router';
 
 @Component({
     selector: 'app-index',
@@ -60,6 +61,7 @@ export class IndexComponent implements OnInit, OnDestroy {
   preparingForShutdownSubscription?: Subscription
   closedNotificationsSubscription?: Subscription
   newMessageSubscription?: Subscription
+  messagesRevokedSubscription?: Subscription
   userPassedLogin = false
   prepareForShutdownNotificationId: string|null = null
 
@@ -77,7 +79,8 @@ export class IndexComponent implements OnInit, OnDestroy {
     private readonly messageComposeService: MessageComposeService,
     private readonly serverEventService: ServerEventService,    private readonly languageService: LanguageService,
     // Injected so that background jobs tracked by the tab are followed up from any page (e.g. after a reload).
-    private readonly jobService: JobService
+    private readonly jobService: JobService,
+    private readonly router: Router
   ) {}
 
   ngOnInit(): void {
@@ -104,6 +107,9 @@ export class IndexComponent implements OnInit, OnDestroy {
     })
     this.preparingForShutdownSubscription = this.dataService.onPreparingForShutdown$.subscribe(() => {
       this.handlePrepareForShutdown()
+    })
+    this.messagesRevokedSubscription = this.dataService.onInternalMessagesRevoked$.subscribe(() => {
+      this.handleInternalMessagesRevoked()
     })
     this.newMessageSubscription = this.serverEventService.newMessage$.subscribe((message) => {
       this.handleNewMessage(message.id, message.subject)
@@ -137,6 +143,24 @@ export class IndexComponent implements OnInit, OnDestroy {
     if (this.preparingForShutdownSubscription) this.preparingForShutdownSubscription.unsubscribe()
     if (this.closedNotificationsSubscription) this.closedNotificationsSubscription.unsubscribe()
     if (this.newMessageSubscription) this.newMessageSubscription.unsubscribe()
+    if (this.messagesRevokedSubscription) this.messagesRevokedSubscription.unsubscribe()
+  }
+
+  /** The community's administrator disabled internal messages for the current (organisation) user. */
+  private handleInternalMessagesRevoked(): void {
+    if (this.dataService.unreadMessagesNotificationId != null) {
+      this.popupService.close(this.dataService.unreadMessagesNotificationId)
+      this.dataService.unreadMessagesNotificationId = null
+    }
+    this.dataService.updateMenuItemStatus(MenuItem.myMessages, MenuItemStatus.None)
+    const draftDiscarded = this.messageComposeService.discardImmediately()
+    const onMessagesPage = this.router.url.startsWith('/settings/messages')
+    if (onMessagesPage) {
+      this.routingService.toHome()
+    }
+    if (draftDiscarded || onMessagesPage) {
+      this.popupService.info(this.i18n.t('app.internalMessagesUnavailable'), true)
+    }
   }
 
   private handleNewMessage(messageId: number, subject?: string): void {
@@ -249,7 +273,14 @@ export class IndexComponent implements OnInit, OnDestroy {
       // internal messages (see AuthorizationManager.canViewOwnMessages) - skip the call entirely rather than have it
       // fail server-side. The community's permission is only known once the community has been loaded.
       const unread$: Observable<{ unread: boolean }> = this.waitForCommunity().pipe(
-        switchMap(() => this.dataService.internalMessagesAvailable() ? this.messageService.hasUnreadMessages() : of({ unread: false }))
+        switchMap(() => {
+          if (this.dataService.internalMessagesAvailable()) {
+            return this.messageService.hasUnreadMessages()
+          }
+          // A stored draft can't be sent if messaging was disabled while the application was not loaded.
+          this.messageComposeService.discardImmediately()
+          return of({ unread: false })
+        })
       )
       forkJoin([health$, unread$]).subscribe(([health, unread]) => {
         if (health != undefined) {

@@ -21,6 +21,7 @@ import { ConfirmationDialogService } from './confirmation-dialog.service';
 import { I18nService } from './i18n.service';
 import { MessageDraft } from '../types/message-draft';
 import { RecipientOption } from '../types/recipient-option';
+import { RecipientUserOption } from '../types/recipient-user-option';
 import { MessageTarget } from '../types/message-target';
 import { MessageChainItem } from '../types/message-chain-item';
 import { ComposeMessageModalComponent } from '../modals/compose-message-modal/compose-message-modal.component';
@@ -67,8 +68,10 @@ export class MessageComposeService {
     this.replaceDraftIfNeeded(() => this.startDraft({ senderId: this.dataService.user!.id!, important: false, recipients: [], recipientDisplay: [] }))
   }
 
-  openReply(parentMessageId: number, subject: string, chain: MessageChainItem[], recipients: MessageTarget[], recipientDisplay: RecipientOption[], adminCommunitySelection?: RecipientOption) {
+  openReply(parentMessageId: number, subject: string, chain: MessageChainItem[], recipients: MessageTarget[], recipientDisplay: RecipientOption[], adminCommunitySelection?: RecipientOption, userSelection?: RecipientUserOption[]) {
     this.replaceDraftIfNeeded(() => this.startDraft({
+      userSelection: userSelection,
+      pristineUserIds: userSelection?.map(x => x.id),
       senderId: this.dataService.user!.id!,
       important: false,
       recipients: recipients,
@@ -105,6 +108,9 @@ export class MessageComposeService {
     const pristineSubject = (this.draft.pristineSubject ?? '').trim()
     if (subject !== pristineSubject) return true
     if (this.hasBodyContent(this.draft.body)) return true
+    const userIds = (this.draft.userSelection ?? []).map(x => x.id)
+    const pristineUserIds = this.draft.pristineUserIds ?? []
+    if (userIds.length != pristineUserIds.length || userIds.some(id => !pristineUserIds.includes(id))) return true
     if (this.draft.parentMessageId != undefined) {
       return this.draft.recipients.length != (this.draft.pristineRecipientCount ?? 0)
     }
@@ -119,6 +125,18 @@ export class MessageComposeService {
     } else {
       this.clearDraft()
     }
+  }
+
+  /** Discards any draft without confirmation, also closing the compose modal. Returns whether there was a draft. */
+  discardImmediately(): boolean {
+    if (this.draft == undefined) return false
+    if (this.openModalInstance != undefined) {
+      // Also closes any confirmation displayed over the compose modal.
+      this.modalService.dismissAll()
+      this.openModalInstance = undefined
+    }
+    this.clearDraft()
+    return true
   }
 
   clearDraft() {

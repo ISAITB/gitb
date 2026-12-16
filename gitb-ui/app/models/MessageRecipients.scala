@@ -19,4 +19,6 @@ import java.sql.Timestamp
 
 case class MessageRecipients(id: Long, messageId: Long, recipientId: Option[Long],
                              recipientNameSnapshot: String, deliveredAt: Timestamp,
-                             deletedByRecipientAt: Option[Timestamp], recipientType: Short)
+                             deletedByRecipientAt: Option[Timestamp], recipientType: Short,
+                             // Whether the delivery is addressed to a specific user of the organisation (rather than to all its users).
+                             personal: Boolean, recipientUserId: Option[Long], recipientUserNameSnapshot: Option[String])

@@ -16,19 +16,28 @@
 <div class="modal-body">
     <div class="d-flex align-items-start compose-field-row">
         <label class="compose-label" for="recipients">* {{ 'messages.compose.to' | t }}</label>
-        <div class="flex-grow-1 recipient-row">
-            @if (isOrganisationUser || isCommunityAdminRole) {
-                <div class="recipient-col"><app-multi-select-filter [config]="recipientConfig" (apply)="recipientsChanged($event)"></app-multi-select-filter></div>
-            } @else {
-                <div class="recipient-col" [class.recipient-col-half]="showStage2"><app-multi-select-filter [config]="communityPickerConfig" (apply)="communityPickerChanged($event)"></app-multi-select-filter></div>
-                @if (showStage2 && stage2Loading) {
-                    <app-pending-block [pending]="true"></app-pending-block>
-                } @else if (showStage2) {
-                    <div class="recipient-col recipient-col-half"><app-multi-select-filter [config]="stage2Config" (apply)="stage2Changed($event)"></app-multi-select-filter></div>
+        <div class="flex-grow-1">
+            <div class="recipient-row" (click)="animateUserPicker = true">
+                @if (isOrganisationUser || isCommunityAdminRole) {
+                    <div class="recipient-col"><app-multi-select-filter [config]="recipientConfig" [disable]="recipientsLocked" (apply)="recipientsChanged($event)"></app-multi-select-filter></div>
+                } @else {
+                    <div class="recipient-col" [class.recipient-col-half]="showStage2"><app-multi-select-filter [config]="communityPickerConfig" (apply)="communityPickerChanged($event)"></app-multi-select-filter></div>
+                    @if (showStage2 && stage2Loading) {
+                        <app-pending-block [pending]="true"></app-pending-block>
+                    } @else if (showStage2) {
+                        <div class="recipient-col recipient-col-half"><app-multi-select-filter [config]="stage2Config" [disable]="stage2Locked" (apply)="stage2Changed($event)"></app-multi-select-filter></div>
+                    }
                 }
-            }
+            </div>
         </div>
         <div app-tooltip class="compose-tooltip" [tbTooltip]="'messages.compose.toTooltip' | t"></div>
+    </div>
+    <div [ngbCollapse]="!showUserPicker" [animation]="animateUserPicker">
+        <div class="d-flex align-items-start compose-field-row pt-2">
+            <div class="compose-label"></div>
+            <div class="flex-grow-1"><app-multi-select-filter [config]="userConfig" (apply)="usersChanged($event)"></app-multi-select-filter></div>
+            <div app-tooltip class="compose-tooltip" [tbTooltip]="'messages.compose.usersTooltip' | t"></div>
+        </div>
     </div>
     <div class="d-flex align-items-start compose-field-row pt-3">
         <label class="compose-label" for="subject">{{ 'messages.compose.subject' | t }}</label>

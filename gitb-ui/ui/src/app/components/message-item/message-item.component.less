@@ -4,8 +4,9 @@
     .message-item-header {
         background-color: @gray-light-1;
         padding: 8px 16px;
-        &:hover {
-            cursor: pointer;
+        cursor: pointer;
+        // The recipients pill is a separate control: hovering it does not highlight the header.
+        &:hover:not(:has(.recipients-pill:hover)) {
             background-color: @gray-highlight;
         }
         .btn-toolbar {

@@ -2644,7 +2644,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, data.isAllowAutomationApi, data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames, data.isAllowInternalMessages, data.isAllowSessionComments,
-                    apiKey, None, Option(data.getTags), domainId, CommunityLanguages.serialiseAll(data.getLanguages.asScala)
+                    apiKey, None, Option(data.getTags), domainId, CommunityLanguages.serialiseAll(data.getLanguages.asScala),
+                    data.isAllowOrganisationMessages
                   ), checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, 0L))
                 },
                 (data: com.gitb.xml.export.Community, _: String, _: ImportItem) => {
@@ -2658,7 +2659,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                     data.isAllowCertificateDownload, data.isAllowStatementManagement, data.isAllowSystemManagement,
                     data.isAllowPostTestOrganisationUpdates, data.isAllowPostTestSystemUpdates, data.isAllowPostTestStatementUpdates, Some(data.isAllowAutomationApi), data.isAllowCommunityView, data.isAllowUserManagement, data.isAllowXmlReports, data.isAllowObsoleteSessionDeletion,
                     data.isAllowAdminSenderNames, data.isAllowOrganisationSenderNames, data.isAllowInternalMessages, data.isAllowSessionComments,
-                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), CommunityLanguages.serialiseAll(data.getLanguages.asScala), ctx.onSuccessCalls
+                    Some(apiKey), domainId, checkApiKeyUniqueness = true, toModelUserPreferenceDefaults(data, targetCommunity.get.id), overrideExistingUserPreferences = false, Option(data.getTags), CommunityLanguages.serialiseAll(data.getLanguages.asScala),
+                    data.isAllowOrganisationMessages, ctx.onSuccessCalls
                   )
                 },
                 None,

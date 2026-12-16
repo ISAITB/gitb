@@ -42,6 +42,8 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
       val filterText = ParameterExtractor.optionalQueryParameter(request, ParameterNames.FILTER).filter(StringUtils.isNotBlank)
       val showRead = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SHOW_READ).getOrElse(true)
       val showUnread = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SHOW_UNREAD).getOrElse(true)
+      val showPersonal = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SHOW_PERSONAL).getOrElse(true)
+      val showOrganisation = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SHOW_ORGANISATION).getOrElse(true)
       val showImportant = ParameterExtractor.optionalBooleanQueryParameter(request, ParameterNames.SHOW_IMPORTANT).getOrElse(false)
       val deliveredAfter = ParameterExtractor.optionalQueryParameter(request, ParameterNames.START_TIME_BEGIN)
       val deliveredBefore = ParameterExtractor.optionalQueryParameter(request, ParameterNames.START_TIME_END)
@@ -49,7 +51,7 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
       val sortOrder = ParameterExtractor.optionalQueryParameter(request, ParameterNames.SORT_ORDER)
       val peerTargets = ParameterExtractor.optionalQueryParameter(request, ParameterNames.PEER_TARGETS).map(JsonUtil.parseJsMessageTargets).getOrElse(List())
       val userId = ParameterExtractor.extractUserId(request)
-      messageManager.getReceivedMessages(userId, page, limit, filterText, showRead, showUnread, showImportant, deliveredAfter, deliveredBefore, sortColumn, sortOrder, peerTargets, i18nManager.resolveLanguage(request)).map { result =>
+      messageManager.getReceivedMessages(userId, page, limit, filterText, showRead, showUnread, showPersonal, showOrganisation, showImportant, deliveredAfter, deliveredBefore, sortColumn, sortOrder, peerTargets, i18nManager.resolveLanguage(request)).map { result =>
         val json: String = JsonUtil.jsSearchResult(result, JsonUtil.jsReceivedMessages).toString
         ResponseConstructor.constructJsonResponse(json)
       }
@@ -161,6 +163,18 @@ class MessageService @Inject()(authorizedAction: AuthorizedAction,
       messageManager.resolveReplyTarget(userId, messageId).map {
         case Some(info) => ResponseConstructor.constructJsonResponse(JsonUtil.jsReplyTargetInfo(info).toString)
         case None => ResponseConstructor.constructJsonResponse(Json.obj().toString)
+      }
+    }
+  }
+
+  /** The users that can be individually addressed for the provided recipient targets. */
+  def getRecipientUsers(): Action[AnyContent] = authorizedAction.async { request =>
+    val targets = JsonUtil.parseJsMessageTargets(ParameterExtractor.requiredQueryParameter(request, ParameterNames.RECIPIENTS))
+    val parentMessageId = ParameterExtractor.optionalQueryParameter(request, ParameterNames.PARENT_MESSAGE_ID).map(_.toLong)
+    authorizationManager.canSendMessage(request, targets, parentMessageId).flatMap { _ =>
+      val userId = ParameterExtractor.extractUserId(request)
+      messageManager.getRecipientUsers(userId, targets, parentMessageId).map { users =>
+        ResponseConstructor.constructJsonResponse(JsonUtil.jsMessageRecipientUsers(users).toString)
       }
     }
   }

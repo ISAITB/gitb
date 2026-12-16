@@ -18,13 +18,14 @@ package managers
 import actors.BulkTaskActor
 import actors.events.messaging.CreateMessageUnreadStatus
 import exceptions.{ErrorCodes, InvalidRequestException}
-import managers.MessageManager.{MessageSenderVisibility, ViewerUserContext}
-import models.Enums.{MessagePeerType, MessageTargetType}
+import managers.MessageManager.{Delivery, MessageSenderVisibility, MessagingRights, OrganisationSelection, ViewerUserContext}
+import models.Enums.{MessagePeerType, MessageTargetType, UserRole}
 import models._
 import org.apache.pekko.actor.ActorSystem
 import org.slf4j.LoggerFactory
 import persistence.db.PersistenceSchema
 import play.api.db.slick.DatabaseConfigProvider
+import config.Configurations
 import utils.{HtmlUtil, TimeUtil}
 
 import javax.inject.{Inject, Singleton}
@@ -35,7 +36,40 @@ import scala.concurrent.{ExecutionContext, Future}
 object MessageManager {
 
   case class MessageSenderVisibility(allowOrganisationSenderNames: Boolean, allowAdminSenderNames: Boolean)
-  case class ViewerUserContext(orgId: Long, isTestBedAdmin: Boolean)
+  case class ViewerUserContext(orgId: Long, isTestBedAdmin: Boolean, isCommunityAdmin: Boolean)
+
+  /** A user's role and the settings of their community that determine what they can do with internal messages. */
+  private case class MessagingRights(userId: Long, role: Short, organisationId: Long, communityId: Long,
+                                     allowMessages: Boolean, allowOrganisationMessages: Boolean, allowUserManagement: Boolean,
+                                     allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean) {
+
+    def isTestBedAdmin: Boolean = role == UserRole.SystemAdmin.id
+    def isCommunityAdmin: Boolean = role == UserRole.CommunityAdmin.id
+    def isOrganisationUser: Boolean = !isTestBedAdmin && !isCommunityAdmin
+
+    /** Whether the user can list the users of their organisation (as in the organisation's users tab). */
+    def managesColleagues: Boolean = role == UserRole.VendorAdmin.id && allowUserManagement
+
+    /** Whether the names of colleagues (as senders or recipients) are presented to the user. */
+    def seesColleagueNames: Boolean = managesColleagues || allowOrganisationSenderNames
+
+    /** Whether the user can reply to the message: not if it is a colleague's and sending within the organisation is disabled. */
+    def canReplyTo(message: Messages): Boolean = {
+      !isOrganisationUser || allowOrganisationMessages || !message.senderId.contains(organisationId) || message.senderUserId.contains(userId)
+    }
+
+  }
+
+  private case class Delivery(organisationId: Long, userId: Option[Long], userName: Option[String])
+
+  /** The organisations selected by a recipient target that doesn't name one. Criteria that are not set match any organisation. */
+  private case class OrganisationSelection(communityId: Option[Long] = None, administrators: Option[Boolean] = None, excludedId: Option[Long] = None) {
+
+    def matches(organisationId: Long, organisationCommunityId: Long, administrator: Boolean): Boolean = {
+      communityId.forall(_ == organisationCommunityId) && administrators.forall(_ == administrator) && !excludedId.contains(organisationId)
+    }
+
+  }
 }
 
 /**
@@ -117,52 +151,252 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   }
 
   /**
-   * The viewer's own community's two sender-name permission flags, as (allowOrganisationSenderNames,
-   * allowAdminSenderNames).
+   * Viewer-facing name of a message recipient. For personal deliveries this includes the user's name, if the viewer
+   * is allowed to see it (following the rules applicable to sender names).
    */
-  private def loadSenderNamePermissions(orgId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, needed: Boolean): DBIO[MessageSenderVisibility] = {
-    if (!needed || viewerIsTestBedAdmin || viewerIsCommunityAdmin) {
-      DBIO.successful(MessageSenderVisibility(allowOrganisationSenderNames = false, allowAdminSenderNames = false))
+  private def resolveRecipientName(recipientType: Short, nameSnapshot: String, userNameSnapshot: Option[String],
+                                   viewer: ViewerUserContext, visibility: MessageSenderVisibility, language: String): MessageRecipientName = {
+    MessageRecipientName(
+      resolvePeerDisplayName(recipientType, nameSnapshot, viewer.isTestBedAdmin, language),
+      resolveSenderUserName(recipientType, userNameSnapshot, viewer.isTestBedAdmin, viewer.isCommunityAdmin, visibility)
+    )
+  }
+
+  /** Whether the delivery is one that the user can see: one for all users of their organisation, or one for them. */
+  private def isDeliveredToUser(recipient: PersistenceSchema.MessageRecipientsTable, userId: Long): Rep[Boolean] = {
+    !recipient.personal || recipient.recipientUserId.map(_ === userId).getOrElse(false)
+  }
+
+  private def loadMessagingRights(userId: Long): DBIO[MessagingRights] = {
+    PersistenceSchema.users
+      .join(PersistenceSchema.organizations).on(_.organization === _.id)
+      .join(PersistenceSchema.communities).on(_._2.community === _.id)
+      .filter(_._1._1.id === userId)
+      .map(x => (x._1._1.role, x._1._2.id, x._2.id, x._2.allowInternalMessages, x._2.allowOrganisationMessages, x._2.allowUserManagement,
+        x._2.allowAdminSenderNames, x._2.allowOrganisationSenderNames))
+      .result
+      .headOption
+      .map {
+        case Some(x) => MessagingRights(userId, x._1, x._2, x._3, x._4, x._5, x._6, x._7, x._8)
+        case None => throw new IllegalArgumentException("User not found")
+      }
+  }
+
+  /**
+   * The kinds of recipient targets for which the given user may list users to address individually.
+   */
+  private def listableTargetTypes(rights: MessagingRights): Set[Short] = {
+    val types = if (rights.isTestBedAdmin) {
+      Set(MessageTargetType.CommunityAdmin, MessageTargetType.TestBedAdmin, MessageTargetType.Organisation)
+    } else if (rights.isCommunityAdmin) {
+      Set(MessageTargetType.CommunityAdmin, MessageTargetType.Organisation)
+    } else if (rights.managesColleagues && rights.allowMessages && rights.allowOrganisationMessages) {
+      Set(MessageTargetType.OwnOrganisation)
     } else {
-      PersistenceSchema.organizations
-        .join(PersistenceSchema.communities).on(_.community === _.id)
-        .filter(_._1.id === orgId)
-        .map(x => (x._2.allowOrganisationSenderNames, x._2.allowAdminSenderNames))
-        .result
-        .head
-        .map(x => MessageSenderVisibility(x._1, x._2))
+      Set.empty[MessageTargetType.Value]
+    }
+    types.map(_.id.toShort)
+  }
+
+  private def findMessage(messageId: Option[Long]): DBIO[Option[Messages]] = {
+    messageId match {
+      case Some(id) => PersistenceSchema.messages.filter(_.id === id).result.headOption
+      case None => DBIO.successful(None)
+    }
+  }
+
+  /** The other user that sent the message being replied to, who can always be addressed individually. */
+  private def replySender(rights: MessagingRights, parent: Option[Messages]): Option[Long] = {
+    parent.flatMap(_.senderUserId).filter(_ != rights.userId)
+  }
+
+  /**
+   * Whether the sender may use the provided targets for their new message (or reply), considering the settings applicable
+   * to messages within organisations and to individual users. Individual users need to belong to the target's
+   * organisation, and either be listable by the sender or be the sender of the message being replied to.
+   */
+  def areRecipientsAllowed(senderUserId: Long, targets: List[MessageTarget], parentMessageId: Option[Long]): Future[Boolean] = {
+    val userTargets = targets.filter(_.userIds.nonEmpty)
+    DB.run(
+      for {
+        rights <- loadMessagingRights(senderUserId)
+        parent <- findMessage(parentMessageId)
+        targetOrganisations <- resolveTargetOrganisations(rights.organisationId, rights.communityId, userTargets)
+        userOrganisations <- loadUserOrganisations(userTargets.flatMap(_.userIds).toSet)
+      } yield {
+        val usersAddressable = userTargets.forall { target =>
+          listableTargetTypes(rights).contains(target.targetType) || replySender(rights, parent).exists(x => target.userIds.toSet == Set(x))
+        }
+        val usersBelong = targetOrganisations.forall { case (target, orgIds) =>
+          target.userIds.forall(userId => userOrganisations.get(userId).exists(orgIds.contains))
+        }
+        val organisationTargetAllowed = !rights.isOrganisationUser || rights.allowOrganisationMessages ||
+          !targets.exists(_.targetType == MessageTargetType.OwnOrganisation.id.toShort)
+        organisationTargetAllowed && parent.forall(rights.canReplyTo) && usersAddressable && usersBelong
+      }
+    )
+  }
+
+  /**
+   * The users that the sender can individually address given the selected recipient targets. Users of organisations
+   * that are also addressed as a whole through a broadcast target are not included. For targets whose users can't be
+   * listed, only the sender of the message being replied to is returned.
+   */
+  def getRecipientUsers(senderUserId: Long, targets: List[MessageTarget], parentMessageId: Option[Long]): Future[List[MessageRecipientUser]] = {
+    DB.run(
+      for {
+        rights <- loadMessagingRights(senderUserId)
+        parent <- findMessage(parentMessageId)
+        broadcastOrgIds <- resolveTargets(rights.organisationId, rights.communityId, targets.filter(t => isBroadcast(t.targetType)))
+        users <- getTargetUsers(rights, parent, targets.filterNot(t => isBroadcast(t.targetType)), broadcastOrgIds)
+      } yield users
+    )
+  }
+
+  /** The users of the provided targets that the user can address individually, loaded together for all targets. */
+  private def getTargetUsers(rights: MessagingRights, parent: Option[Messages], targets: List[MessageTarget], excludedOrgIds: Set[Long]): DBIO[List[MessageRecipientUser]] = {
+    val listableTypes = listableTargetTypes(rights)
+    val sender = replySender(rights, parent)
+    // Targets whose users can't be listed only provide the sender of the message being replied to.
+    val applicableTargets = targets.filter(t => listableTypes.contains(t.targetType) || sender.isDefined)
+    val onlyUser = if (applicableTargets.exists(t => listableTypes.contains(t.targetType))) None else sender
+    for {
+      targetOrganisations <- resolveTargetOrganisations(rights.organisationId, rights.communityId, applicableTargets)
+      orgIds <- excludeOrganisationsWithoutMessages(targetOrganisations.flatMap(_._2).toSet -- excludedOrgIds)
+      users <- if (orgIds.isEmpty) DBIO.successful(Seq.empty) else {
+        PersistenceSchema.users
+          .join(PersistenceSchema.organizations).on(_.organization === _.id)
+          .filter(_._2.id inSet orgIds)
+          .filter(_._1.id =!= rights.userId)
+          .filterOpt(onlyUser)(_._1.id === _)
+          .filterIf(Configurations.DEMOS_ENABLED)(_._1.id =!= Configurations.DEMOS_ACCOUNT)
+          .map(x => (x._1.id, x._1.name, x._2.id, x._2.fullname, x._1.email, x._1.ssoEmail))
+          .result
+      }
+    } yield {
+      targetOrganisations.flatMap { case (target, targetOrgIds) =>
+        val listable = listableTypes.contains(target.targetType)
+        users
+          .filter { case (id, _, orgId, _, _, _) => targetOrgIds.contains(orgId) && (listable || sender.contains(id)) }
+          .map { case (id, name, orgId, orgName, email, ssoEmail) =>
+            if (listable) {
+              val identifier = if (Configurations.AUTHENTICATION_SSO_ENABLED) ssoEmail.getOrElse(email) else email
+              MessageRecipientUser(id, Some(name), target.targetType, orgId, orgName, Some(identifier))
+            } else {
+              val visibleName = parent.flatMap(p => resolveSenderUserName(p.senderType, Some(name), rights.isTestBedAdmin, rights.isCommunityAdmin, senderVisibility(rights)))
+              MessageRecipientUser(id, visibleName, target.targetType, orgId, orgName, None)
+            }
+          }
+      }.distinctBy(_.id)
+    }
+  }
+
+  /** The organisation of each of the provided users (users that don't exist are not included). */
+  private def loadUserOrganisations(userIds: Set[Long]): DBIO[Map[Long, Long]] = {
+    if (userIds.isEmpty) {
+      DBIO.successful(Map.empty)
+    } else {
+      PersistenceSchema.users.filter(_.id inSet userIds).map(x => (x.id, x.organization)).result.map(_.toMap)
+    }
+  }
+
+  private def isBroadcast(targetType: Short): Boolean = {
+    MessageTargetType.apply(targetType) match {
+      case MessageTargetType.AllCommunityMembers | MessageTargetType.AllCommunityAdmins | MessageTargetType.AllOrganisations |
+           MessageTargetType.AllUsers | MessageTargetType.AllCommunityUsers => true
+      case _ => false
     }
   }
 
   /**
-   * Resolves a recipient descriptor to a set of organisation ids.
+   * The deliveries that a message with the provided targets consists of. An organisation that is addressed as a whole
+   * does not additionally receive deliveries for its individual users.
    */
-  private def resolveTargets(senderOrgId: Long, senderCommunityId: Long, targets: List[MessageTarget]): DBIO[Set[Long]] = {
-    val actions = targets.map { target =>
-      MessageTargetType.apply(target.targetType) match {
-        case MessageTargetType.OwnOrganisation =>
-          DBIO.successful(Set(senderOrgId))
-        case MessageTargetType.CommunityAdmin =>
-          val communityId = target.communityId.getOrElse(senderCommunityId)
-          PersistenceSchema.organizations.filter(_.community === communityId).filter(_.adminOrganization === true).map(_.id).result.map(_.toSet)
-        case MessageTargetType.TestBedAdmin =>
-          PersistenceSchema.organizations.filter(_.community === Constants.DefaultCommunityId).filter(_.adminOrganization === true).map(_.id).result.map(_.toSet)
-        case MessageTargetType.AllCommunityMembers =>
-          val communityId = target.communityId.getOrElse(senderCommunityId)
-          PersistenceSchema.organizations.filter(_.community === communityId).filter(_.adminOrganization === false).map(_.id).result.map(_.toSet)
-        case MessageTargetType.Organisation =>
-          DBIO.successful(target.organisationId.toSet)
-        case MessageTargetType.AllCommunityAdmins =>
-          PersistenceSchema.organizations.filter(_.adminOrganization === true).filter(_.id =!= Constants.DefaultCommunityId).map(_.id).result.map(_.toSet)
-        case MessageTargetType.AllOrganisations =>
-          PersistenceSchema.organizations.filter(_.adminOrganization === false).map(_.id).result.map(_.toSet)
-        case MessageTargetType.AllUsers =>
-          PersistenceSchema.organizations.map(_.id).result.map(_.toSet)
-        case MessageTargetType.AllCommunityUsers =>
-          PersistenceSchema.organizations.filter(_.community === target.communityId).map(_.id).result.map(_.toSet)
+  private def resolveDeliveries(senderOrgId: Long, senderCommunityId: Long, targets: List[MessageTarget]): DBIO[List[Delivery]] = {
+    val (userTargets, organisationTargets) = targets.partition(_.userIds.nonEmpty)
+    for {
+      organisationIds <- resolveTargets(senderOrgId, senderCommunityId, organisationTargets).flatMap(excludeOrganisationsWithoutMessages)
+      targetOrganisations <- resolveTargetOrganisations(senderOrgId, senderCommunityId, userTargets)
+      // Organisations addressed as a whole (or not accepting messages) receive no deliveries for individual users.
+      userOrgIds <- excludeOrganisationsWithoutMessages(targetOrganisations.flatMap(_._2).toSet -- organisationIds)
+      users <- if (userOrgIds.isEmpty) DBIO.successful(Seq.empty) else {
+        PersistenceSchema.users
+          .filter(_.id inSet userTargets.flatMap(_.userIds).toSet)
+          .filter(_.organization inSet userOrgIds)
+          .map(x => (x.organization, x.id, x.name))
+          .result
+      }
+    } yield {
+      // Each user must be of the organisation of a target that refers to them.
+      val targetedUsers = users.filter { case (orgId, userId, _) =>
+        targetOrganisations.exists { case (target, orgIds) => orgIds.contains(orgId) && target.userIds.contains(userId) }
+      }
+      organisationIds.toList.map(Delivery(_, None, None)) ++
+        targetedUsers.map(x => Delivery(x._1, Some(x._2), Some(x._3.take(254))))
+    }
+  }
+
+  private def senderVisibility(rights: MessagingRights): MessageSenderVisibility = {
+    MessageSenderVisibility(rights.seesColleagueNames, rights.allowAdminSenderNames)
+  }
+
+  /**
+   * Which sender names are presented to an organisation user (what administrators see does not depend on settings).
+   */
+  private def loadSenderNamePermissions(userId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, needed: Boolean): DBIO[MessageSenderVisibility] = {
+    if (!needed || viewerIsTestBedAdmin || viewerIsCommunityAdmin) {
+      DBIO.successful(MessageSenderVisibility(allowOrganisationSenderNames = false, allowAdminSenderNames = false))
+    } else {
+      loadMessagingRights(userId).map(senderVisibility)
+    }
+  }
+
+  /**
+   * The organisations of a recipient target: either directly the ones it names, or else how to select them.
+   */
+  private def organisationsOfTarget(senderOrgId: Long, senderCommunityId: Long, target: MessageTarget): Either[Set[Long], OrganisationSelection] = {
+    MessageTargetType.apply(target.targetType) match {
+      case MessageTargetType.OwnOrganisation => Left(Set(senderOrgId))
+      case MessageTargetType.Organisation => Left(target.organisationId.toSet)
+      case MessageTargetType.CommunityAdmin => Right(OrganisationSelection(communityId = Some(target.communityId.getOrElse(senderCommunityId)), administrators = Some(true)))
+      case MessageTargetType.TestBedAdmin => Right(OrganisationSelection(communityId = Some(Constants.DefaultCommunityId), administrators = Some(true)))
+      case MessageTargetType.AllCommunityMembers => Right(OrganisationSelection(communityId = Some(target.communityId.getOrElse(senderCommunityId)), administrators = Some(false)))
+      case MessageTargetType.AllCommunityAdmins => Right(OrganisationSelection(administrators = Some(true), excludedId = Some(Constants.DefaultCommunityId)))
+      case MessageTargetType.AllOrganisations => Right(OrganisationSelection(administrators = Some(false)))
+      case MessageTargetType.AllUsers => Right(OrganisationSelection())
+      case MessageTargetType.AllCommunityUsers => target.communityId.map(id => Right(OrganisationSelection(communityId = Some(id)))).getOrElse(Left(Set.empty))
+    }
+  }
+
+  /** The organisations described by each of the provided targets, loaded with (at most) one query for all of them. */
+  private def resolveTargetOrganisations(senderOrgId: Long, senderCommunityId: Long, targets: List[MessageTarget]): DBIO[List[(MessageTarget, Set[Long])]] = {
+    val targetOrganisations = targets.map(target => target -> organisationsOfTarget(senderOrgId, senderCommunityId, target))
+    val selections = targetOrganisations.flatMap(_._2.toOption)
+    val organisations: DBIO[Seq[(Long, Long, Boolean)]] = if (selections.isEmpty) {
+      DBIO.successful(Seq.empty)
+    } else {
+      // Limit the query with the criteria that all selections have.
+      val communityIds = Some(selections.flatMap(_.communityId)).filter(_.size == selections.size)
+      val administrators = selections.head.administrators.filter(x => selections.forall(_.administrators.contains(x)))
+      PersistenceSchema.organizations
+        .filterOpt(communityIds)((o, ids) => o.community inSet ids)
+        .filterOpt(administrators)(_.adminOrganization === _)
+        .map(o => (o.id, o.community, o.adminOrganization))
+        .result
+    }
+    organisations.map { rows =>
+      targetOrganisations.map {
+        case (target, Left(organisationIds)) => target -> organisationIds
+        case (target, Right(selection)) => target -> rows.filter(x => selection.matches(x._1, x._2, x._3)).map(_._1).toSet
       }
     }
-    DBIO.sequence(actions).map(_.flatten.toSet)
+  }
+
+  /**
+   * Resolves recipient descriptors to a set of organisation ids.
+   */
+  private def resolveTargets(senderOrgId: Long, senderCommunityId: Long, targets: List[MessageTarget]): DBIO[Set[Long]] = {
+    resolveTargetOrganisations(senderOrgId, senderCommunityId, targets).map(_.flatMap(_._2).toSet)
   }
 
   /**
@@ -247,6 +481,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   }
 
   private[managers] def createMessageInternal(senderUserId: Long, subject: Option[String], body: Option[String], bodyText: Option[String], important: Boolean, targetsOrRecipients: Either[List[MessageTarget], Set[Long]], parentMessageId: Option[Long]): DBIO[Long] = {
+    val now = TimeUtil.getCurrentTimestamp()
     for {
       (senderOrgId, senderCommunityId, senderCommunityFullName, senderOrgIsAdmin, senderOrgFullName, senderUserName) <- PersistenceSchema.users
         .join(PersistenceSchema.organizations).on(_.organization === _.id)
@@ -255,45 +490,41 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
         .map(x => (x._1._2.id, x._1._2.community, x._2.fullname, x._1._2.adminOrganization, x._1._2.fullname, x._1._1.name))
         .result
         .head
-      recipientOrgIds <- targetsOrRecipients match {
-        case Left(targets) => resolveTargets(senderOrgId, senderCommunityId, targets).flatMap(excludeOrganisationsWithoutMessages)
-        case Right(ids) => DBIO.successful(ids)
+      deliveries <- targetsOrRecipients match {
+        case Left(targets) => resolveDeliveries(senderOrgId, senderCommunityId, targets)
+        case Right(ids) => DBIO.successful(ids.toList.map(Delivery(_, None, None)))
       }
-      recipientOrgInfo <- PersistenceSchema.organizations
+      // The type and name of each recipient organisation.
+      recipientOrganisations <- PersistenceSchema.organizations
         .join(PersistenceSchema.communities).on(_.community === _.id)
-        .filter(_._1.id inSet recipientOrgIds)
+        .filter(_._1.id inSet deliveries.map(_.organisationId).toSet)
         .map(x => (x._1.id, x._1.adminOrganization, x._1.fullname, x._2.id, x._2.fullname))
         .result
         .map { result =>
           // Recipients may be filtered out if they belong to communities that don't allow internal messages.
           if (result.isEmpty) throw InvalidRequestException(ErrorCodes.INVALID_PARAM, I18nMessage("error.message.noRecipients"))
-          result
+          result.map { case (orgId, isAdmin, orgFullName, communityId, communityName) =>
+            val recipientType = peerType(isAdmin, communityId)
+            orgId -> (recipientType, peerNameSnapshot(recipientType, orgFullName, communityName))
+          }.toMap
         }
       parentThreadId <- parentMessageId match {
         case Some(pid) => PersistenceSchema.messages.filter(_.id === pid).map(_.threadId).result.headOption
         case None => DBIO.successful(None)
       }
-      now = TimeUtil.getCurrentTimestamp()
-      senderType = peerType(senderOrgIsAdmin, senderCommunityId)
-      senderName = peerNameSnapshot(senderType, senderOrgFullName, senderCommunityFullName)
-      senderUserNameToUse = Some(senderUserName).filter(_.nonEmpty)
       messageId <- {
-        val recipientCount = recipientOrgInfo.size
-        val (singleRecipientType, singleRecipientName) = if (recipientCount == 1) {
-          val (_, isAdmin, orgName, communityId, communityName) = recipientOrgInfo.head
-          val recipientType = peerType(isAdmin, communityId)
-          (Some(recipientType), Some(peerNameSnapshot(recipientType, orgName, communityName)))
-        } else {
-          (None, None)
-        }
-        PersistenceSchema.insertMessage += Messages(0L, subject, body, bodyText, now, None, parentMessageId, parentThreadId.getOrElse(0L), Some(senderOrgId), senderName, Some(senderUserId), senderUserNameToUse, important, senderType, singleRecipientType, singleRecipientName, recipientCount)
+        val senderType = peerType(senderOrgIsAdmin, senderCommunityId)
+        val senderName = peerNameSnapshot(senderType, senderOrgFullName, senderCommunityFullName)
+        val recipientCount = deliveries.size
+        val singleDelivery = if (recipientCount == 1) deliveries.headOption else None
+        val singleRecipient = singleDelivery.map(x => recipientOrganisations(x.organisationId))
+        PersistenceSchema.insertMessage += Messages(0L, subject, body, bodyText, now, None, parentMessageId, parentThreadId.getOrElse(0L), Some(senderOrgId), senderName, Some(senderUserId), Some(senderUserName).filter(_.nonEmpty), important, senderType, singleRecipient.map(_._1), singleRecipient.map(_._2), recipientCount, singleDelivery.flatMap(_.userName))
       }
       _ <- if (parentThreadId.isEmpty) PersistenceSchema.messages.filter(_.id === messageId).map(_.threadId).update(messageId) else DBIO.successful(())
       _ <- {
-        val communityNameById = recipientOrgInfo.map(c => c._4 -> c._5).toMap
-        val recipientRows = recipientOrgInfo.map { case (orgId, isAdmin, orgFullName, communityId, _) =>
-          val recipientType = peerType(isAdmin, communityId)
-          MessageRecipients(0L, messageId, Some(orgId), peerNameSnapshot(recipientType, orgFullName, communityNameById.getOrElse(communityId, "")), now, None, recipientType)
+        val recipientRows = deliveries.map { delivery =>
+          val (recipientType, recipientName) = recipientOrganisations(delivery.organisationId)
+          MessageRecipients(0L, messageId, Some(delivery.organisationId), recipientName, now, None, recipientType, delivery.userId.isDefined, delivery.userId, delivery.userName)
         }
         if (recipientRows.isEmpty) DBIO.successful(()) else PersistenceSchema.messageRecipients ++= recipientRows
       }
@@ -308,39 +539,38 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     DB.run(
       (for {
         subject <- PersistenceSchema.messages.filter(_.id === messageId).map(_.subject).result.headOption.map(_.flatten)
-        recipientRows <- PersistenceSchema.messageRecipients.filter(_.messageId === messageId).map(r => (r.id, r.recipientId)).result
+        recipientRows <- PersistenceSchema.messageRecipients.filter(_.messageId === messageId).map(r => (r.id, r.recipientId, r.personal, r.recipientUserId)).result
         userIds <- insertUnreadStatusRows(recipientRows, excludeUserId)
       } yield (subject, userIds)).transactionally
     )
   }
 
-  private def insertUnreadStatusRows(recipientRows: Seq[(Long, Option[Long])], excludeUserId: Long): DBIO[Set[Long]] = {
+  private def insertUnreadStatusRows(recipientRows: Seq[(Long, Option[Long], Boolean, Option[Long])], excludeUserId: Long): DBIO[Set[Long]] = {
     val recipientOrgIds = recipientRows.flatMap(_._2).toSet
     if (recipientOrgIds.isEmpty) {
       DBIO.successful(Set.empty[Long])
     } else {
-      for {
-        recipientUsers <- PersistenceSchema.users
-          .filter(_.organization inSet recipientOrgIds)
-          .map(u => (u.id, u.organization))
-          .result
-        _ <- {
+      PersistenceSchema.users
+        .filter(_.organization inSet recipientOrgIds)
+        .map(u => (u.id, u.organization))
+        .result
+        .flatMap { recipientUsers =>
           val unreadRows = recipientRows.flatMap {
-            case (recipientRowId, Some(recipientOrgId)) =>
+            case (recipientRowId, Some(recipientOrgId), personal, targetUserId) =>
               recipientUsers
                 .filter { case (recipientUserId, recipientUserOrgId) =>
-                  recipientUserOrgId == recipientOrgId && recipientUserId != excludeUserId
+                  recipientUserOrgId == recipientOrgId && recipientUserId != excludeUserId && (!personal || targetUserId.contains(recipientUserId))
                 }
                 .map { case (recipientUserId, _) =>
                   MessageUnreadStatus(recipientRowId, recipientUserId)
                 }
-            case (_, None) =>
+            case (_, None, _, _) =>
               Seq.empty
           }
           Logger.debug("Sent message to {} user(s) in {} organisation(s)", unreadRows.size, recipientOrgIds.size)
-          if (unreadRows.isEmpty) DBIO.successful(()) else PersistenceSchema.messageUnreadStatus ++= unreadRows
+          val insert = if (unreadRows.isEmpty) DBIO.successful(()) else PersistenceSchema.messageUnreadStatus ++= unreadRows
+          insert.map(_ => unreadRows.map(_.userId).toSet)
         }
-      } yield recipientUsers.map(_._1).filter(_ != excludeUserId).toSet
     }
   }
 
@@ -352,12 +582,12 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
       .headOption
       .map { result =>
         if (result.isEmpty) throw new IllegalArgumentException("User not found")
-        ViewerUserContext(result.get._1, result.get._2 == Enums.UserRole.SystemAdmin.id)
+        ViewerUserContext(result.get._1, result.get._2 == UserRole.SystemAdmin.id, result.get._2 == UserRole.CommunityAdmin.id)
       }
   }
 
   def getReceivedMessages(userId: Long, page: Long, limit: Long, filterText: Option[String], showRead: Boolean, showUnread: Boolean,
-                          showImportant: Boolean, deliveredAfter: Option[String], deliveredBefore: Option[String],
+                          showPersonal: Boolean, showOrganisation: Boolean, showImportant: Boolean, deliveredAfter: Option[String], deliveredBefore: Option[String],
                           sortColumn: Option[String], sortOrder: Option[String], peerTargets: List[MessageTarget], language: String): Future[SearchResult[ReceivedMessageListItem]] = {
     val tokens = filterText.map(_.toLowerCase.split("\\s+").filter(_.nonEmpty).toList).getOrElse(Nil)
     val likePattern = if (tokens.nonEmpty) Some(tokens.mkString("%", "%", "%")) else None
@@ -366,6 +596,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     DB.run(
       for {
         userContext <- orgIdAndIsTestBedAdminForUser(userId)
+        rights <- loadMessagingRights(userId)
         peerOrgIdsOpt <- resolvePeerOrgIds(userContext.orgId, peerTargets)
         results <- {
           val queryBuilder = (forCount: Boolean) => {
@@ -374,6 +605,8 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
               .joinLeft(PersistenceSchema.messageUnreadStatus.filter(_.userId === userId)).on(_._1.id === _.recipientId)
               .filter(_._1._1.recipientId === userContext.orgId)
               .filter(_._1._1.deletedByRecipientAt.isEmpty)
+              .filter(row => isDeliveredToUser(row._1._1, userId))
+              .filterIf(showPersonal != showOrganisation)(_._1._1.personal === showPersonal)
               .filterOpt(likePattern)((row, p) => row._1._2.subject.getOrElse("").toLowerCase.like(p) || row._1._2.bodyText.getOrElse("").toLowerCase.like(p))
               .filterOpt(timestampAfter)((row, d) => row._1._1.deliveredAt >= d)
               .filterOpt(timestampBefore)((row, d) => row._1._1.deliveredAt <= d)
@@ -399,7 +632,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
           } yield {
             val items = rows.map { case ((r, m), unreadOpt) =>
               val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, userContext.isTestBedAdmin, language)
-              ReceivedMessageListItem(m.id, m.subject, previewText(m.bodyText), senderName, r.deliveredAt, m.important, unreadOpt.isEmpty, m.parentMessageId)
+              ReceivedMessageListItem(m.id, m.subject, previewText(m.bodyText), senderName, r.deliveredAt, m.important, unreadOpt.isEmpty, m.parentMessageId, r.personal, rights.canReplyTo(m))
             }
             SearchResult(items, count)
           }
@@ -445,7 +678,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
         results <- {
           val queryBuilder = (forCount: Boolean) => {
             var q = PersistenceSchema.messages
-              .filter(_.senderId === userContext.orgId)
+              .filter(_.senderUserId === userId)
               .filter(_.deletedBySenderAt.isEmpty)
               .filterOpt(likePattern)((m, p) => m.subject.getOrElse("").toLowerCase.like(p) || m.bodyText.getOrElse("").toLowerCase.like(p))
               .filterOpt(timestampAfter)((m, d) => m.createdAt >= d)
@@ -486,21 +719,22 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     )
   }
 
-  def canAccessReceivedMessage(messageId: Long, recipientOrgId: Long): Future[Boolean] = {
+  def canAccessReceivedMessage(messageId: Long, recipientOrgId: Long, userId: Long): Future[Boolean] = {
     DB.run(
       PersistenceSchema.messageRecipients
         .filter(_.messageId === messageId)
         .filter(_.recipientId === recipientOrgId)
+        .filter(isDeliveredToUser(_, userId))
         .exists
         .result
     )
   }
 
-  def canAccessSentMessage(messageId: Long, senderOrgId: Long): Future[Boolean] = {
+  def canAccessSentMessage(messageId: Long, senderUserId: Long): Future[Boolean] = {
     DB.run(
       PersistenceSchema.messages
         .filter(_.id === messageId)
-        .filter(_.senderId === senderOrgId)
+        .filter(_.senderUserId === senderUserId)
         .exists
         .result
     )
@@ -514,12 +748,14 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
           .filter(_._1.messageId === messageId)
           .filter(_._1.recipientId === viewerOrganisationId)
           .filter(_._1.deletedByRecipientAt.isEmpty)
+          .filter(row => isDeliveredToUser(row._1, viewerId))
           .result.headOption
         _ <- messageRecipientData match {
           case Some((r, _)) => PersistenceSchema.messageUnreadStatus.filter(_.recipientId === r.id).filter(_.userId === viewerId).delete
           case None => DBIO.successful(())
         }
-        allowFlags <- loadSenderNamePermissions(viewerOrganisationId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = messageRecipientData.isDefined)
+        rights <- loadMessagingRights(viewerId)
+        allowFlags <- loadSenderNamePermissions(viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = messageRecipientData.isDefined)
         messageChain <- messageRecipientData match {
           case Some((_, m)) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
           case None => DBIO.successful(List())
@@ -527,7 +763,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
       } yield messageRecipientData.map { case (r, m) =>
         val senderName = resolvePeerDisplayName(m.senderType, m.senderNameSnapshot, viewerIsTestBedAdmin, language)
         val senderUserName = resolveSenderUserName(m.senderType, m.senderUserNameSnapshot, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
-        (ReceivedMessageDetail(m.id, m.subject, m.body, senderName, senderUserName, r.deliveredAt, m.important, m.parentMessageId), messageChain)
+        (ReceivedMessageDetail(m.id, m.subject, m.body, senderName, senderUserName, r.deliveredAt, m.important, m.parentMessageId, r.personal, rights.canReplyTo(m)), messageChain)
       }).transactionally
     )
   }
@@ -537,27 +773,28 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
       for {
         msgOpt <- PersistenceSchema.messages
           .filter(_.id === messageId)
-          .filter(_.senderId === viewerOrganisationId)
+          .filter(_.senderUserId === viewerId)
           .filter(_.deletedBySenderAt.isEmpty)
           .result.headOption
+        allowFlags <- loadSenderNamePermissions(viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = msgOpt.isDefined)
         recipientData <- msgOpt match {
           case Some(_) =>
             PersistenceSchema.messageRecipients
               .filter(_.messageId === messageId)
-              .map(r => (r.recipientType, r.recipientNameSnapshot))
+              .map(r => (r.recipientType, r.recipientNameSnapshot, r.recipientUserNameSnapshot))
               .result
               .flatMap { recipientList =>
                 val recipientCount = recipientList.size
                 if (recipientCount == 1) {
-                  val (recipientType, recipientName) = recipientList.head
-                  DBIO.successful((recipientCount, Some(resolvePeerDisplayName(recipientType, recipientName, viewerIsTestBedAdmin, language))))
+                  val (recipientType, recipientName, recipientUserName) = recipientList.head
+                  val viewer = ViewerUserContext(viewerOrganisationId, viewerIsTestBedAdmin, viewerIsCommunityAdmin)
+                  DBIO.successful((recipientCount, Some(resolveRecipientName(recipientType, recipientName, recipientUserName, viewer, allowFlags, language))))
                 } else {
                   DBIO.successful((recipientCount, None))
                 }
               }
           case None => DBIO.successful((0, None))
         }
-        allowFlags <- loadSenderNamePermissions(viewerOrganisationId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, needed = msgOpt.isDefined)
         messageChain <- msgOpt match {
           case Some(m) => getMessageChainInternal(m, viewerOrganisationId, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
           case None => DBIO.successful(List())
@@ -565,8 +802,8 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
       } yield {
         msgOpt match {
           case Some(m) =>
-            val (recipientCount, singleRecipientName) = recipientData
-            Some(SentMessageDetail(m.id, m.subject, m.body, recipientCount, singleRecipientName, m.createdAt, m.important, m.parentMessageId), messageChain)
+            val (recipientCount, singleRecipient) = recipientData
+            Some(SentMessageDetail(m.id, m.subject, m.body, recipientCount, singleRecipient, m.createdAt, m.important, m.parentMessageId), messageChain)
           case None => None
         }
       }
@@ -574,38 +811,37 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   }
 
   /**
-   * Whether `orgId` has ever been a party to `messageId` - as sender or as recipient - regardless of
+   * Whether the user has ever been a party to `messageId` - as its sender or as a recipient - regardless of
    * whether either side has since deleted it from their own listing. Deletion is display-only (it only
    * affects the table listing), so this is intentionally not filtered by `deletedBySenderAt` /
    * `deletedByRecipientAt` - used to gate chain visibility, reply-target resolution, and replying itself.
    */
-  private def hasMessageAccess(messageId: Long, orgId: Long): DBIO[Boolean] = {
-    PersistenceSchema.messages.filter(_.id === messageId).filter(_.senderId === orgId).exists.result.flatMap { isSender =>
+  private def hasMessageAccess(messageId: Long, orgId: Long, userId: Long): DBIO[Boolean] = {
+    PersistenceSchema.messages.filter(_.id === messageId).filter(_.senderUserId === userId).exists.result.flatMap { isSender =>
       if (isSender) {
         DBIO.successful(true)
       } else {
-        PersistenceSchema.messageRecipients.filter(_.messageId === messageId).filter(_.recipientId === orgId).exists.result
+        PersistenceSchema.messageRecipients.filter(_.messageId === messageId).filter(_.recipientId === orgId).filter(isDeliveredToUser(_, userId)).exists.result
       }
     }
   }
 
-  private def toMessageChainItem(message: Messages, viewerId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility, language: String): MessageChainItem = {
+  private def toMessageChainItem(message: Messages, canReply: Boolean, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility, language: String): MessageChainItem = {
     val senderName = resolvePeerDisplayName(message.senderType, message.senderNameSnapshot, viewerIsTestBedAdmin, language)
     val senderUserName = resolveSenderUserName(message.senderType, message.senderUserNameSnapshot, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags)
-    val viewerIsSender = message.senderId.contains(viewerId)
-    MessageChainItem(message.id, message.subject, message.body, message.createdAt, message.important, senderName, senderUserName, viewerIsSender)
+    MessageChainItem(message.id, message.subject, message.body, message.createdAt, message.important, senderName, senderUserName, canReply)
   }
 
   @tailrec
-  private def walkMessageChain(nextMessageId: Option[Long], messagesById: Map[Long, Messages], viewerId: Long,
+  private def walkMessageChain(nextMessageId: Option[Long], messagesById: Map[Long, Messages], accessibleIds: Set[Long],
                                viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean,
                                allowFlags: MessageSenderVisibility, language: String, chain: ListBuffer[MessageChainItem]): Unit = {
     nextMessageId match {
       case Some(messageId) =>
         messagesById.get(messageId) match {
           case Some(m) =>
-            chain.addOne(toMessageChainItem(m, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
-            walkMessageChain(m.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, chain)
+            chain.addOne(toMessageChainItem(m, accessibleIds.contains(m.id), viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
+            walkMessageChain(m.parentMessageId, messagesById, accessibleIds, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, chain)
           case None => // Nothing to do.
         }
       case None => // Nothing to do
@@ -616,12 +852,13 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     DB.run(
       for {
         message <- PersistenceSchema.messages.filter(_.id === anchorId).result.headOption
-        allowFlags <- loadSenderNamePermissions(viewerId, viewerIsTestBedAdmin = viewerIsTestBedAdmin, viewerIsCommunityAdmin = viewerIsCommunityAdmin, needed = message.isDefined)
+        allowFlags <- loadSenderNamePermissions(viewerUserId, viewerIsTestBedAdmin = viewerIsTestBedAdmin, viewerIsCommunityAdmin = viewerIsCommunityAdmin, needed = message.isDefined)
+        rights <- loadMessagingRights(viewerUserId)
         messageChain <- if (message.isDefined) {
           getMessageChainInternal(message.get, viewerId, viewerUserId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language)
         } else DBIO.successful(List())
       } yield {
-        messageChain.prepended(toMessageChainItem(message.get, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
+        messageChain.prepended(toMessageChainItem(message.get, rights.canReplyTo(message.get), viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language))
       }
     )
   }
@@ -634,27 +871,38 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
    */
   def getMessageChainInternal(anchor: Messages, viewerId: Long, viewerUserId: Long, viewerIsTestBedAdmin: Boolean, viewerIsCommunityAdmin: Boolean, allowFlags: MessageSenderVisibility, language: String): DBIO[List[MessageChainItem]] = {
     for {
+      rights <- loadMessagingRights(viewerUserId)
       messagesInChain <- PersistenceSchema.messages
         .filter(_.threadId === anchor.threadId)
         .filter(_.createdAt <= anchor.createdAt)
         .filter(_.id =!= anchor.id)
         .result
+      // The messages of the chain delivered to the viewer, which (along with the ones they sent) can be replied to.
+      deliveredIds <- PersistenceSchema.messageRecipients
+        .filter(_.messageId inSet messagesInChain.map(_.id))
+        .filter(_.recipientId === viewerId)
+        .filter(isDeliveredToUser(_, viewerUserId))
+        .map(_.messageId)
+        .result
     } yield {
       val messagesById = messagesInChain.map(m => m.id -> m).toMap
+      val accessibleIds = (deliveredIds.toSet ++ messagesInChain.filter(_.senderUserId.contains(viewerUserId)).map(_.id))
+        .filter(id => rights.canReplyTo(messagesById(id)))
       val orderedMessages = ListBuffer[MessageChainItem]()
-      walkMessageChain(anchor.parentMessageId, messagesById, viewerId, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, orderedMessages)
+      walkMessageChain(anchor.parentMessageId, messagesById, accessibleIds, viewerIsTestBedAdmin, viewerIsCommunityAdmin, allowFlags, language, orderedMessages)
       orderedMessages.toList
     }
   }
 
-  private def buildReplyTargetInfo(targetOrg: Organizations, replierOrgId: Long, replierIsAdmin: Boolean, replierCommunityId: Long): DBIO[Option[ReplyTargetInfo]] = {
+  private def buildReplyTargetInfo(targetOrg: Organizations, replierOrgId: Long, replierIsAdmin: Boolean, replierCommunityId: Long, organisationMessagesAllowed: Boolean): DBIO[Option[ReplyTargetInfo]] = {
     val replierIsTestBedAdmin = replierIsAdmin && replierCommunityId == Constants.DefaultCommunityId
     val replierIsCommunityAdmin = replierIsAdmin && !replierIsTestBedAdmin
     if (targetOrg.id == replierOrgId) {
       // Self-reply: your own organisation's self-referential admin target.
       if (replierIsTestBedAdmin) DBIO.successful(Some(ReplyTargetInfo(Some(MessageTargetType.TestBedAdmin.id.toShort), None, None, None, None)))
       else if (replierIsCommunityAdmin) DBIO.successful(Some(ReplyTargetInfo(Some(MessageTargetType.CommunityAdmin.id.toShort), None, None, None, None)))
-      else DBIO.successful(Some(ReplyTargetInfo(Some(MessageTargetType.OwnOrganisation.id.toShort), None, None, None, None)))
+      else if (organisationMessagesAllowed) DBIO.successful(Some(ReplyTargetInfo(Some(MessageTargetType.OwnOrganisation.id.toShort), None, None, None, None)))
+      else DBIO.successful(Some(ReplyTargetInfo(Some(MessageTargetType.CommunityAdmin.id.toShort), None, None, None, None)))
     } else if (targetOrg.adminOrganization && targetOrg.community == Constants.DefaultCommunityId) {
       // Sender is the Test Bed admin org.
       if (replierIsTestBedAdmin || replierIsCommunityAdmin) {
@@ -694,34 +942,54 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
             case Some(orgId) => orgId
             case None => throw new IllegalArgumentException("User not found")
           }
-        hasAccess <- hasMessageAccess(parentMessageId, replierOrgId)
+        hasAccess <- hasMessageAccess(parentMessageId, replierOrgId, userId)
         parentOpt <- if (hasAccess) PersistenceSchema.messages.filter(_.id === parentMessageId).result.headOption else DBIO.successful(None: Option[Messages])
         targetOrgOpt <- parentOpt.flatMap(_.senderId) match {
           case Some(id) => PersistenceSchema.organizations.filter(_.id === id).result.headOption
           case None => DBIO.successful(None: Option[Organizations])
         }
         replierOrgOpt <- PersistenceSchema.organizations.filter(_.id === replierOrgId).result.headOption
+        rights <- loadMessagingRights(userId)
         result <- (targetOrgOpt, replierOrgOpt) match {
-          case (Some(targetOrg), Some(replierOrg)) => buildReplyTargetInfo(targetOrg, replierOrgId, replierOrg.adminOrganization, replierOrg.community)
+          case (Some(targetOrg), Some(replierOrg)) => buildReplyTargetInfo(targetOrg, replierOrgId, replierOrg.adminOrganization, replierOrg.community, rights.allowOrganisationMessages)
+            .flatMap(addReplySenderUser(_, parentOpt, rights))
           case _ => DBIO.successful(None: Option[ReplyTargetInfo])
         }
       } yield result
     )
   }
 
-  def getMessageRecipientNames(userId: Long, messageId: Long, language: String): Future[List[String]] = {
+  /** Adds the sending user to the reply's default target, if addressed through it. Their name is included only if visible. */
+  private def addReplySenderUser(info: Option[ReplyTargetInfo], parent: Option[Messages], rights: MessagingRights): DBIO[Option[ReplyTargetInfo]] = {
+    (info, replySender(rights, parent)) match {
+      case (Some(target), Some(senderId)) if target.targetType.isDefined =>
+        for {
+          senderUser <- resolveTargets(rights.organisationId, rights.communityId, List(MessageTarget(target.targetType.get, target.communityId, target.organisationId))).flatMap { orgIds =>
+            PersistenceSchema.users.filter(_.id === senderId).filter(_.organization inSet orgIds).map(_.name).result.headOption
+          }
+        } yield Some(senderUser.map { name =>
+          val visibleName = resolveSenderUserName(parent.get.senderType, Some(name), rights.isTestBedAdmin, rights.isCommunityAdmin, senderVisibility(rights))
+          target.copy(senderUserId = Some(senderId), senderUserName = visibleName)
+        }.getOrElse(target))
+      case _ => DBIO.successful(info)
+    }
+  }
+
+  def getMessageRecipientNames(userId: Long, messageId: Long, language: String): Future[List[MessageRecipientName]] = {
     DB.run(
       for {
         userContext <- orgIdAndIsTestBedAdminForUser(userId)
-        owns <- PersistenceSchema.messages.filter(_.id === messageId).filter(_.senderId === userContext.orgId).exists.result
+        owns <- PersistenceSchema.messages.filter(_.id === messageId).filter(_.senderUserId === userId).exists.result
+        visibility <- loadSenderNamePermissions(userId, userContext.isTestBedAdmin, userContext.isCommunityAdmin, needed = owns)
         result <- {
           if (owns) {
             PersistenceSchema.messageRecipients
               .filter(_.messageId === messageId)
-              .map(r => (r.recipientType, r.recipientNameSnapshot))
+              .map(r => (r.recipientType, r.recipientNameSnapshot, r.recipientUserNameSnapshot))
               .result
               .map { recipients =>
-              recipients.map { case (recipientType, snapshot) => resolvePeerDisplayName(recipientType, snapshot, userContext.isTestBedAdmin, language) }.sorted.toList
+              recipients.map { case (recipientType, snapshot, userSnapshot) => resolveRecipientName(recipientType, snapshot, userSnapshot, userContext, visibility, language) }
+                .sortBy(x => (x.name, x.userName)).toList
             }
           } else {
             DBIO.successful(Nil)
@@ -740,7 +1008,7 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
     DB.run(
       (for {
         orgId <- PersistenceSchema.users.filter(_.id === userId).map(_.organization).result.head
-        recipientRowIds <- PersistenceSchema.messageRecipients.filter(_.messageId inSet ids).filter(_.recipientId === orgId).map(_.id).result
+        recipientRowIds <- PersistenceSchema.messageRecipients.filter(_.messageId inSet ids).filter(_.recipientId === orgId).filter(isDeliveredToUser(_, userId)).map(_.id).result
         _ <- if (recipientRowIds.isEmpty) {
           DBIO.successful(())
         } else if (read) {
@@ -757,18 +1025,17 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
   }
 
   /**
-   * Deletion is organisation-wide, so the unread rows for every user of the recipient
-   * organisation are cleared along with it - otherwise a message nobody in the organisation can open any
-   * more would keep flagging the unread badge.
+   * Deleting a delivery made to the whole organisation is organisation-wide, so the unread rows for every user of the
+   * recipient organisation are cleared along with it - otherwise a message nobody in the organisation can open any
+   * more would keep flagging the unread badge. Deleting a personal delivery only affects the addressed user.
    */
   def deleteReceivedMessages(ids: List[Long], userId: Long): Future[Unit] = {
     DB.run(
       (for {
         orgId <- PersistenceSchema.users.filter(_.id === userId).map(_.organization).result.head
-        recipientRowIds <- PersistenceSchema.messageRecipients.filter(_.messageId inSet ids).filter(_.recipientId === orgId).map(_.id).result
+        recipientRowIds <- PersistenceSchema.messageRecipients.filter(_.messageId inSet ids).filter(_.recipientId === orgId).filter(isDeliveredToUser(_, userId)).map(_.id).result
         _ <- PersistenceSchema.messageRecipients
-          .filter(_.messageId inSet ids)
-          .filter(_.recipientId === orgId)
+          .filter(_.id inSet recipientRowIds)
           .map(_.deletedByRecipientAt)
           .update(Some(TimeUtil.getCurrentTimestamp()))
         _ <- if (recipientRowIds.isEmpty) DBIO.successful(()) else PersistenceSchema.messageUnreadStatus.filter(_.recipientId inSet recipientRowIds).delete
@@ -778,15 +1045,12 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
 
   def deleteSentMessages(ids: List[Long], userId: Long): Future[Unit] = {
     DB.run(
-      (for {
-        orgId <- PersistenceSchema.users.filter(_.id === userId).map(_.organization).result.head
-        _ <- PersistenceSchema.messages
-          .filter(_.id inSet ids)
-          .filter(_.senderId === orgId)
-          .map(_.deletedBySenderAt)
-          .update(Some(TimeUtil.getCurrentTimestamp()))
-      } yield ()).transactionally
-    )
+      PersistenceSchema.messages
+        .filter(_.id inSet ids)
+        .filter(_.senderUserId === userId)
+        .map(_.deletedBySenderAt)
+        .update(Some(TimeUtil.getCurrentTimestamp()))
+    ).map(_ => ())
   }
 
   /**
@@ -809,6 +1073,10 @@ class MessageManager @Inject() (dbConfigProvider: DatabaseConfigProvider, actorS
       for {
         _ <- PersistenceSchema.messages.filter(_.senderUserId inSet userIds).map(m => (m.senderUserId, m.senderUserNameSnapshot)).update((None, None))
         _ <- PersistenceSchema.messageUnreadStatus.filter(_.userId inSet userIds).delete
+        singleRecipientMessageIds <- PersistenceSchema.messageRecipients.filter(_.recipientUserId inSet userIds).map(_.messageId).result
+        _ <- PersistenceSchema.messages.filter(_.id inSet singleRecipientMessageIds).map(_.singleRecipientUserNameSnapshot).update(None)
+        // The deliveries remain marked as personal, so that they don't become visible to the whole organisation.
+        _ <- PersistenceSchema.messageRecipients.filter(_.recipientUserId inSet userIds).map(m => (m.recipientUserId, m.recipientUserNameSnapshot)).update((None, None))
       } yield ()
     }
   }

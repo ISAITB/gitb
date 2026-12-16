@@ -2115,15 +2115,15 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
   private def canViewAllowedMessage(userInfo: User, messageId: Long, sentMessage: Option[Boolean]): Future[(Boolean, Long, Long)] = {
     sentMessage match {
       case Some(true) =>
-        messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+        messageManager.canAccessSentMessage(messageId, userInfo.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
       case Some(false) =>
-        messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+        messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id, userInfo.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
       case None =>
-        messageManager.canAccessSentMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id)).flatMap { result =>
+        messageManager.canAccessSentMessage(messageId, userInfo.id).map(x => (x, userInfo.organization.get.id, userInfo.id)).flatMap { result =>
           if (result._1) {
             Future.successful(result)
           } else {
-            messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
+            messageManager.canAccessReceivedMessage(messageId, userInfo.organization.get.id, userInfo.id).map(x => (x, userInfo.organization.get.id, userInfo.id))
           }
         }
     }
@@ -2166,7 +2166,9 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
    * community's administrators (their own community, unless unspecified); a community administrator may
    * additionally address all members or a specific organisation of their own community, and the Test Bed
    * administrators; the Test Bed administrator may address anything. MessageManager.resolveTargets later
-   * expands these (already-authorised) descriptors into concrete organisation ids. */
+   * expands these (already-authorised) descriptors into concrete organisation ids. Community settings on messages within
+   * organisations, and descriptors referring to individual users, are additionally checked by
+   * MessageManager.areRecipientsAllowed. */
   def canSendMessage(request: RequestWithAttributes[_], targets: List[MessageTarget], parentMessageId: Option[Long]): Future[Boolean] = {
     val userId = getRequestUserId(request)
     val check = if (targets.isEmpty || isDemoSession(request)) {
@@ -2196,8 +2198,15 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
             }
           }
         }
-        andParentMessageOk <- {
+        userRecipientsOk <- {
           if (recipientsOk) {
+            messageManager.areRecipientsAllowed(userId, targets, parentMessageId)
+          } else {
+            Future.successful(false)
+          }
+        }
+        andParentMessageOk <- {
+          if (userRecipientsOk) {
             if (parentMessageId.isEmpty) {
               Future.successful(true)
             } else {

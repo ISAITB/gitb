@@ -15,6 +15,7 @@
 
 import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
 import {Constants} from '../../common/constants';
+import {MessageRecipientName} from '../../types/message-recipient-name';
 import {Utils} from '../../common/utils';
 
 /**
@@ -48,7 +49,7 @@ export class MessageItemComponent implements OnChanges {
   // > 1 switches the peer pill to the collapsible "(N recipients)" indicator - only ever exercised by
   // the main detail panel today (a fanned-out sent message); chain entries always pass the default.
   @Input() peerCount = 1
-  @Input() recipientNames?: string[]
+  @Input() recipientNames?: MessageRecipientName[]
   @Input() loadingRecipientNames = false
   @Input() collapsedByDefault = false
   // False hides the options menu entirely - used for a chain entry the viewer's own side has
@@ -63,6 +64,9 @@ export class MessageItemComponent implements OnChanges {
   @Input() deletePending = false
   @Input() showDelete = true
   @Input() showMarkReadOrUnread = true
+  // Set for a received message addressed to the viewer personally.
+  @Input() personal = false
+  @Input() showReply = true
 
   @Output() replyRequested = new EventEmitter<void>()
   @Output() markReadRequested = new EventEmitter<void>()
@@ -71,7 +75,7 @@ export class MessageItemComponent implements OnChanges {
 
   expanded = false
   recipientsExpanded = false
-  private awaitingRecipients = false
+  awaitingRecipients = false
 
   protected readonly Constants = Constants
 
@@ -82,8 +86,14 @@ export class MessageItemComponent implements OnChanges {
       this.awaitingRecipients = false
     }
     if (changes['recipientNames'] && this.awaitingRecipients && this.recipientNames != undefined) {
-      this.recipientsExpanded = true
-      this.awaitingRecipients = false
+      // Expand once the recipients have been rendered, as otherwise the animation would apply to empty content.
+      const itemId = this.itemId
+      setTimeout(() => {
+        if (this.itemId == itemId && this.awaitingRecipients) {
+          this.recipientsExpanded = true
+          this.awaitingRecipients = false
+        }
+      })
     }
   }
 

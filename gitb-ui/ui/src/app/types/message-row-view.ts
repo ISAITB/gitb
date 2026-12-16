@@ -28,6 +28,9 @@ export interface MessageRowView {
     important: boolean
     // Only meaningful for received messages.
     read?: boolean
+    personal?: boolean
+    // False if a reply is not possible (only relevant for received messages).
+    canReply?: boolean
     // Present when this message is itself a reply - lets selectMessage() fetch its chain in parallel
     // with the message detail instead of waiting for the detail response (see MessageManager.getMessageChain).
     parentMessageId?: number

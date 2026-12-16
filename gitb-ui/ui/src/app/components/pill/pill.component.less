@@ -65,4 +65,12 @@
     &.shaded {
         background-color: @gray-light-1;
     }
+
+    &.clickable {
+        cursor: pointer;
+        &:hover {
+            // The hover colour is translucent: layered over white so that the background behind the pill doesn't show.
+            background: linear-gradient(@white-hover, @white-hover), @white;
+        }
+    }
 }

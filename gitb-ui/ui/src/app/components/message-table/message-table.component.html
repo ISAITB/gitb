@@ -7,7 +7,7 @@
             <col class="check-col">
             <col class="peer-col">
             <col class="message-col">
-            <col class="date-col" [style.width.px]="dateColWidth">
+            <col class="date-col" [style.width.px]="dateColWidth == undefined ? undefined : dateColWidth + indicatorsWidth">
             <col class="actions-col">
         </colgroup>
         <thead>
@@ -34,7 +34,7 @@
                     <div class="cell-content">{{ 'common.term.message' | t }}</div>
                 </th>
                 <th class="date-col sortable" (click)="headerClicked('date')">
-                    <div class="cell-content">
+                    <div class="cell-content" [style.margin-left.px]="indicatorsWidth">
                         {{ 'common.term.date' | t }}
                         @if (sortColumn == 'date') {
                             <span class="ms-1"><i class="fa" [ngClass]="{'fa-caret-down': sortOrder == 'desc', 'fa-caret-up': sortOrder == 'asc'}"></i></span>
@@ -84,6 +84,13 @@
                         </td>
                         <td class="date-col">
                             <div class="cell-content date-cell">
+                                @if (indicatorsWidth > 0) {
+                                    <span class="indicators" [style.width.px]="indicatorsWidth">
+                                        @if (row.personal) {
+                                            <app-marker-icon [icon]="Constants.BUTTON_ICON.USER" [tooltip]="'messages.recipientKind.personal' | t"></app-marker-icon>
+                                        }
+                                    </span>
+                                }
                                 <span #dateSample class="date-measure"><app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" [value]="row.date" [inTable]="true"></app-tag></span>
                             </div>
                         </td>

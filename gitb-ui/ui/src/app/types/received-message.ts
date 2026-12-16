@@ -24,6 +24,8 @@ export interface ReceivedMessage {
     important: boolean
     read: boolean
     parentMessageId?: number
+    personal: boolean
+    canReply: boolean
     // Client-side only - row selection state for the aggregate action toolbar.
     checked?: boolean
 

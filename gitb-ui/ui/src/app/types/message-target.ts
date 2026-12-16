@@ -20,5 +20,7 @@ export interface MessageTarget {
     targetType: number
     communityId?: number
     organisationId?: number
+    // If set, the message is addressed only to these users of the described organisation(s).
+    userIds?: number[]
 
 }

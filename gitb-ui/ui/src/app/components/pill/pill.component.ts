@@ -40,6 +40,8 @@ export class PillComponent {
   @Input() actionIcon?: string
   @Input() actionTooltip?: string
   @Input() actionPending = false
+  // Whether clicking anywhere on the pill triggers its action.
+  @Input() clickable = false
   @Output() action = new EventEmitter<void>()
 
   protected readonly Constants = Constants
@@ -47,6 +49,15 @@ export class PillComponent {
   actionClicked(event: Event) {
     event.stopPropagation()
     this.action.emit()
+  }
+
+  pillClicked(event: Event) {
+    if (this.clickable) {
+      event.stopPropagation()
+      if (!this.actionPending) {
+        this.action.emit()
+      }
+    }
   }
 
   protected readonly Utils = Utils;

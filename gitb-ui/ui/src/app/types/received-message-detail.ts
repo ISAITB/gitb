@@ -25,6 +25,8 @@ export interface ReceivedMessageDetail {
     date: string
     important: boolean
     parentMessageId?: number
+    personal: boolean
+    canReply: boolean
     chain: MessageChainItem[]
 
 }

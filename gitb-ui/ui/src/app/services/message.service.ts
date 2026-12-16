@@ -23,6 +23,8 @@ import {SentMessage} from '../types/sent-message';
 import {ReceivedMessageDetail} from '../types/received-message-detail';
 import {SentMessageDetail} from '../types/sent-message-detail';
 import {MessageTarget} from '../types/message-target';
+import {RecipientUser} from '../types/recipient-user';
+import {MessageRecipientName} from '../types/message-recipient-name';
 import {MessageChainItem} from '../types/message-chain-item';
 import {ReplyTargetInfo} from '../types/reply-target-info';
 import {DataService} from './data.service';
@@ -64,7 +66,7 @@ export class MessageService {
   }
 
   getReceivedMessages(page: number, limit: number, filterText: string|undefined, showRead: boolean, showUnread: boolean,
-                      showImportant: boolean, deliveredAfter: string|undefined, deliveredBefore: string|undefined,
+                      showPersonal: boolean, showOrganisation: boolean, showImportant: boolean, deliveredAfter: string|undefined, deliveredBefore: string|undefined,
                       sortColumn: string|undefined, sortOrder: string|undefined, peerTargets: MessageTarget[]) {
     return this.restService.get<SearchResult<ReceivedMessage>>({
       path: ROUTES.controllers.MessageService.getReceivedMessages().url,
@@ -75,6 +77,8 @@ export class MessageService {
         filter: filterText,
         show_read: showRead,
         show_unread: showUnread,
+        show_personal: showPersonal,
+        show_organisation: showOrganisation,
         show_important: showImportant,
         start_time_begin: deliveredAfter,
         start_time_end: deliveredBefore,
@@ -131,7 +135,7 @@ export class MessageService {
   }
 
   getMessageRecipients(id: number) {
-    return this.restService.get<string[]>({
+    return this.restService.get<MessageRecipientName[]>({
       path: ROUTES.controllers.MessageService.getMessageRecipients(id).url,
       authenticate: true
     })
@@ -165,6 +169,15 @@ export class MessageService {
     return this.restService.get<ReplyTargetInfo>({
       path: ROUTES.controllers.MessageService.getReplyTarget(id).url,
       authenticate: true
+    })
+  }
+
+  /** The users that can be individually addressed for the provided recipients. */
+  getRecipientUsers(recipients: MessageTarget[], parentMessageId: number|undefined) {
+    return this.restService.get<RecipientUser[]>({
+      path: ROUTES.controllers.MessageService.getRecipientUsers().url,
+      authenticate: true,
+      params: { recipients: JSON.stringify(recipients), parent_message_id: parentMessageId }
     })
   }
 

@@ -449,7 +449,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           allowPostTestSystemUpdates = true, allowPostTestStatementUpdates = true,
           allowAutomationApi = true, allowCommunityView = false, allowUserManagement = true, allowXmlReports = true, allowObsoleteSessionDeletion = true,
           allowAdminSenderNames = false, allowOrganisationSenderNames = false, allowInternalMessages = true, allowSessionComments = true,
-          apiKeyToUse, None, None, domainId, CommunityLanguages.serialise(input.languages.getOrElse(Nil))
+          apiKeyToUse, None, None, domainId, CommunityLanguages.serialise(input.languages.getOrElse(Nil)),
+          allowOrganisationMessages = true
         ), None)
       }
       _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, communityInfo._1.toString, input.translations)
@@ -584,7 +585,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                                                 selfRegJoinExisting: Boolean, selfRegJoinAsAdmin: Boolean, allowCertificateDownload: Boolean, allowStatementManagement: Boolean, allowSystemManagement: Boolean,
                                                 allowPostTestOrganisationUpdates: Boolean, allowPostTestSystemUpdates: Boolean, allowPostTestStatementUpdates: Boolean, allowAutomationApi: Option[Boolean], allowCommunityView: Boolean, allowUserManagement: Boolean, allowXmlReports: Boolean, allowObsoleteSessionDeletion: Boolean,
                                                 allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean, allowInternalMessages: Boolean, allowSessionComments: Boolean,
-                                                apiKey: Option[String], domainId: Option[Long], checkApiKeyUniqueness: Boolean, userPreferences: Option[UserPreferenceDefaults], overrideExistingUserPreferences: Boolean, tags: Option[String], languages: Option[String], onSuccess: mutable.ListBuffer[() => _]) = {
+                                                apiKey: Option[String], domainId: Option[Long], checkApiKeyUniqueness: Boolean, userPreferences: Option[UserPreferenceDefaults], overrideExistingUserPreferences: Boolean, tags: Option[String], languages: Option[String],
+                                                allowOrganisationMessages: Boolean, onSuccess: mutable.ListBuffer[() => _]) = {
     for {
       // Update short name.
       _ <- {
@@ -613,11 +615,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
         .map(c => (
           c.supportEmail, c.domain, c.description, c.allowCertificateDownload, c.allowStatementManagement, c.allowSystemManagement,
           c.allowPostTestOrganisationUpdates, c.allowPostTestSystemUpdates, c.allowPostTestStatementUpdates, c.allowCommunityView,
-          c.allowUserManagement, c.allowXmlReports, c.allowObsoleteSessionDeletion, c.allowAdminSenderNames, c.allowOrganisationSenderNames, c.allowInternalMessages, c.allowSessionComments, c.interactionNotification, c.tags, c.languages
+          c.allowUserManagement, c.allowXmlReports, c.allowObsoleteSessionDeletion, c.allowAdminSenderNames, c.allowOrganisationSenderNames, c.allowInternalMessages, c.allowSessionComments, c.allowOrganisationMessages, c.interactionNotification, c.tags, c.languages
         ))
         .update(supportEmail, domainId, description, allowCertificateDownload, allowStatementManagement, allowSystemManagement,
           allowPostTestOrganisationUpdates, allowPostTestSystemUpdates, allowPostTestStatementUpdates, allowCommunityView,
-          allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion, allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments, interactionNotification, tags,
+          allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion, allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments, allowOrganisationMessages, interactionNotification, tags,
           languages // Stored as provided: callers filter user input, but languages recorded by an import are kept.
         )
       // Update user preferences.
@@ -752,7 +754,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           Some(community.allowAutomationApi), community.allowCommunityView, community.allowUserManagement, community.allowXmlReports, community.allowObsoleteSessionDeletion,
           community.allowAdminSenderNames, community.allowOrganisationSenderNames, community.allowInternalMessages, community.allowSessionComments, None, domainIdToUse,
           checkApiKeyUniqueness = false, None, overrideExistingUserPreferences = false, community.tags,
-          updateRequest.languages.map(x => CommunityLanguages.serialise(x)).getOrElse(community.languages), onSuccess
+          updateRequest.languages.map(x => CommunityLanguages.serialise(x)).getOrElse(community.languages),
+          community.allowOrganisationMessages, onSuccess
         )
       }
       _ <- dataTranslationManager.replaceAction(DataTranslationManager.EntityCommunity, community.id.toString, updateRequest.translations)
@@ -776,7 +779,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                       allowPostTestStatementUpdates: Boolean, allowAutomationApi: Option[Boolean], allowCommunityView: Boolean, allowUserManagement: Boolean, allowXmlReports: Boolean, allowObsoleteSessionDeletion: Boolean,
                       allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean, allowInternalMessages: Boolean, allowSessionComments: Boolean,
                       domainId: Option[Long], selfRegDefaultOrganisation: Option[Long], userPreferences: Option[UserPreferenceDefaults], overrideExistingUserPreferences: Boolean,
-                      tags: Option[String], languages: List[String], translations: FieldTranslations = Map.empty): Future[JsObject] = {
+                      tags: Option[String], languages: List[String], allowOrganisationMessages: Boolean,
+                      translations: FieldTranslations = Map.empty): Future[JsObject] = {
 
     val onSuccess = ListBuffer[() => _]()
     val dbAction = for {
@@ -791,7 +795,8 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
             allowCertificateDownload, allowStatementManagement, allowSystemManagement,
             allowPostTestOrganisationUpdates, allowPostTestSystemUpdates, allowPostTestStatementUpdates, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
             allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments,
-            None, domainId, checkApiKeyUniqueness = false, userPreferences, overrideExistingUserPreferences, tags, CommunityLanguages.serialise(languages), onSuccess
+            None, domainId, checkApiKeyUniqueness = false, userPreferences, overrideExistingUserPreferences, tags, CommunityLanguages.serialise(languages),
+            allowOrganisationMessages, onSuccess
           )
         } else {
           throw new IllegalArgumentException("Community with ID '" + communityId + "' not found")
@@ -836,6 +841,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           allowOrganisationSenderNames = allowOrganisationSenderNames,
           allowInternalMessages = allowInternalMessages,
           allowSessionComments = allowSessionComments,
+          allowOrganisationMessages = allowOrganisationMessages,
           selfRegAllowOrganisationTokens = if (Configurations.REGISTRATION_ENABLED) selfRegAllowOrganisationTokens else community.get.selfRegAllowOrganisationTokens,
           selfRegAllowOrganisationTokenManagement = if (Configurations.REGISTRATION_ENABLED) selfRegAllowOrganisationTokens && selfRegAllowOrganisationTokenManagement else community.get.selfRegAllowOrganisationTokenManagement,
           domain = domainId,

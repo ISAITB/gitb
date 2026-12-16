@@ -383,6 +383,12 @@
                     </label>
                 </div>
                 <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowOrganisationMessages" name="allowOrganisationMessages" [(ngModel)]="community.allowOrganisationMessages" [ngModelOptions]="{standalone: true}" [disabled]="!community.allowInternalMessages">
+                    <label class="form-check-label" for="allowOrganisationMessages">{{ 'admin.community.permOrganisationMessages' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permOrganisationMessagesTooltip' | t"></div>
+                    </label>
+                </div>
+                <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowOrganisationSenderNames" name="allowOrganisationSenderNames" [(ngModel)]="community.allowOrganisationSenderNames" [ngModelOptions]="{standalone: true}" [disabled]="!community.allowInternalMessages">
                     <label class="form-check-label" for="allowOrganisationSenderNames">{{ 'admin.community.permOrganisationSenderNames' | t }}
                          <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permOrganisationSenderNamesTooltip' | t"></div>

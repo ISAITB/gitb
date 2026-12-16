@@ -24,5 +24,8 @@ export interface ReplyTargetInfo {
     communityName?: string
     organisationId?: number
     organisationName?: string
+    // The sending user, set only if the replying user may address them individually.
+    senderUserId?: number
+    senderUserName?: string
 
 }

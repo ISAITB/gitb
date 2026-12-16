@@ -1578,6 +1578,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         communityData.setAllowOrganisationSenderNames(community.get.allowOrganisationSenderNames)
         communityData.setAllowInternalMessages(community.get.allowInternalMessages)
         communityData.setAllowSessionComments(community.get.allowSessionComments)
+        communityData.setAllowOrganisationMessages(community.get.allowOrganisationMessages)
         communityData.setInteractionNotification(community.get.interactionNotification)
         // Additional languages enabled for the community (only recorded if there are any).
         // Also those currently not available are exported, as for data translations.

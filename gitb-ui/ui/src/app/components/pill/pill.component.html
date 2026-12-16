@@ -1,4 +1,4 @@
-<div class="app-pill" [class.shaded]="shaded" [style.max-width]="maxWidth ? maxWidth+'px' : null">
+<div class="app-pill" [class.shaded]="shaded" [class.clickable]="clickable" (click)="pillClicked($event)" [style.max-width]="maxWidth ? maxWidth+'px' : null">
     @if (title) {
         <span class="pill-title">{{ title }}</span>
     }

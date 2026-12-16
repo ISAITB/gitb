@@ -28,9 +28,8 @@ export interface MessageChainItem {
     // Sender's user name snapshot, already filtered server-side for the viewer (see
     // MessageManager.resolveSenderUserName) - undefined means it should not be shown.
     senderUserName?: string
-    // True when the requesting organisation sent this entry rather than received it - drives whether
-    // its options menu offers Mark read/unread (never for a sent entry) and what "read" means below.
-    viewerIsSender: boolean
+    // Whether the viewer sent or received this entry, and can therefore reply to it.
+    canReply: boolean
     replyPending?: boolean
     markReadOrUnreadPending?: boolean
     deletePending?: boolean

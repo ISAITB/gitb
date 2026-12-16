@@ -14,8 +14,9 @@
  */
 
 import {MessageChainItem} from './message-chain-item';
+import {MessageRecipientName} from './message-recipient-name';
 
-/** singleRecipientName is only present when recipientCount == 1 - otherwise the UI shows a clickable
+/** singleRecipient is only present when recipientCount == 1 - otherwise the UI shows a clickable
  * "(N recipients)" indicator that lazily loads the full list (see MessageService.getMessageRecipients). */
 export interface SentMessageDetail {
 
@@ -23,7 +24,7 @@ export interface SentMessageDetail {
     subject?: string
     body?: string
     recipientCount: number
-    singleRecipientName?: string
+    singleRecipient?: MessageRecipientName
     date: string
     important: boolean
     parentMessageId?: number

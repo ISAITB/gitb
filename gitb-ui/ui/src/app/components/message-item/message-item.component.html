@@ -9,7 +9,9 @@
             </div>
             @if (showOptions) {
                 <div class="btn-toolbar" (click)="$event.stopPropagation()">
-                    <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="replyPending" [disable]="markReadOrUnreadPending || deletePending" (click)="reply()" [appButtonTooltip]="'messages.reply' | t"><i [class]="Constants.BUTTON_ICON.REPLY"></i></button>
+                    @if (showReply) {
+                        <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="replyPending" [disable]="markReadOrUnreadPending || deletePending" (click)="reply()" [appButtonTooltip]="'messages.reply' | t"><i [class]="Constants.BUTTON_ICON.REPLY"></i></button>
+                    }
                     @if (this.read != undefined && this.showMarkReadOrUnread) {
                         @if (this.read) {
                             <button type="button" class="btn btn-sm btn-secondary" [icon]="true" [pending]="markReadOrUnreadPending" [disable]="replyPending || deletePending" (click)="markReadOrUnread()" [appButtonTooltip]="'messages.markUnread' | t"><i [class]="Constants.BUTTON_ICON.MESSAGE_UNREAD"></i></button>
@@ -27,11 +29,11 @@
         <div class="message-item-row peer-row">
             <div class="message-item-peer">
                 @if (peerCount > 1) {
-                    <span class="peer-label">{{ (peerLabel == 'To' ? 'messages.to' : 'messages.from') | t }}</span><app-pill [text]="'messages.recipientsCount' | t:{count: peerCount}" [shaded]="false"
+                    <span class="peer-label">{{ (peerLabel == 'To' ? 'messages.to' : 'messages.from') | t }}</span><app-pill class="recipients-pill" [clickable]="true" [text]="'messages.recipientsCount' | t:{count: peerCount}" [shaded]="false"
                         [actionIcon]="recipientsExpanded ? Constants.BUTTON_ICON.COLLAPSE_CIRCLE : Constants.BUTTON_ICON.EXPAND_CIRCLE"
                         [actionTooltip]="(recipientsExpanded ? 'common.button.collapse' : 'common.button.expand') | t"
                         (action)="toggleRecipients()"></app-pill>
-                    @if (loadingRecipientNames) {
+                    @if (loadingRecipientNames || (awaitingRecipients && recipientNames != undefined)) {
                         <i class="pill-pending-icon" [class]="Constants.BUTTON_ICON.PENDING_SMALL"></i>
                     }
                 } @else {
@@ -39,6 +41,9 @@
                 }
             </div>
             <div class="message-item-date">
+                @if (personal) {
+                    <app-marker-icon [icon]="Constants.BUTTON_ICON.USER" [tooltip]="'messages.recipientKind.personal' | t"></app-marker-icon>
+                }
                 <app-tag [label]="Constants.BUTTON_ICON.TIME" [icon]="true" [value]="date"></app-tag>
                 <app-collapsing-icon [isCollapsed]="!expanded" [padded]="false"></app-collapsing-icon>
             </div>
@@ -47,8 +52,8 @@
             <div [ngbCollapse]="!recipientsExpanded" [animation]="true">
                 @if (recipientNames != undefined) {
                     <div class="message-item-recipients">
-                        @for (name of recipientNames; track name) {
-                            <app-pill [text]="name" [shaded]="false"></app-pill>
+                        @for (recipient of recipientNames; track $index) {
+                            <app-pill [text]="recipient.name" [subText]="recipient.userName" [shaded]="false"></app-pill>
                         }
                     </div>
                 }

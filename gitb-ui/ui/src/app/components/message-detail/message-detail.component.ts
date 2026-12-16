@@ -16,6 +16,7 @@
 import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
 import {MessageService} from '../../services/message.service';
 import {MessageDetailView} from '../../types/message-detail-view';
+import {MessageRecipientName} from '../../types/message-recipient-name';
 
 /**
  * The panel below the message table showing the currently selected message's content. Kept as its own
@@ -51,7 +52,7 @@ export class MessageDetailComponent implements OnChanges {
   // the same per-id reply()/markOneRead()/deleteOne() methods it already uses for table rows.
   @Output() chainReplyRequested = new EventEmitter<{ id: number, subject?: string }>()
 
-  recipientNames?: string[]
+  recipientNames?: MessageRecipientName[]
   loadingNames = false
 
   constructor(

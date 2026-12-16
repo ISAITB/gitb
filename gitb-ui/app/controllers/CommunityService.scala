@@ -176,6 +176,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       val allowOrganisationSenderNames = requiredBodyParameter(request, ParameterNames.ALLOW_ORGANISATION_SENDER_NAMES).toBoolean
       val allowInternalMessages = requiredBodyParameter(request, ParameterNames.ALLOW_INTERNAL_MESSAGES).toBoolean
       val allowSessionComments = requiredBodyParameter(request, ParameterNames.ALLOW_SESSION_COMMENTS).toBoolean
+      val allowOrganisationMessages = requiredBodyParameter(request, ParameterNames.ALLOW_ORGANISATION_MESSAGES).toBoolean
       val interactionNotification = requiredBodyParameter(request, ParameterNames.COMMUNITY_INTERACTION_NOTIFICATION).toBoolean
       var selfRegType: Short = SelfRegistrationType.NotSupported.id.toShort
       var selfRegRestriction: Short = SelfRegistrationRestriction.NoRestriction.id.toShort
@@ -240,7 +241,8 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
             allowCertificateDownload, allowStatementManagement, allowSystemManagement,
             allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
             allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments,
-            domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, languages, translations
+            domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, languages,
+            allowOrganisationMessages, translations
           ).map { changes =>
             serverEventManager.publishCommunityUpdate(communityId, changes)
             ResponseConstructor.constructEmptyResponse

@@ -110,6 +110,8 @@ export class DataService {
   public onBreadcrumbChange$ = this.onBreadcrumbChangeSource.asObservable()
   private onUserLoaded = new ReplaySubject<void>(1)
   public onUserLoaded$ = this.onUserLoaded.asObservable()
+  private internalMessagesRevokedSource = new Subject<void>()
+  public onInternalMessagesRevoked$ = this.internalMessagesRevokedSource.asObservable()
   private onCommunityLoaded = new ReplaySubject<void>(1)
   public onCommunityLoaded$ = this.onCommunityLoaded.asObservable()
   private onMenuItemStatusChangeSource = new ReplaySubject<MenuItemStatusChange>(1)
@@ -2298,7 +2300,11 @@ export class DataService {
     if (this.community?.id != update.id) {
       return
     }
+    const messagesWereAvailable = this.internalMessagesAvailable()
     const changedKeys = Utils.applyChangedKeys(this.community, update)
+    if (messagesWereAvailable && !this.internalMessagesAvailable()) {
+      this.internalMessagesRevokedSource.next()
+    }
     if (changedKeys.includes('allowCommunityView')) {
       this.showCommunityViewMenu = !this.isCommunityAdmin && !this.isSystemAdmin && this.community.allowCommunityView
     }

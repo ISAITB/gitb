@@ -52,6 +52,7 @@ export class CreateCommunityComponent extends BaseComponent implements OnInit {
     allowOrganisationSenderNames: false,
     allowInternalMessages: true,
     allowSessionComments: true,
+    allowOrganisationMessages: true,
     interactionNotification: false,
     preferences: {
       menuCollapsed: true,
@@ -135,7 +136,7 @@ export class CreateCommunityComponent extends BaseComponent implements OnInit {
           this.community.selfRegJoinExisting, this.community.selfRegJoinAsAdmin,
           this.community.allowCertificateDownload!, this.community.allowStatementManagement!, this.community.allowSystemManagement!, this.community.allowPostTestOrganisationUpdates!,
           this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView!, this.community.allowUserManagement!, this.community.allowXmlReports!, this.community.allowObsoleteSessionDeletion!,
-          this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!, this.community.allowInternalMessages!, this.community.allowSessionComments!,
+          this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!, this.community.allowInternalMessages!, this.community.allowSessionComments!, this.community.allowOrganisationMessages!,
           this.community.domain?.id, this.community.preferences!, this.dataService.serializeTags(this.community.tags),
           this.dataService.dataTranslationsSupported ? { ...(this.community.translations ?? {}), ...(this.community.selfRegInstructionsEnabled ? {} : { selfRegTokenHelpText: {} }) } : undefined, this.community.languages ?? [])
           .subscribe(() => {

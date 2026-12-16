@@ -42,6 +42,8 @@ export interface MultiSelectConfig<T extends EntityWithId> {
   sortAvailableItems?: boolean
   enableSelectAll?: boolean
   textDecorator?: (item: T) => string
+  /** Multi-selection only. Decoration of the selected items, used instead of textDecorator (e.g. to also present the group that available items are listed under). */
+  selectedTextDecorator?: (item: T) => string
   iconField?: string
   /** Optional field name for a per-item colour override applied to `iconField`'s icon. */
   iconColourField?: string

@@ -53,7 +53,9 @@ case class Communities(
                         latestStatusLabel: Option[String],
                         tags: Option[String],
                         domain: Option[Long],
-                        languages: Option[String]) {
+                        languages: Option[String],
+                        // Whether organisation users may send internal messages within their own organisation.
+                        allowOrganisationMessages: Boolean) {
 
   def withApiKey(apiKey: String): Communities = {
     copy(apiKey = apiKey)
@@ -100,7 +102,8 @@ class Community(
                  _defaultSelfRegOrganisation: Option[Organizations],
                  _defaultUserPreferences: Option[UserPreferenceDefaults],
                  _tags: Option[String],
-                 _languages: Option[String]) {
+                 _languages: Option[String],
+                 _allowOrganisationMessages: Boolean) {
   var id:Long = _id
   var shortname:String = _shortname
   var fullname:String = _fullname
@@ -141,6 +144,7 @@ class Community(
   var tags: Option[String] = _tags
   // The additional (non-default) languages enabled for the community, as a comma-separated list (see CommunityLanguages)
   var languages: Option[String] = _languages
+  var allowOrganisationMessages: Boolean = _allowOrganisationMessages
 
   def this(_case:Communities, _domain:Option[Domain], _defaultSelfRegOrganisation: Option[Organizations], _defaultUserPreferences: Option[UserPreferenceDefaults]) =
     this(
@@ -182,7 +186,8 @@ class Community(
       _defaultSelfRegOrganisation,
       _defaultUserPreferences,
       _case.tags,
-      _case.languages
+      _case.languages,
+      _case.allowOrganisationMessages
     )
 
   def this(_case:Communities, _domain:Option[Domain], _defaultSelfRegOrganisation: Option[Organizations]) =
@@ -231,7 +236,8 @@ class Community(
       None,
       tags,
       d,
-      languages
+      languages,
+      allowOrganisationMessages
     )
   }
 

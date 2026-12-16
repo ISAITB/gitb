@@ -24,7 +24,8 @@
 .recipient-row {
     display: flex;
     align-items: center;
-    gap: 15px;
+    // Matches the space above the user selector shown below these.
+    gap: 8px;
     flex-wrap: wrap;
 }
 
@@ -33,10 +34,10 @@
     flex-grow: 1;
 
     // When the Test Bed administrator's two selectors share a row, split the row exactly 50/50 (half the
-    // 15px gap subtracted from each) rather than just letting flex-grow fill leftover space unevenly.
+    // 8px gap subtracted from each) rather than just letting flex-grow fill leftover space unevenly.
     // min-width preserves the existing wrap-to-full-width-rows threshold on narrow screens.
     &.recipient-col-half {
-        flex: 1 1 calc(50% - 7.5px);
+        flex: 1 1 calc(50% - 4px);
         min-width: 200px;
     }
 }

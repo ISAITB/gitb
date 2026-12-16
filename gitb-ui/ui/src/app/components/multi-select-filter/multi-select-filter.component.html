@@ -36,7 +36,9 @@
                                             <i class="optionIcon" [ngClass]="item[config.iconField]" [style.color]="config.iconColourField ? item[config.iconColourField] : null"></i>
                                         }
                                         {{ item[config.textField] }}
-                                        @if (config.textDecorator) {
+                                        @if (config.selectedTextDecorator) {
+                                            <span class="item-text-decoration">{{ config.selectedTextDecorator(item) }}</span>
+                                        } @else if (config.textDecorator) {
                                             <span class="item-text-decoration">{{ config.textDecorator(item) }}</span>
                                         }
                                     </label>

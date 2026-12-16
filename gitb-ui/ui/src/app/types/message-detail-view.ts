@@ -30,9 +30,13 @@ export interface MessageDetailView {
     parentMessageId?: number
     // Only meaningful for received messages - drives the read/unread option shown in the header's options menu.
     read?: boolean
-    // Only meaningful for received messages - the sender's user name, already filtered server-side for
+    // The user name of the sender (received) or single recipient (sent), already filtered server-side for
     // the viewer (see MessageManager.resolveSenderUserName); undefined means it should not be shown.
-    senderUserName?: string
+    peerUserName?: string
+    // Only meaningful for received messages - whether the message was addressed to the viewer personally.
+    personal?: boolean
+    // False if a reply is not possible (only relevant for received messages).
+    canReply?: boolean
     chain: MessageChainItem[]
 
 }

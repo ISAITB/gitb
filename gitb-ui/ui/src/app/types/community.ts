@@ -56,6 +56,7 @@ export interface Community extends CommunityLimited {
   allowOrganisationSenderNames: boolean;
   allowInternalMessages: boolean;
   allowSessionComments: boolean;
+  allowOrganisationMessages: boolean;
   apiKey?: string;
   preferences?: UserPreferences
   tags?: TagData[]

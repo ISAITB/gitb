@@ -200,6 +200,7 @@ object ParameterNames {
   val ALLOW_OBSOLETE_SESSION_DELETION = "allow_obsolete_session_deletion"
   val ALLOW_ADMIN_SENDER_NAMES = "allow_admin_sender_names"
   val ALLOW_ORGANISATION_SENDER_NAMES = "allow_organisation_sender_names"
+  val ALLOW_ORGANISATION_MESSAGES = "allow_organisation_messages"
   val ALLOW_INTERNAL_MESSAGES = "allow_internal_messages"
   val ALLOW_SESSION_COMMENTS = "allow_session_comments"
   //TestService parameters
@@ -364,6 +365,8 @@ object ParameterNames {
   val SHOW_READ = "show_read"
   val SHOW_UNREAD = "show_unread"
   val SHOW_IMPORTANT = "show_important"
+  val SHOW_PERSONAL = "show_personal"
+  val SHOW_ORGANISATION = "show_organisation"
   val READ = "read"
   val SENT = "sent"
   val PARENT_MESSAGE_ID = "parent_message_id"

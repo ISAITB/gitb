@@ -35,6 +35,7 @@ import { MessageDetailView } from '../../../types/message-detail-view';
 import { ReceivedMessage } from '../../../types/received-message';
 import { SentMessage } from '../../../types/sent-message';
 import { MessageTarget } from '../../../types/message-target';
+import { RecipientUserOption } from '../../../types/recipient-user-option';
 import { RecipientOption } from '../../../types/recipient-option';
 import { ReplyTargetInfo } from '../../../types/reply-target-info';
 import { MessageChainItem } from '../../../types/message-chain-item';
@@ -76,6 +77,8 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   filterText?: string
   showRead = true
   showUnread = true
+  showPersonal = true
+  showOrganisation = true
   showImportant = false
   dateRange: DateRange = {}
 
@@ -149,6 +152,10 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
       [
         { key: 'read', label: this.i18n.t('settings.messages.readMessages'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_READ+' fa-fw' },
         { key: 'unread', label: this.i18n.t('settings.messages.unreadMessages'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD+' fa-fw' }
+      ],
+      [
+        { key: 'personal', label: this.i18n.t('settings.messages.personalMessages'), default: true, iconClass: Constants.BUTTON_ICON.USER+' fa-fw' },
+        { key: 'organisation', label: this.i18n.t('settings.messages.organisationMessages'), default: true, iconClass: Constants.BUTTON_ICON.ORGANISATION+' fa-fw' }
       ],
       [
         { key: 'important', label: this.i18n.t('settings.messages.onlyImportant'), default: false, iconClass: Constants.BUTTON_ICON.MESSAGE_IMPORTANT+' fa-fw' }
@@ -303,6 +310,8 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     if (!this.sentView) {
       this.showRead = choices['read']
       this.showUnread = choices['unread']
+      this.showPersonal = choices['personal']
+      this.showOrganisation = choices['organisation']
     }
     this.showImportant = choices['important']
     this.load(1)
@@ -539,7 +548,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     const rows$: Observable<{ rows: MessageRowView[], count?: number }> = this.sentView
       ? this.messageService.getSentMessages(page, limit, this.appliedFilterText, this.showImportant, dateAfter, dateBefore, this.sortColumn, this.sortOrder, this.peerFilterTargets)
         .pipe(map((result) => ({ rows: result.data.map((m) => this.toSentRow(m)), count: result.count })))
-      : this.messageService.getReceivedMessages(page, limit, this.appliedFilterText, this.showRead, this.showUnread, this.showImportant, dateAfter, dateBefore, this.sortColumn, this.sortOrder, this.peerFilterTargets)
+      : this.messageService.getReceivedMessages(page, limit, this.appliedFilterText, this.showRead, this.showUnread, this.showPersonal, this.showOrganisation, this.showImportant, dateAfter, dateBefore, this.sortColumn, this.sortOrder, this.peerFilterTargets)
         .pipe(map((result) => ({ rows: result.data.map((m) => this.toReceivedRow(m)), count: result.count })))
     if (!this.sentView) {
       this.dataService.updateMenuItemStatus(MenuItem.myMessages, MenuItemStatus.None)
@@ -556,7 +565,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   }
 
   private toReceivedRow(m: ReceivedMessage): MessageRowView {
-    return { id: m.id, subject: m.subject, bodyPreview: m.bodyPreview, peerName: m.senderName, peerCount: 1, date: m.date, important: m.important, read: m.read, parentMessageId: m.parentMessageId }
+    return { id: m.id, subject: m.subject, bodyPreview: m.bodyPreview, peerName: m.senderName, peerCount: 1, date: m.date, important: m.important, read: m.read, personal: m.personal, canReply: m.canReply, parentMessageId: m.parentMessageId }
   }
 
   private toSentRow(m: SentMessage): MessageRowView {
@@ -572,8 +581,8 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     }
     this.detailLoading = true
     const detail$: Observable<MessageDetailView> = this.sentView
-      ? this.messageService.getSentMessage(row.id).pipe(map((detail) => ({ id: detail.id, subject: detail.subject, body: detail.body, peerName: detail.singleRecipientName ?? '', peerCount: detail.recipientCount, date: detail.date, important: detail.important, parentMessageId: detail.parentMessageId, chain: detail.chain })))
-      : this.messageService.getReceivedMessage(row.id).pipe(map((detail) => ({ id: detail.id, subject: detail.subject, body: detail.body, peerName: detail.senderName, senderUserName: detail.senderUserName, peerCount: 1, date: detail.date, important: detail.important, parentMessageId: detail.parentMessageId, read: true, chain: detail.chain })))
+      ? this.messageService.getSentMessage(row.id).pipe(map((detail) => ({ id: detail.id, subject: detail.subject, body: detail.body, peerName: detail.singleRecipient?.name ?? '', peerUserName: detail.singleRecipient?.userName, peerCount: detail.recipientCount, date: detail.date, important: detail.important, parentMessageId: detail.parentMessageId, chain: detail.chain })))
+      : this.messageService.getReceivedMessage(row.id).pipe(map((detail) => ({ id: detail.id, subject: detail.subject, body: detail.body, peerName: detail.senderName, peerUserName: detail.senderUserName, peerCount: 1, date: detail.date, important: detail.important, parentMessageId: detail.parentMessageId, read: true, personal: detail.personal, canReply: detail.canReply, chain: detail.chain })))
     detail$.subscribe((detail) => {
       this.selectedDetail = detail
       // The rows may have been refreshed while the message was being loaded.
@@ -612,7 +621,8 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
   }
 
   showReply(): boolean {
-    return this.checkedMessages().length == 1
+    const checked = this.checkedMessages()
+    return checked.length == 1 && checked[0].canReply !== false
   }
 
   /** Loads everything a reply needs. */
@@ -620,7 +630,7 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
     pendingSetters.forEach((f) => f(true))
     forkJoin([this.messageService.getMessageChain(id), this.messageService.getReplyTarget(id)]).subscribe(([chain, target]) => {
       const seed = this.buildReplySeed(target)
-      this.messageComposeService.openReply(id, 'RE: '+(subject || ''), chain, seed.recipients, seed.recipientDisplay, seed.adminCommunitySelection)
+      this.messageComposeService.openReply(id, 'RE: '+(subject || ''), chain, seed.recipients, seed.recipientDisplay, seed.adminCommunitySelection, this.buildReplyUserSelection(target))
     }).add(() => pendingSetters.forEach((f) => f(false)))
   }
 
@@ -661,6 +671,15 @@ export class MessagesComponent extends BaseComponent implements OnInit, AfterVie
         : { id: -1, fname: this.i18n.t('settings.messages.communityAdministrator'), targetType: TT.COMMUNITY_ADMIN }
       return { recipients: [{ targetType: option.targetType!, organisationId: option.organisationId }], recipientDisplay: [option] }
     }
+  }
+
+  /** The sending user to pre-select for a reply, if the replier may address them individually. */
+  private buildReplyUserSelection(info?: ReplyTargetInfo): RecipientUserOption[] {
+    if (!info || info.targetType == undefined || info.senderUserId == undefined) {
+      return []
+    }
+    // The organisation and group are completed once the recipient's users are loaded by the compose modal.
+    return [{ id: info.senderUserId, fname: info.senderUserName ?? this.i18n.t('messages.compose.messageSender'), targetType: info.targetType, organisationId: info.organisationId ?? -1, group: '' }]
   }
 
   checkedMessages(): MessageRowView[] {

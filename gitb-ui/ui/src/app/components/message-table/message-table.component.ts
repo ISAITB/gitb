@@ -76,6 +76,21 @@ export class MessageTableComponent implements OnChanges, AfterViewChecked {
     return this.data.some(m => m.important)
   }
 
+  private static readonly INDICATOR_WIDTH = 30
+  // The space between the indicators and the date (matching their padding in the stylesheet).
+  private static readonly INDICATORS_GAP = 10
+
+  get hasPersonalMessage(): boolean {
+    return this.mode === 'received' && this.data.some(m => m.personal)
+  }
+
+  /** The space reserved before the dates for the indicators applicable to any of the listed messages. */
+  get indicatorsWidth(): number {
+    const indicators = [this.hasPersonalMessage]
+    const count = indicators.filter(applicable => applicable).length
+    return count == 0 ? 0 : count * MessageTableComponent.INDICATOR_WIDTH + MessageTableComponent.INDICATORS_GAP
+  }
+
   get hasRows(): boolean {
     return this.data.length > 0
   }
@@ -152,9 +167,10 @@ export class MessageTableComponent implements OnChanges, AfterViewChecked {
   }
 
   private loadRowOptions(row: MessageRowView): Observable<CheckboxOption[][]> {
-    const options: CheckboxOption[] = [
-      { key: 'reply', label: this.i18n.t('messages.reply'), default: true, iconClass: Constants.BUTTON_ICON.REPLY }
-    ]
+    const options: CheckboxOption[] = []
+    if (row.canReply !== false) {
+      options.push({ key: 'reply', label: this.i18n.t('messages.reply'), default: true, iconClass: Constants.BUTTON_ICON.REPLY })
+    }
     if (this.mode == 'received') {
       if (row.read) {
         options.push({ key: 'unread', label: this.i18n.t('messages.markUnread'), default: true, iconClass: Constants.BUTTON_ICON.MESSAGE_UNREAD })

@@ -15,6 +15,7 @@
 
 import { MessageTarget } from './message-target';
 import { RecipientOption } from './recipient-option';
+import { RecipientUserOption } from './recipient-user-option';
 import { MessageChainItem } from './message-chain-item';
 
 /** The in-progress state of a message being composed - held by MessageComposeService so it survives the
@@ -34,6 +35,10 @@ export interface MessageDraft {
     // The picker's selected items, retained only so the "Send to:" control(s) can restore their visual
     // selection when the modal is re-created on maximise.
     recipientDisplay: RecipientOption[]
+    // The individual users selected among those of the recipients (none meaning all users).
+    userSelection?: RecipientUserOption[]
+    // Reply only - the pre-selected (sending) user, if any.
+    pristineUserIds?: number[]
     // Test Bed administrator only: the first-stage community picker's current selection.
     adminCommunitySelection?: RecipientOption
     // Set when this draft is a reply - the id of the message being replied to. The recipient picker(s)

@@ -423,8 +423,11 @@ export class MultiSelectFilterComponent<T extends EntityWithId> implements OnIni
   }
 
   private updateLabel() {
+    // These texts may be changed by the owner along with the items.
+    this.searchPlaceholder = this.config.searchPlaceholder ?? this.searchPlaceholder
+    this.noItemsMessage = this.config.noItemsMessage ?? this.noItemsMessage
     if (this.selectedItemIds.length == 0) {
-      this.filterLabel = this.defaultFilterLabel
+      this.filterLabel = this.config.filterLabel ?? this.defaultFilterLabel
     } else {
       if (this.config.singleSelection == true) {
         if (this.config.singleSelectionPersistent == true) {

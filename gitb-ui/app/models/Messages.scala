@@ -22,4 +22,5 @@ case class Messages(id: Long, subject: Option[String], body: Option[String], bod
                     parentMessageId: Option[Long], threadId: Long,
                     senderId: Option[Long], senderNameSnapshot: String,
                     senderUserId: Option[Long], senderUserNameSnapshot: Option[String], important: Boolean, senderType: Short,
-                    singleRecipientType: Option[Short], singleRecipientNameSnapshot: Option[String], recipientCount: Int)
+                    singleRecipientType: Option[Short], singleRecipientNameSnapshot: Option[String], recipientCount: Int,
+                    singleRecipientUserNameSnapshot: Option[String])
