@@ -58,13 +58,15 @@ export class ReportSupportService {
   /**
    * Whether the current user may download a certificate for a conformance statement or overview with the provided
    * status. Administrators always can, whereas other users can only if the community allows it and the status is
-   * successful. Certificates may also need to be enabled for the specific overview level (see overviewCertificateAvailable).
+   * successful (or the community allows certificates for any status). Certificates may also need to be enabled for
+   * the specific overview level (see overviewCertificateAvailable).
    */
   canDownloadCertificate(status: string|undefined): boolean {
     if (this.isAdministrator()) {
       return true
     }
-    return status == Constants.TEST_CASE_RESULT.SUCCESS && this.dataService.community?.allowCertificateDownload == true
+    const community = this.dataService.community
+    return community?.allowCertificateDownload == true && (community.allowCertificateDownloadAnyStatus == true || status == Constants.TEST_CASE_RESULT.SUCCESS)
   }
 
   /**

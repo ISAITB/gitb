@@ -42,6 +42,7 @@ export interface Community extends CommunityLimited {
   domain?: Domain;
   domainId?: number;
   allowCertificateDownload: boolean;
+  allowCertificateDownloadAnyStatus?: boolean;
   allowSystemManagement: boolean;
   allowStatementManagement: boolean;
   allowPostTestOrganisationUpdates: boolean;

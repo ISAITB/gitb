@@ -301,6 +301,12 @@
                     </label>
                 </div>
                 <div class="form-check pb-2">
+                    <input class="form-check-input" type="checkbox" id="allowCertificateDownloadAnyStatus" name="allowCertificateDownloadAnyStatus" [(ngModel)]="community.allowCertificateDownloadAnyStatus" [ngModelOptions]="{standalone: true}" [disabled]="!community.allowCertificateDownload">
+                    <label class="form-check-label" for="allowCertificateDownloadAnyStatus">{{ 'admin.community.permCertificatesAnyStatus' | t }}
+                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permCertificatesAnyStatusTooltip' | t"></div>
+                    </label>
+                </div>
+                <div class="form-check pb-2">
                     <input class="form-check-input" type="checkbox" id="allowXmlReports" name="allowXmlReports" [(ngModel)]="community.allowXmlReports" [ngModelOptions]="{standalone: true}">
                     <label class="form-check-label" for="allowXmlReports">{{ 'admin.community.permXmlReports' | t }}
                         <div class="col-auto d-inline-flex" app-tooltip [inline]="true" inlineType="checkLabelText" [tbTooltip]="'admin.community.permXmlReportsTooltip' | t"></div>

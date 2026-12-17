@@ -35,6 +35,8 @@ case class Communities(
                         selfRegJoinExisting: Boolean,
                         selfRegJoinAsAdmin: Boolean,
                         allowCertificateDownload: Boolean,
+                        // Whether organisation users may download certificates regardless of the testing status (effective only if allowCertificateDownload is set).
+                        allowCertificateDownloadAnyStatus: Boolean,
                         allowStatementManagement: Boolean,
                         allowSystemManagement: Boolean,
                         allowPostTestOrganisationUpdates: Boolean,
@@ -83,6 +85,7 @@ class Community(
                  _selfRegJoinExisting: Boolean,
                  _selfRegJoinAsAdmin: Boolean,
                  _allowCertificateDownload: Boolean,
+                 _allowCertificateDownloadAnyStatus: Boolean,
                  _allowStatementManagement: Boolean,
                  _allowSystemManagement: Boolean,
                  _allowPostTestOrganisationUpdates: Boolean,
@@ -123,6 +126,7 @@ class Community(
   var selfRegJoinExisting:Boolean = _selfRegJoinExisting
   var selfRegJoinAsAdmin:Boolean = _selfRegJoinAsAdmin
   var allowCertificateDownload: Boolean = _allowCertificateDownload
+  var allowCertificateDownloadAnyStatus: Boolean = _allowCertificateDownloadAnyStatus
   var allowStatementManagement: Boolean = _allowStatementManagement
   var allowSystemManagement: Boolean = _allowSystemManagement
   var allowPostTestOrganisationUpdates: Boolean = _allowPostTestOrganisationUpdates
@@ -167,6 +171,7 @@ class Community(
       _case.selfRegJoinExisting,
       _case.selfRegJoinAsAdmin,
       _case.allowCertificateDownload,
+      _case.allowCertificateDownloadAnyStatus,
       _case.allowStatementManagement,
       _case.allowSystemManagement,
       _case.allowPostTestOrganisationUpdates,
@@ -218,6 +223,7 @@ class Community(
       selfRegJoinExisting,
       selfRegJoinAsAdmin,
       allowCertificateDownload,
+      allowCertificateDownloadAnyStatus,
       allowStatementManagement,
       allowSystemManagement,
       allowPostTestOrganisationUpdates,

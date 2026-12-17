@@ -103,7 +103,6 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
   statusCounters?: Counters
   lastUpdate?: string
   conformanceStatus = ''
-  allTestsSuccessful = false
   deletePending = false
   exportPending = false
   updateConfigurationPending = false
@@ -389,8 +388,11 @@ export class ConformanceStatementComponent extends BaseTabbedComponent implement
       this.hasTests = true
     }
     this.conformanceStatus = status.summary.result
-    this.allTestsSuccessful = this.conformanceStatus == Constants.TEST_CASE_RESULT.SUCCESS
     this.updateTestCaseFilterOptions()
+  }
+
+  get certificateDownloadAllowed(): boolean {
+    return this.reportSupportService.canDownloadCertificate(this.conformanceStatus)
   }
 
   private updateTestCaseFilterOptions() {

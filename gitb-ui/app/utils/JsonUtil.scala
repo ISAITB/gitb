@@ -896,6 +896,7 @@ object JsonUtil {
       "sname" -> community.shortname,
       "fname" -> community.fullname,
       "allowCertificateDownload" -> community.allowCertificateDownload,
+      "allowCertificateDownloadAnyStatus" -> community.allowCertificateDownloadAnyStatus,
       "allowStatementManagement" -> community.allowStatementManagement,
       "allowSystemManagement" -> community.allowSystemManagement,
       "allowPostTestOrganisationUpdates" -> community.allowPostTestOrganisationUpdates,

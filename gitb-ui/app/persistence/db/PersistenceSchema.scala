@@ -49,6 +49,7 @@ object PersistenceSchema {
     def selfRegJoinExisting = column[Boolean]("selfreg_join_existing")
     def selfRegJoinAsAdmin = column[Boolean]("selfreg_join_as_admin")
     def allowCertificateDownload = column[Boolean]("allow_certificate_download")
+    def allowCertificateDownloadAnyStatus = column[Boolean]("allow_certificate_download_any_status")
     def allowStatementManagement = column[Boolean]("allow_statement_management")
     def allowSystemManagement = column[Boolean]("allow_system_management")
     def allowPostTestOrganisationUpdates = column[Boolean]("allow_post_test_org_updates")
@@ -69,7 +70,7 @@ object PersistenceSchema {
     def domain = column[Option[Long]] ("domain")
     def languages = column[Option[String]]("languages")
     def allowOrganisationMessages = column[Boolean]("allow_organisation_messages")
-    def * = (id :: shortname :: fullname :: supportEmail :: selfRegType :: selfRegToken :: selfRegTokenHelpText :: selfRegNotification :: interactionNotification :: description :: selfRegRestriction :: selfRegForceTemplateSelection :: selfRegForceRequiredProperties :: selfRegAllowOrganisationTokens :: selfRegAllowOrganisationTokenManagement :: selfRegForceOrganisationTokenInput :: selfRegJoinExisting :: selfRegJoinAsAdmin :: allowCertificateDownload :: allowStatementManagement :: allowSystemManagement :: allowPostTestOrganisationUpdates :: allowPostTestSystemUpdates :: allowPostTestStatementUpdates :: allowAutomationApi :: allowCommunityView :: allowUserManagement :: allowXmlReports :: allowObsoleteSessionDeletion :: allowAdminSenderNames :: allowOrganisationSenderNames :: allowInternalMessages :: allowSessionComments :: apiKey :: latestStatusLabel :: tags :: domain :: languages :: allowOrganisationMessages :: HNil).mapTo[Communities]
+    def * = (id :: shortname :: fullname :: supportEmail :: selfRegType :: selfRegToken :: selfRegTokenHelpText :: selfRegNotification :: interactionNotification :: description :: selfRegRestriction :: selfRegForceTemplateSelection :: selfRegForceRequiredProperties :: selfRegAllowOrganisationTokens :: selfRegAllowOrganisationTokenManagement :: selfRegForceOrganisationTokenInput :: selfRegJoinExisting :: selfRegJoinAsAdmin :: allowCertificateDownload :: allowCertificateDownloadAnyStatus :: allowStatementManagement :: allowSystemManagement :: allowPostTestOrganisationUpdates :: allowPostTestSystemUpdates :: allowPostTestStatementUpdates :: allowAutomationApi :: allowCommunityView :: allowUserManagement :: allowXmlReports :: allowObsoleteSessionDeletion :: allowAdminSenderNames :: allowOrganisationSenderNames :: allowInternalMessages :: allowSessionComments :: apiKey :: latestStatusLabel :: tags :: domain :: languages :: allowOrganisationMessages :: HNil).mapTo[Communities]
   }
   val communities = TableQuery[CommunitiesTable]
   val insertCommunity = communities returning communities.map(_.id)

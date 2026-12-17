@@ -441,6 +441,7 @@ object ParameterExtractor {
     val email = optionalBodyParameter(request, ParameterNames.COMMUNITY_EMAIL)
     val description = optionalBodyParameter(request, ParameterNames.DESCRIPTION)
     val allowCertificateDownload = requiredBodyParameter(request, ParameterNames.ALLOW_CERTIFICATE_DOWNLOAD).toBoolean
+    val allowCertificateDownloadAnyStatus = optionalBooleanBodyParameter(request, ParameterNames.ALLOW_CERTIFICATE_DOWNLOAD_ANY_STATUS).getOrElse(false)
     val allowStatementManagement = requiredBodyParameter(request, ParameterNames.ALLOW_STATEMENT_MANAGEMENT).toBoolean
     val allowSystemManagement = requiredBodyParameter(request, ParameterNames.ALLOW_SYSTEM_MANAGEMENT).toBoolean
     val allowPostTestOrganisationUpdate = requiredBodyParameter(request, ParameterNames.ALLOW_POST_TEST_ORG_UPDATE).toBoolean
@@ -516,7 +517,7 @@ object ParameterExtractor {
       0L, sname, fname, email, selfRegType, selfRegToken, selfRegTokenHelpText, selfRegNotification, interactionNotification, description,
       selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties, selfRegAllowOrganisationTokens, selfRegAllowOrganisationTokenManagement,
       selfRegForceOrganisationTokenInput, selfRegJoinExisting, selfRegJoinAsAdmin,
-      allowCertificateDownload, allowStatementManagement, allowSystemManagement,
+      allowCertificateDownload, allowCertificateDownloadAnyStatus, allowStatementManagement, allowSystemManagement,
       allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
       allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments,
       CryptoUtil.generateApiKey(), None, tags, domainId, CommunityLanguages.serialise(languages),

@@ -234,7 +234,7 @@ export class CommunityService {
     interactionNotification: boolean, description: string|undefined, selfRegForceTemplate: boolean|undefined, selfRegForceProperties: boolean|undefined,
     selfRegAllowOrganisationTokens: boolean|undefined, selfRegAllowOrganisationTokenManagement: boolean|undefined, selfRegForceOrganisationTokenInput: boolean|undefined,
     selfRegJoinExisting: boolean|undefined, selfRegJoinAsAdmin: boolean|undefined,
-    allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
+    allowCertificateDownload: boolean, allowCertificateDownloadAnyStatus: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean, allowInternalMessages: boolean, allowSessionComments: boolean, allowOrganisationMessages: boolean,
     domainId: number|undefined, userPreferences: UserPreferences, tags: string|undefined, translations?: DataTranslations, languages?: string[]) {
@@ -244,6 +244,7 @@ export class CommunityService {
       community_email: email,
       description: description,
       allow_certificate_download: allowCertificateDownload,
+      allow_certificate_download_any_status: allowCertificateDownloadAnyStatus,
       allow_statement_management: allowStatementManagement,
       allow_system_management: allowSystemManagement,
       allow_post_test_org_update: allowPostTestOrganisationUpdate,
@@ -312,7 +313,7 @@ export class CommunityService {
     interactionNotification: boolean, description: string|undefined, selfRegForceTemplate: boolean|undefined, selfRegForceProperties: boolean|undefined,
     selfRegAllowOrganisationTokens: boolean|undefined, selfRegAllowOrganisationTokenManagement: boolean|undefined, selfRegForceOrganisationTokenInput: boolean|undefined,
     selfRegDefaultOrganisation: number|undefined, selfRegJoinExisting: boolean|undefined, selfRegJoinAsAdmin: boolean|undefined,
-    allowCertificateDownload: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
+    allowCertificateDownload: boolean, allowCertificateDownloadAnyStatus: boolean, allowStatementManagement: boolean, allowSystemManagement: boolean, allowPostTestOrganisationUpdate: boolean,
     allowPostTestSystemUpdate: boolean, allowPostTestStatementUpdate: boolean, allowAutomationApi: boolean|undefined, allowCommunityView: boolean, allowUserManagement: boolean, allowXmlReports: boolean, allowObsoleteSessionDeletion: boolean,
     allowAdminSenderNames: boolean, allowOrganisationSenderNames: boolean, allowInternalMessages: boolean, allowSessionComments: boolean, allowOrganisationMessages: boolean,
     domainId: number|undefined, userPreferences: UserPreferences, forceUserPreferenceUpdate: boolean, tags: string|undefined, translations?: DataTranslations, languages?: string[]) {
@@ -322,6 +323,7 @@ export class CommunityService {
       community_email: email,
       description: description,
       allow_certificate_download: allowCertificateDownload,
+      allow_certificate_download_any_status: allowCertificateDownloadAnyStatus,
       allow_statement_management: allowStatementManagement,
       allow_system_management: allowSystemManagement,
       allow_post_test_org_update: allowPostTestOrganisationUpdate,

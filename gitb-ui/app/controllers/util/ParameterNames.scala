@@ -188,6 +188,7 @@ object ParameterNames {
   val COMMUNITY_INTERACTION_NOTIFICATION = "interaction_notification"
   val SELFREG_TOKEN = "selfreg_token"
   val ALLOW_CERTIFICATE_DOWNLOAD = "allow_certificate_download"
+  val ALLOW_CERTIFICATE_DOWNLOAD_ANY_STATUS = "allow_certificate_download_any_status"
   val ALLOW_STATEMENT_MANAGEMENT = "allow_statement_management"
   val ALLOW_SYSTEM_MANAGEMENT = "allow_system_management"
   val ALLOW_POST_TEST_ORG_UPDATE = "allow_post_test_org_update"

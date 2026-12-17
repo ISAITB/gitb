@@ -1564,6 +1564,7 @@ class ExportManager @Inject() (repositoryUtils: RepositoryUtils,
         // The label of the latest conformance status is not part of the export.
         ExportTranslations.toXml(translationsOf(data.translations, DataTranslationManager.EntityCommunity, community.get.id).view.filterKeys(_ != DataTranslationManager.FieldLatestStatusLabel).toMap).foreach(communityData.setDataTranslations)
         communityData.setAllowCertificateDownload(community.get.allowCertificateDownload)
+        communityData.setAllowCertificateDownloadAnyStatus(community.get.allowCertificateDownloadAnyStatus)
         communityData.setAllowStatementManagement(community.get.allowStatementManagement)
         communityData.setAllowSystemManagement(community.get.allowSystemManagement)
         communityData.setAllowPostTestOrganisationUpdates(community.get.allowPostTestOrganisationUpdates)

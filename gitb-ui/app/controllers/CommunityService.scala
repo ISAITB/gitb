@@ -159,6 +159,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
       val email = ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMUNITY_EMAIL)
       val description = ParameterExtractor.optionalBodyParameter(request, ParameterNames.DESCRIPTION)
       val allowCertificateDownload = ParameterExtractor.requiredBodyParameter(request, ParameterNames.ALLOW_CERTIFICATE_DOWNLOAD).toBoolean
+      val allowCertificateDownloadAnyStatus = ParameterExtractor.optionalBooleanBodyParameter(request, ParameterNames.ALLOW_CERTIFICATE_DOWNLOAD_ANY_STATUS).getOrElse(false)
       val allowStatementManagement = requiredBodyParameter(request, ParameterNames.ALLOW_STATEMENT_MANAGEMENT).toBoolean
       val allowSystemManagement = requiredBodyParameter(request, ParameterNames.ALLOW_SYSTEM_MANAGEMENT).toBoolean
       val allowPostTestOrganisationUpdate = requiredBodyParameter(request, ParameterNames.ALLOW_POST_TEST_ORG_UPDATE).toBoolean
@@ -238,7 +239,7 @@ class CommunityService @Inject() (authorizedAction: AuthorizedAction,
             communityId, shortName, fullName, email, selfRegType, selfRegToken, selfRegTokenHelpText, selfRegNotification,
             interactionNotification, description, selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties, selfRegAllowOrganisationTokens,
             selfRegAllowOrganisationTokenManagement, selfRegForceOrganisationTokenInput, selfRegJoinExisting, selfRegJoinJoinAsAdmin,
-            allowCertificateDownload, allowStatementManagement, allowSystemManagement,
+            allowCertificateDownload, allowCertificateDownloadAnyStatus, allowStatementManagement, allowSystemManagement,
             allowPostTestOrganisationUpdate, allowPostTestSystemUpdate, allowPostTestStatementUpdate, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
             allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments,
             domainId, selfRegDefaultOrganisation, Some(ParameterExtractor.extractUserPreferenceDefaults(request)), forceUserPreferences, tags, languages,

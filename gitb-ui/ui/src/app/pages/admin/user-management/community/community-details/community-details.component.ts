@@ -518,7 +518,7 @@ export class CommunityDetailsComponent extends BaseTabbedComponent implements On
       this.community.interactionNotification, descriptionToUse, this.community.selfRegForceTemplateSelection, this.community.selfRegForceRequiredProperties,
       this.community.selfRegAllowOrganisationTokens, this.community.selfRegAllowOrganisationTokenManagement, this.community.selfRegForceOrganisationTokenInput, selfRegDefaultOrganisationId,
       this.community.selfRegJoinExisting, this.community.selfRegJoinAsAdmin,
-      this.community.allowCertificateDownload!, this.community.allowStatementManagement!, this.community.allowSystemManagement!, this.community.allowPostTestOrganisationUpdates!,
+      this.community.allowCertificateDownload!, this.community.allowCertificateDownloadAnyStatus == true, this.community.allowStatementManagement!, this.community.allowSystemManagement!, this.community.allowPostTestOrganisationUpdates!,
       this.community.allowPostTestSystemUpdates!, this.community.allowPostTestStatementUpdates!, this.community.allowAutomationApi, this.community.allowCommunityView, this.community.allowUserManagement, this.community.allowXmlReports, this.community.allowObsoleteSessionDeletion!,
       this.community.allowAdminSenderNames!, this.community.allowOrganisationSenderNames!, this.community.allowInternalMessages, this.community.allowSessionComments, this.community.allowOrganisationMessages,
       this.community.domain?.id, this.community.preferences!, forceUserPreferenceUpdate, this.dataService.serializeTags(this.community!.tags),

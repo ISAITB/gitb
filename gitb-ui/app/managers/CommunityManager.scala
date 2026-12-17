@@ -445,7 +445,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           interactionNotification = input.interactionNotifications.getOrElse(false), input.description, SelfRegistrationRestriction.NoRestriction.id.toShort,
           selfRegForceTemplateSelection = false, selfRegForceRequiredProperties = false, selfRegAllowOrganisationTokens = false, selfRegAllowOrganisationTokenManagement = false,
           selfRegForceOrganisationTokenInput = false, selfRegJoinExisting = false, selfRegJoinAsAdmin = true,
-          allowCertificateDownload = false, allowStatementManagement = true, allowSystemManagement = true, allowPostTestOrganisationUpdates = true,
+          allowCertificateDownload = false, allowCertificateDownloadAnyStatus = false, allowStatementManagement = true, allowSystemManagement = true, allowPostTestOrganisationUpdates = true,
           allowPostTestSystemUpdates = true, allowPostTestStatementUpdates = true,
           allowAutomationApi = true, allowCommunityView = false, allowUserManagement = true, allowXmlReports = true, allowObsoleteSessionDeletion = true,
           allowAdminSenderNames = false, allowOrganisationSenderNames = false, allowInternalMessages = true, allowSessionComments = true,
@@ -582,7 +582,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                                                 selfRegType: Short, selfRegToken: Option[String], selfRegTokenHelpText: Option[String], selfRegNotification: Boolean, interactionNotification: Boolean,
                                                 description: Option[String], selfRegRestriction: Short, selfRegForceTemplateSelection: Boolean, selfRegForceRequiredProperties: Boolean,
                                                 selfRegAllowOrganisationTokens: Boolean, selfRegAllowOrganisationTokenManagement: Boolean, selfRegForceOrganisationTokenInput: Boolean,
-                                                selfRegJoinExisting: Boolean, selfRegJoinAsAdmin: Boolean, allowCertificateDownload: Boolean, allowStatementManagement: Boolean, allowSystemManagement: Boolean,
+                                                selfRegJoinExisting: Boolean, selfRegJoinAsAdmin: Boolean, allowCertificateDownload: Boolean, allowCertificateDownloadAnyStatus: Boolean, allowStatementManagement: Boolean, allowSystemManagement: Boolean,
                                                 allowPostTestOrganisationUpdates: Boolean, allowPostTestSystemUpdates: Boolean, allowPostTestStatementUpdates: Boolean, allowAutomationApi: Option[Boolean], allowCommunityView: Boolean, allowUserManagement: Boolean, allowXmlReports: Boolean, allowObsoleteSessionDeletion: Boolean,
                                                 allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean, allowInternalMessages: Boolean, allowSessionComments: Boolean,
                                                 apiKey: Option[String], domainId: Option[Long], checkApiKeyUniqueness: Boolean, userPreferences: Option[UserPreferenceDefaults], overrideExistingUserPreferences: Boolean, tags: Option[String], languages: Option[String],
@@ -613,11 +613,11 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       _ <- PersistenceSchema.communities
         .filter(_.id === community.id)
         .map(c => (
-          c.supportEmail, c.domain, c.description, c.allowCertificateDownload, c.allowStatementManagement, c.allowSystemManagement,
+          c.supportEmail, c.domain, c.description, c.allowCertificateDownload, c.allowCertificateDownloadAnyStatus, c.allowStatementManagement, c.allowSystemManagement,
           c.allowPostTestOrganisationUpdates, c.allowPostTestSystemUpdates, c.allowPostTestStatementUpdates, c.allowCommunityView,
           c.allowUserManagement, c.allowXmlReports, c.allowObsoleteSessionDeletion, c.allowAdminSenderNames, c.allowOrganisationSenderNames, c.allowInternalMessages, c.allowSessionComments, c.allowOrganisationMessages, c.interactionNotification, c.tags, c.languages
         ))
-        .update(supportEmail, domainId, description, allowCertificateDownload, allowStatementManagement, allowSystemManagement,
+        .update(supportEmail, domainId, description, allowCertificateDownload, allowCertificateDownloadAnyStatus, allowStatementManagement, allowSystemManagement,
           allowPostTestOrganisationUpdates, allowPostTestSystemUpdates, allowPostTestStatementUpdates, allowCommunityView,
           allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion, allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments, allowOrganisationMessages, interactionNotification, tags,
           languages // Stored as provided: callers filter user input, but languages recorded by an import are kept.
@@ -749,7 +749,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           community.selfRegRestriction, community.selfRegForceTemplateSelection, community.selfRegForceRequiredProperties,
           community.selfRegAllowOrganisationTokens, community.selfRegAllowOrganisationTokenManagement, community.selfRegForceOrganisationTokenInput,
           community.selfRegJoinExisting, community.selfRegJoinAsAdmin,
-          community.allowCertificateDownload, community.allowStatementManagement, community.allowSystemManagement,
+          community.allowCertificateDownload, community.allowCertificateDownloadAnyStatus, community.allowStatementManagement, community.allowSystemManagement,
           community.allowPostTestOrganisationUpdates, community.allowPostTestSystemUpdates, community.allowPostTestStatementUpdates,
           Some(community.allowAutomationApi), community.allowCommunityView, community.allowUserManagement, community.allowXmlReports, community.allowObsoleteSessionDeletion,
           community.allowAdminSenderNames, community.allowOrganisationSenderNames, community.allowInternalMessages, community.allowSessionComments, None, domainIdToUse,
@@ -774,7 +774,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
                       selfRegForceTemplateSelection: Boolean, selfRegForceRequiredProperties: Boolean,
                       selfRegAllowOrganisationTokens: Boolean, selfRegAllowOrganisationTokenManagement: Boolean,
                       selfRegForceOrganisationTokenInput: Boolean, selfRegJoinExisting: Boolean, selfRegJoinAsAdmin: Boolean,
-                      allowCertificateDownload: Boolean, allowStatementManagement: Boolean, allowSystemManagement: Boolean,
+                      allowCertificateDownload: Boolean, allowCertificateDownloadAnyStatus: Boolean, allowStatementManagement: Boolean, allowSystemManagement: Boolean,
                       allowPostTestOrganisationUpdates: Boolean, allowPostTestSystemUpdates: Boolean,
                       allowPostTestStatementUpdates: Boolean, allowAutomationApi: Option[Boolean], allowCommunityView: Boolean, allowUserManagement: Boolean, allowXmlReports: Boolean, allowObsoleteSessionDeletion: Boolean,
                       allowAdminSenderNames: Boolean, allowOrganisationSenderNames: Boolean, allowInternalMessages: Boolean, allowSessionComments: Boolean,
@@ -792,7 +792,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
             community.get, shortName, fullName, supportEmail, selfRegType, selfRegToken, selfRegTokenHelpText,
             selfRegNotification, interactionNotification, description, selfRegRestriction, selfRegForceTemplateSelection, selfRegForceRequiredProperties,
             selfRegAllowOrganisationTokens, selfRegAllowOrganisationTokenManagement, selfRegForceOrganisationTokenInput, selfRegJoinExisting, selfRegJoinAsAdmin,
-            allowCertificateDownload, allowStatementManagement, allowSystemManagement,
+            allowCertificateDownload, allowCertificateDownloadAnyStatus, allowStatementManagement, allowSystemManagement,
             allowPostTestOrganisationUpdates, allowPostTestSystemUpdates, allowPostTestStatementUpdates, allowAutomationApi, allowCommunityView, allowUserManagement, allowXmlReports, allowObsoleteSessionDeletion,
             allowAdminSenderNames, allowOrganisationSenderNames, allowInternalMessages, allowSessionComments,
             None, domainId, checkApiKeyUniqueness = false, userPreferences, overrideExistingUserPreferences, tags, CommunityLanguages.serialise(languages),
@@ -827,6 +827,7 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
           shortname = if (shortName.nonEmpty) shortName else community.get.shortname,
           fullname = if (fullName.nonEmpty) fullName else community.get.fullname,
           allowCertificateDownload = allowCertificateDownload,
+          allowCertificateDownloadAnyStatus = allowCertificateDownloadAnyStatus,
           allowStatementManagement = allowStatementManagement,
           allowSystemManagement = allowSystemManagement,
           allowPostTestOrganisationUpdates = allowPostTestOrganisationUpdates,
@@ -1746,6 +1747,16 @@ class CommunityManager @Inject() (repositoryUtils: RepositoryUtils,
       .result
       .headOption
       .map(_.getOrElse((false, false, false, false)))
+  }
+
+  /** Whether organisation users of the community may download certificates regardless of the testing status. */
+  def allowCertificateDownloadAnyStatusInternal(communityId: Long): DBIO[Boolean] = {
+    PersistenceSchema.communities
+      .filter(_.id === communityId)
+      .map(_.allowCertificateDownloadAnyStatus)
+      .result
+      .headOption
+      .map(_.getOrElse(false))
   }
 
   def conformanceOverviewCertificateEnabledInternal(communityId: Long, level: OverviewLevelType): DBIO[Boolean] = {

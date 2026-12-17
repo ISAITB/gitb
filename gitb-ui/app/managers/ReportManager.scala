@@ -913,17 +913,23 @@ class ReportManager @Inject() (communityManager: CommunityManager,
 
   /**
    * Generate the conformance statement certificate for a user downloading it for their own organisation's statement.
-   * This is only allowed if the statement is successful.
+   * This is only allowed if the statement is successful, unless the community allows certificates for any status.
    */
   def generateOwnConformanceCertificate(reportPath: Path, actorId: Long, systemId: Long, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
-    DB.run(systemManager.getCommunityIdOfSystemInternal(systemId)).flatMap { communityId =>
-      generateConformanceCertificate(reportPath, None, actorId, systemId, communityId, snapshotId, language, requireSuccess = true)
+    DB.run(
+      for {
+        communityId <- systemManager.getCommunityIdOfSystemInternal(systemId)
+        anyStatus <- communityManager.allowCertificateDownloadAnyStatusInternal(communityId)
+      } yield (communityId, anyStatus)
+    ).flatMap { data =>
+      generateConformanceCertificate(reportPath, None, actorId, systemId, data._1, snapshotId, language, requireSuccess = !data._2)
     }
   }
 
   /**
    * Generate the conformance overview certificate for a user downloading it for their own organisation's system.
-   * This is only allowed if certificates are enabled for the overview's level and the overview is successful.
+   * This is only allowed if certificates are enabled for the overview's level and the overview is successful (unless
+   * the community allows certificates for any status).
    */
   def generateOwnConformanceOverviewCertificate(reportPath: Path, systemId: Long, domainId: Option[Long], groupId: Option[Long], specificationId: Option[Long], snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     val level = if (domainId.isDefined) {
@@ -939,10 +945,11 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       for {
         communityId <- systemManager.getCommunityIdOfSystemInternal(systemId)
         levelEnabled <- communityManager.conformanceOverviewCertificateEnabledInternal(communityId, level)
-      } yield (communityId, levelEnabled)
+        anyStatus <- communityManager.allowCertificateDownloadAnyStatusInternal(communityId)
+      } yield (communityId, levelEnabled, anyStatus)
     ).flatMap { data =>
       if (data._2) {
-        generateConformanceOverviewCertificate(reportPath, None, systemId, domainId, groupId, specificationId, data._1, snapshotId, language, requireSuccess = true)
+        generateConformanceOverviewCertificate(reportPath, None, systemId, domainId, groupId, specificationId, data._1, snapshotId, language, requireSuccess = !data._3)
       } else {
         Future.failed(UnauthorizedAccessException("Overview certificates are not enabled for the requested level"))
       }

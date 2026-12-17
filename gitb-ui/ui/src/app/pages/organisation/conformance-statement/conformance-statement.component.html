@@ -29,7 +29,7 @@
                                         <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}
                                     </button>
                                 }
-                                @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || (allTestsSuccessful && dataService.community!.allowCertificateDownload)) {
+                                @if (certificateDownloadAllowed) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceCertificate()">
                                         <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.detail.downloadCertificate' | t }}
                                     </button>
@@ -176,7 +176,7 @@
 			</div>
             <div class="card-footer button-container">
                 <div class="btn-toolbar">
-                    @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true || (allTestsSuccessful && dataService.community!.allowCertificateDownload) || documentationReportEnabled) {
+                    @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true || certificateDownloadAllowed || documentationReportEnabled) {
                         <div class="btn-group" ngbDropdown>
                             <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_PDF" [disable]="exportPending" [pending]="exportPending" class="btn btn-secondary" (click)="onExportConformanceStatement('pdf')">{{ 'common.button.downloadReport' | t }}</button>
                             <button id="button-export" type="button" [disabled]="exportPending" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split">
@@ -187,7 +187,7 @@
                                 @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('xml')"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_XML"></i>{{ 'common.button.downloadReportXml' | t }}</button>
                                 }
-                                @if (dataService.isSystemAdmin || dataService.isCommunityAdmin || (allTestsSuccessful && dataService.community!.allowCertificateDownload)) {
+                                @if (certificateDownloadAllowed) {
                                     <button ngbDropdownItem type="button" (click)="onExportConformanceCertificate()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CONFORMANCE_CERTIFICATE"></i>{{ 'statements.detail.downloadCertificate' | t }}</button>
                                 }
                                 @if (documentationReportEnabled) {
