@@ -1411,6 +1411,11 @@ object JsonUtil {
         value.asOpt[Boolean].getOrElse(throw AutomationApiException(ErrorCodes.INVALID_REQUEST, s"Property '$name' must be a boolean"))
       }
     }
+    def textValue(name: String): Option[String] = {
+      (jsonConfig \ name).toOption.filter(_ != JsNull).map { value =>
+        value.asOpt[String].getOrElse(throw AutomationApiException(ErrorCodes.INVALID_REQUEST, s"Property '$name' must be a text value")).trim
+      }.filter(_.nonEmpty)
+    }
     def dateValue(name: String): Option[java.time.LocalDate] = {
       (jsonConfig \ name).toOption.filter(_ != JsNull).map { value =>
         try {
@@ -1451,10 +1456,12 @@ object JsonUtil {
       communities = stringList("community"),
       organisations = stringList("organisation"),
       systems = stringList("system"),
+      sessions = stringList("session"),
       results = results,
       startTimeFrom = from,
       startTimeTo = to,
       withComment = booleanValue("withComment"),
+      comment = textValue("comment"),
       withFlag = booleanValue("withFlag"),
       flags = stringList("flag"),
       active = booleanValue("active"),
@@ -1483,10 +1490,12 @@ object JsonUtil {
     addList("community", request.communities)
     addList("organisation", request.organisations)
     addList("system", request.systems)
+    addList("session", request.sessions)
     addList("result", request.results)
     request.startTimeFrom.foreach(x => fields += ("startTimeFrom" -> JsString(x.toString)))
     request.startTimeTo.foreach(x => fields += ("startTimeTo" -> JsString(x.toString)))
     request.withComment.foreach(x => fields += ("withComment" -> JsBoolean(x)))
+    request.comment.foreach(x => fields += ("comment" -> JsString(x)))
     request.withFlag.foreach(x => fields += ("withFlag" -> JsBoolean(x)))
     addList("flag", request.flags)
     JsObject(fields.toSeq)

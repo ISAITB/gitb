@@ -1041,7 +1041,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
    * criteria of the test session dashboards (identifiers are replaced by API keys or - for test suites and test cases -
    * identifiers). The result is expressed for the API key of the provided scope (i.e. the criteria that are not
    * supported for it are skipped) and it never includes criteria that cannot be expressed through the API (e.g. end
-   * times, session IDs, custom properties) or records that have no API key.
+   * times, custom properties) or records that have no API key.
    *
    * @param organisationId The organisation whose sessions are being viewed (if not in the context of a community or all communities).
    */
@@ -1050,7 +1050,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                                     testSuiteIds: Option[List[Long]], testCaseIds: Option[List[Long]], organisationIds: Option[List[Long]],
                                     systemIds: Option[List[Long]], results: Option[List[String]], startTimeBegin: Option[String],
                                     startTimeEnd: Option[String], hasComments: Option[Boolean], flagIds: Option[List[Long]],
-                                    includeUnflagged: Boolean): Future[TestSessionSearchRequest] = {
+                                    includeUnflagged: Boolean, sessionId: Option[String], commentText: Option[String]): Future[TestSessionSearchRequest] = {
     // Converts the provided IDs to the values to use (the result is empty if there are no IDs or values).
     def values(ids: Option[List[Long]])(lookupFn: List[Long] => DBIO[Seq[String]]): DBIO[Option[List[String]]] = {
       ids.filter(_.nonEmpty) match {
@@ -1087,10 +1087,11 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     } yield TestSessionSearchRequest(
       domains = domains, groups = groups, specifications = specifications, actors = actors,
       testSuites = testSuites, testCases = testCases, communities = communities, organisations = organisations, systems = systems,
+      sessions = sessionId.map(_.trim).filter(_.nonEmpty).map(List(_)),
       // Archived entries (conformance statement) are not test sessions.
       results = results.map(_.filter(x => x == "SUCCESS" || x == "FAILURE" || x == "UNDEFINED")).filter(_.nonEmpty),
       startTimeFrom = toDay(startTimeBegin), startTimeTo = toDay(startTimeEnd),
-      withComment = hasComments.filter(identity), withFlag = if (includeUnflagged) Some(false) else None, flags = flags,
+      withComment = hasComments.filter(identity), comment = commentText.map(_.trim).filter(_.nonEmpty), withFlag = if (includeUnflagged) Some(false) else None, flags = flags,
       active = None, offset = 0, limit = 100, includeTotal = false
     )
     DB.run(action)
@@ -1185,12 +1186,14 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
           val query = getTestResultsQuery(
             communityIdsToUse, domainIds.map(_.toList), specIds.map(_.toList), actorIds.map(_.toList), testSuiteIds.map(_.toList), testCaseIds.map(_.toList),
             organisationIdsToUse, systemIds, request.results, startTimeBegin, startTimeEnd, None, None, None, request.active.map(!_),
-            None, None, request.withComment.filter(identity), None, pendingAdministratorInteraction = false, skipSorting = true,
+            None, None, request.withComment.filter(identity), request.comment, pendingAdministratorInteraction = false, skipSorting = true,
             // The named flags (also including unflagged if "withFlag" is false) or any/no flag when no names are provided.
             flagIds.map(_.toList),
             includeUnflagged = request.withFlag.contains(false),
             anyFlag = request.withFlag.contains(true),
-            withoutComments = request.withComment.contains(false)
+            // A comment text takes precedence over "withComment" being false (the text implies that a comment exists).
+            withoutComments = request.withComment.contains(false),
+            sessionIds = request.sessions
           )
           for {
             rows <- query
@@ -1271,7 +1274,8 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
                                   flagIds: Option[List[Long]] = None,
                                   includeUnflagged: Boolean = false,
                                   anyFlag: Boolean = false,
-                                  withoutComments: Boolean = false) = {
+                                  withoutComments: Boolean = false,
+                                  sessionIds: Option[List[String]] = None) = {
     // Phase 1: build base query by composing optional joins, always projecting back to TestResultsTable
     var baseQuery = if (pendingAdministratorInteraction) {
       PersistenceSchema.testResults
@@ -1320,6 +1324,7 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
       .filterOpt(endTimeBegin)((table, time) => table.endTime >= time)
       .filterOpt(endTimeEnd)((table, time) => table.endTime <= time)
       .filterOpt(sessionId)((table, id) => table.testSessionId === id)
+      .filterOpt(sessionIds)((table, ids) => table.testSessionId inSet ids)
       .filterOpt(completedStatus)((table, completed) => if (completed) table.endTime.isDefined else table.endTime.isEmpty)
     // Flag filtering - flag_id is inline on TestResults, so this never needs a join.
     val nonEmptyFlagIds = flagIds.filter(_.nonEmpty)

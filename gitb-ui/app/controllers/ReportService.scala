@@ -190,7 +190,9 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
           ParameterExtractor.optionalBodyParameter(request, ParameterNames.START_TIME_END),
           ParameterExtractor.optionalBodyParameter(request, ParameterNames.HAS_COMMENTS).map(_.toBoolean),
           ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS),
-          ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.SESSION_ID),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.COMMENT_TEXT)
         )
         criteria
       }

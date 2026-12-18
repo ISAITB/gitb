@@ -4568,6 +4568,11 @@
             "type": "array",
             "items": { "type": "string" }
           },
+          "session": {
+            "description": "The identifier(s) of test sessions to match.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
           "result": {
             "description": "The result(s) to match.",
             "type": "array",
@@ -4587,8 +4592,12 @@
             "format": "date"
           },
           "withComment": {
-            "description": "If true match sessions with a comment, if false sessions without. If not provided comments are not considered.",
+            "description": "If true match sessions with a comment, if false sessions without. If not provided comments are not considered. If 'comment' is also provided, this is ignored (sessions are then matched by the comment text).",
             "type": "boolean"
+          },
+          "comment": {
+            "description": "Text to look for in the comments of sessions (both the comment of the organisation and the one of the administrator). The match is case insensitive and, if multiple words are provided, requires all to be present in the given order. Only sessions with a matching comment are returned, irrespective of 'withComment'. Blank values are ignored.",
+            "type": "string"
           },
           "withFlag": {
             "description": "If true match sessions with a flag, if false sessions without. If not provided flags are not considered. If used together with 'flag', 'false' matches sessions having one of the named flags or no flag at all.",
