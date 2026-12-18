@@ -31,6 +31,12 @@
         font-size: 14px;
         line-height: 1.4;
     }
+    td.cell-value, .value, .value-inline, .description, .spec-description, .test-case-name, .test-suite-name,
+    .test-suite-description, .test-case-description, .output-message, .comment-content, .legend-tag-description,
+    .conformance-item-name {
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
     .title {
         font-size: 30px;
         margin-bottom: 30px;
@@ -52,6 +58,7 @@
         border: 1px solid #000000;
         position: relative;
         page-break-inside: avoid;
+        page-break-after: avoid;
     }
     .sub-title-text {
         display: inline-block;
@@ -71,6 +78,7 @@
         font-size: 18px;
         padding-left: 15px;
         page-break-inside: avoid;
+        page-break-after: avoid;
     }
     .section {
         margin-top: 30px;
