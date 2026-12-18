@@ -17,6 +17,7 @@ val nettyVersion = "4.2.22.Final"
 val pdfBoxVersion = "3.0.8"
 val jaxbVersion = "4.0.9"
 val batikVersion = "1.20"
+val tikaVersion = "4.3.0"
 
 name := """GITB"""
 version := "1.0-SNAPSHOT"
@@ -69,7 +70,7 @@ libraryDependencies ++= Seq(
   "org.apache.cxf" % "cxf-rt-transports-http" % cxfVersion,
   "org.apache.cxf" % "cxf-rt-transports-http-jetty" % cxfVersion,
   // ---
-  "org.apache.tika" % "tika-core" % "3.3.2",
+  "org.apache.tika" % "tika-core" % tikaVersion,
   "org.webjars" % "jquery" % "4.1.0",
   "org.webjars" % "bootstrap" % "5.3.8",
   "org.webjars" % "swagger-ui" % "5.36.0",
