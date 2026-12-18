@@ -22,7 +22,7 @@ import controllers.util.{ParameterExtractor, RequestWithAttributes}
 import exceptions.UnauthorizedAccessException
 import models.Enums.{MessageTargetType, SelfRegistrationType, UserRole}
 import models._
-import models.automation.ApiKeyScope
+import models.automation.{ApiKeyScope, CommunityApiKeyScope, MasterApiKeyScope, OrganisationApiKeyScope}
 import org.pac4j.core.context.WebContext
 import org.slf4j.{Logger, LoggerFactory}
 import play.api.db.slick.DatabaseConfigProvider
@@ -195,6 +195,40 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     }
     check.map { scope =>
       setAuthResult(request, scope.isDefined, "You are not allowed to search test sessions through the automation API")
+      scope.get
+    }
+  }
+
+  /**
+   * Checks that the user can use the automation API (enabled in the Test Bed and - for non Test Bed administrators - the
+   * user's community) and returns the scope of the API key the user would use to search test sessions: the master key
+   * for Test Bed administrators, the community key for community administrators and the organisation key otherwise.
+   */
+  def canCopyTestSessionSearchApiPayload(request: RequestWithAttributes[_]): Future[ApiKeyScope] = {
+    val check: Future[Option[ApiKeyScope]] = if (Configurations.AUTOMATION_API_ENABLED) {
+      getUser(getRequestUserId(request)).flatMap { userInfo =>
+        if (isTestBedAdmin(userInfo)) {
+          Future.successful(Some(MasterApiKeyScope))
+        } else if (userInfo.organization.isDefined) {
+          communityManager.getById(userInfo.organization.get.community).map { community =>
+            community.filter(_.allowAutomationApi).map { community =>
+              val domainId = community.domain
+              if (isCommunityAdmin(userInfo)) {
+                CommunityApiKeyScope(community.id, domainId)
+              } else {
+                OrganisationApiKeyScope(userInfo.organization.get.id, community.id, domainId)
+              }
+            }
+          }
+        } else {
+          Future.successful(None)
+        }
+      }
+    } else {
+      Future.successful(None)
+    }
+    check.map { scope =>
+      setAuthResult(request, scope.isDefined, "You are not allowed to use the automation API to search test sessions")
       scope.get
     }
   }

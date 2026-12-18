@@ -88,7 +88,14 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
   @Input() loadOrganisationPropertiesFn?: (_: number) => Observable<OrganisationParameter[]>
   @Input() loadSystemPropertiesFn?: (_: number) => Observable<SystemParameter[]>
 
+  /** Whether the "Copy API payload" option is offered (REST API available to the current user). */
+  @Input() showCopyApiPayload = false
+  /** Whether the REST API payload is being prepared and copied (the control is shown as pending meanwhile). */
+  @Input() copyApiPayloadPending = false
+
   @Output() onApply = new EventEmitter<any>()
+  /** Emitted when the user asks to copy the REST API search payload matching the current filters. */
+  @Output() copyApiPayload = new EventEmitter<void>()
   /** Emitted while the organisation/system custom properties (needed before the panel can
    * expand) are being loaded - lets an embedding parent (e.g. the conformance dashboard's
    * external "Filter..." button) show its own loading feedback, given that in embedded mode
@@ -683,6 +690,22 @@ export class TestFilterComponent implements OnInit, AfterViewInit {
       }
     }
     return filters
+  }
+
+  /** Whether any filter currently has a value (used to enable the clear and copy options). */
+  hasActiveFilters(): boolean {
+    for (const filterType of Object.keys(this.filterValues)) {
+      if (this.filterDefined(filterType) && (this.filterValues[filterType]?.active?.length ?? 0) > 0) {
+        return true
+      }
+    }
+    if (this.filterDefined(Constants.FILTER_TYPE.START_TIME) && (this.startDateModel?.start != undefined || this.startDateModel?.end != undefined)) return true
+    if (this.filterDefined(Constants.FILTER_TYPE.END_TIME) && (this.endDateModel?.start != undefined || this.endDateModel?.end != undefined)) return true
+    if (this.filterDefined(Constants.FILTER_TYPE.SESSION) && this.sessionId != undefined && this.sessionId.trim().length > 0) return true
+    if (this.filterDefined(Constants.FILTER_TYPE.COMMENTS) && this.withComments) return true
+    if (this.filterDefined(Constants.FILTER_TYPE.ORGANISATION_PROPERTY) && this.organisationProperties.some(p => p.id != undefined && p.value != undefined)) return true
+    if (this.filterDefined(Constants.FILTER_TYPE.SYSTEM_PROPERTY) && this.systemProperties.some(p => p.id != undefined && p.value != undefined)) return true
+    return false
   }
 
   applyFilters() {

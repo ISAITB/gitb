@@ -228,6 +228,7 @@ POST    /api/search/systems                     @controllers.SystemService.searc
 POST    /api/search/systemsInCommunity          @controllers.SystemService.searchSystemsInCommunity()
 POST    /api/dashboard/active                   @controllers.ReportService.getActiveTestResults()
 POST    /api/dashboard/finished                 @controllers.ReportService.getFinishedTestResults()
+POST    /api/dashboard/apipayload               @controllers.ReportService.getTestSessionSearchApiPayload()
 
 GET     /api/system/configs                     @controllers.SystemConfigurationService.getConfigurationValues()
 POST    /api/system/configs                     @controllers.SystemConfigurationService.updateConfigurationValue()

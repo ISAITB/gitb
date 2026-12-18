@@ -52,4 +52,9 @@ export class CommunitySessionDashboardComponent extends BaseSessionDashboardComp
     return false
   }
 
+  protected showCopyApiPayload(): boolean {
+    // An organisation's API key cannot be used to search the sessions of the whole community.
+    return false
+  }
+
 }

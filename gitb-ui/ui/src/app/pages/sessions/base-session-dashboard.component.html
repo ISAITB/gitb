@@ -6,6 +6,9 @@
                      [initialTestCaseId]="testCaseIdToShow"
                      [initialSystemId]="systemIdToShow"
                      [initialFilters]="restoredFilters"
+                     [showCopyApiPayload]="showCopyApiPayload()"
+                     [copyApiPayloadPending]="copyApiPayloadPending"
+                     (copyApiPayload)="copyApiPayload()"
                      (onApply)="filterControlApplied()"></app-test-filter>
     @if (showActiveSessions) {
         <div class="card">

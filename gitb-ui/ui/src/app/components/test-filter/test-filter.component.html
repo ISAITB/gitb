@@ -4,8 +4,19 @@
         <div class="card-title"><app-collapsing-icon [isCollapsed]="!showFiltering || !initialised"></app-collapsing-icon>{{ 'testFilter.title' | t }}</div>
         <div class="btn-toolbar">
           <div class="pending-icon"><app-pending-block [pending]="showFiltering && !initialised"></app-pending-block></div>
-          <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="applyFilters(); $event.stopPropagation()" [pending]="filterState.updatePending" [disable]="filterState.updatePending || filterState.updateDisabled">{{ 'common.button.refresh' | t }}</button>
-          <button type="button" [labelIcon]="Constants.BUTTON_ICON.FILTER_CLEAR" class="btn btn-secondary" (click)="clearFilters(); $event.stopPropagation()" [disable]="filterState.updatePending || filterState.updateDisabled">{{ 'testFilter.clearFilters' | t }}</button>
+          <div class="btn-group" ngbDropdown container="body" placement="bottom-end" (click)="$event.stopPropagation()">
+            <button type="button" [labelIcon]="Constants.BUTTON_ICON.RESET" class="btn btn-secondary" (click)="applyFilters()" [pending]="filterState.updatePending || copyApiPayloadPending" [disable]="filterState.updatePending || filterState.updateDisabled || copyApiPayloadPending">{{ 'common.button.refresh' | t }}</button>
+            <button id="button-filter-actions" type="button" ngbDropdownToggle class="btn btn-secondary dropdown-toggle dropdown-toggle-split" [disabled]="copyApiPayloadPending">
+              <span class="caret"></span>
+              <span class="sr-only visually-hidden">{{ 'testFilter.moreActions' | t }}</span>
+            </button>
+            <div id="dropdown-filter-actions" ngbDropdownMenu aria-labelledby="button-filter-actions">
+              <button ngbDropdownItem type="button" (click)="clearFilters()" [disabled]="!hasActiveFilters() || filterState.updatePending || filterState.updateDisabled"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.FILTER_CLEAR"></i>{{ 'testFilter.clearFilters' | t }}</button>
+              @if (showCopyApiPayload) {
+                <button ngbDropdownItem type="button" (click)="copyApiPayload.emit()" [disabled]="!hasActiveFilters()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.CLIPBOARD"></i>{{ 'testFilter.copyApiPayload' | t }}</button>
+              }
+            </div>
+          </div>
         </div>
     </div>
   }

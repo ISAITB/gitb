@@ -23,7 +23,7 @@ import exceptions.UnauthorizedAccessException
 import managers.TestResultManager.{OBSOLETE_SESSION_PROGRESS_INTERVAL, ObsoleteSessionOutcome, logger}
 import models.Enums.TestResultStatus
 import models._
-import models.automation.{ApiKeyScope, CommunityApiKeyScope, OrganisationApiKeyScope, TestSessionSearchRequest, TestSessionSearchResult, TestSessionSearchResultItem}
+import models.automation.{ApiKeyScope, CommunityApiKeyScope, MasterApiKeyScope, OrganisationApiKeyScope, TestSessionSearchRequest, TestSessionSearchResult, TestSessionSearchResultItem}
 import org.apache.commons.io.FileUtils
 import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
@@ -1034,6 +1034,66 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
       case _ => // All OK.
     }
     DB.run(searchTestSessionsInScope(scope, request))
+  }
+
+  /**
+   * Builds the criteria for the REST API operation to search test sessions that correspond to the provided search
+   * criteria of the test session dashboards (identifiers are replaced by API keys or - for test suites and test cases -
+   * identifiers). The result is expressed for the API key of the provided scope (i.e. the criteria that are not
+   * supported for it are skipped) and it never includes criteria that cannot be expressed through the API (e.g. end
+   * times, session IDs, custom properties) or records that have no API key.
+   *
+   * @param organisationId The organisation whose sessions are being viewed (if not in the context of a community or all communities).
+   */
+  def toTestSessionSearchApiRequest(scope: ApiKeyScope, organisationId: Option[Long], communityIds: Option[List[Long]], domainIds: Option[List[Long]],
+                                    specIds: Option[List[Long]], specGroupIds: Option[List[Long]], actorIds: Option[List[Long]],
+                                    testSuiteIds: Option[List[Long]], testCaseIds: Option[List[Long]], organisationIds: Option[List[Long]],
+                                    systemIds: Option[List[Long]], results: Option[List[String]], startTimeBegin: Option[String],
+                                    startTimeEnd: Option[String], hasComments: Option[Boolean], flagIds: Option[List[Long]],
+                                    includeUnflagged: Boolean): Future[TestSessionSearchRequest] = {
+    // Converts the provided IDs to the values to use (the result is empty if there are no IDs or values).
+    def values(ids: Option[List[Long]])(lookupFn: List[Long] => DBIO[Seq[String]]): DBIO[Option[List[String]]] = {
+      ids.filter(_.nonEmpty) match {
+        case Some(idList) => lookupFn(idList).map(x => Some(x.toList.distinct).filter(_.nonEmpty))
+        case None => DBIO.successful(None)
+      }
+    }
+    def toDay(timestamp: Option[String]): Option[java.time.LocalDate] = {
+      timestamp.map(x => TimeUtil.parseTimestamp(x).toInstant.atZone(Configurations.TIME_ZONE).toLocalDate)
+    }
+    val scopeDomainId = scope match {
+      case x: CommunityApiKeyScope => x.domainId
+      case x: OrganisationApiKeyScope => x.domainId
+      case _ => None
+    }
+    val usePublicFlagNames = scope.isInstanceOf[OrganisationApiKeyScope]
+    val masterScope = scope == MasterApiKeyScope
+    val organisationScope = scope.isInstanceOf[OrganisationApiKeyScope]
+    // The organisation of the view (the organisation key can only be used for its own organisation).
+    val organisationIdsToUse = if (organisationScope) None else organisationId.map(List(_)).orElse(organisationIds)
+    val action = for {
+      domains <- if (scopeDomainId.isDefined) DBIO.successful(Option.empty[List[String]]) else values(domainIds)(ids => PersistenceSchema.domains.filter(_.id inSet ids).map(_.apiKey).result)
+      groups <- values(specGroupIds)(ids => PersistenceSchema.specificationGroups.filter(_.id inSet ids).map(_.apiKey).result)
+      specifications <- values(specIds)(ids => PersistenceSchema.specifications.filter(_.id inSet ids).map(_.apiKey).result)
+      actors <- values(actorIds)(ids => PersistenceSchema.actors.filter(_.id inSet ids).map(_.apiKey).result)
+      testSuites <- values(testSuiteIds)(ids => PersistenceSchema.testSuites.filter(_.id inSet ids).map(_.identifier).result)
+      testCases <- values(testCaseIds)(ids => PersistenceSchema.testCases.filter(_.id inSet ids).map(_.identifier).result)
+      communities <- if (masterScope) values(communityIds)(ids => PersistenceSchema.communities.filter(_.id inSet ids).map(_.apiKey).result) else DBIO.successful(Option.empty[List[String]])
+      organisations <- values(organisationIdsToUse)(ids => PersistenceSchema.organizations.filter(_.id inSet ids).map(_.apiKey).result.map(_.flatten))
+      systems <- values(systemIds)(ids => PersistenceSchema.systems.filter(_.id inSet ids).map(_.apiKey).result)
+      flags <- values(flagIds) { ids =>
+        PersistenceSchema.testFlags.filter(_.id inSet ids).result.map(_.map(flag => if (usePublicFlagNames) flag.effectiveName else flag.name))
+      }
+    } yield TestSessionSearchRequest(
+      domains = domains, groups = groups, specifications = specifications, actors = actors,
+      testSuites = testSuites, testCases = testCases, communities = communities, organisations = organisations, systems = systems,
+      // Archived entries (conformance statement) are not test sessions.
+      results = results.map(_.filter(x => x == "SUCCESS" || x == "FAILURE" || x == "UNDEFINED")).filter(_.nonEmpty),
+      startTimeFrom = toDay(startTimeBegin), startTimeTo = toDay(startTimeEnd),
+      withComment = hasComments.filter(identity), withFlag = if (includeUnflagged) Some(false) else None, flags = flags,
+      active = None, offset = 0, limit = 100, includeTotal = false
+    )
+    DB.run(action)
   }
 
   private def searchTestSessionsInScope(scope: ApiKeyScope, request: TestSessionSearchRequest): DBIO[TestSessionSearchResult] = {

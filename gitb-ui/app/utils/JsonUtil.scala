@@ -1464,6 +1464,34 @@ object JsonUtil {
     )
   }
 
+  /**
+   * The payload for the REST API operation to search test sessions (only the search criteria that are defined, i.e.
+   * not the paging options that are applied by the API's defaults).
+   */
+  def jsTestSessionSearchRequest(request: TestSessionSearchRequest): JsObject = {
+    // A list of fields is used to preserve the order of properties.
+    val fields = new scala.collection.mutable.ListBuffer[(String, JsValue)]()
+    def addList(name: String, values: Option[List[String]]): Unit = {
+      values.foreach(x => fields += (name -> Json.toJson(x)))
+    }
+    addList("domain", request.domains)
+    addList("group", request.groups)
+    addList("specification", request.specifications)
+    addList("actor", request.actors)
+    addList("testSuite", request.testSuites)
+    addList("testCase", request.testCases)
+    addList("community", request.communities)
+    addList("organisation", request.organisations)
+    addList("system", request.systems)
+    addList("result", request.results)
+    request.startTimeFrom.foreach(x => fields += ("startTimeFrom" -> JsString(x.toString)))
+    request.startTimeTo.foreach(x => fields += ("startTimeTo" -> JsString(x.toString)))
+    request.withComment.foreach(x => fields += ("withComment" -> JsBoolean(x)))
+    request.withFlag.foreach(x => fields += ("withFlag" -> JsBoolean(x)))
+    addList("flag", request.flags)
+    JsObject(fields.toSeq)
+  }
+
   def jsTestSessionSearchResult(result: TestSessionSearchResult): JsObject = {
     var json = Json.obj(
       "results" -> JsArray(result.sessions.map { item =>

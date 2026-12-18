@@ -95,6 +95,7 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     updatePending: false,
     updateDisabled: false
   }
+  copyApiPayloadPending = false
   deletePending = false
   deleteSessionsPending = false
   stopAllPending = false
@@ -404,6 +405,23 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     searchCriteria.completedSortOrder = this.completedSortOrder
     this.addExtraSearchCriteria(searchCriteria, filterData)
     return searchCriteria
+  }
+
+  /** Whether the user can use the REST API to search test sessions (and so can copy the payload for the current filters). */
+  protected showCopyApiPayload(): boolean {
+    return this.dataService.configuration.automationApiEnabled
+      && (this.dataService.isSystemAdmin || this.dataService.community?.allowAutomationApi === true)
+  }
+
+  copyApiPayload() {
+    this.copyApiPayloadPending = true
+    this.reportService.getTestSessionSearchApiPayload(this.getCurrentSearchCriteria(), this.organisationId).pipe(
+      mergeMap((payload) => this.dataService.copyToClipboard(JSON.stringify(payload, null, 2)))
+    ).subscribe(() => {
+      this.popupService.success(this.i18n.t('testFilter.apiPayloadCopied'))
+    }).add(() => {
+      this.copyApiPayloadPending = false
+    })
   }
 
   protected addExtraSearchCriteria(searchCriteria: TestResultSearchCriteria, filterData:{[key: string]: any}|undefined): void {

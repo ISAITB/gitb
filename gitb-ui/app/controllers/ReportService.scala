@@ -161,6 +161,43 @@ class ReportService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   /**
+   * Returns the payload of the REST API operation to search test sessions that corresponds to the provided search
+   * criteria (as used to list the test sessions of an organisation or the community/communities of the user).
+   */
+  def getTestSessionSearchApiPayload: Action[AnyContent] = authorizedAction.async { request =>
+    val organisationId = ParameterExtractor.optionalBodyParameter(request, ParameterNames.ORGANIZATION_ID).map(_.toLong)
+    val communityIds = ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.COMMUNITY_IDS)
+    for {
+      _ <- if (organisationId.isDefined) {
+        authorizationManager.canViewTestResultsForOrganisation(request, organisationId.get)
+      } else {
+        authorizationManager.canViewCommunityTests(request, communityIds)
+      }
+      scope <- authorizationManager.canCopyTestSessionSearchApiPayload(request)
+      payload <- {
+        val criteria = testResultManager.toTestSessionSearchApiRequest(
+          scope, organisationId, communityIds,
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.DOMAIN_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SPEC_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.GROUP_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ACTOR_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.TEST_SUITE_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.TEST_CASE_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.ORG_IDS),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.SYSTEM_IDS),
+          ParameterExtractor.optionalListBodyParameter(request, ParameterNames.RESULTS),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.START_TIME_BEGIN),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.START_TIME_END),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.HAS_COMMENTS).map(_.toBoolean),
+          ParameterExtractor.optionalLongListBodyParameter(request, ParameterNames.FLAG_IDS),
+          ParameterExtractor.optionalBodyParameter(request, ParameterNames.INCLUDE_UNFLAGGED).exists(_.toBoolean)
+        )
+        criteria
+      }
+    } yield ResponseConstructor.constructJsonResponse(JsonUtil.jsTestSessionSearchRequest(payload).toString())
+  }
+
+  /**
    * The response for a search of test sessions across communities (see testSessionsResponse). If the search is for a
    * single community, the CSV export includes the organisation and system properties marked for exports and is named
    * following that community's report settings.

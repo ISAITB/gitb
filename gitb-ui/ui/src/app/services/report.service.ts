@@ -291,6 +291,18 @@ export class ReportService {
     })
   }
 
+  /**
+   * Gets the payload for the REST API operation to search test sessions that corresponds to the provided search criteria
+   * (the criteria that have no REST API equivalent are not included).
+   */
+  getTestSessionSearchApiPayload(criteria: TestResultSearchCriteria, organisationId?: number) {
+    return this.restService.post<{[key: string]: any}>({
+      path: ROUTES.controllers.ReportService.getTestSessionSearchApiPayload().url,
+      authenticate: true,
+      data: this.criteriaToRequestParams(criteria, false, organisationId)
+    })
+  }
+
   exportTestResultsAsCsv(organisationId: number, criteria: TestResultSearchCriteria) {
     return this.jobService.exportCsv(ROUTES.controllers.ReportService.getTestResults().url, this.criteriaToRequestParams(criteria, false, organisationId))
   }
