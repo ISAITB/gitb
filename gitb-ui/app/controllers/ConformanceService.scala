@@ -1076,9 +1076,8 @@ class ConformanceService @Inject() (authorizedAction: AuthorizedAction,
   }
 
   def deleteTestResults(): Action[AnyContent] = authorizedAction.async { request =>
-    val communityId = ParameterExtractor.optionalLongBodyParameter(request, ParameterNames.COMMUNITY_ID)
-    authorizationManager.canDeleteTestResults(request, communityId).flatMap { _ =>
-      val sessionIds = JsonUtil.parseStringArray(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SESSION_IDS))
+    val sessionIds = JsonUtil.parseStringArray(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SESSION_IDS))
+    authorizationManager.canDeleteTestResults(request, sessionIds).flatMap { _ =>
       if (sessionIds.size >= ConformanceService.ASYNC_SESSION_DELETE_THRESHOLD) {
         // Large deletions can exceed request timeouts (e.g. of a reverse proxy) so are processed in the background.
         actorSystem.actorSelection(s"/user/${BulkTaskActor.actorName}") ! DeleteTestSessions(sessionIds)

@@ -2413,12 +2413,25 @@ class AuthorizationManager @Inject()(dbConfigProvider: DatabaseConfigProvider,
     check.map(setAuthResult(request, _, "User cannot manage the requested organisation"))
   }
 
-  def canDeleteTestResults(request: RequestWithAttributes[_], communityId: Option[Long]): Future[Boolean] = {
-    if (communityId.isDefined) {
-      canManageCommunity(request, communityId.get)
-    } else {
-      checkTestBedAdmin(request)
+  /**
+   * Test Bed administrators can delete any test session whereas community administrators can only delete the sessions
+   * of their community (sessions that no longer have a community can only be deleted by Test Bed administrators).
+   * The scope is determined from the user and the sessions themselves, never from the request.
+   */
+  def canDeleteTestResults(request: RequestWithAttributes[_], sessionIds: List[String]): Future[Boolean] = {
+    val check = getUser(getRequestUserId(request)).flatMap { userInfo =>
+      if (isTestBedAdmin(userInfo)) {
+        Future.successful(true)
+      } else if (isCommunityAdmin(userInfo) && userInfo.organization.isDefined) {
+        val communityId = userInfo.organization.get.community
+        testResultManager.getCommunityIdsForTestSessions(sessionIds).map { sessionCommunityIds =>
+          sessionCommunityIds.forall(_.contains(communityId))
+        }
+      } else {
+        Future.successful(false)
+      }
     }
+    check.map(setAuthResult(request, _, "User cannot delete the requested test sessions"))
   }
 
   def canDeleteAllObsoleteTestResults(request: RequestWithAttributes[_]): Future[Boolean] = {

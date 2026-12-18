@@ -305,16 +305,12 @@ export class ConformanceService {
   }
 
   deleteTestResults(sessionIds: string[]) {
-    const data: any = {
-        session_ids: JSON.stringify(sessionIds)
-    }
-    if (this.dataService.isCommunityAdmin) {
-      data.community_id = this.dataService.community!.id
-    }
     return this.restService.post<{scheduled?: boolean}|undefined>({
       path: ROUTES.controllers.ConformanceService.deleteTestResults().url,
       authenticate: true,
-      data: data
+      data: {
+        session_ids: JSON.stringify(sessionIds)
+      }
     })
   }
 

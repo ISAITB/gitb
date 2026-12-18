@@ -169,6 +169,18 @@ class TestResultManager @Inject() (actorSystem: ActorSystem,
     )
   }
 
+  /**
+   * Gets the community IDs of the provided sessions (one entry per existing session, empty if the community of the session was deleted).
+   */
+  def getCommunityIdsForTestSessions(sessionIds: Iterable[String]): Future[Seq[Option[Long]]] = {
+    DB.run(
+      PersistenceSchema.testResults
+        .filter(_.testSessionId inSet sessionIds)
+        .map(_.communityId)
+        .result
+    )
+  }
+
   def getOrganisationIdsForTestSession(sessionId: String): Future[Option[(String, Option[Long], Option[Long])]] = {
     DB.run(
       PersistenceSchema.testResults
