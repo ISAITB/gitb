@@ -24,6 +24,7 @@ import {KeyValue} from 'src/app/types/key-value';
 import {FilterUpdate} from '../test-filter/filter-update';
 import {MultiSelectConfig} from '../multi-select-filter/multi-select-config';
 import {PlaceholderInfo} from './placeholder-info';
+import {PlaceholderOption} from './placeholder-option';
 import {OrganisationParameter} from 'src/app/types/organisation-parameter';
 import {SystemParameter} from 'src/app/types/system-parameter';
 import {Constants} from 'src/app/common/constants';
@@ -55,6 +56,7 @@ export class PlaceholderSelectorComponent implements OnInit {
   domainParameterPlaceholders?: KeyValue[]
   organisationParameterPlaceholders?: KeyValue[]
   systemParameterPlaceholders?: KeyValue[]
+  placeholderConfig?: MultiSelectConfig<PlaceholderOption>
   resourceConfig?: MultiSelectConfig<CommunityResource>
   resourceTooltipKey = 'placeholders.communityResourcesTooltip'
 
@@ -89,6 +91,18 @@ export class PlaceholderSelectorComponent implements OnInit {
       systemParameterObservable = this.communityService.getSystemParameters(communityIdToUse, true)
     } else {
       systemParameterObservable = of([])
+    }
+    // Placeholders and parameters in a single control
+    this.placeholderConfig = {
+      name: 'placeholders',
+      textField: 'key',
+      filterLabel: this.i18n.t('placeholders.copyPlaceholderText'),
+      filterLabelIcon: Constants.BUTTON_ICON.CLIPBOARD,
+      singleSelection: true,
+      decorationOnNewLine: true,
+      squashItemsWithSameText: false,
+      textDecorator: (item) => item.description,
+      loader: () => this.loadOptions()
     }
     // Retrieve all results
     forkJoin([domainParameterObservable, organisationParameterObservable, systemParameterObservable]).subscribe((data) => {
@@ -192,18 +206,46 @@ export class PlaceholderSelectorComponent implements OnInit {
     }
   }
 
-  selectedPlaceholder(placeholder: PlaceholderInfo) {
-    let valueToCopy: string
-    if (placeholder.select) {
-      valueToCopy = placeholder.select()
-    } else {
-      valueToCopy = placeholder.key
-    }
-    this.copyValue(valueToCopy, this.i18n.t('placeholders.copied'))
+  get hasPlaceholders(): boolean {
+    return this.placeholders.length > 0
+      || (this.domainParameters && (this.domainParameterPlaceholders?.length ?? 0) > 0)
+      || (this.organisationParameters && (this.organisationParameterPlaceholders?.length ?? 0) > 0)
+      || (this.systemParameters && (this.systemParameterPlaceholders?.length ?? 0) > 0)
   }
 
-  selectedParameter(placeholder: KeyValue) {
-    this.copyValue(placeholder.key, this.i18n.t('placeholders.copied'))
+  /**
+   * The options are determined whenever the control is opened, as the available placeholders can change while the page
+   * is displayed (e.g. the domain's parameters or the placeholders for the selected message level).
+   */
+  private loadOptions(): Observable<PlaceholderOption[]> {
+    const groups: { label: string, placeholders: KeyValue[]|PlaceholderInfo[] }[] = [
+      { label: this.i18n.t('placeholders.groupPlaceholders'), placeholders: this.placeholders },
+      { label: this.i18n.t('placeholders.groupDomainParameters'), placeholders: this.domainParameters ? (this.domainParameterPlaceholders ?? []) : [] },
+      { label: this.i18n.t('placeholders.groupOrganisationProperties'), placeholders: this.organisationParameters ? (this.organisationParameterPlaceholders ?? []) : [] },
+      { label: this.i18n.t('placeholders.groupSystemProperties'), placeholders: this.systemParameters ? (this.systemParameterPlaceholders ?? []) : [] }
+    ].filter((group) => group.placeholders.length > 0)
+    const options: PlaceholderOption[] = []
+    let id = 0
+    for (const group of groups) {
+      for (const placeholder of group.placeholders as PlaceholderInfo[]) {
+        options.push({
+          id: id++,
+          key: placeholder.key,
+          description: placeholder.value,
+          group: group.label,
+          valueToCopy: placeholder.select ? placeholder.select() : placeholder.key
+        })
+      }
+    }
+    // Group headings are only useful if there is more than one group.
+    this.placeholderConfig!.groupField = groups.length > 1 ? 'group' : undefined
+    return of(options)
+  }
+
+  placeholderSelected(update: FilterUpdate<PlaceholderOption>) {
+    if (update.values.active.length > 0) {
+      this.copyValue(update.values.active[0].valueToCopy, this.i18n.t('placeholders.copied'))
+    }
   }
 
   private copyValue(value: string, message: string) {

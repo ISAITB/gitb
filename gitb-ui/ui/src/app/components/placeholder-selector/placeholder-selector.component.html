@@ -1,33 +1,8 @@
 <div class="root">
-    @if ((placeholders && placeholders.length > 0) || (domainParameterPlaceholders && domainParameterPlaceholders.length > 0) || (organisationParameterPlaceholders && organisationParameterPlaceholders.length > 0) || (systemParameterPlaceholders && systemParameterPlaceholders.length > 0)) {
+    @if (placeholderConfig && hasPlaceholders) {
         <div class="buttonContainer">
-            <div class="button">
-                <div class="btn-group" ngbDropdown>
-                    <button id="button-placeholder" [labelIcon]="Constants.BUTTON_ICON.CLIPBOARD" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-placeholder"><span class="me-2">{{ 'placeholders.copyPlaceholderText' | t }}</span></button>
-                    <div id="dropdown-placeholder" ngbDropdownMenu aria-labelledby="button-placeholder">
-                        @for (placeholder of placeholders; track placeholder.key) {
-                            <button ngbDropdownItem type="button" (click)="selectedPlaceholder(placeholder)"><b>{{placeholder.key}}{{placeholder.value != ''?':':''}}</b> {{placeholder.value}}</button>
-                        }
-                        @if (domainParameters && domainParameterPlaceholders && domainParameterPlaceholders.length > 0) {
-                            <div class="divider dropdown-divider"></div>
-                            @for (placeholder of domainParameterPlaceholders; track placeholder.key) {
-                                <button ngbDropdownItem type="button" (click)="selectedParameter(placeholder)"><b>{{placeholder.key}}{{placeholder.value != ''?':':''}}</b> {{placeholder.value}}</button>
-                            }
-                        }
-                        @if (organisationParameters && organisationParameterPlaceholders && organisationParameterPlaceholders.length > 0) {
-                            <div class="divider dropdown-divider"></div>
-                            @for (placeholder of organisationParameterPlaceholders; track placeholder.key) {
-                                <button ngbDropdownItem type="button" (click)="selectedParameter(placeholder)"><b>{{placeholder.key}}{{placeholder.value != ''?':':''}}</b> {{placeholder.value}}</button>
-                            }
-                        }
-                        @if (systemParameters && systemParameterPlaceholders && systemParameterPlaceholders.length > 0) {
-                            <div class="divider dropdown-divider"></div>
-                            @for (placeholder of systemParameterPlaceholders; track placeholder.key) {
-                                <button ngbDropdownItem type="button" (click)="selectedParameter(placeholder)"><b>{{placeholder.key}}{{placeholder.value != ''?':':''}}</b> {{placeholder.value}}</button>
-                            }
-                        }
-                    </div>
-                </div>
+            <div class="placeholderControl">
+                <app-multi-select-filter [config]="placeholderConfig" (apply)="placeholderSelected($event)"></app-multi-select-filter>
             </div>
             <div class="help">
                 <div app-tooltip class="col-auto d-inline-flex" [tbTooltip]="'placeholders.helpTooltip' | t" [inline]="true"></div>

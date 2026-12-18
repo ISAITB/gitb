@@ -46,6 +46,8 @@
         border: 1px solid #000000;
         font-family: "FreeMono";
         font-size: 12px;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
 
     .context-item-preformatted {

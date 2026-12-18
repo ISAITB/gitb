@@ -42,6 +42,8 @@ export interface MultiSelectConfig<T extends EntityWithId> {
   sortAvailableItems?: boolean
   enableSelectAll?: boolean
   textDecorator?: (item: T) => string
+  /** Single selection only. Presents the text decoration (hint) on its own line below the item's text, and wraps long texts without spaces. */
+  decorationOnNewLine?: boolean
   /** Multi-selection only. Decoration of the selected items, used instead of textDecorator (e.g. to also present the group that available items are listed under). */
   selectedTextDecorator?: (item: T) => string
   iconField?: string
