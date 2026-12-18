@@ -217,7 +217,7 @@
                             <licenseMerge>GNU General Public License (GPL), Version 2 (with Classpath Exception)|GPL2 w/ CPE|GNU General Public License, version 2 with the GNU Classpath Exception|CDDL/GPLv2+CE</licenseMerge>
                             <licenseMerge>GNU Lesser General Public License (LGPL), Version 2.1|LGPL-2.1-only|GNU Lesser General Public License (LGPL), version 2.1 or later|LGPL 2.1|GNU Lesser General Public License</licenseMerge>
                             <licenseMerge>The 3-Clause BSD License|BSD-3-Clause|BSD 3-Clause License</licenseMerge>
-                            <licenseMerge>The 2-Clause BSD License|The BSD 2-Clause License</licenseMerge>
+                            <licenseMerge>The 2-Clause BSD License|The BSD 2-Clause License|BSD-2-Clause</licenseMerge>
                             <licenseMerge>The 0-Clause BSD License|BSD</licenseMerge>
                             <licenseMerge>Common Public License 1.0|CPL</licenseMerge>
                             <licenseMerge>Mozilla Public License Version 1.1|MPL 1.1</licenseMerge>
