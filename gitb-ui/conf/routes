@@ -387,6 +387,7 @@ POST  /api/tests/:session_id/start            @controllers.TestService.start(ses
 POST  /api/tests/:session_id/stop             @controllers.TestService.stop(session_id:String)
 POST  /api/tests/:session_id/restart          @controllers.TestService.restart(session_id:String)
 POST  /api/tests/startHeadless                @controllers.TestService.startHeadlessTestSessions()
+POST  /api/tests/stopSessions                 @controllers.TestService.stopSessions()
 POST  /api/tests/stopAll                      @controllers.TestService.stopAll()
 POST  /api/tests/stopAllCommunity             @controllers.TestService.stopAllCommunitySessions(communityId:Long)
 POST  /api/tests/stopAllOrganisation          @controllers.TestService.stopAllOrganisationSessions(organisationId:Long)

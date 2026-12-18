@@ -272,6 +272,18 @@ class TestService @Inject() (authorizedAction: AuthorizedAction,
     }
   }
 
+  /**
+   * Stops the selected test sessions. Each one must be a session the user can also stop individually.
+   */
+  def stopSessions(): Action[AnyContent] = authorizedAction.async { request =>
+    val sessionIds = JsonUtil.parseStringArray(ParameterExtractor.requiredBodyParameter(request, ParameterNames.SESSION_IDS)).distinct
+    Future.sequence(sessionIds.map(authorizationManager.canExecuteTestSession(request, _))).flatMap { _ =>
+      testExecutionManager.endSessions(sessionIds).map { _ =>
+        ResponseConstructor.constructEmptyResponse
+      }
+    }
+  }
+
   def stopAll(): Action[AnyContent] = authorizedAction.async { request =>
     authorizationManager.canManageAnyTestSession(request).flatMap { _ =>
       actorSystem.eventStream.publish(TerminateAllSessionsEvent(None, None, None))

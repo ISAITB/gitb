@@ -28,11 +28,22 @@
                             }
                         </div>
                     }
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-secondary" (click)="stopAll();$event.stopPropagation()" [pending]="stopAllPending" [disable]="activeTests.length == 0 || exportActivePending">{{ 'sessions.dashboard.terminateAll' | t }}</button>
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_CSV" class="btn btn-secondary" (click)="exportActiveSessionsToCsv();$event.stopPropagation()" [pending]="exportActivePending" [disable]="activeTests.length == 0 || stopAllPending">{{ 'common.button.exportCsv' | t }}</button>
                     @if (showCollapseAllActive()) {
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.COLLAPSE"  class="btn btn-secondary" (click)="onCollapseAllActive();$event.stopPropagation()">{{ 'common.button.collapseAll' | t }}</button>
                     }
+                    @if (selectingForTerminate) {
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-outline-danger" (click)="confirmTerminateSessions();$event.stopPropagation()" [disable]="!activeTestsChecked()" [pending]="terminateSessionsPending">{{ 'common.button.confirm' | t }}</button>
+                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelTerminateSessions();$event.stopPropagation()" [disable]="terminateSessionsPending">{{ 'common.button.cancel' | t }}</button>
+                    }
+                    <div class="btn-group" ngbDropdown container="body" placement="bottom-end" (click)="$event.stopPropagation()">
+                        <button id="button-active-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportActivePending || stopAllPending" [disable]="selectingForTerminate || exportActivePending || stopAllPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-active-actions">{{ 'sessions.dashboard.actions' | t }}</button>
+                        <div id="dropdown-active-actions" ngbDropdownMenu aria-labelledby="button-active-actions">
+                            <button ngbDropdownItem type="button" (click)="exportActiveSessionsToCsv()" [disabled]="activeTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_CSV"></i>{{ 'common.button.exportCsv' | t }}</button>
+                            <div class="divider dropdown-divider"></div>
+                            <button ngbDropdownItem type="button" (click)="selectTerminateSessions()" [disabled]="activeTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.DELETE"></i>{{ 'sessions.dashboard.terminateSessions' | t }}</button>
+                            <button ngbDropdownItem type="button" (click)="stopAll()" [disabled]="activeTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.DELETE"></i>{{ 'sessions.dashboard.terminateAll' | t }}</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div [ngbCollapse]="activeSessionsCollapsed" [animation]="true" (hidden)="toggleActiveSessionsCollapsedFinished(true)">
@@ -44,6 +55,7 @@
                      [noDataMessage]="'sessions.dashboard.noSessionsFound' | t"
                      [loadingStatus]="activeStatus"
                      [operationsVisible]="true"
+                     [showCheckbox]="activeTestsCheckboxEmitter"
                      [rowStyle]="rowStyle"
                      [supportRefresh]="true"
                      (pageNavigation)="doActivePageNavigation($event)"
@@ -67,20 +79,29 @@
         <div class="card-header clickable" (click)="completedSessionsHeaderClicked()" [class.collapsed]="completedSessionsCollapsedFinished">
             <div class="card-title"><app-collapsing-icon [isCollapsed]="completedSessionsCollapsed"></app-collapsing-icon>{{ 'sessions.dashboard.completedSessions' | t }}</div>
             <div class="btn-toolbar" [class.disable-events]="filterState.updatePending">
-                @if (showDeleteControls) {
-                    @if (!selectingForDelete) {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-secondary" (click)="selectDeleteSessions();$event.stopPropagation()" [disable]="completedTests.length == 0 || deletePending" [pending]="deleteSessionsPending">{{ 'sessions.dashboard.deleteSessions' | t }}</button>
-                    } @else {
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-outline-danger" (click)="confirmDeleteSessions();$event.stopPropagation()" [disable]="!testsChecked()" [pending]="deleteSessionsPending">{{ 'common.button.confirm' | t }}</button>
-                        <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelDeleteSessions();$event.stopPropagation()" [disable]="deleteSessionsPending">{{ 'common.button.cancel' | t }}</button>
-                    }
-                }
-                @if (showDeleteObsoleteControl) {
-                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.DELETE" class="btn btn-secondary" (click)="deleteObsolete();$event.stopPropagation()" [disable]="selectingForDelete || deleteSessionsPending" [pending]="deletePending">{{ 'sessions.dashboard.deleteObsolete' | t }}</button>
-                }
-                <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_CSV" class="btn btn-secondary" (click)="exportCompletedSessionsToCsv();$event.stopPropagation()" [disable]="completedTests.length == 0 || selectingForDelete || deleteSessionsPending" [pending]="exportCompletedPending">{{ 'common.button.exportCsv' | t }}</button>
                 @if (showCollapseAll()) {
                     <button type="button" [labelIcon]="Constants.BUTTON_ICON.COLLAPSE" class="btn btn-secondary" (click)="onCollapseAll();$event.stopPropagation()">{{ 'common.button.collapseAll' | t }}</button>
+                }
+                @if (selectingForDelete) {
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.CONFIRM" class="btn btn-outline-danger" (click)="confirmDeleteSessions();$event.stopPropagation()" [disable]="!testsChecked()" [pending]="deleteSessionsPending">{{ 'common.button.confirm' | t }}</button>
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelDeleteSessions();$event.stopPropagation()" [disable]="deleteSessionsPending">{{ 'common.button.cancel' | t }}</button>
+                }
+                @if (completedSessionsHaveMoreActions()) {
+                    <div class="btn-group" ngbDropdown container="body" placement="bottom-end" (click)="$event.stopPropagation()">
+                        <button id="button-completed-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportCompletedPending || deletePending" [disable]="selectingForDelete || exportCompletedPending || deletePending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-completed-actions">{{ 'sessions.dashboard.actions' | t }}</button>
+                        <div id="dropdown-completed-actions" ngbDropdownMenu aria-labelledby="button-completed-actions">
+                            <button ngbDropdownItem type="button" (click)="exportCompletedSessionsToCsv()" [disabled]="completedTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_CSV"></i>{{ 'common.button.exportCsv' | t }}</button>
+                            <div class="divider dropdown-divider"></div>
+                            @if (showDeleteControls) {
+                                <button ngbDropdownItem type="button" (click)="selectDeleteSessions()" [disabled]="completedTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.DELETE"></i>{{ 'sessions.dashboard.deleteSessions' | t }}</button>
+                            }
+                            @if (showDeleteObsoleteControl) {
+                                <button ngbDropdownItem type="button" (click)="deleteObsolete()"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.DELETE"></i>{{ 'sessions.dashboard.deleteObsolete' | t }}</button>
+                            }
+                        </div>
+                    </div>
+                } @else {
+                    <button type="button" [labelIcon]="Constants.BUTTON_ICON.REPORT_CSV" class="btn btn-secondary" (click)="exportCompletedSessionsToCsv();$event.stopPropagation()" [disable]="completedTests.length == 0" [pending]="exportCompletedPending">{{ 'common.button.exportCsv' | t }}</button>
                 }
             </div>
         </div>
@@ -94,7 +115,7 @@
                  [loadingStatus]="completedStatus"
 
                  [optionsVisible]="dataService.isSystemAdmin || dataService.isCommunityAdmin || dataService.community?.allowXmlReports === true"
-                 [optionsVisibleForRow]="optionsVisibleForRow"
+                 [optionsVisibleForRow]="completedOptionsVisibleForRow"
                  [optionProvider]="loadCompletedSessionOptionFactory()"
                  (onOption)="handleOption($event)"
 

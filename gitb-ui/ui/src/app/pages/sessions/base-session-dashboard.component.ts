@@ -65,6 +65,7 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
   protected static EXPORT_PDF_OPTION = '0'
   protected static EXPORT_XML_OPTION = '1'
   protected static EXPORT_DATA_OPTION = '2'
+  protected static DELETE_OPTION = '3'
 
   showActiveSessions = false
   showSessionNavigationControls = false
@@ -96,6 +97,9 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     updateDisabled: false
   }
   copyApiPayloadPending = false
+  activeTestsCheckboxEmitter = new EventEmitter<boolean>()
+  selectingForTerminate = false
+  terminateSessionsPending = false
   deletePending = false
   deleteSessionsPending = false
   stopAllPending = false
@@ -447,6 +451,9 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
   }
 
   getActiveTests(pagingInfo: PagingEvent) {
+    // A reload replaces the rows, so any ongoing selection is dropped.
+    this.activeTestsCheckboxEmitter.emit(false)
+    this.selectingForTerminate = false
     const params = this.getCurrentSearchCriteria()
     this.refreshActivePending = true
     this.activeExpandedCounter.count = 0
@@ -584,6 +591,43 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     })
   }
 
+  selectTerminateSessions() {
+    this.activeTestsCheckboxEmitter.emit(true)
+    this.selectingForTerminate = true
+  }
+
+  confirmTerminateSessions() {
+    const sessionsToTerminate: string[] = this.activeTests.filter(test => test.checked === true).map(test => test.session)
+    const msg = this.i18n.t('sessions.dashboard.terminateSelectedConfirmMessage', {count: sessionsToTerminate.length})
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('sessions.dashboard.terminateConfirmTitle'), msg, this.i18n.t('sessions.dashboard.terminateOk'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
+      this.terminateSessionsPending = true
+      this.testService.stopSessions(sessionsToTerminate).subscribe(() => {
+        this.popupService.success(this.i18n.t('sessions.dashboard.sessionsTerminated'))
+        this.cancelTerminateSessions()
+        this.applyFilters()
+      }).add(() => {
+        this.terminateSessionsPending = false
+      })
+    })
+  }
+
+  cancelTerminateSessions() {
+    this.activeTestsCheckboxEmitter.emit(false)
+    this.selectingForTerminate = false
+    for (let test of this.activeTests) {
+      test.checked = false
+    }
+  }
+
+  activeTestsChecked() {
+    return this.activeTests.some(test => test.checked === true)
+  }
+
+  /** Whether the completed sessions panel has actions other than the CSV export (otherwise this is shown as a plain button). */
+  completedSessionsHaveMoreActions() {
+    return this.showDeleteControls || this.showDeleteObsoleteControl
+  }
+
   protected stopAllOperation(): Observable<void> {
     if (this.dataService.isSystemAdmin) {
       return this.testService.stopAll()
@@ -619,23 +663,51 @@ export abstract class BaseSessionDashboardComponent extends BaseComponent implem
     return session.obsolete == undefined || !session.obsolete
   }
 
+  /** Obsolete sessions have no report options but can still be deleted (by those allowed to). */
+  completedOptionsVisibleForRow = (session: TestResultForDisplay) => {
+    return this.optionsVisibleForRow(session) || this.showDeleteControls
+  }
+
   loadCompletedSessionOptionFactory() {
     return (session: TestResultForDisplay) => {
       const options: CheckboxOption[][] = []
-      const reportOptions: CheckboxOption[] = []
-      reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_PDF_OPTION, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF })
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
-        reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_XML_OPTION, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML })
+      if (this.optionsVisibleForRow(session)) {
+        const reportOptions: CheckboxOption[] = []
+        reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_PDF_OPTION, label: this.i18n.t('common.button.downloadReport'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_PDF })
+        if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin || this.dataService.community?.allowXmlReports === true) {
+          reportOptions.push({ key:  BaseSessionDashboardComponent.EXPORT_XML_OPTION, label: this.i18n.t('common.button.downloadReportXml'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_XML })
+        }
+        options.push(reportOptions)
+        if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
+          options.push([{ key:  BaseSessionDashboardComponent.EXPORT_DATA_OPTION, label: this.i18n.t('testExecution.downloadTestData'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP }])
+        }
       }
-      options.push(reportOptions)
-      if (this.dataService.isSystemAdmin || this.dataService.isCommunityAdmin) {
-        options.push([{ key:  BaseSessionDashboardComponent.EXPORT_DATA_OPTION, label: this.i18n.t('testExecution.downloadTestData'), default: true, iconClass: Constants.BUTTON_ICON.REPORT_ZIP }])
+      if (this.showDeleteControls) {
+        options.push([{ key:  BaseSessionDashboardComponent.DELETE_OPTION, label: this.i18n.t('common.button.delete'), default: true, iconClass: Constants.BUTTON_ICON.DELETE }])
       }
       return of(options)
     }
   }
 
+  private deleteSession(testResult: TestResultForDisplay) {
+    const msg = this.i18n.t('sessions.dashboard.deleteSelectedConfirmMessage', {count: 1})
+    this.confirmationDialogService.confirmedDangerous(this.i18n.t('common.dialog.confirmDelete'), msg, this.i18n.t('common.button.delete'), this.i18n.t('common.button.cancel'), Constants.BUTTON_ICON.DELETE).subscribe(() => {
+      testResult.optionPending = true
+      // A single session is always deleted immediately (only large selections are processed in the background).
+      this.conformanceService.deleteTestResults([testResult.session]).subscribe(() => {
+        this.popupService.success(this.i18n.t('sessions.dashboard.resultDeleted'))
+        this.getCompletedTests(this.currentCompletedPagingInfo())
+      }).add(() => {
+        testResult.optionPending = false
+      })
+    })
+  }
+
   handleOption(event: { data: TestResultForDisplay, option: string }) {
+    if (event.option === BaseSessionDashboardComponent.DELETE_OPTION) {
+      this.deleteSession(event.data)
+      return
+    }
     if (event.option === BaseSessionDashboardComponent.EXPORT_PDF_OPTION) {
       this.onReportExportPdf(event.data)
     } else if (event.option === BaseSessionDashboardComponent.EXPORT_XML_OPTION) {

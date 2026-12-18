@@ -63,6 +63,16 @@ export class TestService {
     })
   }
 
+  stopSessions(sessionIds: string[]) {
+    return this.restService.post<void>({
+        path: ROUTES.controllers.TestService.stopSessions().url,
+        authenticate: true,
+        data: {
+          session_ids: JSON.stringify(sessionIds)
+        }
+    })
+  }
+
   stopAll() {
     return this.restService.post<void>({
         path: ROUTES.controllers.TestService.stopAll().url,

@@ -721,6 +721,17 @@ class TestExecutionManager @Inject() (testbedClient: managers.TestbedBackendClie
     endRunningSessions(() => getRunningSession(session), logResult, signalStop)
   }
 
+  /**
+   * Ends the provided sessions (the ones that are no longer running are ignored).
+   */
+  def endSessions(sessions: Iterable[String]): Future[Unit] = {
+    if (sessions.isEmpty) {
+      Future.successful(())
+    } else {
+      endRunningSessions(() => getRunningSessions(sessions), logResult = true)
+    }
+  }
+
   def endIdleRunningSessions(maximumDifference: Long): Future[Unit] = {
     endRunningSessions(() => getIdleRunningSessions(maximumDifference), logResult = true)
   }
@@ -773,6 +784,15 @@ class TestExecutionManager @Inject() (testbedClient: managers.TestbedBackendClie
     PersistenceSchema.testResults
       .filter(_.endTime.isEmpty)
       .filter(_.testSessionId === sessionId)
+      .map(x => (x.testSessionId, x.result))
+      .result
+      .map(_.map(x => SessionCompletionData(x._1, x._2)))
+  }
+
+  private def getRunningSessions(sessionIds: Iterable[String]): DBIO[Seq[SessionCompletionData]] = {
+    PersistenceSchema.testResults
+      .filter(_.endTime.isEmpty)
+      .filter(_.testSessionId inSet sessionIds)
       .map(x => (x.testSessionId, x.result))
       .result
       .map(_.map(x => SessionCompletionData(x._1, x._2)))
