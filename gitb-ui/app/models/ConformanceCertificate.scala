@@ -27,17 +27,18 @@ case class ConformanceCertificate(
    includePageNumbers:Boolean,
    message: Option[String],
    community:Long,
-   includeOptionalTests:Boolean = false
+   includeOptionalTests:Boolean = false,
+   includeTestDetails:Boolean = false
 ) {
 
   def withMessage(message: String): ConformanceCertificate = {
-    ConformanceCertificate(id, title, includeTitle, includeMessage, includeTestStatus, includeTestCases, includeDetails, includeSignature, includePageNumbers, message = Some(message), community, includeOptionalTests)
+    ConformanceCertificate(id, title, includeTitle, includeMessage, includeTestStatus, includeTestCases, includeDetails, includeSignature, includePageNumbers, message = Some(message), community, includeOptionalTests, includeTestDetails)
   }
 
   def toConformanceCertificateInfo(keystore: Option[CommunityKeystore]): ConformanceCertificateInfo = {
     ConformanceCertificateInfo(
       title, includeTitle, includeMessage, includeTestStatus, includeTestCases, includeItemDetails = false, includeDetails, includeSignature, includePageNumbers,
-      message, keystore, community, includeOptionalTests
+      message, keystore, community, includeOptionalTests, includeTestDetails
     )
   }
 

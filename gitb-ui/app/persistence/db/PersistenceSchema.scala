@@ -581,7 +581,8 @@ object PersistenceSchema {
     def includePageNumbers = column[Boolean]("include_page_numbers")
     def community = column[Long]("community")
     def includeOptionalTests = column[Boolean]("include_optional_tests")
-    def * = (id, title, includeTitle, includeMessage, includeTestStatus, includeTestCases, includeDetails, includeSignature, includePageNumbers, message, community, includeOptionalTests) <> (ConformanceCertificate.tupled, ConformanceCertificate.unapply)
+    def includeTestDetails = column[Boolean]("include_test_details")
+    def * = (id, title, includeTitle, includeMessage, includeTestStatus, includeTestCases, includeDetails, includeSignature, includePageNumbers, message, community, includeOptionalTests, includeTestDetails) <> (ConformanceCertificate.tupled, ConformanceCertificate.unapply)
   }
   val conformanceCertificates = TableQuery[ConformanceCertificatesTable]
   val insertConformanceCertificate = conformanceCertificates returning conformanceCertificates.map(_.id)
@@ -615,7 +616,8 @@ object PersistenceSchema {
     def enableSpecificationLevel = column[Boolean]("enable_specification")
     def community = column[Long]("community")
     def includeOptionalTests = column[Boolean]("include_optional_tests")
-    def * = (id :: title :: includeTitle :: includeMessage :: includeStatementStatus :: includeStatements :: includeStatementDetails :: includeDetails :: includeSignature :: includePageNumbers :: enableAllLevel :: enableDomainLevel :: enableGroupLevel :: enableSpecificationLevel :: community :: includeOptionalTests :: HNil).mapTo[ConformanceOverviewCertificate]
+    def includeTestDetails = column[Boolean]("include_test_details")
+    def * = (id :: title :: includeTitle :: includeMessage :: includeStatementStatus :: includeStatements :: includeStatementDetails :: includeDetails :: includeSignature :: includePageNumbers :: enableAllLevel :: enableDomainLevel :: enableGroupLevel :: enableSpecificationLevel :: community :: includeOptionalTests :: includeTestDetails :: HNil).mapTo[ConformanceOverviewCertificate]
   }
   val conformanceOverviewCertificates = TableQuery[ConformanceOverviewCertificatesTable]
   val insertConformanceOverviewCertificate = conformanceOverviewCertificates returning conformanceOverviewCertificates.map(_.id)

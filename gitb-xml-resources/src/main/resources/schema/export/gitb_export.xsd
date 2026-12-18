@@ -156,6 +156,7 @@
         <xsd:attribute name="addDetails" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addResultOverview" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addTestCases" type="xsd:boolean" default="false"/>
+        <xsd:attribute name="addTestDetails" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addOptionalTests" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addMessage" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addSignature" type="xsd:boolean" default="false"/>
@@ -172,6 +173,7 @@
         <xsd:attribute name="addResultOverview" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addStatementList" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addStatementDetails" type="xsd:boolean" default="false"/>
+        <xsd:attribute name="addTestDetails" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addOptionalTests" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addMessage" type="xsd:boolean" default="false"/>
         <xsd:attribute name="addSignature" type="xsd:boolean" default="false"/>

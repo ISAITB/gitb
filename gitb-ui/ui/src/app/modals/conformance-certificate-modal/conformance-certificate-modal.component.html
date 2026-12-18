@@ -38,6 +38,10 @@
                             <label class="form-check-label" for="testCases">{{ 'admin.reports.tests' | t }}</label>
                         </div>
                         <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" id="testDetails" name="testDetails" [(ngModel)]="settings.includeTestDetails">
+                            <label class="form-check-label" for="testDetails">{{ 'admin.reports.testDetails' | t }}</label>
+                        </div>
+                        <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="optionalTests" name="optionalTests" [(ngModel)]="settings.includeOptionalTests">
                             <label class="form-check-label" for="optionalTests">{{ 'admin.reports.optionalTests' | t }}</label>
                         </div>

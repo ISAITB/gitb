@@ -139,6 +139,7 @@ export class ConformanceOverviewCertificateFormComponent extends BaseCertificate
       includeSignature: this.settings!.includeSignature == true,
       includeTestCases: this.settings!.includeTestCases == true,
       includeTestCaseDetails: this.settings!.includeTestCaseDetails == true,
+      includeTestDetails: this.settings!.includeTestCaseDetails == true && this.settings!.includeTestDetails == true,
       includeTestStatus: this.settings!.includeTestStatus == true,
       includeOptionalTests: this.settings!.includeOptionalTests == true,
       enableAllLevel: this.settings!.enableAllLevel == true,

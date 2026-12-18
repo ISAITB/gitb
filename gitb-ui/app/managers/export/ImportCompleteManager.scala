@@ -558,7 +558,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
       0L, Option(exportedSettings.getTitle), exportedSettings.isAddTitle, exportedSettings.isAddMessage, exportedSettings.isAddResultOverview,
       exportedSettings.isAddStatementList, exportedSettings.isAddStatementDetails, exportedSettings.isAddDetails, exportedSettings.isAddSignature,
       exportedSettings.isAddPageNumbers, exportedSettings.isEnableAggregateLevel, exportedSettings.isEnableDomainLevel,
-      exportedSettings.isEnableSpecificationGroupLevel, exportedSettings.isEnableSpecificationLevel, communityId, exportedSettings.isAddOptionalTests
+      exportedSettings.isEnableSpecificationGroupLevel, exportedSettings.isEnableSpecificationLevel, communityId, exportedSettings.isAddOptionalTests,
+      exportedSettings.isAddStatementDetails && exportedSettings.isAddTestDetails
     )
     val messages = new ListBuffer[models.ConformanceOverviewCertificateMessage]
     val messageTranslations = new ListBuffer[FieldTranslations]
@@ -2703,7 +2704,8 @@ class ImportCompleteManager @Inject()(systemConfigurationManager: SystemConfigur
                       exportedCommunity.getConformanceCertificateSettings.isAddTitle, exportedCommunity.getConformanceCertificateSettings.isAddMessage, exportedCommunity.getConformanceCertificateSettings.isAddResultOverview,
                       exportedCommunity.getConformanceCertificateSettings.isAddTestCases, exportedCommunity.getConformanceCertificateSettings.isAddDetails,
                       exportedCommunity.getConformanceCertificateSettings.isAddSignature, exportedCommunity.getConformanceCertificateSettings.isAddPageNumbers,
-                      Option(exportedCommunity.getConformanceCertificateSettings.getMessage), communityId.get, exportedCommunity.getConformanceCertificateSettings.isAddOptionalTests
+                      Option(exportedCommunity.getConformanceCertificateSettings.getMessage), communityId.get, exportedCommunity.getConformanceCertificateSettings.isAddOptionalTests,
+                      exportedCommunity.getConformanceCertificateSettings.isAddTestDetails
                     )
                   )
                   _ <- importTranslationsAction(ctx, archiveTranslations(DataTranslationManager.EntityConformanceCertificate, exportedCommunity.getConformanceCertificateSettings.getDataTranslations), communityId.map(_.toString))

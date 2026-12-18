@@ -26,6 +26,7 @@ public class ConformanceOverview {
     private String overallStatus;
     private String reportDate;
     private Boolean includeTestCases = Boolean.TRUE;
+    private Boolean includeTestDetails = Boolean.FALSE;
     private Boolean includeDetails = Boolean.TRUE;
     private Boolean includeMessage = Boolean.FALSE;
     private Boolean includeTestStatus = Boolean.TRUE;
@@ -104,6 +105,14 @@ public class ConformanceOverview {
 
     public void setIncludeTestCases(Boolean includeTestCases) {
         this.includeTestCases = includeTestCases;
+    }
+
+    public Boolean getIncludeTestDetails() {
+        return includeTestDetails;
+    }
+
+    public void setIncludeTestDetails(Boolean includeTestDetails) {
+        this.includeTestDetails = includeTestDetails;
     }
 
     public Boolean getIncludeDetails() {

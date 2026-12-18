@@ -403,6 +403,54 @@ public class ReportGeneratorTest {
         }
     }
 
+    @Test
+    void testConformanceOverviewWithTestDetails() throws IOException, DatatypeConfigurationException {
+        {
+            var specs = newSpecs()
+                    .withResourceResolver((uri) -> Objects.requireNonNull(Thread.currentThread().getContextClassLoader().getResource(uri)).toString());
+            ConformanceOverview data = new ConformanceOverview();
+            data.setIncludeConformanceItems(true);
+            data.setIncludeTestCases(true);
+            data.setIncludeTestDetails(true);
+            data.setIncludeOptionalTests(true);
+            data.setLabelOrganisation("Organisation");
+            data.setLabelSystem("System");
+            data.setLabelDomain("Domain");
+            data.setLabelSpecification("Specification");
+            data.setLabelSpecificationGroup("Group");
+            data.setLabelSpecificationInGroup("Option");
+            data.setLabelActor("Actor");
+            data.setTitle("Conformance overview");
+            data.setTestDomain("Domain 1");
+            data.setOrganisation("Organisation");
+            data.setSystem("System");
+            data.setOverallStatus("FAILURE");
+            var items = new java.util.ArrayList<ConformanceItem>();
+            for (int i = 1; i <= 2; i++) {
+                var spec = getConformanceItem("Specification " + i, "Description", i == 1 ? "SUCCESS" : "FAILURE");
+                spec.setData(new ConformanceStatementData());
+                spec.getData().setTestDomain("Domain 1");
+                spec.getData().setTestSpecification("Specification " + i);
+                spec.getData().setTestActor("Actor 1");
+                spec.getData().setCompletedTests(i == 1 ? 10 : 6);
+                spec.getData().setFailedTests(i == 1 ? 0 : 4);
+                spec.getData().setUndefinedTests(0);
+                spec.getData().setOverallStatus(i == 1 ? "SUCCESS" : "FAILURE");
+                spec.getData().setTestSuites(List.of(
+                        getTestSuiteOverview(i * 10L, "Test suite A", "Description for test suite A", specs),
+                        getTestSuiteOverview(i * 10L + 1, "Test suite B", "Description for test suite B", specs)
+                ));
+                items.add(spec);
+            }
+            var domain = getConformanceItem("Domain 1", "Description for domain 1", "FAILURE");
+            domain.setItems(items);
+            data.setConformanceItems(List.of(domain));
+            try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "ConformanceOverviewWithTestDetails.pdf"))) {
+                generator.writeConformanceOverviewReport(data, outputStream, specs);
+            }
+        }
+    }
+
     private ConformanceItem getConformanceItem(String name, String description, String status) {
         var item = new ConformanceItem();
         item.setName(name);
@@ -472,6 +520,37 @@ public class ReportGeneratorTest {
         data.setIncludeOptionalTests(true);
 
         try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "ConformanceStatementOverview.pdf"))) {
+            generator.writeConformanceStatementOverviewReport(data, outputStream, specs);
+        }
+    }
+
+    @Test
+    void testConformanceStatementOverviewWithTestDetailsOnly() throws IOException, DatatypeConfigurationException {
+        // Test case pages without the listing of test cases (the "Top" links lead to the start of the document).
+        var specs = newSpecs()
+                .withResourceResolver((uri) -> Objects.requireNonNull(Thread.currentThread().getContextClassLoader().getResource(uri)).toString());
+        ConformanceStatementOverview data = new ConformanceStatementOverview();
+        data.setTitle("Conformance certificate");
+        data.setLabelOrganisation("Organisation");
+        data.setLabelSystem("System");
+        data.setLabelDomain("Domain");
+        data.setLabelSpecification("Specification");
+        data.setLabelSpecificationGroup("Group");
+        data.setLabelSpecificationInGroup("Option");
+        data.setLabelActor("Actor");
+        data.setOrganisation("My organisation");
+        data.setSystem("My system");
+        data.setTestDomain("My domain");
+        data.setTestSpecification("My specification");
+        data.setTestActor("My actor");
+        data.setIncludeDetails(false);
+        data.setIncludeMessage(false);
+        data.setIncludeTestStatus(true);
+        data.setIncludeTestCases(true);
+        data.setIncludeTestCaseListing(false);
+        data.setOverallStatus("SUCCESS");
+        data.setTestSuites(List.of(getTestSuiteOverview(1L, "Test suite 1", "Description for test suite 1", specs)));
+        try (var outputStream = Files.newOutputStream(Path.of(tempDirectory.toString(), "ConformanceStatementOverviewTestDetailsOnly.pdf"))) {
             generator.writeConformanceStatementOverviewReport(data, outputStream, specs);
         }
     }

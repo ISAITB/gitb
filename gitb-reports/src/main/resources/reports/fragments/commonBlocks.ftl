@@ -6,6 +6,114 @@
         </#if>
     </div>
 </#macro>
+<#--
+    The page of a test case with its overview and executed steps.
+    - title: the title of the page.
+    - topLink: the ID of the element the "Top" link of the title leads to (empty for no link).
+-->
+<#macro testCaseReport testSuite testCase anchorId title topLink>
+    <div id="${anchorId}" class="test-case-report">
+        <@subTitle title topLink/>
+        <div class="section">
+            <div class="section-title">
+                <div>${t('report.common.overview')}</div>
+            </div>
+            <div class="section-content">
+                <div class="columns">
+                    <div class="column left">
+                        <table>
+                            <tr>
+                                <td class="cell-label">${t('report.statement.testCase')}</td>
+                                <td class="cell-value">${escape(testCase.testName)}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="column right">
+                        <table>
+                            <tr>
+                                <td class="cell-label">${t('report.statement.testSuite')}</td>
+                                <td class="cell-value">${escape(testSuite.testSuiteName)}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <#if testCase.testDescription??>
+                    <div class="columns">
+                        <div class="column single">
+                            <table>
+                                <tr>
+                                    <td class="cell-label">${t('report.common.description')}</td>
+                                    <td class="cell-value">${escape(testCase.testDescription)}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </#if>
+                <#if testCase.specReference?? || testCase.specDescription?? || testCase.specLink??>
+                    <div class="separator"></div>
+                    <div class="columns">
+                        <div class="column single">
+                            <table>
+                                <tr>
+                                    <td class="cell-label">${t('report.common.reference')}</td>
+                                    <td class="cell-value"><@specificationInfo testCase.specReference testCase.specDescription testCase.specLink/></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </#if>
+                <div class="separator"></div>
+                <div class="session-result">
+                    <div class="columns">
+                        <div class="column left">
+                            <table>
+                                <tr>
+                                    <td class="cell-label">${t('report.common.result')}</td>
+                                    <td class="cell-value"><div class="value-inline result background-${testCase.reportResult}">${printResult(testCase.reportResult)}</div></td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="column right">
+                            <table>
+                                <tr>
+                                    <td class="cell-label">${t('report.common.startTime')}</td>
+                                    <td class="cell-value">${testCase.startTime}</td>
+                                    <#if testCase.endTime??>
+                                        <td class="cell-label-end-time">${t('report.common.endTime')}</td>
+                                        <td class="cell-value">${testCase.endTime}</td>
+                                    </#if>
+                                </tr>
+                                <#if testCase.sessionId??>
+                                    <tr>
+                                        <td class="cell-label">${t('report.common.sessionId')}</td>
+                                        <td class="cell-value"<#if testCase.endTime??> colspan="3"</#if>>${testCase.sessionId}</td>
+                                    </tr>
+                                </#if>
+                            </table>
+                        </div>
+                    </div>
+                    <#if testCase.outputMessages??>
+                        <div class="row output-message ${testCase.reportResult}"><#t>
+                            <#list testCase.outputMessages as message><#t>
+                                <div>${escape(message)}</div><#t>
+                            </#list><#t>
+                        </div><#t>
+                    </#if>
+                </div>
+            </div>
+        </div>
+        <#if testCase.steps??>
+            <div class="section">
+                <div class="section-title">
+                    <div>${t('report.statement.steps')}</div>
+                </div>
+                <div class="section-content">
+                    <@printStepsOverview testCase.steps false />
+                </div>
+            </div>
+        </#if>
+    </div>
+</#macro>
 <#macro printStepsOverview steps withLinks=false>
     <div class="step-pills"><#list steps as step><#assign index = step?counter><div class="step-pill">
         <div class="step-text value-inline"><#if withLinks><a class="page-link" href="#step-${index}">${escape(step.title?keep_before(":"))}</a><#else>${escape(step.title?keep_before(":"))}</#if><#if (step.title?keep_after(":"))?has_content>: </#if>${escape(step.title?keep_after(":"))}</div>
@@ -117,8 +225,8 @@
         </div>
     </div>
 </#macro>
-<#macro statementTestCases data includeTestCaseReports=false>
-    <div id="test-cases" class="section test-suites">
+<#macro statementTestCases data includeTestCaseReports=false idPrefix="">
+    <div id="${idPrefix}test-cases" class="section test-suites">
         <div class="section-title">
             <div>${t('report.common.testCases')}</div>
         </div>
@@ -169,7 +277,7 @@
                                             </#if>
                                         </#if><#t>
                                         <div class="test-case-name<#if !includeTestCaseReports> without-link</#if>"><#t>
-                                            <#if includeTestCaseReports><a class="page-link" href="#test-${tsIndex}-${index}"></#if><#t>
+                                            <#if includeTestCaseReports><a class="page-link" href="#${idPrefix}test-${tsIndex}-${index}"></#if><#t>
                                                 ${escape(testCase.testName)}<#t>
                                             <#if includeTestCaseReports></a></#if>
                                         </div><#t>

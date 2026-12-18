@@ -64,7 +64,7 @@ import scala.collection.immutable.ListMap
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{ExecutionContext, Future}
-import scala.jdk.CollectionConverters.IterableHasAsJava
+import scala.jdk.CollectionConverters.{IterableHasAsJava, ListHasAsScala}
 import scala.jdk.FutureConverters._
 import scala.util.Using
 
@@ -1041,9 +1041,10 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             None
           }
           labels.map(Future.successful).getOrElse(getReportLabels(communityId, language)).flatMap { labelsToUse =>
-            generateCoreConformanceReport(reportPath, addTestCases = false, title, addDetails = certificateSettings.get.includeDetails, addTestCaseResults = certificateSettings.get.includeItems, addTestStatus = certificateSettings.get.includeItemStatus,
+            // The test cases are listed if tests are included. The details of test cases (their pages) are added if requested, with or without the listing.
+            generateCoreConformanceReport(reportPath, addTestCases = certificateSettings.get.includeTestDetails, title, addDetails = certificateSettings.get.includeDetails, addTestCaseResults = certificateSettings.get.includeItems || certificateSettings.get.includeTestDetails, addTestStatus = certificateSettings.get.includeItemStatus,
               addMessage = certificateSettings.get.includeMessage, addPageNumbers = certificateSettings.get.includePageNumbers, addOptionalTests = certificateSettings.get.includeOptionalTests, certificateSettings.get.message,
-              conformanceInfo, labelsToUse, communityId, snapshotId, isDemo, displayActor, language
+              conformanceInfo, labelsToUse, communityId, snapshotId, isDemo, displayActor, language, addTestCaseListing = certificateSettings.get.includeItems
             ).map { _ =>
               reportPath
             }
@@ -1226,7 +1227,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             }
           }
           val testCase = new ConformanceTestCase(
-            statement.testCaseId.get, statement.testCaseName.get, statement.testCaseDescription, Some(statement.testCaseVersion), None, statement.updateTime, None, false,
+            statement.testCaseId.get, statement.testCaseName.get, statement.testCaseDescription, Some(statement.testCaseVersion), statement.sessionId, statement.updateTime, statement.outputMessage, false,
             statement.testCaseOptional.get, statement.testCaseDisabled.get, TestResultType.fromValue(statement.result), statement.testCaseTags,
             statement.testCaseSpecReference, statement.testCaseSpecDescription, statement.testCaseSpecLink, statement.testCaseGroupId, None
           )
@@ -1823,6 +1824,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
   private def generateConformanceOverviewReport(conformanceData: ConformanceData, reportType: ReportType, reportSettings: CommunityReportSettings, transformer: Option[Path], certificateSettings: Option[ConformanceCertificateInfo], reportPath: Path, loadedLabels: Option[Map[Short, CommunityLabels]], communityId: Long, isDemo: Boolean, snapshotId: Option[Long], language: String): Future[ReportFileInfo] = {
     val isDelegated = reportSettings.customPdfs && reportSettings.customPdfService.exists(StringUtils.isNotBlank)
     val includeCustomMessage = !isDelegated && certificateSettings.exists(x => x.includeMessage && x.message.isDefined)
+    // The pages of test cases are only possible if the pages of statements are included.
+    val includeTestDetails = certificateSettings.exists(x => x.includeItems && x.includeItemDetails && x.includeTestDetails)
     for {
       keystoreToSignWith <- {
         if (isDelegated && reportSettings.signPdfs) {
@@ -1848,6 +1851,19 @@ class ReportManager @Inject() (communityManager: CommunityManager,
           } else {
             Future.successful(loadedLabels)
           }
+        } else {
+          Future.successful(None)
+        }
+      }
+      // The sessions of the test cases, needed only if their details are to be included (in one query for all statements).
+      testResultMap <- {
+        if (!isDelegated && !isDemo && includeTestDetails) {
+          val sessionIds = ConformanceItem.flattenStatements(conformanceData.conformanceItems).asScala
+            .filter(_.getTestSuites != null)
+            .flatMap(_.getTestSuites.asScala)
+            .flatMap(_.getTestCases.asScala)
+            .flatMap(testCase => Option(testCase.getSessionId))
+          testResultManager.getTestResultsForSessions(sessionIds).map(Some(_))
         } else {
           Future.successful(None)
         }
@@ -1913,6 +1929,17 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             overview.setIncludeOptionalTests(reportSettings.includeOptionalTests)
           }
           overview.setConformanceItems(conformanceData.conformanceItems)
+          overview.setIncludeTestDetails(includeTestDetails)
+          if (includeTestDetails) {
+            // Add the execution information (times and steps) to the test cases of all statements.
+            overview.getConformanceStatements.asScala.filter(_.getTestSuites != null).foreach { statement =>
+              statement.getTestSuites.asScala.foreach { testSuite =>
+                testSuite.getTestCases.asScala.foreach { testCase =>
+                  populateTestCaseExecution(testCase, Option(testCase.getSessionId), testResultMap, specs, isDemo, language)
+                }
+              }
+            }
+          }
           overview.setOverallStatus(conformanceData.overallResult)
           // Create PDF.
           Files.createDirectories(reportPath.getParent)
@@ -2448,6 +2475,13 @@ class ReportManager @Inject() (communityManager: CommunityManager,
             testCaseOverview.setSpecDescription(testCase.specDescription.orNull)
             testCaseOverview.setOptional(testCase.optional)
             testCaseOverview.setDisabled(testCase.disabled)
+            testCaseOverview.setSessionId(testCase.sessionId.orNull)
+            testCase.outputMessage.foreach { msgs =>
+              testCaseOverview.setOutputMessages(new util.ArrayList())
+              msgs.split('\n').foreach { msg =>
+                testCaseOverview.getOutputMessages.add(msg)
+              }
+            }
             if (testCase.tags.isDefined) {
               testCaseOverview.setTags(parseTestCaseTags(testCase.tags.get))
             }
@@ -2456,6 +2490,52 @@ class ReportManager @Inject() (communityManager: CommunityManager,
       }
     }
     newItem
+  }
+
+  /**
+   * Set the execution information of a test case's overview page: the session, its times and the overview of its executed steps.
+   * In a demo report (preview) a sample session is generated, otherwise the information comes from the recorded session
+   * (a placeholder is set if there is none).
+   */
+  private def populateTestCaseExecution(testCaseOverview: com.gitb.reports.dto.TestCaseOverview, sessionId: Option[String], testResultMap: Option[Map[String, (models.TestResult, String)]], specs: ReportSpecs, isDemo: Boolean, language: String): Unit = {
+    if (isDemo) {
+      testCaseOverview.setSessionId(UUID.randomUUID().toString)
+      testCaseOverview.setStartTime(TimeUtil.formatDateTime(Calendar.getInstance().getTime))
+      testCaseOverview.setEndTime(testCaseOverview.getStartTime)
+      Seq("report.sample.stepSendMessage", "report.sample.stepValidateMessage", "report.sample.stepReturnResponse").zipWithIndex.foreach { case (descriptionKey, index) =>
+        val step = createSimpleDemoSuccessStep(Some((index + 1).toString), None, language)
+        testCaseOverview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(step.getReport, reportText(language, "report.step.titleWithDescription", "number" -> (index + 1), "description" -> reportText(language, descriptionKey)), specs))
+      }
+    } else if (sessionId.exists(session => testResultMap.exists(_.contains(session)))) {
+      val testResult = testResultMap.get(sessionId.get)
+      testCaseOverview.setSessionId(sessionId.get)
+      testCaseOverview.setStartTime(TimeUtil.formatDateTime(testResult._1.startTime))
+      if (testResult._1.endTime.isDefined) {
+        testCaseOverview.setEndTime(TimeUtil.formatDateTime(testResult._1.endTime.get))
+      }
+      val testcasePresentation = XMLUtils.unmarshal(classOf[TestCase], new StreamSource(new StringReader(testResult._2)))
+      val sessionFolderInfo = repositoryUtils.getPathForTestSessionObj(sessionId.get, Some(testResult._1.startTime), isExpected = true)
+      try {
+        val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile, language)
+        // The specs are used synchronously here for one session at a time.
+        specs.withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(sessionFolderInfo.path))
+        for (stepReport <- list) {
+          testCaseOverview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(stepReport.getWrapped, stepReport.getTitle, specs))
+        }
+        if (testCaseOverview.getSteps.isEmpty) {
+          testCaseOverview.setSteps(null)
+        }
+      } finally {
+        if (sessionFolderInfo.archived) {
+          FileUtils.deleteQuietly(sessionFolderInfo.path.toFile)
+        }
+      }
+    } else {
+      testCaseOverview.setSessionId("-")
+      testCaseOverview.setStartTime("-")
+      testCaseOverview.setEndTime("-")
+      testCaseOverview.setSteps(null)
+    }
   }
 
   private def parseTestCaseTags(tags: String): util.List[com.gitb.reports.dto.TestCaseOverview.Tag] = {
@@ -3052,7 +3132,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
     } yield ReportFileInfo(report, resolveReportFileName(ReportType.ConformanceStatementReport, reportSettings.fileNameExpression, statementReportNameContext(conformanceData, displayActor), "pdf"))
   }
 
-  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, title: Option[String], addDetails: Boolean, addTestCaseResults: Boolean, addTestStatus: Boolean, addMessage: Boolean, addPageNumbers: Boolean, addOptionalTests: Boolean, message: Option[String], conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], isDemo: Boolean, displayActor: Boolean, language: String): Future[Path] = {
+  private def generateCoreConformanceReport(reportPath: Path, addTestCases: Boolean, title: Option[String], addDetails: Boolean, addTestCaseResults: Boolean, addTestStatus: Boolean, addMessage: Boolean, addPageNumbers: Boolean, addOptionalTests: Boolean, message: Option[String], conformanceInfo: List[ConformanceStatementFull], labels: Map[Short, CommunityLabels], communityId: Long, snapshotId: Option[Long], isDemo: Boolean, displayActor: Boolean, language: String, addTestCaseListing: Boolean = true): Future[Path] = {
     val conformanceData = conformanceInfo.head
     val reportDate = Calendar.getInstance().getTime
     val specs = reportHelper.createReportSpecs(Some(communityId), language)
@@ -3076,6 +3156,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         overview.setLabelSystem(communityLabelManager.getLabel(labels, models.Enums.LabelType.System))
 
         overview.setIncludeTestCases(addTestCases)
+        overview.setIncludeTestCaseListing(addTestCaseListing)
         overview.setTitle(title.orNull)
         overview.setTestDomain(conformanceData.domainNameFull)
         overview.setTestSpecificationGroup(conformanceData.specificationGroupNameFull.orNull)
@@ -3136,36 +3217,7 @@ class ReportManager @Inject() (communityManager: CommunityManager,
               testCaseOverview.setTestDomain(info.domainNameFull)
               testCaseOverview.setTestSpecification(info.specificationNameFull)
               testCaseOverview.setTestActor(info.actorFull)
-              if (info.sessionId.exists(session => testResultMap.exists(_.contains(session)))) {
-                val testResult = testResultMap.get(info.sessionId.get)
-                testCaseOverview.setSessionId(info.sessionId.get)
-                testCaseOverview.setStartTime(TimeUtil.formatDateTime(testResult._1.startTime))
-                if (testResult._1.endTime.isDefined) {
-                  testCaseOverview.setEndTime(TimeUtil.formatDateTime(testResult._1.endTime.get))
-                }
-                val testcasePresentation = XMLUtils.unmarshal(classOf[TestCase], new StreamSource(new StringReader(testResult._2)))
-                val sessionFolderInfo = repositoryUtils.getPathForTestSessionObj(info.sessionId.get, Some(testResult._1.startTime), isExpected = true)
-                try {
-                  val list = testCaseReportProducer.getListOfTestSteps(testcasePresentation, sessionFolderInfo.path.toFile, language)
-                  // The specs are used synchronously here for one session at a time.
-                  specs.withFileReferenceResolver(reportHelper.sessionFileReferenceResolver(sessionFolderInfo.path))
-                  for (stepReport <- list) {
-                    testCaseOverview.getSteps.add(ReportGenerator.getInstance().fromTestStepReportType(stepReport.getWrapped, stepReport.getTitle, specs))
-                  }
-                  if (testCaseOverview.getSteps.isEmpty) {
-                    testCaseOverview.setSteps(null)
-                  }
-                } finally {
-                  if (sessionFolderInfo.archived) {
-                    FileUtils.deleteQuietly(sessionFolderInfo.path.toFile)
-                  }
-                }
-              } else {
-                testCaseOverview.setSessionId("-")
-                testCaseOverview.setStartTime("-")
-                testCaseOverview.setEndTime("-")
-                testCaseOverview.setSteps(null)
-              }
+              populateTestCaseExecution(testCaseOverview, info.sessionId, testResultMap, specs, isDemo, language)
             }
             val testSuiteOverview = testMap.getOrElseUpdate(info.testSuiteId.get, {
               val testSuite = new com.gitb.reports.dto.TestSuiteOverview
@@ -3851,8 +3903,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         } else {
           // Update settings
           PersistenceSchema.conformanceCertificates.filter(_.id === existingId)
-            .map(x => (x.title, x.message, x.includePageNumbers, x.includeTitle, x.includeDetails, x.includeMessage, x.includeSignature, x.includeTestCases, x.includeTestStatus, x.includeOptionalTests))
-            .update((data.title, data.message, data.includePageNumbers, data.includeTitle, data.includeDetails, data.includeMessage, data.includeSignature, data.includeTestCases, data.includeTestStatus, data.includeOptionalTests))
+            .map(x => (x.title, x.message, x.includePageNumbers, x.includeTitle, x.includeDetails, x.includeMessage, x.includeSignature, x.includeTestCases, x.includeTestStatus, x.includeOptionalTests, x.includeTestDetails))
+            .update((data.title, data.message, data.includePageNumbers, data.includeTitle, data.includeDetails, data.includeMessage, data.includeSignature, data.includeTestCases, data.includeTestStatus, data.includeOptionalTests, data.includeTestDetails))
         }
       }
     } yield ()
@@ -3874,8 +3926,8 @@ class ReportManager @Inject() (communityManager: CommunityManager,
         } else {
           // Update settings
           PersistenceSchema.conformanceOverviewCertificates.filter(_.id === existingId)
-            .map(x => (x.title, x.includePageNumbers, x.includeTitle, x.includeDetails, x.includeMessage, x.includeSignature, x.includeStatements, x.includeStatementDetails, x.includeStatementStatus, x.enableAllLevel, x.enableDomainLevel, x.enableGroupLevel, x.enableSpecificationLevel, x.includeOptionalTests))
-            .update((data.settings.title, data.settings.includePageNumbers, data.settings.includeTitle, data.settings.includeDetails, data.settings.includeMessage, data.settings.includeSignature, data.settings.includeStatements, data.settings.includeStatementDetails, data.settings.includeStatementStatus, data.settings.enableAllLevel, data.settings.enableDomainLevel, data.settings.enableGroupLevel, data.settings.enableSpecificationLevel, data.settings.includeOptionalTests))
+            .map(x => (x.title, x.includePageNumbers, x.includeTitle, x.includeDetails, x.includeMessage, x.includeSignature, x.includeStatements, x.includeStatementDetails, x.includeStatementStatus, x.enableAllLevel, x.enableDomainLevel, x.enableGroupLevel, x.enableSpecificationLevel, x.includeOptionalTests, x.includeTestDetails))
+            .update((data.settings.title, data.settings.includePageNumbers, data.settings.includeTitle, data.settings.includeDetails, data.settings.includeMessage, data.settings.includeSignature, data.settings.includeStatements, data.settings.includeStatementDetails, data.settings.includeStatementStatus, data.settings.enableAllLevel, data.settings.enableDomainLevel, data.settings.enableGroupLevel, data.settings.enableSpecificationLevel, data.settings.includeOptionalTests, data.settings.includeTestDetails))
         }
       }
       _ <- {

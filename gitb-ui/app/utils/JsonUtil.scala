@@ -2506,7 +2506,8 @@ object JsonUtil {
       (jsonConfig \ "includePageNumbers").as[Boolean],
       certificateMessage,
       communityId,
-      (jsonConfig \ "includeOptionalTests").asOpt[Boolean].getOrElse(false)
+      (jsonConfig \ "includeOptionalTests").asOpt[Boolean].getOrElse(false),
+      (jsonConfig \ "includeTestDetails").asOpt[Boolean].getOrElse(false)
     )
   }
 
@@ -2546,7 +2547,9 @@ object JsonUtil {
         (jsonConfig \ "enableGroupLevel").asOpt[Boolean].getOrElse(false),
         (jsonConfig \ "enableSpecificationLevel").asOpt[Boolean].getOrElse(false),
         communityId,
-        (jsonConfig \ "includeOptionalTests").asOpt[Boolean].getOrElse(false)
+        (jsonConfig \ "includeOptionalTests").asOpt[Boolean].getOrElse(false),
+        // Test details are only possible if statement details are included.
+        (jsonConfig \ "includeTestCaseDetails").as[Boolean] && (jsonConfig \ "includeTestDetails").asOpt[Boolean].getOrElse(false)
       ),
       (jsonConfig \ "messages").asOpt[JsArray].getOrElse(JsArray.empty).value.map { jsValue => parseJsConformanceOverviewCertificateMessage(jsValue, communityId)}.toList
     )
@@ -3958,6 +3961,7 @@ object JsonUtil {
       "includeSignature" -> settings.includeSignature,
       "includePageNumbers" -> settings.includePageNumbers,
       "includeOptionalTests" -> settings.includeOptionalTests,
+      "includeTestDetails" -> settings.includeTestDetails,
       "community" -> settings.community
     )
     translations.map(x => json + ("translations" -> jsDataTranslations(x))).getOrElse(json)
@@ -4016,6 +4020,7 @@ object JsonUtil {
       "enableGroupLevel" -> data.settings.enableGroupLevel,
       "enableSpecificationLevel" -> data.settings.enableSpecificationLevel,
       "includeOptionalTests" -> data.settings.includeOptionalTests,
+      "includeTestDetails" -> data.settings.includeTestDetails,
       "community" -> data.settings.community
     )
     if (data.messages.nonEmpty) {

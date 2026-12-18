@@ -28,11 +28,12 @@ case class ConformanceCertificateInfo(
     message: Option[String],
     keystore: Option[CommunityKeystore],
     community:Long,
-    includeOptionalTests: Boolean = false
+    includeOptionalTests: Boolean = false,
+    includeTestDetails: Boolean = false
   ) {
 
   def withKeystore(keystore: CommunityKeystore): ConformanceCertificateInfo = {
-    ConformanceCertificateInfo(title, includeTitle, includeMessage, includeItemStatus, includeItems, includeItemDetails, includeDetails, includeSignature, includePageNumbers, message, Some(keystore), community, includeOptionalTests)
+    ConformanceCertificateInfo(title, includeTitle, includeMessage, includeItemStatus, includeItems, includeItemDetails, includeDetails, includeSignature, includePageNumbers, message, Some(keystore), community, includeOptionalTests, includeTestDetails)
   }
 
 }

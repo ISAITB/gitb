@@ -25,6 +25,7 @@ export interface CertificateSettings {
     includeMessage: boolean
     includeTestStatus: boolean
     includeTestCases: boolean
+    includeTestDetails: boolean
     includeDetails: boolean
     includeSignature: boolean
     includePageNumbers: boolean

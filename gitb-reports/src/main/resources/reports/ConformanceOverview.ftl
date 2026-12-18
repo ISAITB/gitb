@@ -221,8 +221,20 @@
                     <#if statement??>
                         <@common.statementOverview data=statement labelDomain=data.labelDomain labelSpecification=data.labelSpecification labelSpecificationGroup=data.labelSpecificationGroup labelSpecificationInGroup=data.labelSpecificationInGroup labelActor=data.labelActor labelOrganisation=data.labelOrganisation labelSystem=data.labelSystem includeTestStatus=true organisation=data.organisation system=data.system  reportDate="" includeOptionalTests=data.includeOptionalTests/>
                         <#if statement.testSuites??>
-                            <@common.statementTestCases data=statement includeTestCaseReports=false/>
+                            <@common.statementTestCases data=statement includeTestCaseReports=data.includeTestDetails idPrefix="s${index}-"/>
                         </#if>
+                    </#if>
+                    <#if data.includeTestDetails && statement?? && statement.testSuites??>
+                        <#assign caseCounter = 0>
+                        <#list statement.testSuites as testSuite>
+                            <#assign tsIndex = testSuite?counter>
+                            <#list testSuite.testCases as testCase>
+                                <#assign tcIndex = testCase?counter>
+                                <#assign caseCounter = caseCounter + 1>
+                                <page-before/>
+                                <@common.testCaseReport testSuite=testSuite testCase=testCase anchorId="s${index}-test-${tsIndex}-${tcIndex}" title=tRaw('report.overview.testCaseReportTitle', 'statement', index, 'index', caseCounter) topLink="statement-${index}"/>
+                            </#list>
+                        </#list>
                     </#if>
                 </#list>
             </div>

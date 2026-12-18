@@ -31,13 +31,14 @@ case class ConformanceOverviewCertificate(
     enableGroupLevel: Boolean,
     enableSpecificationLevel: Boolean,
     community:Long,
-    includeOptionalTests: Boolean = false
+    includeOptionalTests: Boolean = false,
+    includeTestDetails: Boolean = false
 ) {
 
   def toConformanceCertificateInfo(message: Option[ConformanceOverviewCertificateMessage], keystore: Option[CommunityKeystore]): ConformanceCertificateInfo = {
     ConformanceCertificateInfo(
       title, includeTitle, includeMessage, includeStatementStatus, includeStatements, includeStatementDetails, includeDetails, includeSignature, includePageNumbers,
-      message.map(_.message), keystore, community, includeOptionalTests
+      message.map(_.message), keystore, community, includeOptionalTests, includeTestDetails
     )
   }
 

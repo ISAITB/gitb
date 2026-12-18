@@ -22,6 +22,7 @@ public class ConformanceStatementOverview extends ConformanceStatementData {
     private String system;
     private String reportDate;
     private Boolean includeTestCases;
+    private Boolean includeTestCaseListing = Boolean.TRUE;
     private Boolean includeDetails = Boolean.TRUE;
     private Boolean includeMessage = Boolean.FALSE;
     private Boolean includeTestStatus = Boolean.TRUE;
@@ -82,6 +83,14 @@ public class ConformanceStatementOverview extends ConformanceStatementData {
 
     public void setIncludeTestCases(Boolean includeTestCases) {
         this.includeTestCases = includeTestCases;
+    }
+
+    public Boolean getIncludeTestCaseListing() {
+        return includeTestCaseListing;
+    }
+
+    public void setIncludeTestCaseListing(Boolean includeTestCaseListing) {
+        this.includeTestCaseListing = includeTestCaseListing;
     }
 
     public Boolean getIncludeDetails() {

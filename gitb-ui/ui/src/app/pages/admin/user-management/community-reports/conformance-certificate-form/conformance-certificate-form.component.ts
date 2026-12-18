@@ -99,6 +99,7 @@ export class ConformanceCertificateFormComponent extends BaseCertificateSettings
       includePageNumbers: this.settings!.includePageNumbers == true,
       includeSignature: this.settings!.includeSignature == true,
       includeTestCases: this.settings!.includeTestCases == true,
+      includeTestDetails: this.settings!.includeTestDetails == true,
       includeTestStatus: this.settings!.includeTestStatus == true,
       includeOptionalTests: this.settings!.includeOptionalTests == true,
       community: this.communityId
