@@ -20,9 +20,9 @@ import config.Configurations;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.Tika;
-import org.apache.tika.config.TikaConfig;
 import org.apache.tika.mime.MimeType;
 import org.apache.tika.mime.MimeTypeException;
+import org.apache.tika.mime.MimeTypes;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -169,7 +169,7 @@ public class MimeUtil {
         String extension = null;
         if (mimeType != null) {
             try {
-                MimeType mimeTypeObj = TikaConfig.getDefaultConfig().getMimeRepository().forName(mimeType);
+                MimeType mimeTypeObj = MimeTypes.getDefaultMimeTypes().forName(mimeType);
                 extension = mimeTypeObj.getExtension();
             } catch (MimeTypeException e) {
                 // Ignore.

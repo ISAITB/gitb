@@ -6,17 +6,18 @@ val jacksonVersion = "3.3.1"
 val jackson2Version = "2.23.1"
 val jackson2ScalaVersion = "2.23.1"
 val jacksonAnnotationsVersion = "2.23"
-val cxfVersion = "4.2.4" // Should match neethi and xmlschema-core versions (specifically set to replace CXF transitive versions).
+val cxfVersion = "4.2.5" // Should match neethi and xmlschema-core versions (specifically set to replace CXF transitive versions).
 val gitbCommonsVersion = "1.31.0-SNAPSHOT"
 val gitbTypesVersion = "1.31.0-SNAPSHOT"
 val bouncyCastleVersion = "1.87"
 val commonsTextVersion = "1.15.0"
 val mySqlConnectorVersion = "26.10.0"
-val pac4jVersion = "6.7.0"
-val nettyVersion = "4.2.20.Final"
+val pac4jVersion = "6.7.1"
+val nettyVersion = "4.2.22.Final"
 val pdfBoxVersion = "3.0.8"
 val jaxbVersion = "4.0.9"
 val batikVersion = "1.20"
+val tikaVersion = "4.3.0"
 
 name := """GITB"""
 version := "1.0-SNAPSHOT"
@@ -69,7 +70,7 @@ libraryDependencies ++= Seq(
   "org.apache.cxf" % "cxf-rt-transports-http" % cxfVersion,
   "org.apache.cxf" % "cxf-rt-transports-http-jetty" % cxfVersion,
   // ---
-  "org.apache.tika" % "tika-core" % "3.3.2",
+  "org.apache.tika" % "tika-core" % tikaVersion,
   "org.webjars" % "jquery" % "4.1.0",
   "org.webjars" % "bootstrap" % "5.3.8",
   "org.webjars" % "swagger-ui" % "5.36.0",
@@ -90,8 +91,8 @@ libraryDependencies ++= Seq(
   "org.flywaydb" %% "flyway-play" % "9.1.0",
   "org.flywaydb" % "flyway-mysql" % "12.10.0",
   "com.googlecode.owasp-java-html-sanitizer" % "owasp-java-html-sanitizer" % "20261110.1",
-  "net.lingala.zip4j" % "zip4j" % "2.11.6",
-  "com.nimbusds" % "nimbus-jose-jwt" % "10.11",
+  "net.lingala.zip4j" % "zip4j" % "2.12.0",
+  "com.nimbusds" % "nimbus-jose-jwt" % "10.11.1",
   "org.apache.commons" % "commons-text" % commonsTextVersion,
   "com.bucket4j" % "bucket4j_jdk17-core" % "8.23.0",
   "com.github.ben-manes.caffeine" % "caffeine" % "3.3.1"
