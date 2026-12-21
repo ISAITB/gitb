@@ -19,7 +19,7 @@
                     <div class="btn-toolbar action-container" [class.action-container-visible]="collapsedDetails && collapsedDetailsFinished">
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.BACK" class="btn btn-secondary" (click)="back()">{{ 'common.button.back' | t }}</button>
                         <div class="btn-group" ngbDropdown placement="bottom-end" (click)="dataService.signalButtonPopup(undefined); $event.stopPropagation()">
-                            <button id="button-executionType" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportPending || copyBadgePending || refreshPending" [disable]="statement == undefined || deletePending || exportPending || copyBadgePending || refreshPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-executionType">{{ 'statements.detail.actions' | t }} </button>
+                            <button id="button-executionType" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportPending || copyBadgePending || refreshPending" [disable]="statement == undefined || deletePending || exportPending || copyBadgePending || refreshPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-executionType"><span class="me-2">{{ 'statements.detail.actions' | t }}</span></button>
                             <div id="dropdown-executionType" ngbDropdownMenu aria-labelledby="button-executionType">
                                 <button ngbDropdownItem type="button" (click)="onExportConformanceStatement('pdf')">
                                     <i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_PDF"></i>{{ 'common.button.downloadReport' | t }}

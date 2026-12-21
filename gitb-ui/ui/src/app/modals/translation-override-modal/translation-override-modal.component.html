@@ -11,7 +11,7 @@
             @if (filterChoices.length > 1) {
                 <div class="btn-group" ngbDropdown>
                     <button id="button-translation-filter" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-translation-filter">
-                        <i class="me-2" [class]="Constants.BUTTON_ICON.FILTER"></i>{{ selectedFilterLabel }}
+                        <i class="me-2" [class]="Constants.BUTTON_ICON.FILTER"></i><span class="me-2">{{ selectedFilterLabel }}</span>
                     </button>
                     <div id="dropdown-translation-filter" ngbDropdownMenu>
                         @for (choice of filterChoices; track choice.value) {
@@ -119,7 +119,7 @@
             @if (hasOverride) {
                 <div class="btn-group" ngbDropdown>
                     <button id="button-translation-download" ngbDropdownToggle type="button" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-translation-download" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" [pending]="downloadPending" [disabled]="downloadPending || deletePending">
-                        {{ 'common.button.download' | t }}
+                        <span class="me-2">{{ 'common.button.download' | t }}</span>
                     </button>
                     <div id="dropdown-translation-download" ngbDropdownMenu>
                         @if (builtInLanguage) {

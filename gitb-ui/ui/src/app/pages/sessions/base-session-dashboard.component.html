@@ -36,7 +36,7 @@
                         <button type="button" [labelIcon]="Constants.BUTTON_ICON.CANCEL" class="btn btn-secondary" (click)="cancelTerminateSessions();$event.stopPropagation()" [disable]="terminateSessionsPending">{{ 'common.button.cancel' | t }}</button>
                     }
                     <div class="btn-group" ngbDropdown container="body" placement="bottom-end" (click)="$event.stopPropagation()">
-                        <button id="button-active-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportActivePending || stopAllPending" [disable]="selectingForTerminate || exportActivePending || stopAllPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-active-actions">{{ 'sessions.dashboard.actions' | t }}</button>
+                        <button id="button-active-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportActivePending || stopAllPending" [disable]="selectingForTerminate || exportActivePending || stopAllPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-active-actions"><span class="me-2">{{ 'sessions.dashboard.actions' | t }}</span></button>
                         <div id="dropdown-active-actions" ngbDropdownMenu aria-labelledby="button-active-actions">
                             <button ngbDropdownItem type="button" (click)="exportActiveSessionsToCsv()" [disabled]="activeTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_CSV"></i>{{ 'common.button.exportCsv' | t }}</button>
                             <div class="divider dropdown-divider"></div>
@@ -88,7 +88,7 @@
                 }
                 @if (completedSessionsHaveMoreActions()) {
                     <div class="btn-group" ngbDropdown container="body" placement="bottom-end" (click)="$event.stopPropagation()">
-                        <button id="button-completed-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportCompletedPending || deletePending" [disable]="selectingForDelete || exportCompletedPending || deletePending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-completed-actions">{{ 'sessions.dashboard.actions' | t }}</button>
+                        <button id="button-completed-actions" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.ACTIONS" [pending]="exportCompletedPending || deletePending" [disable]="selectingForDelete || exportCompletedPending || deletePending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-completed-actions"><span class="me-2">{{ 'sessions.dashboard.actions' | t }}</span></button>
                         <div id="dropdown-completed-actions" ngbDropdownMenu aria-labelledby="button-completed-actions">
                             <button ngbDropdownItem type="button" (click)="exportCompletedSessionsToCsv()" [disabled]="completedTests.length == 0"><i class="dropdown-icon" [class]="Constants.BUTTON_ICON.REPORT_CSV"></i>{{ 'common.button.exportCsv' | t }}</button>
                             <div class="divider dropdown-divider"></div>

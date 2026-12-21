@@ -3,7 +3,7 @@
         @if (hasOverrides) {
             <div class="btn-group" ngbDropdown>
                 <button id="button-translations-download-all" ngbDropdownToggle type="button" [labelIcon]="Constants.BUTTON_ICON.DOWNLOAD" [pending]="downloadPending" class="btn btn-secondary dropdown-toggle" aria-controls="dropdown-translations-download-all">
-                    {{ 'admin.translations.downloadAll' | t }}
+                    <span class="me-2">{{ 'admin.translations.downloadAll' | t }}</span>
                 </button>
                 <div id="dropdown-translations-download-all" ngbDropdownMenu>
                     <button ngbDropdownItem type="button" (click)="downloadAll('builtin')">{{ 'admin.translations.fileType.builtin' | t }}</button>
